@@ -173,7 +173,7 @@ if __name__ == "__main__":
             [sys.argv[1]], text=True, capture_output=True, check=True, timeout=10, env=env,
             input=(
                 "8\n2\nqueries\ncontinue\ne\n"
-                "WITH RECURSIVE pontos(p) AS (VALUES ('farol'::text) UNION "
+                "WITH RECURSIVE pontos(p) AS (VALUES ('lighthouse'::text) UNION "
                 "SELECT e.destination FROM links e JOIN pontos p ON e.origin=p.p) SELECT p FROM pontos;\n"
                 "listen\nqueries\nq\ne\n/hint\n"
                 "SELECT r.id, r.title, a.name, v.name FROM posts r JOIN sheep a ON a.id=r.author_id "

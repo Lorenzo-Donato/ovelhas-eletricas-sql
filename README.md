@@ -26,7 +26,7 @@ Para compilar sem Docker, instale Bash, CMake 3.18+, um compilador C++20, os hea
 
 ## Idioma
 
-Use **Idioma / Language** no menu para escolher português ou inglês. A escolha fica salva para a próxima sessão. Também é possível iniciar diretamente com `OVE_LANG=en ./jogar.sh` ou `OVE_LANG=pt ./jogar.sh`. No modo inglês, as tabelas e colunas também têm nomes em inglês (`ovelhas(nome, carga)` vira `sheep(name, charge)`); os valores dos dados, como `'pendente'`, e o papel `vigia` continuam iguais. O dicionário fica em `src/i18n/identificadores.cpp`. Rascunhos guardados usam os nomes do idioma em que foram escritos.
+Use **Idioma / Language** no menu para escolher português ou inglês. A escolha fica salva para a próxima sessão. Também é possível iniciar diretamente com `OVE_LANG=en ./jogar.sh` ou `OVE_LANG=pt ./jogar.sh`. No modo inglês, o esquema e os valores de exemplo também são traduzidos. `baias(codigo, capacidade)` vira `pens(code, capacity)`, e `'pendente'` vira `'pending'`. Nos exercícios de permissões, use `guard`. Rascunhos guardados preservam o texto escrito pelo jogador.
 
 ## Ovelhas Elétricas QUERIES
 
@@ -84,10 +84,10 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-O teste da jornada roda localmente. Para incluir as 62 soluções nos dois idiomas e, em Unix com Python 3, o teste de teclado em um pseudoterminal, defina `OVE_TEST_DB` com a conexão de um banco descartável preparado por `bootstrap.sql`.
+O teste da jornada roda localmente. Para incluir as 62 soluções nos dois idiomas e, em Unix com Python 3, o teste de teclado em um pseudoterminal, defina `OVE_TEST_DB` com a conexão de um banco descartável preparado por `bootstrap.sql`. O launcher e o Compose preparam o papel `guard`. Em um banco de treino existente configurado diretamente com `OVE_DB`, aplique `db/guard.sql` com a conta administradora.
 
 ## Quick start in English
 
-Run `OVE_LANG=en ./jogar.sh`, or choose **Idioma / Language → English** in the title menu. The campaign, objectives, dialogue and feedback are available in English. The SQL identifiers and sample values are the same in both languages.
+Run `OVE_LANG=en ./jogar.sh`, or choose **Idioma / Language → English** in the title menu. The campaign, objectives, dialogue and feedback are available in English. The English lessons use English SQL identifiers, example values and the `guard` role.
 
 Use **w/a/s/d** to move, **e** to enter and **↑/↓** to recall input. Inside a room, use `/data` for the schema and sample rows, `/hint` for a clue and `/help` for commands. Complete the 18 Vigil lessons to open **Electric Sheep QUERIES**. Type `queries` on the map to enter the eight advanced cases. Your saved journeys and language preference are picked up on the next launch.
