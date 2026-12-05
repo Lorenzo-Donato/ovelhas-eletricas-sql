@@ -15,6 +15,7 @@ struct Resultado {
     std::vector<unsigned int> tipos;
     std::vector<Linha> linhas;
     std::vector<std::string> avisos;
+    std::string sugestao; // "Você quis dizer ...?" para tabelas e colunas desconhecidas
     int total = 0;
 };
 

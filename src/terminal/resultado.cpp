@@ -4,6 +4,57 @@
 #include <algorithm>
 #include <iostream>
 
+namespace {
+// O que um iniciante precisa saber sobre os erros mais comuns do PostgreSQL, por SQLSTATE.
+std::string explicarErro(std::string_view codigo) {
+    struct Explicacao {
+        std::string_view codigo, pt, en;
+    };
+    static constexpr Explicacao explicacoes[] = {
+        {"42601", "Confira vírgulas, parênteses e a ordem das cláusulas: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT.",
+                  "Check commas, parentheses and clause order: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT."},
+        {"42P01", "/dados mostra as tabelas disponíveis nesta sala.", "/data shows the tables available in this room."},
+        {"42703", "/dados mostra as colunas de cada tabela. Textos vão entre aspas simples; aspas duplas são nomes.",
+                  "/data shows each table's columns. Text values use single quotes; double quotes are for names."},
+        {"42803", "Com GROUP BY ou uma agregação, cada coluna do SELECT precisa estar no GROUP BY ou dentro de COUNT, SUM, AVG...",
+                  "With GROUP BY or an aggregate, every SELECT column must be in GROUP BY or inside COUNT, SUM, AVG..."},
+        {"42702", "Essa coluna existe em mais de uma tabela da consulta. Escreva tabela.coluna ou apelido.coluna.",
+                  "That column exists in more than one table in the query. Write table.column or alias.column."},
+        {"42883", "Confira o nome da função e os tipos dos argumentos. Comparar texto com número também cai aqui.",
+                  "Check the function name and argument types. Comparing text with a number also lands here."},
+        {"42804", "O tipo de um valor não combina com o lugar onde ele foi usado.", "A value's type doesn't match where it is used."},
+        {"22P02", "Um valor não pôde ser lido como o tipo da coluna. Textos vão entre aspas simples.",
+                  "A value couldn't be read as the column's type. Text values use single quotes."},
+        {"21000", "Uma subconsulta devolveu mais de uma linha onde só cabia um valor.",
+                  "A subquery returned more than one row where only one value fits."},
+        {"23505", "Esse valor já existe numa coluna UNIQUE ou PRIMARY KEY. ON CONFLICT trata duplicatas.",
+                  "That value already exists in a UNIQUE or PRIMARY KEY column. ON CONFLICT handles duplicates."},
+        {"23503", "A chave estrangeira exige que o valor exista na tabela referenciada (ou a linha ainda é referenciada).",
+                  "The foreign key requires the value to exist in the referenced table (or the row is still referenced)."},
+        {"23502", "Essa coluna é NOT NULL: informe um valor para ela.", "That column is NOT NULL: give it a value."},
+        {"23514", "O valor não passa no CHECK da tabela.", "The value fails the table's CHECK constraint."},
+        {"42501", "Sem permissão para isso. Se você usou SET ROLE, RESET ROLE devolve o seu papel.",
+                  "Permission denied. If you used SET ROLE, RESET ROLE gives your own role back."},
+        {"42P07", "Essa tabela já existe. /reiniciar restaura os dados iniciais da sala.",
+                  "That table already exists. /reset restores the room's starting data."},
+        {"42710", "Esse objeto já existe. /reiniciar restaura os dados iniciais da sala.",
+                  "That object already exists. /reset restores the room's starting data."},
+        {"25P01", "SAVEPOINT e ROLLBACK TO só funcionam dentro de BEGIN ... COMMIT.",
+                  "SAVEPOINT and ROLLBACK TO only work inside BEGIN ... COMMIT."},
+        {"3B001", "Esse SAVEPOINT não existe nesta transação. Confira o nome.",
+                  "That SAVEPOINT doesn't exist in this transaction. Check the name."},
+        {"25P02", "A transação falhou e ignora os próximos comandos. Use ROLLBACK ou ROLLBACK TO um SAVEPOINT.",
+                  "The transaction failed and ignores further commands. Use ROLLBACK or ROLLBACK TO a SAVEPOINT."},
+        {"57014", "O relógio interrompeu a instrução. Em uma recursão, confira a condição de parada.",
+                  "The statement timed out. For a recursive query, check the stopping condition."},
+        {"25006", "Esta missão é só de leitura: escreva uma consulta, sem alterar dados.",
+                  "This mission is read-only: write a query without changing data."},
+    };
+    const auto it = std::ranges::find(explicacoes, codigo, &Explicacao::codigo);
+    return it == std::end(explicacoes) ? std::string{} : mensagem(it->pt, it->en);
+}
+}
+
 void tabela(const Terminal& terminal, const Resultado& r) {
     for (const auto& aviso : r.avisos) {
         std::cout << "  " << terminal.cor(limpo(aviso), "2") << '\n';
@@ -19,14 +70,11 @@ void tabela(const Terminal& terminal, const Resultado& r) {
             }
             msg.remove_prefix(fim + 1);
         }
-        if (r.codigo == "42601") {
-            std::cout << mensagem("  Confira vírgulas, parênteses e a ordem das cláusulas. Para várias linhas, use /editor.\n", "  Check commas, parentheses and clause order. Use /editor for multiple lines.\n");
-        } else if (r.codigo == "42P01" || r.codigo == "42703") {
-            std::cout << mensagem("  /dados mostra os nomes e as colunas disponíveis.\n", "  /data shows the available tables and columns.\n");
-        } else if (r.codigo == "25P02") {
-            std::cout << mensagem("  Use ROLLBACK ou volte a um SAVEPOINT antes de seguir.\n", "  Use ROLLBACK or roll back to a SAVEPOINT before continuing.\n");
-        } else if (r.codigo == "57014") {
-            std::cout << mensagem("  O relógio interrompeu a instrução. Em uma recursão, confira a condição de parada.\n", "  The statement timed out. For a recursive query, check the stopping condition.\n");
+        if (!r.sugestao.empty()) {
+            std::cout << "  " << terminal.cor(r.sugestao, "1;93") << '\n';
+        }
+        if (const auto explicacao = explicarErro(r.codigo); !explicacao.empty()) {
+            terminal.paragrafo(explicacao, 2);
         }
         return;
     }

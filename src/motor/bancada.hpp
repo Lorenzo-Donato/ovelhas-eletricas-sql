@@ -17,6 +17,8 @@ public:
     Rascunho& rascunho() { return rascunho_; }
     Estatistica& estatistica() { return estatistica_; }
     Laboratorio& laboratorio() { return *laboratorio_; }
+    // Cada /dica nesta visita vai um degrau mais fundo: texto, formato da solução, /modelo.
+    int proximaDica() { return ++nivelDica_; }
 
 private:
     std::string conexao_;
@@ -24,4 +26,5 @@ private:
     Rascunho& rascunho_;
     Estatistica& estatistica_;
     std::unique_ptr<Laboratorio> laboratorio_;
+    int nivelDica_ = 0;
 };

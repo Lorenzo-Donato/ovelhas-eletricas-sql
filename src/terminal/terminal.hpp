@@ -12,7 +12,9 @@ public:
     explicit Terminal(bool animar);
     ~Terminal();
 
-    std::optional<std::string> ler(std::string_view prompt, Canal canal = Canal::mapa);
+    // Com 'cancelado', um Ctrl-C devolve uma linha vazia e marca *cancelado em vez de
+    // simplesmente reabrir o prompt.
+    std::optional<std::string> ler(std::string_view prompt, Canal canal = Canal::mapa, bool* cancelado = nullptr);
     void lembrar(Canal canal, std::string_view linha);
     void esquecer();
     void modoVi(bool ativo);

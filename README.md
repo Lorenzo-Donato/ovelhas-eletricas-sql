@@ -46,6 +46,8 @@ São oito casos baseados nos padrões de consulta do DISCO, com esquema e dados 
 | Sala | `/editar`, `/editar nvim`, `/editar nano` | Abre um rascunho no editor externo. Ao salvar e sair do editor, use `/rodar` para executá-lo |
 | Sala | `/editor`, `/guardar`, `/rodar` | Edita em várias linhas dentro do jogo, guarda ou envia o rascunho |
 | Sala | `/dados`, `/dados tudo`, `/conversar`, `/dica`, `/modelo` | Inspeciona as tabelas da missão (ou todas), ouve o personagem ou consulta uma pista ou solução |
+| Sala | `/dica` de novo | A segunda pista mostra o formato da solução (`SELECT ___, ___ FROM ___;`) sem entregar os nomes |
+| Sala | SQL em várias linhas | Uma instrução em aberto (`SELECT nome,`) continua no prompt `...>` até o `;` ou uma linha vazia; Ctrl-C descarta tudo |
 | Sala | `/preencher`, `/checar`, `/plano` | Usa campos guiados nas primeiras lições, verifica alterações no banco ou compara planos de índices |
 | Jornada | `/salvar`, `/sair`, `continuar`, `estatisticas` | Grava ou retoma a jornada e abre o caderno de tentativas |
 
