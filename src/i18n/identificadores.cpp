@@ -1,145 +1,13 @@
 #include "i18n/identificadores.hpp"
+#include "i18n/dicionario.hpp"
+#include "i18n/valores.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <utility>
 
 namespace {
-using Par = std::pair<std::string_view, std::string_view>;
-
-// Ordenada pelo nome português para a busca binária. O teste de jornada confere a ordem
-// e que nenhum nome inglês se repete.
-constexpr Par dicionario[] = {
-    {"abertura", "opening"},
-    {"acordada", "awake"},
-    {"agora", "as_of"},
-    {"arestas", "edges"},
-    {"assinatura", "signature"},
-    {"autora_id", "author_id"},
-    {"baia_codigo", "pen_code"},
-    {"baias", "pens"},
-    {"bilhetes", "notes"},
-    {"bilhetes_baia", "notes_pen"},
-    {"caminhos", "paths"},
-    {"canais", "channels"},
-    {"capacidade", "capacity"},
-    {"carga", "charge"},
-    {"carga_prevista", "expected_charge"},
-    {"cartoes", "cards"},
-    {"ciclo", "is_cycle"},
-    {"circuito", "circuit"},
-    {"codigo", "code"},
-    {"colecao_foco", "focus_collection"},
-    {"colecao_id", "collection_id"},
-    {"colecoes", "collections"},
-    {"comuns", "in_common"},
-    {"contagem", "tally"},
-    {"corte", "cutoff"},
-    {"cota", "quota"},
-    {"cursor_em", "cursor_at"},
-    {"cursor_tipo", "cursor_kind"},
-    {"de", "src"},
-    {"destino", "destination"},
-    {"destino_id", "destination_id"},
-    {"emitido_em", "issued_at"},
-    {"enlaces", "links"},
-    {"estado", "state"},
-    {"feitos", "done"},
-    {"frequencia", "frequency"},
-    {"guardados", "saved_count"},
-    {"guardou", "saved"},
-    {"hora", "tick"},
-    {"inicio", "first_step"},
-    {"instante", "instant"},
-    {"interacoes", "interactions"},
-    {"interesses", "interests"},
-    {"interno", "inner_mark"},
-    {"itens_colecao", "collection_items"},
-    {"leitora_id", "reader_id"},
-    {"leituras", "readings"},
-    {"linha_do_tempo", "timeline"},
-    {"marco", "milestone"},
-    {"media", "average"},
-    {"mensagem", "message"},
-    {"negativos", "negatives"},
-    {"nome", "name"},
-    {"obtido", "obtained"},
-    {"ocorrencias", "incidents"},
-    {"ocorrencias_publicas", "public_incidents"},
-    {"ocorreu_em", "happened_at"},
-    {"ocup", "occ"},
-    {"ocupadas", "occupied"},
-    {"origem", "origin"},
-    {"origem_id", "origin_id"},
-    {"ovelha_id", "sheep_id"},
-    {"ovelhas", "sheep"},
-    {"painel", "panel"},
-    {"para", "dst"},
-    {"passos", "steps"},
-    {"patrulha", "patrol"},
-    {"placar", "scoreboard"},
-    {"plantao", "shift"},
-    {"ponto", "node"},
-    {"positivos", "positives"},
-    {"provar_baia", "test_pen"},
-    {"proxima_em", "next_at"},
-    {"proximo", "next_card"},
-    {"publicada", "published"},
-    {"publico", "is_public"},
-    {"publicos", "public_count"},
-    {"pulsos", "pulses"},
-    {"pulsos_cobertura", "pulses_covering"},
-    {"pulsos_direcoes", "pulses_directions"},
-    {"pulsos_fresta", "pulses_gap"},
-    {"pulsos_origem_lida", "pulses_origin_read"},
-    {"pulsos_origem_pendente", "pulses_origin_pending"},
-    {"pulsos_setor_hora", "pulses_sector_tick"},
-    {"recado_id", "post_id"},
-    {"recados", "posts"},
-    {"registrar_teste", "log_test"},
-    {"relato", "report"},
-    {"reparos", "repairs"},
-    {"repartiu_em", "shared_at"},
-    {"revisoes", "reviews"},
-    {"selo", "seal"},
-    {"setor", "sector"},
-    {"setor_id", "sector_id"},
-    {"setores", "sectors"},
-    {"sinal", "signal"},
-    {"sonho", "dream"},
-    {"tema", "topic"},
-    {"temas", "topics"},
-    {"teste", "trial"},
-    {"teste_painel", "panel_test"},
-    {"tipo", "kind"},
-    {"titulo", "title"},
-    {"totais", "totals"},
-    {"trilha", "trail"},
-    {"ultimas", "latest"},
-    {"uso", "used"},
-    {"vagas", "vacancies"},
-    {"vagas_esperadas", "expected_vacancies"},
-    {"verificador_id", "verifier_id"},
-    {"vinculos", "bonds"},
-    {"voto", "vote"},
-};
-
-constexpr bool dicionarioValido() {
-    const auto n = std::size(dicionario);
-    for (std::size_t i = 0; i < n; ++i) {
-        if (i > 0 && !(dicionario[i - 1].first < dicionario[i].first)) {
-            return false; // fora de ordem ou repetido: a busca binária falharia
-        }
-        for (std::size_t j = 0; j < n; ++j) {
-            if ((i != j && dicionario[i].second == dicionario[j].second)
-                || dicionario[i].second == dicionario[j].first) {
-                return false; // dois nomes ingleses iguais, ou um nome inglês que também é português
-            }
-        }
-    }
-    return true;
-}
-static_assert(dicionarioValido(), "O dicionário de identificadores precisa estar ordenado e sem colisões.");
+using namespace localizacao;
 
 bool letra(char c) {
     const auto u = static_cast<unsigned char>(c);
@@ -152,7 +20,7 @@ const Par* procurar(std::string_view palavra) {
 }
 
 // Troca palavras inteiras do dicionário. $1 e afins não são identificadores.
-std::string trocarPalavras(std::string_view texto) {
+std::string trocarPalavras(std::string_view texto, bool valores = false) {
     std::string saida;
     saida.reserve(texto.size());
     for (std::size_t i = 0; i < texto.size();) {
@@ -166,18 +34,64 @@ std::string trocarPalavras(std::string_view texto) {
         }
         const auto palavra = texto.substr(i, fim - i);
         const auto* par = procurar(palavra);
-        saida += par ? par->second : palavra;
+        saida += par ? par->second : valores ? valorEmIngles(palavra) : palavra;
         i = fim;
     }
     return saida;
 }
 
-bool literalDeCodigo(std::string_view conteudo) {
-    if (procurar(conteudo)) {
-        return true;
+void copiarLiteral(std::string& saida, std::string_view valor) {
+    for (char c : valor) {
+        if (c == '\'') {
+            saida += '\'';
+        }
+        saida += c;
     }
-    return conteudo.find_first_of("()<>=|,") != conteudo.npos;
 }
+
+std::string partesDoValor(std::string_view conteudo, char separador) {
+    std::string resultado;
+    auto inicio = std::size_t{0};
+    for (auto fim = conteudo.find(separador); fim != conteudo.npos; fim = conteudo.find(separador, inicio)) {
+        resultado += valorEmIngles(conteudo.substr(inicio, fim - inicio));
+        resultado += separador;
+        inicio = fim + 1;
+    }
+    resultado += valorEmIngles(conteudo.substr(inicio));
+    return resultado;
+}
+
+std::string literalEmIngles(std::string_view conteudo) {
+    if (const auto traduzido = valorEmIngles(conteudo); traduzido != conteudo) {
+        std::string escapado;
+        copiarLiteral(escapado, traduzido);
+        return escapado;
+    }
+    if (const auto* nome = procurar(conteudo)) {
+        return std::string(nome->second);
+    }
+    if (conteudo.find_first_of("()<>=|,") != conteudo.npos || conteudo.find("::") != conteudo.npos) {
+        // Expressões de catálogo podem incluir aspas SQL dobradas, por exemplo
+        // (estado = ''pendente''::text) no texto devolvido por pg_get_expr.
+        std::string resultado;
+        std::size_t inicio = 0;
+        while (true) {
+            const auto abre = conteudo.find("''", inicio);
+            const auto fecha = abre == conteudo.npos ? conteudo.npos : conteudo.find("''", abre + 2);
+            if (fecha == conteudo.npos) {
+                resultado += trocarPalavras(conteudo.substr(inicio));
+                return resultado;
+            }
+            resultado += trocarPalavras(conteudo.substr(inicio, abre - inicio));
+            resultado += "''";
+            copiarLiteral(resultado, valorEmIngles(conteudo.substr(abre + 2, fecha - abre - 2)));
+            resultado += "''";
+            inicio = fecha + 2;
+        }
+    }
+    return partesDoValor(conteudo, '/');
+}
+
 }
 
 std::string sqlEmIngles(std::string_view sql) {
@@ -225,7 +139,7 @@ std::string sqlEmIngles(std::string_view sql) {
             fim = std::min(fim, sql.size());
             const auto conteudo = sql.substr(i + 1, fim - i - 1);
             saida += '\'';
-            saida += literalDeCodigo(conteudo) ? trocarPalavras(conteudo) : std::string(conteudo);
+            saida += literalEmIngles(conteudo);
             if (fim < sql.size()) {
                 saida += '\'';
             }
@@ -259,7 +173,6 @@ std::string sqlEmIngles(std::string_view sql) {
 }
 
 std::string textoEmIngles(std::string_view texto) {
-    // Valores citados ('sem registro', 'Log interno') ficam em português, como nos dados.
     // Um apóstrofo depois de letra ("sheep's") não abre citação.
     std::string saida;
     std::size_t comeco = 0;
@@ -274,15 +187,19 @@ std::string textoEmIngles(std::string_view texto) {
         if (fecha == texto.npos) {
             break;
         }
-        saida += trocarPalavras(texto.substr(comeco, i - comeco));
+        saida += trocarPalavras(texto.substr(comeco, i - comeco), true);
         const auto conteudo = texto.substr(i + 1, fecha - i - 1);
         saida += '\'';
-        saida += literalDeCodigo(conteudo) ? trocarPalavras(conteudo) : std::string(conteudo);
+        if (const auto traduzido = valorEmIngles(conteudo); traduzido != conteudo) {
+            saida += traduzido;
+        } else {
+            saida += literalEmIngles(conteudo);
+        }
         saida += '\'';
         i = fecha;
         comeco = fecha + 1;
     }
-    saida += trocarPalavras(texto.substr(std::min(comeco, texto.size())));
+    saida += trocarPalavras(texto.substr(std::min(comeco, texto.size())), true);
     return saida;
 }
 
@@ -298,4 +215,8 @@ std::string_view identificadorEmIngles(std::string_view palavra) {
 std::string_view identificadorEmPortugues(std::string_view palavra) {
     const auto it = std::ranges::find(dicionario, palavra, &Par::second);
     return it == std::end(dicionario) ? std::string_view{} : it->first;
+}
+
+std::string passoEmIngles(std::string_view passo) {
+    return passo.find('=') == passo.npos ? std::string(passo) : partesDoValor(passo, '=');
 }

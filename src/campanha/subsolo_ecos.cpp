@@ -9,7 +9,7 @@ DistritoExtras subsoloExtras(const DistritoBase& base) {
             "A volta ocorre depois de SAVEPOINT teste. Grave o 35 só depois de ROLLBACK TO teste.",
             "BEGIN;\nSAVEPOINT inicio;\nUPDATE painel SET carga=45 WHERE circuito='ponte';\nSAVEPOINT teste;\nUPDATE painel SET carga=99 WHERE circuito='sino';\nROLLBACK TO teste;\nUPDATE painel SET carga=35 WHERE circuito='sino';\nCOMMIT;"
         }, R"SQL(
-SELECT (SELECT array_agg(carga ORDER BY circuito) FROM painel)=ARRAY[45,35] AS "Confirme ponte em 45 e sino em 35";
+SELECT (SELECT array_agg(carga ORDER BY circuito = 'sino') FROM painel)=ARRAY[45,35] AS "Confirme ponte em 45 e sino em 35";
 )SQL", {"BEGIN", "SAVEPOINT", "ponte=45", "SAVEPOINT", "sino=99", "ROLLBACK", "sino=35", "COMMIT"},
         {"ROLLBACK TO"}),
         estadoExtra(base[0], {
@@ -19,7 +19,7 @@ SELECT (SELECT array_agg(carga ORDER BY circuito) FROM painel)=ARRAY[45,35] AS "
             "Use RELEASE SAVEPOINT interno antes de ROLLBACK TO marco.",
             "BEGIN;\nSAVEPOINT marco;\nUPDATE painel SET carga=35 WHERE circuito='sino';\nSAVEPOINT interno;\nUPDATE painel SET carga=99 WHERE circuito='ponte';\nRELEASE SAVEPOINT interno;\nROLLBACK TO marco;\nUPDATE painel SET carga=50 WHERE circuito='ponte';\nCOMMIT;"
         }, R"SQL(
-SELECT (SELECT array_agg(carga ORDER BY circuito) FROM painel)=ARRAY[50,10] AS "Confirme ponte em 50 e sino de volta a 10";
+SELECT (SELECT array_agg(carga ORDER BY circuito = 'sino') FROM painel)=ARRAY[50,10] AS "Confirme ponte em 50 e sino de volta a 10";
 )SQL", {"BEGIN", "SAVEPOINT", "sino=35", "SAVEPOINT", "ponte=99", "RELEASE", "ROLLBACK", "ponte=50", "COMMIT"},
         {"RELEASE SAVEPOINT", "ROLLBACK TO"}),
         consultaExtra(base[1], {

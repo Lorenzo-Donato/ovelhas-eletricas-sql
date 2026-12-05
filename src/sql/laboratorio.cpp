@@ -53,7 +53,8 @@ Laboratorio::~Laboratorio() {
 
 void Laboratorio::criarEsquema(const std::string& esquema, std::string_view seed) {
     exigir(conn_.get(), "BEGIN; CREATE SCHEMA " + esquema + "; GRANT USAGE ON SCHEMA "
-                         + esquema + " TO vigia; SET LOCAL search_path TO " + esquema + ", pg_catalog;");
+                         + esquema + " TO " + mensagem("vigia", "guard")
+                         + "; SET LOCAL search_path TO " + esquema + ", pg_catalog;");
     if (!seed.empty()) {
         exigir(conn_.get(), seed);
     }
