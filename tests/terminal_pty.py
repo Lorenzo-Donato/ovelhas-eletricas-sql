@@ -49,12 +49,16 @@ class Console:
 def jogar(programa, pasta, conexao):
     save = Path(pasta) / "jornada"
     ambiente = dict(os.environ, OVE_DB=conexao, OVE_SAVE=str(save), TERM="xterm",
-                    OVE_ANIMACAO="0", NO_COLOR="1", OVE_MODO="emacs")
+                    OVE_ANIMACAO="0", NO_COLOR="1", OVE_MODO="emacs", OVE_LANG="pt")
     console = Console(programa, ambiente)
     try:
         console.esperar("estação> ")
         console.enviar("1")
         console.esperar("pasto> ")
+        for comando, sala in (("d", "B"), ("d", "C"), ("s", "F"), ("w", "C"), ("a", "B"), ("a", "A")):
+            console.enviar(comando)
+            console.esperar(f"{sala} / Vigília")
+            console.esperar("pasto> ")
         console.enviar("ir A 2")
         console.esperar("Conclua o grau anterior")
         console.esperar("pasto> ")
@@ -117,3 +121,36 @@ if __name__ == "__main__":
         sys.exit(77)
     with tempfile.TemporaryDirectory(prefix="ovelhas-pty-") as temporario:
         jogar(sys.argv[1], temporario, banco)
+
+    with tempfile.TemporaryDirectory(prefix="ovelhas-queries-") as temporario:
+        save = Path(temporario) / "jornada"
+        save.write_text("ovelhas-1\n17\n-\n")
+        env = dict(os.environ, OVE_DB=banco, OVE_SAVE=str(save), OVE_MODO="emacs", NO_COLOR="1")
+        env.pop("OVE_LANG", None)
+
+        jornada = subprocess.run(
+            [sys.argv[1]], text=True, capture_output=True, check=True, timeout=10, env=env,
+            input=(
+                "8\n2\nqueries\ncontinue\ne\n"
+                "WITH RECURSIVE pontos(p) AS (VALUES ('farol'::text) UNION "
+                "SELECT e.destino FROM enlaces e JOIN pontos p ON e.origem=p.p) SELECT p FROM pontos;\n"
+                "listen\nqueries\ne\n/hint\n"
+                "SELECT r.id, r.titulo, a.nome, v.nome FROM recados r JOIN ovelhas a ON a.id=r.autora_id "
+                "LEFT JOIN ovelhas v ON v.id=r.verificador_id CROSS JOIN plantao p "
+                "WHERE r.publico OR r.autora_id=p.leitora_id ORDER BY r.emitido_em DESC, r.id DESC;\n"
+                "next\ne\n/quit\n"
+            ),
+        )
+        for linha in (
+            "The Vigil Station", "QUERIES opens after all 18 Vigil lessons. Remaining: 1.",
+            "What the Lighthouse dreams", "Electric Sheep QUERIES unlocked",
+            "Who can read what?", "Join ovelhas twice with different aliases.",
+            "Result confirmed against both datasets", "Q2 / QUERIES · The page after the signal",
+        ):
+            assert linha in jornada.stdout, jornada.stdout
+        reaberta = subprocess.run(
+            [sys.argv[1]], input="continue\n/quit\n", text=True, capture_output=True,
+            check=True, timeout=10, env=env,
+        )
+        assert "The Vigil Station" in reaberta.stdout, reaberta.stdout
+        assert "Q2 / QUERIES · The page after the signal" in reaberta.stdout, reaberta.stdout
