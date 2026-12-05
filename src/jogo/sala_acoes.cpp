@@ -18,7 +18,7 @@ std::string_view comandoDaSala(std::string_view nome) {
         {"/solution", "/modelo"}, {"/data", "/dados"}, {"/draft", "/rascunho"}, {"/run", "/rodar"},
         {"/edit", "/editar"}, {"/back", "/voltar"}, {"/map", "/mapa"}, {"/quit", "/sair"},
         {"/check", "/checar"}, {"/fill", "/preencher"}, {"/reset", "/reiniciar"},
-        {"/plan", "/plano"}, {"/mode", "/modo"}, {"/save", "/salvar"}
+        {"/guide", "/guia"}, {"/plan", "/plano"}, {"/mode", "/modo"}, {"/save", "/salvar"}
     };
     const auto achado = std::ranges::find(apelidos, nome, &Par::first);
     return achado == std::end(apelidos) ? nome : achado->second;
@@ -33,7 +33,7 @@ void ajuda(const Missao& missao, bool breve) {
     if (missao.exemplo.starts_with("EXPLAIN ")) {
         std::cout << mensagem(" · /plano", " · /plan");
     }
-    std::cout << '\n';
+    std::cout << texto(" · /guia", " · /guide") << '\n';
     if (breve) {
         std::cout << mensagem("  /comandos abre a lista da sala.\n", "  /help lists the room commands.\n");
         return;
@@ -101,7 +101,9 @@ void mostrarDados(Partida& p, BancadaSql& b, std::string_view argumento) {
 
 bool material(Partida& p, BancadaSql& b, std::string_view nome, std::string_view argumento) {
     const auto& m = b.missao();
-    if (nome == "/comandos" || nome == "/ajuda") {
+    if (nome == "/guia") {
+        guiaSql(p);
+    } else if (nome == "/comandos" || nome == "/ajuda") {
         ajuda(m, false);
     } else if (nome == "/licao") {
         apresentarSala(p, b);

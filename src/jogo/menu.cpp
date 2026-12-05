@@ -154,6 +154,10 @@ void escolherIdioma(Partida& p) {
 }
 
 Cena acaoMenu(Partida& p, std::string_view cmd) {
+    if (cmd == "guia" || cmd == "guide") {
+        guiaSql(p);
+        return Cena::menu;
+    }
     if (cmd == "idioma" || cmd == "language") {
         escolherIdioma(p);
         return Cena::menu;
@@ -195,6 +199,7 @@ Cena menu(Partida& p) {
         for (std::size_t i = 0; i < lista.size(); ++i) {
             std::cout << "  [" << i + 1 << "] " << lista[i].titulo << '\n';
         }
+        std::cout << texto("  guia abre o Caderno SQL.\n", "  guide opens the SQL Notebook.\n");
         const auto linha = p.terminal.ler(texto("estação> ", "station> "));
         if (!linha) {
             return Cena::sair;

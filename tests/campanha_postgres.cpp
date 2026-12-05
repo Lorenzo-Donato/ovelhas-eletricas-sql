@@ -1,3 +1,4 @@
+#include "campanha/guia.hpp"
 #include "i18n/idioma.hpp"
 #include "motor/bancada.hpp"
 
@@ -58,6 +59,15 @@ bool conferirCasosLimite(const char* conexao) {
         {6, 0, {"13", "14", "20"}},                    // Empate na revisão, data limite e cartão novo.
         {7, 3, {"0", "2", "0", "2"}},                  // Cota por coleção e saldo nunca negativo.
         {8, 1, {"4", "3", "2", "0"}},                  // As interações não multiplicam os cartões.
+        {9, 2, {"7", "120", "0"}},
+        {10, 1, {"4.50", "2.33", std::nullopt, "0.00", "0.13"}},
+        {11, 1, {"2", "0", "1"}},
+        {12, 0, {"RX-02", "RX-05"}},
+        {13, 2, {"9", "3", "12", "8", "2", "10", "1", "1", "23"}},
+        {13, 3, {"0", "0", "1", "0", "0", "1", "0", "1", "3"}},
+        {14, 1, {std::nullopt, "6", "4", "-16", std::nullopt, "-6"}},
+        {14, 2, {"10.00", "13.00", "15.33", "13.33", "31.00", "28.00"}},
+        {15, 0, {"1", "2", "3"}},
     };
     for (const auto& caso : casos) {
         const auto& missao = licao({totalSalas + caso.query - 1, Grau::vigilia});
@@ -75,6 +85,28 @@ bool conferirCasosLimite(const char* conexao) {
             return false;
         }
     }
+    return true;
+}
+
+bool conferirGuia(const char* conexao) {
+    const auto fichas = fichasSql();
+    for (const auto& ficha : fichas) {
+        try {
+            Missao missao;
+            missao.exemplo = ficha.exemplo;
+            missao.consulta = true;
+            Laboratorio lab(conexao, missao);
+            const auto exemplo = lab.executar(ficha.exemplo);
+            if (exemplo.venceu && !exemplo.resultados.empty() && !exemplo.resultados.front().linhas.empty()) {
+                continue;
+            }
+        } catch (const std::exception& erro) {
+            std::cerr << erro.what() << '\n';
+        }
+        std::cerr << "Exemplo inválido no Caderno SQL: " << ficha.titulo << '\n';
+        return false;
+    }
+    std::cout << fichas.size() << " valid SQL notebook examples.\n";
     return true;
 }
 
@@ -176,5 +208,6 @@ int main() {
     const bool limites = conferirCasosLimite(conexao);
     const bool bancada = conferirMedidorEBancada(conexao);
     const bool oficinaEmIngles = conferirInglesDaOficina(conexao);
-    return falhasPt + falhasEn == 0 && limites && bancada && oficinaEmIngles ? 0 : 1;
+    const bool guia = conferirGuia(conexao);
+    return falhasPt + falhasEn == 0 && limites && bancada && oficinaEmIngles && guia ? 0 : 1;
 }

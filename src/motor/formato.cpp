@@ -59,12 +59,13 @@ Jornada lerJornada(std::istream& entrada) {
     if (versao == "ovelhas-1") {
         return lerLegado(entrada);
     }
-    const bool temQueries = versao == "ovelhas-3";
-    exigir(versao == "ovelhas-2" || temQueries);
+    exigir(versao == "ovelhas-2" || versao == "ovelhas-3" || versao == "ovelhas-4");
+    const int consultasNoSave = versao == "ovelhas-4" ? totalQueries
+                             : versao == "ovelhas-3" ? totalQueriesOriginais : 0;
     Jornada jornada;
     int sala = 0, grau = 0, final = 0;
     exigir(static_cast<bool>(entrada >> sala >> grau >> jornada.dentroDeSala >> jornada.viuPrefacio >> final));
-    exigir(sala >= 0 && sala < totalSalas + (temQueries ? totalQueries : 0)
+    exigir(sala >= 0 && sala < totalSalas + consultasNoSave
         && grau >= 0 && grau < totalGraus && (!fazParteDeQueries(sala) || grau == 0) && final >= 0 && final <= 2);
     jornada.selecao = {sala, static_cast<Grau>(grau)};
     jornada.final = static_cast<Final>(final);
@@ -75,12 +76,10 @@ Jornada lerJornada(std::istream& entrada) {
             exigir(!jornada.resolveu(id) || jornada.liberada(id));
         }
     }
-    if (temQueries) {
-        for (int i = totalSalas; i < totalSalas + totalQueries; ++i) {
-            const LicaoId id{i, Grau::vigilia};
-            lerDados(entrada, jornada.stats(id), jornada.bancada(id));
-            exigir(!jornada.resolveu(id) || jornada.liberada(id));
-        }
+    for (int i = totalSalas; i < totalSalas + consultasNoSave; ++i) {
+        const LicaoId id{i, Grau::vigilia};
+        lerDados(entrada, jornada.stats(id), jornada.bancada(id));
+        exigir(!jornada.resolveu(id) || jornada.liberada(id));
     }
     exigir((!jornada.dentroDeSala && !fazParteDeQueries(sala)) || jornada.liberada(jornada.selecao));
     exigir(jornada.final == Final::nenhum || jornada.historia() == totalSalas);
@@ -90,7 +89,7 @@ Jornada lerJornada(std::istream& entrada) {
 }
 
 void escreverJornada(std::ostream& saida, const Jornada& jornada) {
-    saida << "ovelhas-3\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
+    saida << "ovelhas-4\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
           << ' ' << jornada.dentroDeSala << ' ' << jornada.viuPrefacio << ' '
           << static_cast<int>(jornada.final) << '\n';
     for (int i = 0; i < totalSalas; ++i) {

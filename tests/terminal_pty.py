@@ -61,12 +61,29 @@ def jogar(programa, pasta, conexao):
         console.enviar("2")
         console.esperar("[1] New game")
         console.esperar("station> ")
+        console.enviar("guide")
+        console.esperar("SQL Pocket Notebook")
+        console.esperar("guide> ")
+        console.enviar("back")
+        console.esperar("station> ")
         console.enviar("3")
         console.esperar("[1] Português")
         console.esperar("  > ")
         console.enviar("1")
         console.esperar("[1] Novo jogo")
         console.esperar("estação> ")
+        console.enviar("guia")
+        console.esperar("Caderno SQL de Bolso")
+        console.esperar("guia> ")
+        console.enviar("1")
+        console.esperar("r roda o exemplo")
+        console.esperar("guia> ")
+        console.enviar("r")
+        console.esperar("awake_count")
+        console.esperar("guia> ")
+        console.enviar("voltar")
+        console.esperar("estação> ")
+        assert not save.exists(), "Consultar o caderno não deve criar uma jornada"
         console.enviar("1")
         console.esperar("pasto> ")
         for comando, sala in (("d", "B"), ("d", "C"), ("s", "F"), ("w", "C"), ("a", "B"), ("a", "A")):
@@ -80,6 +97,11 @@ def jogar(programa, pasta, conexao):
         console.esperar("Mapa da vigília")
         console.esperar("pasto> ")
         console.enviar("e")
+        console.esperar("sql> ")
+        console.enviar("/guia")
+        console.esperar("Caderno SQL de Bolso")
+        console.esperar("guia> ")
+        console.enviar("")
         console.esperar("sql> ")
         os.write(console.fd, b"SELECT lixo\x03")
         console.esperar("^C")
@@ -185,7 +207,7 @@ if __name__ == "__main__":
         for linha in (
             "The Vigil Station", "QUERIES opens after all 18 Vigil lessons. Remaining: 1.",
             "What the Lighthouse dreams", "Electric Sheep QUERIES unlocked",
-            "Type Q1–Q8 to pick a query. To exit the game, use quit.",
+            "Type Q1–Q15 to pick a query. To exit the game, use quit.",
             "Who can read what?", "Join sheep twice with different aliases.",
             "Result confirmed against both datasets", "Q2 / QUERIES · The page after the signal",
         ):

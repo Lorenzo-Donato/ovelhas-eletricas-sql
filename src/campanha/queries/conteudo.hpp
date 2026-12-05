@@ -18,7 +18,10 @@ struct Consulta {
 };
 
 Missao desafio(Consulta consulta);
+Missao desafio(Consulta consulta, std::string seed, std::string seedAlternativo);
 MissoesQueries missoesQueries();
 void consultasDeArquivo(MissoesQueries& missoes);
 void consultasDeRede(MissoesQueries& missoes);
 void consultasDeRevisao(MissoesQueries& missoes);
+void consultasDeBolsoBasicas(MissoesQueries& missoes);
+void consultasDeBolsoAnaliticas(MissoesQueries& missoes);

@@ -41,8 +41,8 @@ void resumo(const Partida& p) {
         std::cout << '\n';
     }
     resumoQueries(p);
-    std::cout << texto("  Digite uma letra ou Q1–Q8 para ver detalhes. Enter volta.\n",
-                       "  Enter a room letter or Q1–Q8 for details. Press Enter to go back.\n");
+    std::cout << texto("  Digite uma letra ou Q1–Q15 para ver detalhes. Enter volta.\n",
+                       "  Enter a room letter or Q1–Q15 for details. Press Enter to go back.\n");
 }
 
 std::string contar(std::uint32_t n, std::string_view ptUm, std::string_view ptVarios,
@@ -106,7 +106,7 @@ void estatisticas(Partida& p) {
         } else if (const auto sala = salaDaEstatistica(cmd)) {
             detalhar(p, *sala);
         } else {
-            std::cout << texto("  Use A–R, Q1–Q8, resumo ou voltar.\n", "  Use A–R, Q1–Q8, summary, or back.\n");
+            std::cout << texto("  Use A–R, Q1–Q15, resumo ou voltar.\n", "  Use A–R, Q1–Q15, summary, or back.\n");
         }
     }
 }
