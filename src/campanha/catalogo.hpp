@@ -8,7 +8,9 @@ constexpr int salasPorDistrito = 3;
 constexpr int totalDistritos = 6;
 constexpr int totalSalas = salasPorDistrito * totalDistritos;
 constexpr int totalGraus = 3;
-constexpr int totalQueries = 8;
+constexpr int totalQueriesOriginais = 8;
+constexpr int totalQueriesDeBolso = 7;
+constexpr int totalQueries = totalQueriesOriginais + totalQueriesDeBolso;
 constexpr int totalDesafios = totalSalas * totalGraus + totalQueries;
 
 constexpr bool fazParteDeQueries(int sala) {

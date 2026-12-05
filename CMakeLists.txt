@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(ovelhas_eletricas VERSION 2.1 LANGUAGES CXX)
+project(ovelhas_eletricas VERSION 2.2 LANGUAGES CXX)
 
 find_package(PostgreSQL REQUIRED)
 find_path(LibEdit_INCLUDE_DIR NAMES histedit.h REQUIRED)
@@ -19,7 +19,7 @@ add_library(idioma STATIC src/i18n/idioma.cpp src/i18n/criterios.cpp src/i18n/id
 target_link_libraries(idioma PUBLIC ovelhas_cpp)
 
 add_library(campanha STATIC
-    src/campanha/catalogo.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp
+    src/campanha/catalogo.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp src/campanha/guia.cpp
     src/campanha/pasto.cpp src/campanha/pasto_ecos.cpp
     src/campanha/estacao.cpp src/campanha/estacao_ecos.cpp
     src/campanha/oficina.cpp src/campanha/oficina_ecos.cpp
@@ -28,9 +28,10 @@ add_library(campanha STATIC
     src/campanha/farol.cpp src/campanha/farol_ecos.cpp
     src/campanha/queries/catalogo.cpp src/campanha/queries/arquivo.cpp
     src/campanha/queries/rede.cpp src/campanha/queries/revisao.cpp
+    src/campanha/queries/bolso_basicas.cpp src/campanha/queries/bolso_analise.cpp
     src/campanha/ingles/traducao.cpp src/campanha/ingles/pasto.cpp src/campanha/ingles/estacao.cpp
     src/campanha/ingles/oficina.cpp src/campanha/ingles/arquivo.cpp src/campanha/ingles/subsolo.cpp
-    src/campanha/ingles/farol.cpp src/campanha/ingles/queries.cpp)
+    src/campanha/ingles/farol.cpp src/campanha/ingles/queries.cpp src/campanha/ingles/bolso.cpp)
 target_link_libraries(campanha PUBLIC idioma)
 
 add_library(laboratorio_sql STATIC
@@ -51,7 +52,7 @@ target_include_directories(terminal_sql PRIVATE "${LibEdit_INCLUDE_DIR}")
 
 add_executable(ovelhas src/main.cpp
     src/jogo/partida.cpp src/jogo/mapa.cpp src/jogo/mapa_queries.cpp src/jogo/menu.cpp src/jogo/estatisticas.cpp
-    src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/roteiro.cpp)
+    src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
 
 include(CTest)

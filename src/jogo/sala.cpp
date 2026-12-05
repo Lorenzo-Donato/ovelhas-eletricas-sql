@@ -37,9 +37,14 @@ void restaurar(Partida& p, BancadaSql& b, int antes) {
                   << p.terminal.cor(b.missao().exemplo, "2") << '\n';
     }
     if (fazParteDeQueries(id.sala)) {
-        if (j.consultasResolvidas() == totalQueries) {
-            p.terminal.pulso(texto("As oito consultas do Arquivo de Ecos foram validadas.",
-                                  "All eight Echo Archive queries have been validated."));
+        if (id.sala == totalSalas + totalQueriesOriginais - 1 && j.stats(id).acertos == 1) {
+            p.terminal.pulso(texto("Bancada de Bolso liberada", "Pocket Workshop unlocked"));
+            p.terminal.paragrafo(texto("Íris puxa uma gaveta sob a mesa. «Chegaram sete recados que o Farol não soube ler. O primeiro está na Q9.»",
+                                     "Íris pulls out a drawer beneath the desk. “Seven reports came in that the Lighthouse couldn't read. The first is in Q9.”"));
+        }
+        if (id.sala == totalSalas + totalQueries - 1 && j.stats(id).acertos == 1) {
+            p.terminal.pulso(texto("Todas as consultas do Farol foram validadas.",
+                                  "All Lighthouse queries have been validated."));
             p.terminal.paragrafo(texto("Nuvem fecha o arquivo. «Se outra voz se perder na estática, agora a gente sabe onde procurar.»",
                                      "Nuvem closes the archive. “If another voice gets lost in the static, we'll know where to look.”"));
         }

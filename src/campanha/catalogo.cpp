@@ -52,7 +52,9 @@ const Missao& licao(LicaoId id) {
             auto catalogo = queries;
             const auto& traducoes = queriesEmIngles();
             for (int i = 0; i < totalQueries; ++i) {
-                traduzirMissao(catalogo[i], traducoes[i], true);
+                const auto& trecho = i < totalQueriesOriginais
+                    ? traducoes[i] : bolsoEmIngles()[i - totalQueriesOriginais];
+                traduzirMissao(catalogo[i], trecho, true);
             }
             return catalogo;
         }();

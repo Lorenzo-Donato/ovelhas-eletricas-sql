@@ -26,6 +26,7 @@ bool abrirQueries(Partida& partida);
 Cena sala(Partida& partida);
 
 void estatisticas(Partida& partida);
+void guiaSql(Partida& partida);
 void logo(const Terminal& terminal);
 void prefacio(const Terminal& terminal);
 void epilogo(Partida& partida);

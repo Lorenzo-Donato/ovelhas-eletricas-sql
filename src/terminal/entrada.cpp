@@ -28,11 +28,11 @@ bool tty() {
 
 constexpr std::array atalhosPt{
     "/editor", "/editar", "/rodar", "/rascunho", "/dados", "/dica", "/licao", "/conversar", "/modelo",
-    "/preencher", "/checar", "/plano", "/reiniciar", "/voltar", "/salvar", "/comandos", "/sair",
+    "/preencher", "/checar", "/plano", "/reiniciar", "/voltar", "/salvar", "/comandos", "/sair", "/guia",
 };
 constexpr std::array atalhosEn{
     "/editor", "/edit", "/run", "/draft", "/data", "/hint", "/lesson", "/talk", "/solution",
-    "/fill", "/check", "/plan", "/reset", "/back", "/save", "/help", "/quit",
+    "/fill", "/check", "/plan", "/reset", "/back", "/save", "/help", "/quit", "/guide",
 };
 constexpr std::array termosSql{
     "SELECT", "FROM", "WHERE", "JOIN", "ORDER BY", "GROUP BY", "HAVING", "LIMIT", "WITH",

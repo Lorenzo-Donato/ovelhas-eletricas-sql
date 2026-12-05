@@ -100,6 +100,7 @@ bool atalhoPara(Jornada& j, std::string_view cmd) {
 
 void ajuda() {
     std::cout << mensagem("\n  w/a/s/d anda pelo mapa, subir ou descer mantém a coluna. e ou Enter abre a sala.\n  1 Vigília · 2 Eco · 3 Aurora. Cada acerto abre o grau seguinte da sala.\n  proxima vai à próxima sala da história. ir A 2 vai direto ao Eco da sala A.\n  m ou mapa redesenha o mapa quando ele sair da tela.\n  conversar ouve o personagem. atlas abre o caderno de lições. estatisticas abre os números.\n  modo vi e modo emacs ajustam a edição de linha. epilogo volta ao rádio.\n  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n", "\n  w/a/s/d moves on the map. Up and down keep the column. e or Enter opens the room.\n  1 Vigil · 2 Echo · 3 Dawn. A clear unlocks the next tier in that room.\n  next goes to the next story room. go A 2 goes to Echo in room A.\n  m or map redraws the map when it scrolls away.\n  talk speaks to the character. atlas lists lessons, and stats shows your results.\n  mode vi and mode emacs change line editing. epilogue returns to the radio.\n  save records your journey. menu goes to the station. quit exits.\n");
+    std::cout << texto("  guia abre o Caderno SQL.\n", "  guide opens the SQL Notebook.\n");
 }
 
 bool mover(Partida& p, std::string_view cmd) {
@@ -158,6 +159,8 @@ Cena mapa(Partida& p) {
             desenhar(p);
         } else if (cmd == "estatisticas" || cmd == "stats") {
             estatisticas(p);
+        } else if (cmd == "guia" || cmd == "guide") {
+            guiaSql(p);
         } else if (cmd == "conversar" || cmd == "talk") {
             p.terminal.paragrafo(conversa(j.selecao.sala));
         } else if (cmd == "ajuda" || cmd == "help" || cmd == "?") {

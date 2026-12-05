@@ -41,6 +41,36 @@ void migrarVersaoDois() {
              "Um save v2 com a história concluída pode iniciar QUERIES.");
 }
 
+void migrarVersaoTres() {
+    const LicaoId ultimaAntiga{totalSalas + 7, Grau::vigilia};
+    const LicaoId primeiraNova{totalSalas + 8, Grau::vigilia};
+    std::stringstream arquivo;
+    arquivo << "ovelhas-3\n25 0 0 1 2\n";
+    for (int i = 0; i < totalSalas; ++i) {
+        for (int g = 0; g < totalGraus; ++g) {
+            arquivo << "0 0 " << (g == 0 ? 1 : 0) << " 0 0 0\n\"\"\n\"\"\n0\n";
+        }
+    }
+    for (int i = 0; i < 8; ++i) {
+        arquivo << "3 3 1 3 0 1\n\"\"\n\"SELECT 1;\"\n0\n";
+    }
+    auto j = lerJornada(arquivo);
+    conferir(j.selecao == ultimaAntiga && j.final == Final::escutar && j.consultasResolvidas() == 8,
+             "O save v3 deve manter final, seleção e vitórias de QUERIES.");
+    conferir(j.stats(ultimaAntiga).primeiroAcerto == 3 && j.bancada(ultimaAntiga).ultimoEnvio == "SELECT 1;",
+             "O save v3 deve manter estatísticas e o último SQL enviado.");
+    conferir(j.liberada(primeiraNova) && !j.liberada({primeiraNova.sala + 1, Grau::vigilia}),
+             "Após Q8, apenas Q9 deve abrir no save migrado.");
+    j.stats(primeiraNova).conferir(true);
+    j.selecao = primeiraNova;
+    std::stringstream regravado;
+    escreverJornada(regravado, j);
+    const auto reaberto = lerJornada(regravado);
+    conferir(regravado.str().starts_with("ovelhas-4\n") && reaberto.selecao == primeiraNova
+                 && reaberto.consultasResolvidas() == 9,
+             "O save atualizado deve manter sessões da Bancada de Bolso.");
+}
+
 void liberarERetomarQueries() {
     Jornada j;
     const LicaoId primeira{totalSalas, Grau::vigilia};
@@ -194,6 +224,7 @@ int main() {
         migrarLegado();
         retomarJornada();
         migrarVersaoDois();
+        migrarVersaoTres();
         liberarERetomarQueries();
     } catch (const std::exception& erro) {
         std::cerr << erro.what() << '\n';
