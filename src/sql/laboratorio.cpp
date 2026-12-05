@@ -13,7 +13,8 @@ void verificarConexao(std::string_view conexao) {
     conectar(conexao);
 }
 
-Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao, bool errosDetalhados)
+Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao, bool errosDetalhados,
+                         std::string_view dadosProcedurais)
     : missao_(missao), conn_(conectar(conexao)) {
     if (!errosDetalhados) {
         PQsetErrorVerbosity(conn_.get(), PQERRORS_TERSE);
@@ -35,6 +36,15 @@ Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao, bool er
             if (!esperado_.erro.empty() || !esperadoAlternativo_.erro.empty()) {
                 throw std::runtime_error(mensagem("Falha na consulta de referência: ", "Reference query failed: ")
                   + esperado_.erro + esperadoAlternativo_.erro);
+            }
+            if (!dadosProcedurais.empty()) {
+                procedural_ = esquema_ + "_sonho";
+                criarEsquema(procedural_, dadosProcedurais);
+                esperadoProcedural_ = consulta(missao_.exemplo, procedural_);
+                if (!esperadoProcedural_.erro.empty()) {
+                    throw std::runtime_error(mensagem("Falha na referência do sonho procedural: ", "Procedural reference failed: ")
+                                             + esperadoProcedural_.erro);
+                }
             }
         }
         if (missao_.exemplo.starts_with("EXPLAIN ")) {
@@ -73,10 +83,11 @@ void Laboratorio::limpar() noexcept {
             fixo(conn_.get(), "ROLLBACK;");
         }
         fixo(conn_.get(), "RESET ROLE; RESET SESSION AUTHORIZATION; SET client_min_messages TO warning;");
-        if (!alternativo_.empty()) {
-            fixo(conn_.get(), "DROP SCHEMA IF EXISTS " + alternativo_ + " CASCADE;");
+        for (const auto* esquema : {&procedural_, &alternativo_, &esquema_}) {
+            if (!esquema->empty()) {
+                fixo(conn_.get(), "DROP SCHEMA IF EXISTS " + *esquema + " CASCADE;");
+            }
         }
-        fixo(conn_.get(), "DROP SCHEMA IF EXISTS " + esquema_ + " CASCADE;");
     } catch (...) {
         // O encerramento da conexão também desfaz qualquer transação ainda aberta.
     }
@@ -89,9 +100,7 @@ Resultado Laboratorio::consulta(std::string_view sql, const std::string& esquema
         return inicio;
     }
     avisos_.clear();
-    Resposta res(PQexecParams(conn_.get(), std::string(sql).c_str(), 0,
-                              nullptr, nullptr, nullptr, nullptr, 0), PQclear);
-    auto r = converter(res.get(), conn_.get());
+    auto r = consultar(conn_.get(), sql);
     r.avisos = std::exchange(avisos_, {});
     fixo(conn_.get(), "ROLLBACK;");
     sugerir(r);
@@ -157,21 +166,11 @@ std::vector<Resultado> Laboratorio::script(std::string_view sql) {
     if (!PQsendQuery(conn_.get(), std::string(sql).c_str())) {
         return {converter(nullptr, conn_.get())};
     }
+    // Em roteiros, drenar a resposta preserva a execução e o replay dos comandos já enviados.
+    LeitorResultados leitor(conn_.get());
     std::vector<Resultado> respostas;
-    while (Resposta res{PQgetResult(conn_.get()), PQclear}) {
-        const auto estado = PQresultStatus(res.get());
-        if (estado == PGRES_COPY_IN) {
-            PQputCopyEnd(conn_.get(), texto("Use INSERT para carregar dados neste laboratório.",
-                                          "Use INSERT to load data in this lab.").data());
-            continue;
-        }
-        if (estado == PGRES_COPY_OUT) {
-            char* dados = nullptr;
-            while (PQgetCopyData(conn_.get(), &dados, 0) > 0) {
-                PQfreemem(dados);
-            }
-        }
-        auto r = converter(res.get(), conn_.get());
+    while (auto resultado = leitor.proximo()) {
+        auto& r = *resultado;
         r.avisos = std::exchange(avisos_, {});
         if (!r.erro.empty()) {
             // Ainda dentro do PQgetResult: não dá para consultar o catálogo agora.
@@ -205,7 +204,7 @@ Resultado Laboratorio::amostra(const std::string& tabela) {
     if (!nome) {
         return converter(nullptr, conn_.get());
     }
-    auto r = fixo(conn_.get(), "SELECT * FROM " + esquema_ + "." + nome.get() + " LIMIT 8;");
+    auto r = consultar(conn_.get(), "SELECT * FROM " + esquema_ + "." + nome.get() + " LIMIT 8;");
     if (r.erro.empty()) {
         r.comando = tabela + mensagem(" (até oito linhas)", " (up to eight rows)");
     }

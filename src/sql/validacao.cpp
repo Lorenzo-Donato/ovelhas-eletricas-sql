@@ -96,6 +96,10 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
     const auto termos = ausentes(missao_.termos, [&](auto termo) { return temTermo(tokens, termo); });
     const int tecnica = cobertura(20, termos.size(), missao_.termos.size());
     auto r = consulta(sql, esquema_);
+    if (r.excedeuLimite) {
+        t.resultados.push_back(std::move(r));
+        return t;
+    }
     if (!r.erro.empty()) {
         t.medidor = Medidor{std::min(25, 5 + tecnica), mensagem("Formato e termos reconhecidos; o banco ainda retorna um erro", "Statement format and terms recognized; PostgreSQL still returns an error")};
         t.resultados.push_back(std::move(r));
@@ -108,16 +112,33 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
     if (!problema.empty()) {
         t.pendencias.push_back(problema);
     }
-    const int pontos = 25 + tecnica + pontosDasLinhas(r, esperado_, missao_.ordemImporta);
     if (t.pendencias.empty()) {
-        const auto eco = consulta(sql, alternativo_);
+        auto eco = consulta(sql, alternativo_);
+        if (eco.excedeuLimite) {
+            t.resultados.push_back(std::move(eco));
+            return t;
+        }
         if (!eco.erro.empty() || !comparar(eco, esperadoAlternativo_, missao_.ordemImporta).empty()) {
             t.pendencias.emplace_back(mensagem("Funcionou no mapa. O segundo conjunto usa outros valores; reveja a lógica.", "It worked on the map, but the second dataset uses different values. Review the logic."));
         }
     }
+    if (t.pendencias.empty() && !procedural_.empty()) {
+        auto sonho = consulta(sql, procedural_);
+        if (sonho.excedeuLimite) {
+            t.resultados.push_back(std::move(sonho));
+            return t;
+        }
+        if (!sonho.erro.empty() || !comparar(sonho, esperadoProcedural_, missao_.ordemImporta).empty()) {
+            t.pendencias.emplace_back(mensagem("A lógica divergiu no conjunto procedural.", "The logic differed on the procedural dataset."));
+        }
+    }
     t.venceu = t.pendencias.empty();
-    t.medidor = Medidor{t.venceu ? 100 : std::min(pontos, 95),
-                       t.venceu ? mensagem("Resultado confirmado nos dois conjuntos", "Result confirmed against both datasets") : mensagem("Estimativa por técnica, colunas, linhas e ordem", "Estimate based on technique, columns, rows and ordering")};
+    const int pontos = t.venceu ? 100 : std::min(25 + tecnica + pontosDasLinhas(r, esperado_, missao_.ordemImporta), 95);
+    const auto confirmado = procedural_.empty()
+        ? texto("Resultado confirmado nos dois conjuntos", "Result confirmed against both datasets")
+        : texto("Resultado confirmado nos três conjuntos", "Result confirmed against all three datasets");
+    t.medidor = Medidor{pontos,
+                       t.venceu ? std::string(confirmado) : mensagem("Estimativa por técnica, colunas, linhas e ordem", "Estimate based on technique, columns, rows and ordering")};
     t.resultados.push_back(std::move(r));
     return t;
 }

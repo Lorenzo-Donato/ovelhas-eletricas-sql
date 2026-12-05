@@ -55,6 +55,37 @@ def testar_queries(pasta):
         assert ajuda not in saida, saida
 
 
+def testar_pesadelo_e_revisao(pasta):
+    save = Path(pasta) / "pesadelo"
+    env = dict(os.environ, OVE_DB=os.environ["OVE_TEST_DB"], OVE_SAVE=str(save),
+               NO_COLOR="1", OVE_LANG="en")
+    def jogar_com(comandos):
+        resultado = subprocess.run(
+            [sys.argv[1]], input=comandos, text=True, capture_output=True, check=True, timeout=10, env=env,
+        )
+        assert not resultado.stderr, resultado.stderr
+        return resultado.stdout
+
+    saida = jogar_com("new game\n3\ne\n/hint\nSELECT 1;\nSELECT name, charge FROM sheep;\nreview\nquit\n")
+    for retorno in ("[3] Nightmare", "Unavailable in Nightmare mode.", "Signal restored", "No reviews due today."):
+        assert retorno in saida, saida
+    linhas = save.read_text().splitlines()
+    assert linhas[0] == "ovelhas-6" and linhas[1].split()[-2] == "2"
+    estatistica = linhas[2].split()
+    assert estatistica[1:4] == ["2", "1", "2"] and int(estatistica[6]) > 1
+
+    # Simula o vencimento da primeira revisão sem depender da data local.
+    estatistica[6] = "1"
+    linhas[2] = " ".join(estatistica)
+    save.write_text("\n".join(linhas) + "\n")
+    saida = jogar_com("review\n1\nSELECT name, charge FROM sheep;\nreview\nquit\n")
+    for retorno in ("[1] A · Vigil", "Signal restored", "No reviews due today."):
+        assert retorno in saida, saida
+    reaberto = save.read_text().splitlines()
+    assert reaberto[1].split()[-2:] == linhas[1].split()[-2:]
+    assert reaberto[2].split()[-1] == "1"
+
+
 if __name__ == "__main__":
     if not os.environ.get("OVE_TEST_DB"):
         print("OVE_TEST_DB deve apontar para um banco descartável preparado por bootstrap.sql.")
@@ -62,3 +93,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="ovelhas-dificil-") as temporario:
         testar_checagem(temporario)
         testar_queries(temporario)
+        testar_pesadelo_e_revisao(temporario)

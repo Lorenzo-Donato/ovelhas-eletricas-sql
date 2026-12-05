@@ -4,6 +4,7 @@
 #include <charconv>
 #include <iostream>
 #include <optional>
+#include <random>
 #include <utility>
 #include <vector>
 
@@ -94,7 +95,10 @@ std::optional<Dificuldade> escolherDificuldade(Terminal& terminal) {
     std::cout << "  [1] " << nomeDaDificuldade(Dificuldade::normal)
               << texto(" · com ajudas\n", " · with help\n")
               << "  [2] " << nomeDaDificuldade(Dificuldade::dificil)
-              << texto(" · SQL direto, sem dicas\n", " · raw SQL, no hints\n");
+              << texto(" · SQL direto, sem dicas\n", " · raw SQL, no hints\n")
+              << "  [3] " << nomeDaDificuldade(Dificuldade::pesadelo)
+              << texto(" · SQL direto e dados procedurais nas consultas\n",
+                       " · raw SQL and procedural query datasets\n");
     while (const auto linha = terminal.ler(texto("  Enter para Normal ou voltar > ", "  Enter for Normal, or back > "), Canal::campo)) {
         const auto cmd = minusculas(aparar(*linha));
         if (cmd.empty() || cmd == "1" || cmd == "normal") {
@@ -103,11 +107,14 @@ std::optional<Dificuldade> escolherDificuldade(Terminal& terminal) {
         if (cmd == "2" || cmd == "dificil" || cmd == "difícil" || cmd == "hard") {
             return Dificuldade::dificil;
         }
+        if (cmd == "3" || cmd == "pesadelo" || cmd == "nightmare") {
+            return Dificuldade::pesadelo;
+        }
         if (cmd == "voltar" || cmd == "back") {
             break;
         }
-        std::cout << texto("  Escolha 1 ou 2. Digite voltar para cancelar.\n",
-                           "  Choose 1 or 2. Type back to cancel.\n");
+        std::cout << texto("  Escolha 1, 2 ou 3. Digite voltar para cancelar.\n",
+                           "  Choose 1, 2 or 3. Type back to cancel.\n");
     }
     return std::nullopt;
 }
@@ -119,6 +126,9 @@ Cena novoJogo(Partida& p) {
     }
     Jornada inicial;
     inicial.dificuldade = *dificuldade;
+    if (*dificuldade == Dificuldade::pesadelo) {
+        inicial.semente = std::random_device{}();
+    }
     inicial.viuPrefacio = true;
     p.saves.criar(inicial);
     p.jornada = std::move(inicial);
@@ -195,6 +205,9 @@ Cena acaoMenu(Partida& p, std::string_view cmd) {
     if (cmd == "queries") {
         return abrirQueries(p) ? Cena::mapa : Cena::menu;
     }
+    if (cmd == "revisao" || cmd == "revisão" || cmd == "review") {
+        return abrirRevisao(p) ? Cena::sala : Cena::menu;
+    }
     if (cmd == "continuar" || cmd == "continue") {
         return p.saves.atual().existe() ? continuar(p) : novoJogo(p);
     }
@@ -231,6 +244,9 @@ Cena menu(Partida& p) {
         }
         if (!p.jornada.dificil()) {
             std::cout << texto("  guia abre o Caderno SQL.\n", "  guide opens the SQL Notebook.\n");
+        }
+        if (p.saves.atual().existe()) {
+            std::cout << texto("  revisao abre a revisão espaçada.\n", "  review opens spaced review.\n");
         }
         const auto linha = p.terminal.ler(texto("estação> ", "station> "));
         if (!linha) {

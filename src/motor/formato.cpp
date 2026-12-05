@@ -1,6 +1,7 @@
 #include "motor/arquivo.hpp"
 #include "i18n/idioma.hpp"
 
+#include <chrono>
 #include <iomanip>
 #include <stdexcept>
 
@@ -28,10 +29,20 @@ Jornada lerLegado(std::istream& entrada) {
     return jornada;
 }
 
-void lerDados(std::istream& entrada, Estatistica& s, Rascunho& r) {
+void lerDados(std::istream& entrada, Estatistica& s, Rascunho& r, bool temRevisao) {
     std::size_t n = 0;
     exigir(static_cast<bool>(entrada >> s.envios >> s.tentativas >> s.acertos >> s.primeiroAcerto
-        >> s.errosSql >> s.dicas >> std::quoted(r.texto) >> std::quoted(r.ultimoEnvio) >> n));
+        >> s.errosSql >> s.dicas));
+    if (temRevisao) {
+        using namespace std::chrono;
+        constexpr auto ultimaData = sys_days{year{9999}/12/31}.time_since_epoch().count();
+        exigir(static_cast<bool>(entrada >> s.revisarEm >> s.etapaRevisao)
+            && s.revisarEm >= 0 && s.revisarEm <= ultimaData && s.etapaRevisao < diasEntreRevisoes.size()
+            && (s.revisarEm > 0 || s.etapaRevisao == 0));
+    } else if (s.tentativas > s.acertos) {
+        s.revisarEm = diaAtual();
+    }
+    exigir(static_cast<bool>(entrada >> std::quoted(r.texto) >> std::quoted(r.ultimoEnvio) >> n));
     exigir(s.primeiroAcerto <= s.tentativas && s.errosSql <= s.envios && n <= limiteComandos
         && r.texto.size() <= limiteSql && r.ultimoEnvio.size() <= limiteSql);
     for (std::size_t i = 0; i < n; ++i) {
@@ -44,7 +55,7 @@ void lerDados(std::istream& entrada, Estatistica& s, Rascunho& r) {
 
 void escreverDados(std::ostream& saida, const Estatistica& s, const Rascunho& r) {
     saida << s.envios << ' ' << s.tentativas << ' ' << s.acertos << ' ' << s.primeiroAcerto
-          << ' ' << s.errosSql << ' ' << s.dicas << '\n'
+          << ' ' << s.errosSql << ' ' << s.dicas << ' ' << s.revisarEm << ' ' << s.etapaRevisao << '\n'
           << std::quoted(r.texto) << '\n' << std::quoted(r.ultimoEnvio) << '\n'
           << r.comandos.size() << '\n';
     for (const auto& sql : r.comandos) {
@@ -59,7 +70,8 @@ Jornada lerJornada(std::istream& entrada) {
     if (versao == "ovelhas-1") {
         return lerLegado(entrada);
     }
-    const bool temDificuldade = versao == "ovelhas-5";
+    const bool temRevisao = versao == "ovelhas-6";
+    const bool temDificuldade = temRevisao || versao == "ovelhas-5";
     exigir(temDificuldade || versao == "ovelhas-4" || versao == "ovelhas-3" || versao == "ovelhas-2");
     const int consultasNoSave = temDificuldade || versao == "ovelhas-4" ? totalQueries
                              : versao == "ovelhas-3" ? totalQueriesOriginais : 0;
@@ -73,19 +85,23 @@ Jornada lerJornada(std::istream& entrada) {
     if (temDificuldade) {
         int dificuldade = 0;
         exigir(static_cast<bool>(entrada >> dificuldade)
-            && (dificuldade == static_cast<int>(Dificuldade::normal) || dificuldade == static_cast<int>(Dificuldade::dificil)));
+            && dificuldade >= static_cast<int>(Dificuldade::normal)
+            && dificuldade <= static_cast<int>(temRevisao ? Dificuldade::pesadelo : Dificuldade::dificil));
         jornada.dificuldade = static_cast<Dificuldade>(dificuldade);
+    }
+    if (temRevisao) {
+        exigir(static_cast<bool>(entrada >> jornada.semente));
     }
     for (int i = 0; i < totalSalas; ++i) {
         for (int j = 0; j < totalGraus; ++j) {
             const LicaoId id{i, static_cast<Grau>(j)};
-            lerDados(entrada, jornada.stats(id), jornada.bancada(id));
+            lerDados(entrada, jornada.stats(id), jornada.bancada(id), temRevisao);
             exigir(!jornada.resolveu(id) || jornada.liberada(id));
         }
     }
     for (int i = totalSalas; i < totalSalas + consultasNoSave; ++i) {
         const LicaoId id{i, Grau::vigilia};
-        lerDados(entrada, jornada.stats(id), jornada.bancada(id));
+        lerDados(entrada, jornada.stats(id), jornada.bancada(id), temRevisao);
         exigir(!jornada.resolveu(id) || jornada.liberada(id));
     }
     exigir((!jornada.dentroDeSala && !fazParteDeQueries(sala)) || jornada.liberada(jornada.selecao));
@@ -96,9 +112,9 @@ Jornada lerJornada(std::istream& entrada) {
 }
 
 void escreverJornada(std::ostream& saida, const Jornada& jornada) {
-    saida << "ovelhas-5\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
+    saida << "ovelhas-6\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
           << ' ' << jornada.dentroDeSala << ' ' << jornada.viuPrefacio << ' '
-          << static_cast<int>(jornada.final) << ' ' << static_cast<int>(jornada.dificuldade) << '\n';
+          << static_cast<int>(jornada.final) << ' ' << static_cast<int>(jornada.dificuldade) << ' ' << jornada.semente << '\n';
     for (int i = 0; i < totalSalas; ++i) {
         for (int j = 0; j < totalGraus; ++j) {
             const LicaoId id{i, static_cast<Grau>(j)};

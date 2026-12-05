@@ -106,6 +106,10 @@ Cena mapaQueries(Partida& p) {
             desenharQueries(p);
         } else if (cmd == "stats" || cmd == "estatisticas") {
             estatisticas(p);
+        } else if (cmd == "revisao" || cmd == "revisão" || cmd == "review") {
+            if (abrirRevisao(p)) {
+                return Cena::sala;
+            }
         } else if (cmd == "guia" || cmd == "guide") {
             guiaSql(p);
         } else if (cmd == "salvar" || cmd == "save") {
@@ -114,10 +118,10 @@ Cena mapaQueries(Partida& p) {
             desenharQueries(p);
         } else if (cmd == "ajuda" || cmd == "help" || cmd == "?") {
             std::cout << texto("\n  Q1–Q15 escolhem uma consulta liberada · e ou Enter entra · proxima vai à primeira pendente.\n"
-                               "  m redesenha a lista · estatisticas abre os números.\n"
+                               "  m redesenha a lista · estatisticas abre os números · revisao abre as revisões.\n"
                                "  salvar grava a jornada · mapa volta à Vigília · menu volta à estação · sair encerra o jogo.\n",
                                "\n  Q1–Q15 select an unlocked query · e or Enter enters · next goes to the first open one.\n"
-                               "  m redraws the list · stats shows your results.\n"
+                               "  m redraws the list · stats shows your results · review opens spaced reviews.\n"
                                "  save records the journey · map returns to the Vigil · menu goes to the station · quit exits the game.\n");
             if (!p.jornada.dificil()) {
                 std::cout << texto("  guia abre o Caderno SQL.\n", "  guide opens the SQL Notebook.\n");

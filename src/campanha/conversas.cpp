@@ -29,7 +29,7 @@ std::string_view conversa(int sala) {
         "Oito taps the tag. “If you don't know a table, read a few rows first. Try /data or select a single column.”",
         "Duna steps onto the platform. “The order changed after an update. I learned to write down a tiebreaker when it matters.”",
         "Nuvem flips the sign. “A memory that never arrived and a blank memory are two different things.”",
-        "Faísca crosses out two names. “If both tables have a nome column, I spell out which table I want.”",
+        "Faísca crosses out two names. “Both tables have a name column. With sheep AS sh and sectors AS sec, sh.name gives me the sheep's name and sec.name gives me the sector's name.”",
         "Duna waves from the corner. “Start with the list you need to keep. That tells you what belongs to the left of LEFT JOIN.”",
         "Faísca makes tally marks. “First decide which sheep go into the count. Then decide which totals you want.”",
         "Íris puts away the tape measure. “If every card needs a measurement, say so in the table. A CHECK on capacity alone can allow NULL.”",
