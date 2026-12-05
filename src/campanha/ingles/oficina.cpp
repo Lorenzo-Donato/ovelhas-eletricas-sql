@@ -38,11 +38,11 @@ const DistritoIngles& oficinaEmIngles() {
         {"Only copy readings that match", "The terminal gets readings out of order. Íris wants to apply only those that correspond to a known repair.",
          "UPDATE ... FROM takes new values from another table. A join condition identifies the rows to change.",
          "Copy status from leituras to matching rows already in reparos by using UPDATE ... FROM. Keep every repair item.",
-         "Match reparos.item to leituras.item. reserva is not in reparos yet.", {}, {}, "DML / UPDATE ... FROM"},
+         "Match reparos.item to leituras.item. reserva is not in reparos yet.", {}, "reparos(item, status) and leituras(item, status)", "DML / UPDATE ... FROM"},
         {"Closing the inventory", "“The external list knows what arrived. Bring the inventory up to date and preserve the Lighthouse.”",
          "INSERT ... SELECT copies query results. NOT EXISTS helps identify keys that are missing from the destination.",
          "Update sino from the readings, insert items missing from reparos with INSERT ... SELECT, remove simulado and preserve farol.",
-         "Reuse the joined update, then insert SELECT results from leituras filtered through NOT EXISTS.", {}, {}, "DML / INSERT ... SELECT / NOT EXISTS"}
+         "Reuse the joined update, then insert SELECT results from leituras filtered through NOT EXISTS.", {}, "reparos(item, status) and leituras(item, status)", "DML / INSERT ... SELECT / NOT EXISTS"}
     }};
     return distrito;
 }

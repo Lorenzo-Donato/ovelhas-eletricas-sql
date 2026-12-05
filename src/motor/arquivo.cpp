@@ -41,6 +41,23 @@ void ArquivoDeJornada::salvar(const Jornada& jornada) const {
     std::filesystem::rename(temporario, caminho_);
 }
 
+// Move um save ilegível para o lado, sem apagar nada, e devolve o novo caminho.
+std::filesystem::path ArquivoDeJornada::isolar() const {
+    for (int n = 1; n < 1000; ++n) {
+        auto destino = caminho_;
+        destino += ".invalido";
+        if (n > 1) {
+            destino += '-';
+            destino += std::to_string(n);
+        }
+        if (!std::filesystem::exists(destino)) {
+            std::filesystem::rename(caminho_, destino);
+            return destino;
+        }
+    }
+    throw std::runtime_error(mensagem("Não há um nome livre para guardar o save inválido.", "There is no free name to keep the invalid save."));
+}
+
 void ArquivoDeJornada::apagar() const {
     auto temporario = caminho_;
     temporario += ".tmp";

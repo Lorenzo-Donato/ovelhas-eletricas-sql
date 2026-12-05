@@ -5,6 +5,8 @@
 #include "sql/tokenizacao.hpp"
 
 #include <algorithm>
+#include <initializer_list>
+#include <optional>
 
 namespace {
 bool ehComando(std::string_view tag, std::string_view passo) {
@@ -37,6 +39,34 @@ int cobertura(int peso, std::size_t falta, std::size_t total) {
     return total == 0 ? peso : static_cast<int>(peso * (total - falta) / total);
 }
 
+struct Criterio {
+    int peso;
+    std::size_t falta;
+    std::size_t total;
+};
+
+// Média ponderada só dos critérios que a missão realmente tem. Um critério sem itens
+// não pode render pontos de graça: antes, uma bancada vazia já marcava 35%.
+std::optional<int> progresso(std::initializer_list<Criterio> criterios, int escala) {
+    int pesos = 0;
+    int pontos = 0;
+    for (const auto& c : criterios) {
+        if (c.total > 0) {
+            pesos += c.peso;
+            pontos += cobertura(c.peso, c.falta, c.total);
+        }
+    }
+    if (pesos == 0) {
+        return std::nullopt;
+    }
+    return pontos * escala / pesos;
+}
+
+bool variasInstrucoes(const std::vector<std::string>& tokens) {
+    const auto ponto = std::ranges::find(tokens, ";");
+    return std::any_of(ponto, tokens.end(), [](const auto& t) { return t != ";"; });
+}
+
 bool pareceConsulta(std::string_view primeiro) {
     return primeiro == "SELECT" || primeiro == "WITH" || primeiro == "TABLE"
         || primeiro == "VALUES" || primeiro == "(";
@@ -55,6 +85,11 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
     Tentativa t;
     if (!pareceConsulta(tokens.front())) {
         t.pendencias.emplace_back(mensagem("Esta missão pede uma consulta que devolva linhas. Comece por SELECT ou WITH.", "This mission needs a query that returns rows. Start with SELECT or WITH."));
+        t.medidor = Medidor{0, mensagem("Formato da instrução", "Statement format")};
+        return t;
+    }
+    if (variasInstrucoes(tokens)) {
+        t.pendencias.emplace_back(mensagem("Envie uma consulta por vez. Nesta missão, o Farol confere uma única instrução; apague o que vem depois do ponto e vírgula.", "Send one query at a time. This mission checks a single statement, so remove everything after the semicolon."));
         t.medidor = Medidor{0, mensagem("Formato da instrução", "Statement format")};
         return t;
     }
@@ -105,9 +140,17 @@ Tentativa Laboratorio::julgarScript(std::string_view sql, const std::vector<std:
     const auto faltam = ausentes(missao_.passos, [&](auto passo) {
         return std::ranges::any_of(comandos_, [&](const auto& tag) { return ehComando(tag, passo); });
     });
-    const int comandos = cobertura(55, faltam.size(), missao_.passos.size());
-    t.medidor = Medidor{comandos + (aceito ? 20 : 0),
-                       mensagem("Sinais de execução; use /checar para confirmar o estado", "Statements ran; use /check to verify the database state")};
+    const auto termosFaltando = ausentes(missao_.termos, [&](auto termo) {
+        return std::ranges::find(termosVistos_, termo) != termosVistos_.end();
+    });
+    // Rodar um comando não prova nada sobre o estado; o medidor só sobe com os passos e
+    // as técnicas pedidas, e para em 75% até o /checar confirmar o banco.
+    if (const auto valor = progresso({{55, faltam.size(), missao_.passos.size()},
+                                      {20, termosFaltando.size(), missao_.termos.size()}}, 75)) {
+        t.medidor = Medidor{*valor, mensagem("Roteiro executado; use /checar para confirmar o estado", "Steps run so far; use /check to verify the database state")};
+    } else if (aceito) {
+        t.pendencias.emplace_back(mensagem("Executado. Use /checar para conferir o estado do banco.", "Done. Use /check to verify the database state."));
+    }
     return t;
 }
 
@@ -121,7 +164,9 @@ Tentativa Laboratorio::checar() {
         t.pendencias.emplace_back(mensagem("Encerre a transação com COMMIT ou ROLLBACK antes de checar.", "End the transaction with COMMIT or ROLLBACK before checking."));
         return t;
     }
-    const auto inicio = pg::fixo(conn_.get(), "BEGIN;");
+    // Um SET ROLE vigia ou SET search_path esquecido não deve mudar o que o teste enxerga.
+    const auto inicio = pg::fixo(conn_.get(), "BEGIN; SET LOCAL ROLE NONE; SET LOCAL search_path TO "
+                                              + esquema_ + ", pg_catalog;");
     auto r = inicio.erro.empty() ? pg::fixo(conn_.get(), missao_.verificacao) : inicio;
     pg::fixo(conn_.get(), "ROLLBACK;");
     if (!r.erro.empty() || r.linhas.empty()) {
@@ -146,8 +191,9 @@ Tentativa Laboratorio::checar() {
         t.pendencias.push_back(mensagem("Execute a técnica da missão: ", "Use the technique for this mission: ") + listar(termos, ", ") + ".");
     }
     t.venceu = t.pendencias.empty();
-    const int pontos = cobertura(65, falhasDeEstado, linha.size())
-        + cobertura(25, faltam, missao_.passos.size()) + cobertura(10, termos.size(), missao_.termos.size());
+    const int pontos = progresso({{65, falhasDeEstado, linha.size()},
+                                  {25, faltam, missao_.passos.size()},
+                                  {10, termos.size(), missao_.termos.size()}}, 100).value_or(0);
     t.medidor = Medidor{t.venceu ? 100 : std::min(95, pontos),
                        t.venceu ? mensagem("Estado do banco confirmado", "Database state confirmed") : mensagem("Estimativa pelos testes de estado e pelo roteiro executado", "Estimate based on state checks and the statements run")};
     return t;

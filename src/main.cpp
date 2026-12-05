@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
+#include <utility>
 
 namespace {
 std::string ambiente(const char* nome, std::string_view padrao) {
@@ -44,7 +45,25 @@ int main(int argc, char* argv[]) {
         verificarConexao(conexao);
         Terminal terminal(animar);
         Jornadas saves(caminhoSave);
-        Partida partida{conexao, terminal, saves, preferencia, saves.atual().carregar()};
+        Jornada inicial;
+        try {
+            inicial = saves.atual().carregar();
+        } catch (const std::exception& erro) {
+            if (!terminal.interativo()) {
+                throw;
+            }
+            std::cerr << limpo(erro.what()) << '\n';
+            const auto resposta = terminal.ler(mensagem(
+                "  Guardar o arquivo com outro nome e começar pelo menu? [s/N] > ",
+                "  Keep the file under another name and start from the menu? [y/N] > "), Canal::campo);
+            const auto escolha = resposta ? minusculas(aparar(*resposta)) : std::string{};
+            if (escolha != "s" && escolha != "sim" && escolha != "y" && escolha != "yes") {
+                return 1;
+            }
+            std::cout << mensagem("  O save foi guardado em ", "  The save was kept at ")
+                      << saves.atual().isolar().string() << ".\n";
+        }
+        Partida partida{conexao, terminal, saves, preferencia, std::move(inicial)};
         jogar(partida);
     } catch (const std::exception& erro) {
         std::cerr << mensagem("Não foi possível abrir a vigília. ", "Could not start the vigil. ") << limpo(erro.what()) << '\n';

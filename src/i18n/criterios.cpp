@@ -1,12 +1,13 @@
 #include "i18n/criterios.hpp"
 #include "i18n/idioma.hpp"
+#include "i18n/identificadores.hpp"
 
 #include <algorithm>
 #include <utility>
 
-std::string_view traduzirCriterio(std::string_view criterio) {
+std::string traduzirCriterio(std::string_view criterio) {
     if (idiomaAtual() == Idioma::portugues) {
-        return criterio;
+        return std::string(criterio);
     }
     using Par = std::pair<std::string_view, std::string_view>;
     static constexpr Par traducoes[] = {
@@ -63,5 +64,6 @@ std::string_view traduzirCriterio(std::string_view criterio) {
         {"Valide a ocupação", "Validate occupancy bounds"}
     };
     const auto it = std::ranges::find(traducoes, criterio, &Par::first);
-    return it == std::end(traducoes) ? criterio : it->second;
+    // Os critérios citam tabelas e colunas; no modo inglês elas têm nomes ingleses.
+    return textoEmIngles(it == std::end(traducoes) ? criterio : it->second);
 }

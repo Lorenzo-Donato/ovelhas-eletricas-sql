@@ -19,7 +19,7 @@ public:
 
     std::string cor(std::string_view texto, std::string_view estilo) const;
     void titulo(std::string_view texto) const;
-    void paragrafo(std::string_view texto) const;
+    void paragrafo(std::string_view texto, std::size_t recuo = 0) const;
     void pulso(std::string_view texto) const;
     bool interativo() const { return interativo_; }
     int colunas() const;

@@ -76,7 +76,16 @@ def jogar(programa, pasta, conexao):
         console.enviar("ir A 2")
         console.esperar("Conclua o grau anterior")
         console.esperar("pasto> ")
+        console.enviar("m")
+        console.esperar("Mapa da vigília")
+        console.esperar("pasto> ")
         console.enviar("e")
+        console.esperar("sql> ")
+        os.write(console.fd, b"SELECT lixo\x03")
+        console.esperar("^C")
+        console.esperar("sql> ")
+        os.write(console.fd, b"\x03")
+        console.esperar("Para encerrar o jogo, use sair ou /sair")
         console.esperar("sql> ")
         console.enviar("SEL\tnome FROM ovelhas;")
         console.esperar("Mostre 2 colunas")
@@ -86,7 +95,8 @@ def jogar(programa, pasta, conexao):
         console.esperar("sql> ")
         console.enviar("SELECT nome, carga FROM ovelhas;")
         console.esperar("Sinal restaurado")
-        console.esperar("Eco liberado")
+        console.esperar("Eco liberado nesta sala · ir A 2")
+        console.esperar("B / Vigília")
         console.esperar("pasto> ")
         console.enviar("menu")
         console.esperar("[2] Novo jogo")
@@ -147,18 +157,19 @@ if __name__ == "__main__":
             input=(
                 "8\n2\nqueries\ncontinue\ne\n"
                 "WITH RECURSIVE pontos(p) AS (VALUES ('farol'::text) UNION "
-                "SELECT e.destino FROM enlaces e JOIN pontos p ON e.origem=p.p) SELECT p FROM pontos;\n"
-                "listen\nqueries\ne\n/hint\n"
-                "SELECT r.id, r.titulo, a.nome, v.nome FROM recados r JOIN ovelhas a ON a.id=r.autora_id "
-                "LEFT JOIN ovelhas v ON v.id=r.verificador_id CROSS JOIN plantao p "
-                "WHERE r.publico OR r.autora_id=p.leitora_id ORDER BY r.emitido_em DESC, r.id DESC;\n"
+                "SELECT e.destination FROM links e JOIN pontos p ON e.origin=p.p) SELECT p FROM pontos;\n"
+                "listen\nqueries\nq\ne\n/hint\n"
+                "SELECT r.id, r.title, a.name, v.name FROM posts r JOIN sheep a ON a.id=r.author_id "
+                "LEFT JOIN sheep v ON v.id=r.verifier_id CROSS JOIN shift p "
+                "WHERE r.is_public OR r.author_id=p.reader_id ORDER BY r.issued_at DESC, r.id DESC;\n"
                 "next\ne\n/quit\n"
             ),
         )
         for linha in (
             "The Vigil Station", "QUERIES opens after all 18 Vigil lessons. Remaining: 1.",
             "What the Lighthouse dreams", "Electric Sheep QUERIES unlocked",
-            "Who can read what?", "Join ovelhas twice with different aliases.",
+            "Type Q1–Q8 to pick a query. To exit the game, use quit.",
+            "Who can read what?", "Join sheep twice with different aliases.",
             "Result confirmed against both datasets", "Q2 / QUERIES · The page after the signal",
         ):
             assert linha in jornada.stdout, jornada.stdout

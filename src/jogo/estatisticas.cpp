@@ -45,15 +45,20 @@ void resumo(const Partida& p) {
                        "  Enter a room letter or Q1–Q8 for details. Press Enter to go back.\n");
 }
 
+std::string contar(std::uint32_t n, std::string_view ptUm, std::string_view ptVarios,
+                   std::string_view enUm, std::string_view enVarios) {
+    return std::to_string(n) + ' ' + mensagem(n == 1 ? ptUm : ptVarios, n == 1 ? enUm : enVarios);
+}
+
 void detalharGrau(const Partida& p, LicaoId id, std::string_view faixa) {
     const auto& s = p.jornada.stats(id);
     std::cout << "  " << faixa << " · " << licao(id).titulo
               << (p.jornada.liberada(id) ? "\n" : texto(" [fechado]\n", " [locked]\n"))
-              << "    " << s.tentativas << texto(" tentativas · ", " attempts · ")
-              << s.acertos << texto(" acertos · ", " clears · ")
-              << s.envios << texto(" envios SQL · ", " SQL submissions · ")
-              << s.errosSql << texto(" erros SQL · ", " SQL errors · ")
-              << s.dicas << texto(" dicas\n", " hints\n")
+              << "    " << contar(s.tentativas, "tentativa", "tentativas", "attempt", "attempts") << " · "
+              << contar(s.acertos, "acerto", "acertos", "clear", "clears") << " · "
+              << contar(s.envios, "envio SQL", "envios SQL", "SQL submission", "SQL submissions") << " · "
+              << contar(s.errosSql, "erro SQL", "erros SQL", "SQL error", "SQL errors") << " · "
+              << contar(s.dicas, "dica", "dicas", "hint", "hints") << '\n'
               << texto("    Até o primeiro acerto: ", "    Attempts to first clear: ") << primeiro(s) << '\n';
 }
 

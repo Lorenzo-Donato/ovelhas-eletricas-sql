@@ -78,6 +78,58 @@ bool conferirCasosLimite(const char* conexao) {
     return true;
 }
 
+bool conferirMedidorEBancada(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    bool certo = true;
+    const auto falhar = [&](const char* motivo) {
+        std::cerr << motivo << '\n';
+        certo = false;
+    };
+
+    // G: DDL sem passos nem termos. Bancada vazia não pode marcar progresso.
+    {
+        Laboratorio lab(conexao, licao({6, Grau::vigilia}));
+        const auto vazio = lab.checar();
+        if (vazio.venceu || !vazio.medidor || vazio.medidor->valor != 0) {
+            falhar("Um /checar sem nada feito deve marcar 0%.");
+        }
+        const auto inicio = lab.executar("BEGIN;");
+        if (inicio.medidor) {
+            falhar("Só abrir uma transação não pode encher o medidor.");
+        }
+        lab.executar("ROLLBACK;");
+        const auto aviso = lab.executar("DROP TABLE IF EXISTS tabela_que_nao_existe;");
+        if (aviso.resultados.empty() || aviso.resultados.front().avisos.empty()) {
+            falhar("NOTICEs do PostgreSQL devem chegar ao resultado, não ao stderr.");
+        }
+    }
+
+    // A: consulta. Duas instruções recebem uma orientação clara, sem ir ao banco.
+    {
+        Laboratorio lab(conexao, licao({0, Grau::vigilia}));
+        const auto duas = lab.executar("SELECT nome, carga FROM ovelhas; SELECT 2;");
+        if (duas.venceu || !duas.resultados.empty() || duas.pendencias.empty()
+            || duas.pendencias.front().find("uma consulta por vez") == std::string::npos) {
+            falhar("Duas instruções numa missão de consulta devem pedir uma por vez.");
+        }
+        if (!lab.executar("SELECT nome, carga FROM ovelhas;").venceu) {
+            falhar("Um ponto e vírgula final continua aceito.");
+        }
+    }
+
+    // K: um SET ROLE vigia esquecido não deve atrapalhar o /checar.
+    {
+        const auto& missao = licao({10, Grau::vigilia});
+        Laboratorio lab(conexao, missao);
+        lab.executar(missao.exemplo);
+        lab.executar("SET ROLE vigia; SET search_path TO pg_catalog;");
+        if (!lab.checar().venceu) {
+            falhar("O /checar deve ignorar SET ROLE e search_path deixados pelo jogador.");
+        }
+    }
+    return certo;
+}
+
 }
 
 int main() {
@@ -88,5 +140,7 @@ int main() {
     }
     const int falhasPt = conferirCampanha(conexao, Idioma::portugues);
     const int falhasEn = conferirCampanha(conexao, Idioma::ingles);
-    return falhasPt + falhasEn == 0 && conferirCasosLimite(conexao) ? 0 : 1;
+    const bool limites = conferirCasosLimite(conexao);
+    const bool bancada = conferirMedidorEBancada(conexao);
+    return falhasPt + falhasEn == 0 && limites && bancada ? 0 : 1;
 }
