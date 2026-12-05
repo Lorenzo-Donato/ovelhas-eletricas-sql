@@ -17,7 +17,8 @@ public:
 
     Tentativa executar(std::string_view sql);
     Tentativa checar();
-    std::vector<Resultado> amostras();
+    std::vector<std::string> tabelas();
+    Resultado amostra(const std::string& tabela);
     std::optional<std::pair<Resultado, Tentativa>> plano();
     std::string_view sqlDoPlano() const { return sqlPlano_; }
     std::string statusTransacao() const;
@@ -38,6 +39,7 @@ private:
     Resultado esperado_, esperadoAlternativo_;
     std::string sqlPlano_;
     std::optional<Resultado> planoOriginal_;
-    std::vector<std::string> comandos_, avisosDoPainel_;
+    bool usarPainel_ = false;
+    std::vector<std::string> comandos_, avisosDoPainel_, avisos_;
     std::vector<std::string_view> termosVistos_;
 };

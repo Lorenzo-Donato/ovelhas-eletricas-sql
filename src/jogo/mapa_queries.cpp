@@ -15,8 +15,8 @@ void desenharQueries(const Partida& p) {
         std::cout << "  " << (p.jornada.selecao == id ? '@' : ' ') << estado
                   << " " << rotuloDaSala(id.sala) << "  " << licao(id).titulo << '\n';
     }
-    std::cout << texto("  Q1–Q8 escolhem · e entra · mapa volta à Vigília · menu\n",
-                      "  Q1–Q8 select · e enters · map returns to the Vigil · menu\n");
+    std::cout << texto("  Q1–Q8 escolhem · e entra · m lista · mapa volta à Vigília · ajuda\n",
+                      "  Q1–Q8 select · e enters · m list · map returns to the Vigil · help\n");
 }
 
 std::optional<int> numeroDaQuery(std::string_view cmd) {
@@ -78,7 +78,7 @@ Cena mapaQueries(Partida& p) {
         if (cmd == "menu") {
             return Cena::menu;
         }
-        if (cmd == "q" || cmd == "sair" || cmd == "quit") {
+        if (cmd == "sair" || cmd == "quit") {
             return Cena::sair;
         }
         if (cmd.empty() || cmd == "e" || cmd == "enter") {
@@ -97,8 +97,21 @@ Cena mapaQueries(Partida& p) {
             estatisticas(p);
         } else if (cmd == "salvar" || cmd == "save") {
             p.salvar(true);
-        } else {
+        } else if (cmd == "m" || cmd == "lista" || cmd == "list") {
             desenharQueries(p);
+        } else if (cmd == "ajuda" || cmd == "help" || cmd == "?") {
+            std::cout << texto("\n  Q1–Q8 escolhem uma consulta liberada · e ou Enter entra · proxima vai à primeira pendente.\n"
+                               "  m redesenha a lista · estatisticas abre os números · salvar grava a jornada.\n"
+                               "  mapa volta à Vigília · menu volta à estação · sair encerra o jogo.\n",
+                               "\n  Q1–Q8 select an unlocked query · e or Enter enters · next goes to the first open one.\n"
+                               "  m redraws the list · stats shows your results · save records the journey.\n"
+                               "  map returns to the Vigil · menu goes to the station · quit exits the game.\n");
+        } else if (cmd == "q") {
+            std::cout << texto("  Digite Q1–Q8 para escolher uma consulta. Para encerrar o jogo, use sair.\n",
+                               "  Type Q1–Q8 to pick a query. To exit the game, use quit.\n");
+        } else {
+            std::cout << texto("  Comando desconhecido. Use Q1–Q8, e, m, mapa ou ajuda.\n",
+                               "  Unknown command. Use Q1–Q8, e, m, map, or help.\n");
         }
     }
     return Cena::sair;

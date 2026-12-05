@@ -5,6 +5,7 @@
 #include "terminal/resultado.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <iostream>
 #include <utility>
 
@@ -36,7 +37,7 @@ void ajuda(const Missao& missao, bool breve) {
         std::cout << mensagem("  /comandos abre a lista da sala.\n", "  /help lists the room commands.\n");
         return;
     }
-    std::cout << mensagem("  /licao repete o objetivo; /conversar dá uma pista; /modelo mostra a solução.\n  /editar [vim|nvim|vi|nano|pico] abre o editor externo.\n  /editor edita em várias linhas; /rascunho mostra o texto; /rodar manda ao banco.\n  /modo vi e /modo emacs mudam as teclas do prompt.\n  /reiniciar restaura os dados; /salvar guarda a sessão; /menu volta à estação.\n", "  /lesson repeats the goal, /talk offers a clue, and /solution shows the reference query.\n  /edit [vim|nvim|vi|nano|pico] opens an external editor.\n  /editor edits multiple lines, /draft shows the draft, and /run sends it to PostgreSQL.\n  /mode vi and /mode emacs change line editing.\n  /reset restores the data, /save saves the session, and /menu returns to the station.\n");
+    std::cout << mensagem("  /licao repete o objetivo; /conversar dá uma pista; /modelo mostra a solução.\n  /dados mostra as tabelas da missão; /dados tudo mostra todas. Ctrl-C limpa a linha.\n  /editar [vim|nvim|vi|nano|pico] abre o editor externo.\n  /editor edita em várias linhas; /rascunho mostra o texto; /rodar manda ao banco.\n  /modo vi e /modo emacs mudam as teclas do prompt.\n  /reiniciar restaura os dados; /salvar guarda a sessão; /menu volta à estação.\n", "  /lesson repeats the goal, /talk offers a clue, and /solution shows the reference query.\n  /data shows the mission's tables, and /data all shows every table. Ctrl-C clears the line.\n  /edit [vim|nvim|vi|nano|pico] opens an external editor.\n  /editor edits multiple lines, /draft shows the draft, and /run sends it to PostgreSQL.\n  /mode vi and /mode emacs change line editing.\n  /reset restores the data, /save saves the session, and /menu returns to the station.\n");
 }
 
 FluxoSala mostrar(Partida& p, const Tentativa& t) {
@@ -48,7 +49,56 @@ FluxoSala mostrar(Partida& p, const Tentativa& t) {
     return FluxoSala::seguir;
 }
 
-bool material(Partida& p, BancadaSql& b, std::string_view nome) {
+// Nomes seguidos de '(' na descrição da missão, como "ovelhas(id, nome)".
+std::vector<std::string> tabelasCitadas(std::string_view dados) {
+    std::vector<std::string> nomes;
+    for (std::size_t i = 0; i < dados.size(); ++i) {
+        if (dados[i] != '(') {
+            continue;
+        }
+        auto inicio = i;
+        while (inicio > 0 && (std::isalnum(static_cast<unsigned char>(dados[inicio - 1])) || dados[inicio - 1] == '_')) {
+            --inicio;
+        }
+        if (inicio < i) {
+            nomes.emplace_back(dados.substr(inicio, i - inicio));
+        }
+    }
+    return nomes;
+}
+
+void mostrarDados(Partida& p, BancadaSql& b, std::string_view argumento) {
+    const auto& m = b.missao();
+    std::cout << "\n" << m.dados << '\n';
+    const auto citadas = tabelasCitadas(m.dados);
+    const bool tudo = argumento == "tudo" || argumento == "all";
+    std::vector<std::string> exibir, outras;
+    for (auto& nome : b.laboratorio().tabelas()) {
+        const bool citada = std::ranges::find(citadas, nome) != citadas.end();
+        (tudo || citadas.empty() || citada ? exibir : outras).push_back(std::move(nome));
+    }
+    if (exibir.empty()) {
+        exibir.swap(outras);
+    }
+    for (const auto& nome : exibir) {
+        const auto r = b.laboratorio().amostra(nome);
+        if (!r.comando.empty()) {
+            std::cout << '\n' << r.comando << '\n';
+        }
+        tabela(p.terminal, r);
+    }
+    if (!outras.empty()) {
+        std::string nomes;
+        for (const auto& nome : outras) {
+            nomes += (nomes.empty() ? "" : ", ") + nome;
+        }
+        std::cout << '\n';
+        p.terminal.paragrafo(mensagem("Outras tabelas: ", "Other tables: ") + nomes
+                             + mensagem(". /dados tudo mostra todas.", ". /data all shows every table."), 2);
+    }
+}
+
+bool material(Partida& p, BancadaSql& b, std::string_view nome, std::string_view argumento) {
     const auto& m = b.missao();
     if (nome == "/comandos" || nome == "/ajuda") {
         ajuda(m, false);
@@ -63,13 +113,7 @@ bool material(Partida& p, BancadaSql& b, std::string_view nome) {
     } else if (nome == "/modelo") {
         std::cout << "\n" << m.exemplo << '\n';
     } else if (nome == "/dados") {
-        std::cout << "\n" << m.dados << '\n';
-        for (const auto& r : b.laboratorio().amostras()) {
-            if (!r.comando.empty()) {
-                std::cout << '\n' << r.comando << '\n';
-            }
-            tabela(p.terminal, r);
-        }
+        mostrarDados(p, b, argumento);
     } else {
         return false;
     }
@@ -137,7 +181,7 @@ FluxoSala acaoSala(Partida& p, BancadaSql& b, std::string entrada) {
     if (nome == "/sair") {
         return FluxoSala::sair;
     }
-    if (material(p, b, nome)) {
+    if (material(p, b, nome, minusculas(argumento))) {
         return FluxoSala::seguir;
     }
     if (nome == "/editor" || nome == "/editar" || nome == "/rodar" || nome == "/rascunho") {
@@ -164,8 +208,14 @@ FluxoSala acaoSala(Partida& p, BancadaSql& b, std::string entrada) {
         } else {
             std::cout << mensagem("  /plano está disponível nas salas de índices.\n", "  /plan is available in the index rooms.\n");
         }
-    } else if (nome == "/modo" && (argumento == "vi" || argumento == "emacs")) {
-        p.terminal.modoVi(argumento == "vi");
+    } else if (nome == "/modo") {
+        const auto modo = minusculas(argumento);
+        if (modo == "vi" || modo == "emacs") {
+            p.terminal.modoVi(modo == "vi");
+            std::cout << mensagem("  Edição de linha no modo ", "  Line editing set to ") << modo << ".\n";
+        } else {
+            std::cout << mensagem("  Use /modo vi ou /modo emacs.\n", "  Use /mode vi or /mode emacs.\n");
+        }
     } else if (nome == "/salvar") {
         p.salvar(true);
     } else {

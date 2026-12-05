@@ -50,7 +50,7 @@ void desenhar(const Partida& p) {
               << j.sinais() << '/' << totalSalas * totalGraus << mensagem(" desafios\n", " challenges\n")
               << "  " << static_cast<char>('A' + posicao) << " / " << nomeDoGrau(j.selecao.grau)
               << " · " << licao(j.selecao).titulo << '\n'
-              << mensagem("  w/a/s/d andar · e entrar · 1/2/3 grau · atlas · ajuda\n", "  w/a/s/d move · e enter · 1/2/3 tier · atlas · help\n");
+              << mensagem("  w/a/s/d andar · e entrar · 1/2/3 grau · m mapa · atlas · ajuda\n", "  w/a/s/d move · e enter · 1/2/3 tier · m map · atlas · help\n");
     if (j.historia() == totalSalas) {
         std::cout << texto("  queries abre o Arquivo de Ecos.\n", "  queries opens the Echo Archive.\n");
     }
@@ -99,7 +99,7 @@ bool atalhoPara(Jornada& j, std::string_view cmd) {
 }
 
 void ajuda() {
-    std::cout << mensagem("\n  w/a/s/d anda pelo mapa, subir ou descer mantém a coluna. e ou Enter abre a sala.\n  1 Vigília · 2 Eco · 3 Aurora. Cada acerto abre o grau seguinte da sala.\n  proxima vai à próxima sala da história. ir A 2 vai direto ao Eco da sala A.\n  conversar ouve o personagem. atlas abre o caderno de lições. estatisticas abre os números.\n  modo vi e modo emacs ajustam a edição de linha. epilogo volta ao rádio.\n  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n", "\n  w/a/s/d moves on the map. Up and down keep the column. e or Enter opens the room.\n  1 Vigil · 2 Echo · 3 Dawn. A clear unlocks the next tier in that room.\n  next goes to the next story room. go A 2 goes to Echo in room A.\n  talk speaks to the character. atlas lists lessons, and stats shows your results.\n  mode vi and mode emacs change line editing. epilogue returns to the radio.\n  save records your journey. menu goes to the station. quit exits.\n");
+    std::cout << mensagem("\n  w/a/s/d anda pelo mapa, subir ou descer mantém a coluna. e ou Enter abre a sala.\n  1 Vigília · 2 Eco · 3 Aurora. Cada acerto abre o grau seguinte da sala.\n  proxima vai à próxima sala da história. ir A 2 vai direto ao Eco da sala A.\n  m ou mapa redesenha o mapa quando ele sair da tela.\n  conversar ouve o personagem. atlas abre o caderno de lições. estatisticas abre os números.\n  modo vi e modo emacs ajustam a edição de linha. epilogo volta ao rádio.\n  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n", "\n  w/a/s/d moves on the map. Up and down keep the column. e or Enter opens the room.\n  1 Vigil · 2 Echo · 3 Dawn. A clear unlocks the next tier in that room.\n  next goes to the next story room. go A 2 goes to Echo in room A.\n  m or map redraws the map when it scrolls away.\n  talk speaks to the character. atlas lists lessons, and stats shows your results.\n  mode vi and mode emacs change line editing. epilogue returns to the radio.\n  save records your journey. menu goes to the station. quit exits.\n");
 }
 
 bool mover(Partida& p, std::string_view cmd) {
@@ -154,7 +154,7 @@ Cena mapa(Partida& p) {
             }
         } else if (cmd == "atlas") {
             atlas(p);
-        } else if (cmd == "mapa" || cmd == "map") {
+        } else if (cmd == "mapa" || cmd == "map" || cmd == "m") {
             desenhar(p);
         } else if (cmd == "estatisticas" || cmd == "stats") {
             estatisticas(p);

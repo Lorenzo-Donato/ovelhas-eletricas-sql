@@ -26,7 +26,7 @@ Para compilar sem Docker, instale Bash, CMake 3.18+, um compilador C++20, os hea
 
 ## Idioma
 
-Use **Idioma / Language** no menu para escolher português ou inglês. A escolha fica salva para a próxima sessão. Também é possível iniciar diretamente com `OVE_LANG=en ./jogar.sh` ou `OVE_LANG=pt ./jogar.sh`. Os nomes de tabelas, colunas e valores SQL dos exercícios são compartilhados entre os idiomas.
+Use **Idioma / Language** no menu para escolher português ou inglês. A escolha fica salva para a próxima sessão. Também é possível iniciar diretamente com `OVE_LANG=en ./jogar.sh` ou `OVE_LANG=pt ./jogar.sh`. No modo inglês, as tabelas e colunas também têm nomes em inglês (`ovelhas(nome, carga)` vira `sheep(name, charge)`); os valores dos dados, como `'pendente'`, e o papel `vigia` continuam iguais. O dicionário fica em `src/i18n/identificadores.cpp`. Rascunhos guardados usam os nomes do idioma em que foram escritos.
 
 ## Ovelhas Elétricas QUERIES
 
@@ -40,10 +40,12 @@ São oito casos baseados nos padrões de consulta do DISCO, com esquema e dados 
 | --- | --- | --- |
 | Mapa | `w/a/s/d` e Enter, `e`, `proxima` | Anda, abre a sala ou vai ao próximo ponto da história. `w` e `s` mantêm a coluna |
 | Mapa | `1`, `2`, `3`, `ir A 2`, `atlas` | Escolhe Vigília, Eco ou Aurora, vai a um desafio liberado ou consulta o mapa das lições |
+| Mapa e QUERIES | `m` | Redesenha o mapa (ou a lista de QUERIES) quando ele sair da tela |
 | Console SQL | **↑/↓**, **Tab**, `/modo vi` | Revê o histórico, completa prefixos de comandos ou usa as teclas de edição do vi |
+| Qualquer prompt | **Ctrl-C** | Descarta a linha, como no psql. Para encerrar, use `sair` no mapa ou `/sair` na sala |
 | Sala | `/editar`, `/editar nvim`, `/editar nano` | Abre um rascunho no editor externo. Ao salvar e sair do editor, use `/rodar` para executá-lo |
 | Sala | `/editor`, `/guardar`, `/rodar` | Edita em várias linhas dentro do jogo, guarda ou envia o rascunho |
-| Sala | `/dados`, `/conversar`, `/dica`, `/modelo` | Inspeciona os dados, ouve o personagem ou consulta uma pista ou solução |
+| Sala | `/dados`, `/dados tudo`, `/conversar`, `/dica`, `/modelo` | Inspeciona as tabelas da missão (ou todas), ouve o personagem ou consulta uma pista ou solução |
 | Sala | `/preencher`, `/checar`, `/plano` | Usa campos guiados nas primeiras lições, verifica alterações no banco ou compara planos de índices |
 | Jornada | `/salvar`, `/sair`, `continuar`, `estatisticas` | Grava ou retoma a jornada e abre o caderno de tentativas |
 

@@ -33,25 +33,18 @@ std::vector<Opcao> opcoes(const Partida& p) {
     }
     if (ativa) {
         lista.push_back({"estatisticas", mensagem("Estatísticas", "Stats")});
-    }
-    lista.push_back({"prefacio", mensagem("Prefácio", "Prologue")});
-    if (ativa) {
-        lista.push_back({"apagar", mensagem("Apagar save", "Delete save")});
-    }
-    const Opcao sair{"sair", mensagem("Sair", "Quit")};
-    if (ativa) {
-        lista.push_back(sair);
-    }
-    lista.push_back({"idioma", "Idioma / Language · " + mensagem("Português", "English")});
-    if (ativa) {
         auto titulo = mensagem("Ovelhas Elétricas QUERIES", "Electric Sheep QUERIES");
         if (p.jornada.historia() < totalSalas) {
             titulo += texto(" [fechado: conclua a Vigília]", " [locked: finish the Vigil]");
         }
         lista.push_back({"queries", std::move(titulo)});
-    } else {
-        lista.push_back(sair);
     }
+    lista.push_back({"prefacio", mensagem("Prefácio", "Prologue")});
+    if (ativa) {
+        lista.push_back({"apagar", mensagem("Apagar save", "Delete save")});
+    }
+    lista.push_back({"idioma", "Idioma / Language · " + mensagem("Português", "English")});
+    lista.push_back({"sair", mensagem("Sair", "Quit")});
     return lista;
 }
 
@@ -150,9 +143,14 @@ void escolherIdioma(Partida& p) {
         std::cout << texto("  Escolha 1 ou 2.\n", "  Choose 1 or 2.\n");
         return;
     }
+    const bool mudou = *idioma != idiomaAtual();
     p.preferenciaIdioma.salvar(*idioma);
     mudarIdioma(*idioma);
     p.terminal.esquecer();
+    if (mudou) {
+        std::cout << texto("  As tabelas e colunas agora usam nomes em português. Rascunhos antigos podem usar os nomes em inglês; /reiniciar recomeça a bancada.\n",
+                           "  Tables and columns now use English names. Older drafts may use the Portuguese names; /reset restarts a console.\n");
+    }
 }
 
 Cena acaoMenu(Partida& p, std::string_view cmd) {
