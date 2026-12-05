@@ -1,7 +1,12 @@
 #include "jogo/sala_acoes.hpp"
 #include "i18n/idioma.hpp"
 
+#include "sql/tokenizacao.hpp"
+
+#include <algorithm>
 #include <iostream>
+#include <optional>
+#include <string>
 
 namespace {
 void restaurar(Partida& p, BancadaSql& b, int antes) {
@@ -24,6 +29,13 @@ void restaurar(Partida& p, BancadaSql& b, int antes) {
     p.salvar();
     p.terminal.pulso(mensagem("Sinal restaurado", "Signal restored"));
     p.terminal.paragrafo(b.missao().recompensa);
+    // Comparar com outra solução certa é parte do aprendizado: mostramos a referência
+    // quando ela difere da do jogador (ignorando maiúsculas, espaços e o ';' final).
+    if (b.missao().consulta && palavras(b.rascunho().ultimoEnvio) != palavras(b.missao().exemplo)
+        && palavras(b.rascunho().ultimoEnvio + ";") != palavras(b.missao().exemplo)) {
+        std::cout << '\n' << p.terminal.cor(mensagem("Outra forma de chegar lá", "Another way to get there"), "1;97") << '\n'
+                  << p.terminal.cor(b.missao().exemplo, "2") << '\n';
+    }
     if (fazParteDeQueries(id.sala)) {
         if (j.consultasResolvidas() == totalQueries) {
             p.terminal.pulso(texto("As oito consultas do Arquivo de Ecos foram validadas.",
@@ -54,13 +66,53 @@ void restaurar(Partida& p, BancadaSql& b, int antes) {
     }
 }
 
+// Lê uma instrução que pode ocupar várias linhas, como no psql: enquanto ela estiver
+// claramente incompleta, o prompt vira "...>". Linha vazia envia; Ctrl-C descarta tudo.
+std::optional<std::string> lerInstrucao(Partida& p, BancadaSql& b) {
+    // A primeira linha se comporta como antes: Ctrl-C limpa e reabre o prompt.
+    auto primeira = p.terminal.ler(b.laboratorio().statusTransacao() + "sql> ", Canal::sql);
+    if (!primeira) {
+        return primeira;
+    }
+    bool cancelado = false;
+    std::string sql = std::move(*primeira);
+    // Uma vez em várias linhas, segue até o ';' final ou uma linha vazia, como no psql.
+    const auto terminou = [](std::string_view texto) {
+        const auto tokens = palavras(texto);
+        return !tokens.empty() && tokens.back() == ";" && !sqlIncompleto(texto);
+    };
+    if (!aparar(sql).starts_with('/') && sqlIncompleto(sql)) {
+        do {
+            const auto mais = p.terminal.ler(std::string(largura(b.laboratorio().statusTransacao()), ' ') + "...> ",
+                                             Canal::sql, &cancelado);
+            if (cancelado) {
+                std::cout << mensagem("\n  Instrução descartada.\n", "\n  Statement discarded.\n");
+                return std::string{};
+            }
+            if (!mais || aparar(*mais).empty()) {
+                break;
+            }
+            sql += '\n' + *mais;
+        } while (!terminou(sql));
+    }
+    if (sql.find('\n') != sql.npos) {
+        // A primeira linha já entrou no histórico; guardamos também a instrução inteira.
+        auto historico = sql;
+        if (historico.find("--") == historico.npos) {
+            std::ranges::replace(historico, '\n', ' ');
+        }
+        p.terminal.lembrar(Canal::sql, historico);
+    }
+    return sql;
+}
+
 Cena interagir(Partida& p, BancadaSql& b) {
     if (!b.rascunho().vazio()) {
         std::cout << mensagem("  Bancada retomada. As setas recuperam o último envio, e /rascunho mostra a edição guardada.\n", "  Console resumed. The arrow keys recall your last submission, and /draft shows your saved edit.\n");
         p.terminal.lembrar(Canal::sql, b.rascunho().ultimoEnvio);
     }
     const int historia = p.jornada.historia();
-    while (const auto linha = p.terminal.ler(b.laboratorio().statusTransacao() + "sql> ", Canal::sql)) {
+    while (const auto linha = lerInstrucao(p, b)) {
         FluxoSala fluxo = FluxoSala::seguir;
         try {
             fluxo = acaoSala(p, b, aparar(*linha));

@@ -1,6 +1,9 @@
 #include "motor/arquivo.hpp"
 #include "i18n/identificadores.hpp"
 #include "i18n/idioma.hpp"
+#include "sql/linhas.hpp"
+#include "sql/sugestao.hpp"
+#include "sql/tokenizacao.hpp"
 
 #include <string>
 
@@ -128,8 +131,54 @@ void esquemaEmIngles() {
     conferir(problemas.empty(), ("Restam nomes em português no modo inglês:\n" + problemas).c_str());
 }
 
+void ajudasDeAprendizado() {
+    conferir(sqlIncompleto("SELECT nome,") && sqlIncompleto("SELECT nome FROM") && sqlIncompleto("SELECT (1")
+             && sqlIncompleto("SELECT 'a") && sqlIncompleto("CREATE FUNCTION f() AS $$ BEGIN")
+             && sqlIncompleto("SELECT 1 /* nota"), "Instruções em aberto pedem outra linha.");
+    conferir(!sqlIncompleto("SELECT nome FROM ovelhas") && !sqlIncompleto("SELECT nome FROM;")
+             && !sqlIncompleto("SELECT 'FROM'") && !sqlIncompleto("SELECT 1 -- WHERE") && !sqlIncompleto("BEGIN"),
+             "Instruções completas seguem direto.");
+    conferir(esqueleto("SELECT o.nome, COUNT(*) FROM ovelhas AS o WHERE o.sonho = 'chuva' GROUP BY o.nome LIMIT 3;")
+                 == "SELECT ___.___, COUNT(*) FROM ___ AS ___ WHERE ___.___ = '___' GROUP BY ___.___ LIMIT 3;",
+             "O esqueleto esconde nomes e textos e mantém o formato.");
+
+    const std::vector<std::string> tabelas{"ovelhas", "setores"}, colunas{"nome", "carga", "sonho"};
+    conferir(sugerirNome("ERROR:  relation \"ovelha\" does not exist", "42P01", tabelas, colunas) == "Você quis dizer ovelhas?",
+             "Sugerir a tabela mais parecida.");
+    conferir(sugerirNome("ERROR:  column \"cargo\" does not exist", "42703", tabelas, colunas) == "Você quis dizer carga?",
+             "Sugerir a coluna mais parecida.");
+    conferir(sugerirNome("ERROR:  column o.nomee does not exist", "42703", tabelas, colunas) == "Você quis dizer nome?",
+             "Sugerir a coluna mesmo com apelido.");
+    conferir(sugerirNome("ERROR:  relation \"sheep\" does not exist", "42P01", tabelas, colunas)
+                 == "No modo português, sheep se chama ovelhas.", "Avisar do nome no outro idioma.");
+    conferir(sugerirNome("ERROR:  relation \"zebra\" does not exist", "42P01", tabelas, colunas).empty(),
+             "Sem palpite quando nada é parecido.");
+    mudarIdioma(Idioma::ingles);
+    conferir(sugerirNome("ERROR:  relation \"ovelhas\" does not exist", "42P01", {"sheep"}, {}) == "In English mode, ovelhas is called sheep.",
+             "Avisar do nome português no modo inglês.");
+    mudarIdioma(Idioma::portugues);
+
+    const auto resultado = [](std::vector<std::string> valores) {
+        Resultado r;
+        r.colunas = {"nome"};
+        r.tipos = {25};
+        for (auto& v : valores) {
+            r.linhas.push_back({std::move(v)});
+        }
+        r.total = static_cast<int>(r.linhas.size());
+        return r;
+    };
+    const auto falta = comparar(resultado({"Lã"}), resultado({"Lã", "Neve"}), false);
+    conferir(falta.find("Faltam linhas como:") != falta.npos && falta.find("(Neve)") != falta.npos, "Mostrar a linha que falta.");
+    const auto sobra = comparar(resultado({"Lã", "Lua"}), resultado({"Lã", "Neve"}), false);
+    conferir(sobra.find("(Lua)") != sobra.npos && sobra.find("(Neve)") != sobra.npos, "Mostrar a linha trocada.");
+    const auto ordem = comparar(resultado({"Neve", "Lã"}), resultado({"Lã", "Neve"}), true);
+    conferir(ordem.find("Na posição 1 veio (Neve); o esperado era (Lã).") != ordem.npos, "Mostrar onde a ordem diverge.");
+}
+
 int main() {
     try {
+        ajudasDeAprendizado();
         esquemaEmIngles();
         migrarLegado();
         retomarJornada();

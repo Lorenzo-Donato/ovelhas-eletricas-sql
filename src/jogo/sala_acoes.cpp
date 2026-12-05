@@ -1,6 +1,7 @@
 #include "jogo/sala_acoes.hpp"
 #include "i18n/idioma.hpp"
 
+#include "sql/tokenizacao.hpp"
 #include "terminal/editor.hpp"
 #include "terminal/resultado.hpp"
 
@@ -106,7 +107,18 @@ bool material(Partida& p, BancadaSql& b, std::string_view nome, std::string_view
         apresentarSala(p, b);
     } else if (nome == "/dica") {
         ++b.estatistica().dicas;
-        p.terminal.paragrafo(m.dica);
+        const int nivel = b.proximaDica();
+        if (nivel == 2) {
+            std::cout << '\n' << p.terminal.cor(mensagem("Formato da solução", "Shape of the solution"), "1;97") << '\n'
+                      << esqueleto(m.exemplo) << "\n\n";
+            std::cout << p.terminal.cor(mensagem("  Troque cada ___ por um nome ou valor. /modelo mostra a solução inteira.",
+                                                 "  Replace each ___ with a name or value. /solution shows the full answer."), "2") << '\n';
+        } else {
+            p.terminal.paragrafo(m.dica);
+            std::cout << p.terminal.cor(nivel == 1
+                ? mensagem("  Ainda travado? /dica de novo mostra o formato da solução.", "  Still stuck? /hint again shows the shape of the solution.")
+                : mensagem("  /modelo mostra a solução inteira, se você quiser comparar.", "  /solution shows the full answer if you want to compare."), "2") << '\n';
+        }
         p.salvar();
     } else if (nome == "/conversar") {
         p.terminal.paragrafo(conversa(p.jornada.selecao.sala));

@@ -166,8 +166,11 @@ void Terminal::modoVi(bool ativo) {
     el_set(el, EL_BIND, "-a", "^C", "cancelar-linha", nullptr);
 }
 
-std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal) {
+std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, bool* cancelado) {
     std::string linha;
+    if (cancelado) {
+        *cancelado = false;
+    }
     if (edicao_) {
         std::cout.flush();
         edicao_->prompt = prompt;
@@ -185,6 +188,10 @@ std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal) {
                 }
                 break;
             }
+            if (cancelado) {
+                *cancelado = true;
+                return std::string{};
+            }
             if (edicao_->canceladoVazio) {
                 std::cout << texto("  (Ctrl-C limpa a linha. Para encerrar o jogo, use sair ou /sair.)\n",
                                    "  (Ctrl-C clears the line. To exit the game, use quit or /quit.)\n") << std::flush;
@@ -194,7 +201,9 @@ std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal) {
         if (!linha.empty() && linha.back() == '\n') {
             linha.pop_back();
         }
-        lembrar(canal, linha);
+        if (!cancelado) {
+            lembrar(canal, linha); // com 'cancelado', quem chama guarda a instrução inteira
+        }
     } else if (!(std::cout << prompt && std::getline(std::cin, linha))) {
         return std::nullopt;
     }

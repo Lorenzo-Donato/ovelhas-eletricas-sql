@@ -31,6 +31,8 @@ private:
     void limpar() noexcept;
     static void receberAviso(void* contexto, const PGresult* aviso) noexcept;
     Resultado consulta(std::string_view sql, const std::string& esquema);
+    std::pair<std::vector<std::string>, std::vector<std::string>> nomesDoEsquema();
+    void sugerir(Resultado& r);
     std::vector<Resultado> script(std::string_view sql);
 
     const Missao& missao_;
@@ -42,4 +44,6 @@ private:
     bool usarPainel_ = false;
     std::vector<std::string> comandos_, avisosDoPainel_, avisos_;
     std::vector<std::string_view> termosVistos_;
+    // Tabelas e colunas do início, para sugerir nomes quando a transação está abortada.
+    std::pair<std::vector<std::string>, std::vector<std::string>> nomesIniciais_;
 };
