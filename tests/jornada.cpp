@@ -1,4 +1,8 @@
 #include "motor/arquivo.hpp"
+#include "i18n/identificadores.hpp"
+#include "i18n/idioma.hpp"
+
+#include <string>
 
 #include <iostream>
 #include <sstream>
@@ -81,8 +85,52 @@ void retomarJornada() {
 }
 }
 
+void esquemaEmIngles() {
+    conferir(sqlEmIngles("SELECT nome, carga FROM ovelhas WHERE sonho IS NULL;")
+                 == "SELECT name, charge FROM sheep WHERE dream IS NULL;", "Traduzir tabelas e colunas.");
+    conferir(sqlEmIngles("SELECT 'sem setor', 'Log interno' AS \"Preserve os registros\" -- nome\n")
+                 == "SELECT 'sem setor', 'Log interno' AS \"Preserve os registros\" -- nome\n",
+             "Valores da história, critérios e comentários não mudam.");
+    conferir(sqlEmIngles("to_regclass('baias') AND x IN ('(capacidade > 0)')")
+                 == "to_regclass('pens') AND x IN ('(capacity > 0)')", "Literais que são código mudam.");
+    conferir(sqlEmIngles("AS $$ BEGIN RAISE NOTICE '%', NEW.circuito; END; $$ $1")
+                 == "AS $$ BEGIN RAISE NOTICE '%', NEW.circuit; END; $$ $1", "Corpos $$ são código.");
+    conferir(textoEmIngles("Show each sheep's nome. Use 'sem registro' when sonho is NULL.")
+                 == "Show each sheep's name. Use 'sem registro' when dream is NULL.", "Traduzir o texto corrido.");
+
+    // Cada tabela e coluna citada no modo inglês já deve estar traduzida: traduzir de novo não muda nada.
+    mudarIdioma(Idioma::ingles);
+    std::string problemas;
+    const auto exigirIngles = [&](const std::string& onde, std::string_view texto, bool sql) {
+        if ((sql ? sqlEmIngles(texto) : textoEmIngles(texto)) != texto) {
+            problemas += onde + ": " + std::string(texto.substr(0, 90)) + '\n';
+        }
+    };
+    for (int sala = 0; sala < totalSalas + totalQueries; ++sala) {
+        for (int grau = 0; grau < (fazParteDeQueries(sala) ? 1 : totalGraus); ++grau) {
+            const auto& m = licao({sala, static_cast<Grau>(grau)});
+            const auto onde = rotuloDaSala(sala) + std::to_string(grau + 1);
+            for (const auto texto : {m.fala, m.licao, m.objetivo, m.dados, m.dica, m.recompensa}) {
+                exigirIngles(onde, texto, false);
+            }
+            for (const auto texto : {std::string_view(m.seed), std::string_view(m.seedAlternativo), m.exemplo, m.verificacao}) {
+                exigirIngles(onde, texto, true);
+            }
+            for (const auto termo : m.termos) {
+                exigirIngles(onde, termo, true);
+            }
+        }
+        if (sala < totalSalas) {
+            exigirIngles("conversa " + rotuloDaSala(sala), conversa(sala), false);
+        }
+    }
+    mudarIdioma(Idioma::portugues);
+    conferir(problemas.empty(), ("Restam nomes em português no modo inglês:\n" + problemas).c_str());
+}
+
 int main() {
     try {
+        esquemaEmIngles();
         migrarLegado();
         retomarJornada();
         migrarVersaoDois();

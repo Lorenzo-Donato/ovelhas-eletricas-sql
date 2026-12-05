@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cstdio>
 #include <stdexcept>
 #include <utility>
 
@@ -17,9 +16,8 @@ Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao)
     : missao_(missao), conn_(conectar(conexao)) {
     const auto sufixo = std::chrono::steady_clock::now().time_since_epoch().count();
     esquema_ = "ov_" + std::to_string(PQbackendPID(conn_.get())) + "_" + std::to_string(sufixo);
-    if (std::ranges::find(missao_.passos, "BEGIN") != missao_.passos.end()) {
-        PQsetNoticeReceiver(conn_.get(), receberAviso, this);
-    }
+    usarPainel_ = std::ranges::find(missao_.passos, "BEGIN") != missao_.passos.end();
+    PQsetNoticeReceiver(conn_.get(), receberAviso, this);
     try {
         criarEsquema(esquema_, missao_.seed);
         if (missao_.consulta) {
@@ -39,6 +37,8 @@ Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao)
             sqlPlano_ = missao_.exemplo.substr(0, missao_.exemplo.find(';') + 1);
             planoOriginal_ = exigir(conn_.get(), sqlPlano_);
         }
+        avisos_.clear();
+        avisosDoPainel_.clear();
     } catch (...) {
         limpar();
         throw;
@@ -82,32 +82,41 @@ Resultado Laboratorio::consulta(std::string_view sql, const std::string& esquema
         fixo(conn_.get(), "ROLLBACK;");
         return inicio;
     }
+    avisos_.clear();
     Resposta res(PQexecParams(conn_.get(), std::string(sql).c_str(), 0,
                               nullptr, nullptr, nullptr, nullptr, 0), PQclear);
     auto r = converter(res.get(), conn_.get());
+    r.avisos = std::exchange(avisos_, {});
     fixo(conn_.get(), "ROLLBACK;");
     return r;
 }
 
 void Laboratorio::receberAviso(void* contexto, const PGresult* aviso) noexcept {
-    const char* codigo = PQresultErrorField(aviso, PG_DIAG_SQLSTATE);
-    if (codigo && std::string_view(codigo) == "P0OV1") {
-        // NOTICES já enviados continuam no histórico mesmo depois de um ROLLBACK.
-        try {
-            auto& lab = *static_cast<Laboratorio*>(contexto);
+    // A callback da libpq não pode propagar exceções.
+    try {
+        auto& lab = *static_cast<Laboratorio*>(contexto);
+        const char* codigo = PQresultErrorField(aviso, PG_DIAG_SQLSTATE);
+        if (lab.usarPainel_ && codigo && std::string_view(codigo) == "P0OV1") {
+            // NOTICES já enviados continuam no histórico mesmo depois de um ROLLBACK.
             if (const char* teste = PQresultErrorField(aviso, PG_DIAG_MESSAGE_PRIMARY)) {
                 lab.avisosDoPainel_.emplace_back(teste);
             }
-        } catch (...) {
-            // A callback da libpq não pode propagar exceções.
+        } else if (const char* texto = PQresultErrorMessage(aviso)) {
+            std::string linha(texto);
+            while (!linha.empty() && (linha.back() == '\n' || linha.back() == '\r')) {
+                linha.pop_back();
+            }
+            if (!linha.empty()) {
+                lab.avisos_.push_back(std::move(linha));
+            }
         }
-    } else if (const char* texto = PQresultErrorMessage(aviso)) {
-        std::fputs(texto, stderr);
+    } catch (...) {
     }
 }
 
 std::vector<Resultado> Laboratorio::script(std::string_view sql) {
     avisosDoPainel_.clear();
+    avisos_.clear();
     if (!PQsendQuery(conn_.get(), std::string(sql).c_str())) {
         return {converter(nullptr, conn_.get())};
     }
@@ -126,6 +135,7 @@ std::vector<Resultado> Laboratorio::script(std::string_view sql) {
             }
         }
         auto r = converter(res.get(), conn_.get());
+        r.avisos = std::exchange(avisos_, {});
         if (!r.comando.empty()) {
             comandos_.push_back(r.comando);
             comandos_.insert(comandos_.end(), avisosDoPainel_.begin(), avisosDoPainel_.end());
@@ -136,25 +146,29 @@ std::vector<Resultado> Laboratorio::script(std::string_view sql) {
     return respostas;
 }
 
-std::vector<Resultado> Laboratorio::amostras() {
-    std::vector<Resultado> amostras;
-    const auto tabelas = fixo(conn_.get(), "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = '"
-                                          + esquema_ + "' ORDER BY tablename;");
-    if (!tabelas.erro.empty()) {
-        return {tabelas};
-    }
-    for (const auto& linha : tabelas.linhas) {
-        std::unique_ptr<char, decltype(&PQfreemem)> nome(
-            PQescapeIdentifier(conn_.get(), linha[0]->data(), linha[0]->size()), PQfreemem);
-        if (nome) {
-            auto r = fixo(conn_.get(), "SELECT * FROM " + esquema_ + "." + nome.get() + " LIMIT 8;");
-            if (r.erro.empty()) {
-                r.comando = *linha[0] + mensagem(" (até oito linhas)", " (up to eight rows)");
-            }
-            amostras.push_back(std::move(r));
+std::vector<std::string> Laboratorio::tabelas() {
+    std::vector<std::string> nomes;
+    const auto r = fixo(conn_.get(), "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = '"
+                                     + esquema_ + "' ORDER BY tablename;");
+    for (const auto& linha : r.linhas) {
+        if (linha[0]) {
+            nomes.push_back(*linha[0]);
         }
     }
-    return amostras;
+    return nomes;
+}
+
+Resultado Laboratorio::amostra(const std::string& tabela) {
+    std::unique_ptr<char, decltype(&PQfreemem)> nome(
+        PQescapeIdentifier(conn_.get(), tabela.data(), tabela.size()), PQfreemem);
+    if (!nome) {
+        return converter(nullptr, conn_.get());
+    }
+    auto r = fixo(conn_.get(), "SELECT * FROM " + esquema_ + "." + nome.get() + " LIMIT 8;");
+    if (r.erro.empty()) {
+        r.comando = tabela + mensagem(" (até oito linhas)", " (up to eight rows)");
+    }
+    return r;
 }
 
 std::optional<std::pair<Resultado, Tentativa>> Laboratorio::plano() {

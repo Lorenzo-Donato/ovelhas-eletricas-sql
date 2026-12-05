@@ -10,6 +10,17 @@ void restaurar(Partida& p, BancadaSql& b, int antes) {
     b.rascunho().comandos.clear();
     b.rascunho().texto.clear();
     j.dentroDeSala = false;
+    // O cursor avança para o próximo desafio; Enter no mapa não reabre a sala já concluída.
+    const auto proximoGrau = static_cast<int>(id.grau) + 1;
+    if (fazParteDeQueries(id.sala)) {
+        if (fazParteDeQueries(id.sala + 1)) {
+            j.selecao = {id.sala + 1, Grau::vigilia};
+        }
+    } else if (id.grau != Grau::vigilia && proximoGrau < totalGraus) {
+        j.selecao = {id.sala, static_cast<Grau>(proximoGrau)};
+    } else if (id.grau == Grau::vigilia && j.historia() < totalSalas) {
+        j.irParaProxima();
+    }
     p.salvar();
     p.terminal.pulso(mensagem("Sinal restaurado", "Signal restored"));
     p.terminal.paragrafo(b.missao().recompensa);
@@ -22,9 +33,9 @@ void restaurar(Partida& p, BancadaSql& b, int antes) {
         }
         return;
     }
-    const auto proximo = static_cast<int>(id.grau) + 1;
-    if (proximo < totalGraus) {
-        std::cout << "  " << nomeDoGrau(static_cast<Grau>(proximo)) << mensagem(" liberado nesta sala.\n", " unlocked in this room.\n");
+    if (proximoGrau < totalGraus) {
+        std::cout << "  " << nomeDoGrau(static_cast<Grau>(proximoGrau)) << mensagem(" liberado nesta sala", " unlocked in this room")
+                  << " · " << mensagem("ir ", "go ") << rotuloDaSala(id.sala) << ' ' << proximoGrau + 1 << ".\n";
     }
     if (j.historia() > antes && j.historia() % salasPorDistrito == 0) {
         if (j.historia() == totalSalas) {

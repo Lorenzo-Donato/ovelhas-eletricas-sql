@@ -14,6 +14,7 @@ struct Resultado {
     std::vector<std::string> colunas;
     std::vector<unsigned int> tipos;
     std::vector<Linha> linhas;
+    std::vector<std::string> avisos;
     int total = 0;
 };
 

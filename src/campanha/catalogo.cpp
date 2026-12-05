@@ -104,7 +104,9 @@ Missao estadoExtra(Missao base, const Variante& v, std::string_view verificacao,
 
 std::string rotuloDaSala(int sala) {
     if (fazParteDeQueries(sala)) {
-        return "Q" + std::to_string(sala - totalSalas + 1);
+        std::string rotulo = "Q";
+        rotulo += std::to_string(sala - totalSalas + 1);
+        return rotulo;
     }
     return std::string(1, static_cast<char>('A' + sala));
 }

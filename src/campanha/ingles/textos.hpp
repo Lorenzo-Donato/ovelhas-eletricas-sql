@@ -24,3 +24,5 @@ const DistritoIngles& subsoloEmIngles();
 const DistritoIngles& farolEmIngles();
 const QueriesIngles& queriesEmIngles();
 void traduzirMissao(Missao& missao, const TextoIngles& texto, bool query);
+// Troca os nomes de tabelas e colunas do SQL e dos textos pela versão inglesa do esquema.
+void localizarEsquema(Missao& missao);

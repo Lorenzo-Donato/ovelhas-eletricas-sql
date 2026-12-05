@@ -1,5 +1,8 @@
 #include "campanha/catalogo.hpp"
 #include "i18n/idioma.hpp"
+#include "i18n/identificadores.hpp"
+
+#include <string>
 
 std::string_view conversa(int sala) {
     static constexpr std::array<std::string_view, totalSalas> falas{
@@ -45,5 +48,16 @@ std::string_view conversa(int sala) {
     if (fazParteDeQueries(sala)) {
         return licao({sala, Grau::vigilia}).dica;
     }
-    return texto(falas.at(sala), falasEn.at(sala));
+    if (idiomaAtual() == Idioma::portugues) {
+        return falas.at(sala);
+    }
+    // As falas inglesas citam tabelas e colunas; elas usam os nomes do esquema em inglês.
+    static const auto traduzidas = [] {
+        std::array<std::string, totalSalas> lista;
+        for (int i = 0; i < totalSalas; ++i) {
+            lista[i] = textoEmIngles(falasEn[i]);
+        }
+        return lista;
+    }();
+    return traduzidas.at(sala);
 }

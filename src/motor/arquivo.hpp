@@ -28,6 +28,7 @@ public:
     bool existe() const;
     void salvar(const Jornada& jornada) const;
     void apagar() const;
+    std::filesystem::path isolar() const;
 
 private:
     std::filesystem::path caminho_;

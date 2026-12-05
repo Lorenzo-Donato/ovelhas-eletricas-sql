@@ -5,6 +5,9 @@
 #include <iostream>
 
 void tabela(const Terminal& terminal, const Resultado& r) {
+    for (const auto& aviso : r.avisos) {
+        std::cout << "  " << terminal.cor(limpo(aviso), "2") << '\n';
+    }
     if (!r.erro.empty()) {
         std::cout << terminal.cor(mensagem("O PostgreSQL respondeu", "PostgreSQL says"), "1;91") << '\n';
         std::string_view msg(r.erro);
@@ -76,6 +79,17 @@ void tabela(const Terminal& terminal, const Resultado& r) {
         std::cout << mensagem(" (prévia)", " (preview)");
     }
     std::cout << '\n';
+    // Em terminais estreitos os cabeçalhos são cortados; os nomes completos importam para escrever SQL.
+    const bool cortado = ncols < r.colunas.size()
+        || std::ranges::any_of(r.colunas.begin(), r.colunas.begin() + static_cast<std::ptrdiff_t>(ncols),
+                               [&](const auto& c) { return largura(limpo(c)) > maxCelula; });
+    if (cortado) {
+        std::string nomes;
+        for (const auto& c : r.colunas) {
+            nomes += (nomes.empty() ? "" : ", ") + limpo(c);
+        }
+        terminal.paragrafo(mensagem("Colunas: ", "Columns: ") + nomes, 2);
+    }
 }
 
 void mostrarTentativa(const Terminal& terminal, const Tentativa& tentativa) {
@@ -86,7 +100,8 @@ void mostrarTentativa(const Terminal& terminal, const Tentativa& tentativa) {
         const auto& medida = *tentativa.medidor;
         constexpr int segmentos = 16;
         const auto acesos = medida.valor * segmentos / 100;
-        const auto barra = "[" + std::string(acesos, '#') + std::string(segmentos - acesos, '.') + "]";
+        std::string barra = "[";
+        barra.append(acesos, '#').append(segmentos - acesos, '.') += ']';
         std::cout << "  " << terminal.cor(barra, tentativa.venceu ? "1;92" : "96")
                   << ' ' << medida.valor << "%  " << medida.criterio << '\n';
     }

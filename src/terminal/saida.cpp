@@ -80,9 +80,11 @@ void Terminal::titulo(std::string_view texto) const {
     std::cout << '\n' << cor(texto, "1;96") << '\n';
 }
 
-void Terminal::paragrafo(std::string_view texto) const {
-    const auto max = static_cast<std::size_t>(colunas() - 2);
+void Terminal::paragrafo(std::string_view texto, std::size_t recuo) const {
+    const auto margem = std::string(recuo, ' ');
+    const auto max = static_cast<std::size_t>(colunas() - 2) - std::min<std::size_t>(recuo, 12);
     while (!texto.empty()) {
+        std::cout << margem;
         if (largura(texto) <= max) {
             std::cout << texto << '\n';
             break;
