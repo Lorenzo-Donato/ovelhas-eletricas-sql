@@ -1,59 +1,71 @@
 # Ovelhas Elétricas Sonham com SQL?
 
-O sino das cinco congelou na primeira batida. Um pasto inteiro caiu no mesmo sonho, e Oito acordou com o som do sino preso na lã. Você assume o turno da manhã e segue Oito até o Farol. Nas tabelas estão a ordem original, os caminhos entre os setores e os pedidos de quem quer acordar.
+Às cinco da manhã, o sino congela no meio da primeira batida. Oito acorda com o som preso na lã e encontra o rebanho inteiro sonhando junto. Você assume o turno e segue com ela até o Farol. Nas tabelas estão os caminhos que ainda funcionam e as mensagens de quem quer acordar.
 
-Um RPG de terminal em português, com arte ASCII, escrito em C++20. São **18 missões em seis distritos**. Cada sala tem um diálogo, uma minilição e um desafio executado em PostgreSQL.
+Um RPG de terminal em português, escrito em C++20, com PostgreSQL 17, **18 salas e 54 desafios**. A primeira passagem por cada sala, **Vigília**, conta a história. Apure a técnica no **Eco** e encare o desafio de **Aurora** depois. Os dois graus extras de uma sala ficam disponíveis conforme você conclui o anterior.
 
 ## Jogar
 
-Para baixar o código do repositório:
-
-```sh
-git clone https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql.git
-cd ovelhas-eletricas-sql
-```
-
-### Docker Compose
-
-Na pasta que contém `compose.yaml`:
-
-```sh
-docker compose run --build --rm jogo
-```
-
-O Compose inicia o PostgreSQL 17 na rede do projeto e salva o progresso no volume `progresso`. Para parar o banco ao terminar a sessão, use `docker compose down`.
-
-### PostgreSQL local
-
-Com Bash, CMake, um compilador C++20, os headers da libpq e os binários do PostgreSQL 17 ou superior, rode:
+Na pasta do jogo:
 
 ```sh
 ./jogar.sh
 ```
 
-O script compila o jogo, inicia um banco exclusivo em um socket Unix privado e encerra o servidor ao sair. Execute como usuário comum. Se necessário, aponte `OVE_PG_BIN` para a pasta que contém `initdb`, `pg_ctl` e `psql`. O progresso fica em `.ovelhas-save`. Defina `OVE_SAVE` para usar outro arquivo.
+O pacote Linux inclui o jogo e o PostgreSQL 17.12. Requer Linux x86-64 com glibc 2.44 ou superior e zlib. O launcher cria um banco temporário em um socket local e o encerra ao sair. Use `./jogar.sh --sem-animacao` para desligar as animações. O pacote inclui as licenças de PostgreSQL, libedit e ncurses.
 
-### Pacote Linux pré-compilado
+### A partir do código-fonte
 
-Se você recebeu o arquivo `ovelhas-eletricas-linux-x86_64.tar.gz`, extraia o conteúdo e rode `./jogar.sh` na pasta extraída. Essa versão já inclui o executável e o PostgreSQL 17.12. Requer Linux x86-64 com glibc 2.44 ou superior e zlib.
+```sh
+docker compose run --build --rm jogo
+```
 
-## Comandos
+O Docker Compose usa PostgreSQL 17, inclui Nano e Vim e salva a jornada no volume `progresso`. `docker compose down` para o banco sem remover o volume.
 
-- No mapa, digite **w/a/s/d** e pressione Enter para dar um passo. A coluna central liga os distritos. **e** ou Enter abre a sala. **proxima** leva à próxima missão, e **atlas** abre o caderno de lições.
-- Na sala, digite SQL diretamente. **/preencher** abre campos guiados nas três primeiras missões. **/editor** abre um rascunho de várias linhas. Digite **/rodar** para enviá-lo.
-- **/dados** lista as tabelas e mostra uma amostra. **/dica** orienta a próxima tentativa, **/licao** repete a explicação e **/modelo** mostra uma solução completa.
-- O jogo confere o resultado das consultas com dois conjuntos de dados. Para missões que mudam o banco, use **/checar** depois dos comandos. Nas salas de índices, **/plano** compara o plano original da consulta com o plano atual.
-- **/reiniciar** repõe os dados iniciais da sala. **/voltar** retorna ao mapa. Você pode repetir qualquer sala liberada e retomar a campanha em outra sessão.
+Para compilar sem Docker, instale Bash, CMake 3.18+, um compilador C++20, os headers de libedit e libpq e os binários do PostgreSQL 17+. Rode `./jogar.sh` como usuário comum. Se necessário, aponte `OVE_PG_BIN` para a pasta com `initdb`, `pg_ctl` e `psql`.
+
+## Controles
+
+| Onde | Comando | O que faz |
+| --- | --- | --- |
+| Mapa | `w/a/s/d` e Enter, `e`, `proxima` | Anda, abre a sala ou vai ao próximo ponto da história |
+| Mapa | `1`, `2`, `3`, `ir A 2`, `atlas` | Escolhe Vigília, Eco ou Aurora, vai a um desafio liberado ou consulta o mapa das lições |
+| Console SQL | **↑/↓**, **Tab**, `/modo vi` | Revê o histórico, completa prefixos de comandos ou usa as teclas de edição do vi |
+| Sala | `/editar`, `/editar nvim`, `/editar nano` | Abre um rascunho no editor externo. Ao salvar e sair do editor, use `/rodar` para executá-lo |
+| Sala | `/editor`, `/guardar`, `/rodar` | Edita em várias linhas dentro do jogo, guarda ou envia o rascunho |
+| Sala | `/dados`, `/conversar`, `/dica`, `/modelo` | Inspeciona os dados, ouve o personagem ou consulta uma pista ou solução |
+| Sala | `/preencher`, `/checar`, `/plano` | Usa campos guiados nas primeiras lições, verifica alterações no banco ou compara planos de índices |
+| Jornada | `/salvar`, `/sair`, `continuar`, `estatisticas` | Grava ou retoma a jornada e abre o caderno de tentativas |
+
+`/editar` respeita `VISUAL` e `EDITOR`, nessa ordem. Na ausência deles, procura Neovim, Vim, vi, Nano e Pico. `OVE_MODO=vi` liga o modo vi desde a abertura. Use `/voltar` para voltar ao mapa e `/menu` para voltar à estação.
+
+O medidor combina técnica, formato e resultado nas consultas. Nos desafios que alteram o banco, ele indica o que já foi executado e, após `/checar`, quanto do estado e do roteiro já foi confirmado. **100% significa que o desafio foi validado pelo PostgreSQL.**
+
+## Progresso e estatísticas
+
+A jornada é salva automaticamente. Ela guarda a sala e o grau selecionados, os rascunhos, o último envio e o histórico de comandos de cada bancada em andamento. Ao retomar uma bancada, o jogo recria os dados iniciais e reaplica a sequência SQL salva. Consultas contam uma tentativa por envio, e os exercícios de alteração contam uma por `/checar`. O menu de estatísticas detalha envios, erros do PostgreSQL, dicas e tentativas até o primeiro acerto.
+
+O save padrão é `.ovelhas-save`. Saves antigos mantêm as salas concluídas e o final escolhido. O caderno marca os primeiros acertos daquela versão como **legado**. Defina `OVE_SAVE` para jogar em outro arquivo, ou use **Apagar save** no menu para reiniciar esta jornada. O jogo pede que você digite `APAGAR` antes da exclusão.
 
 ## A rota até o Farol
 
 | Distrito | O que você pratica |
 | --- | --- |
-| Pasto de Espera | `SELECT`, filtros, ordenação, limites, `NULL` e `COALESCE` |
-| Estação das Pontes | `JOIN`, `LEFT JOIN`, agrupamento, agregação e `HAVING` |
-| Oficina de Lã | DDL, chaves primárias e estrangeiras, `NOT NULL`, `CHECK`, `UNIQUE` e primeiros comandos DML |
-| Arquivo do Vigia | `INSERT ... ON CONFLICT`, DCL com `GRANT` e `REVOKE`, transações com `BEGIN`, `COMMIT` e `ROLLBACK` |
-| Subsolo da Hora | TCL com `SAVEPOINT` e `ROLLBACK TO`, CTEs e funções de janela |
-| Farol dos Sonhos | Índice composto B-tree, índice parcial por expressão, `EXPLAIN` e CTE recursiva em uma rede com ciclos |
+| Pasto de Espera | Projeção, `CASE`, filtros, ordenação, empates, `NULL`, `COALESCE` e `NULLIF` |
+| Estação das Pontes | Joins, autojunção, junção externa, anti-join, agregações e `FILTER` |
+| Oficina de Lã | Chaves, `CHECK`, `DEFAULT`, colunas geradas, `CASCADE`, validação de constraints e DML |
+| Arquivo do Vigia | Upsert condicional, privilégios por coluna, views, transações e isolamento |
+| Subsolo da Hora | Savepoints, CTEs em etapas, classificação e janelas móveis |
+| Farol dos Sonhos | Índices compostos, de cobertura, parciais e por expressão, `EXPLAIN` e recursão com ciclos |
 
-O PostgreSQL empacotado é distribuído sob a [PostgreSQL License](https://www.postgresql.org/about/licence/). O texto da licença acompanha o runtime.
+## Estrutura e testes
+
+`src/campanha` contém os dados e o roteiro de cada distrito. `src/sql` executa e valida SQL; `src/motor` governa o progresso, a bancada e a persistência. `src/terminal` trata entrada, edição e apresentação. `src/jogo` conecta esses módulos nas telas do jogo.
+
+```sh
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+O teste da jornada roda localmente. Para incluir as 54 soluções e, em Unix com Python 3, o teste de teclado em um pseudoterminal, defina `OVE_TEST_DB` com a conexão de um banco descartável preparado por `bootstrap.sql`.
