@@ -22,7 +22,9 @@ add_library(campanha STATIC
     src/campanha/oficina.cpp src/campanha/oficina_ecos.cpp
     src/campanha/arquivo.cpp src/campanha/arquivo_ecos.cpp
     src/campanha/subsolo.cpp src/campanha/subsolo_ecos.cpp
-    src/campanha/farol.cpp src/campanha/farol_ecos.cpp)
+    src/campanha/farol.cpp src/campanha/farol_ecos.cpp
+    src/campanha/queries/catalogo.cpp src/campanha/queries/arquivo.cpp
+    src/campanha/queries/rede.cpp src/campanha/queries/revisao.cpp)
 target_link_libraries(campanha PUBLIC ovelhas_cpp)
 
 add_library(laboratorio_sql STATIC
