@@ -56,6 +56,9 @@ void localizarEsquema(Missao& m) {
     for (auto& termo : m.termos) {
         termo = guardar(sqlEmIngles(termo));
     }
+    for (auto& passo : m.passos) {
+        passo = guardar(passoEmIngles(passo));
+    }
     if (m.preencher) {
         for (auto& parte : m.preencher->partes) {
             parte = guardar(sqlEmIngles(parte));

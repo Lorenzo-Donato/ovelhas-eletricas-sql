@@ -14,7 +14,8 @@ struct TextoIngles {
 };
 
 using DistritoIngles = std::array<TextoIngles, salasPorDistrito * totalGraus>;
-using QueriesIngles = std::array<TextoIngles, totalQueries>;
+using QueriesIngles = std::array<TextoIngles, totalQueriesOriginais>;
+using BolsoIngles = std::array<TextoIngles, totalQueriesDeBolso>;
 
 const DistritoIngles& pastoEmIngles();
 const DistritoIngles& estacaoEmIngles();
@@ -23,6 +24,7 @@ const DistritoIngles& arquivoEmIngles();
 const DistritoIngles& subsoloEmIngles();
 const DistritoIngles& farolEmIngles();
 const QueriesIngles& queriesEmIngles();
+const BolsoIngles& bolsoEmIngles();
 void traduzirMissao(Missao& missao, const TextoIngles& texto, bool query);
 // Troca os nomes de tabelas e colunas do SQL e dos textos pela versão inglesa do esquema.
 void localizarEsquema(Missao& missao);

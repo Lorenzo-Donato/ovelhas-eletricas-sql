@@ -36,6 +36,11 @@ void prefacio(const Terminal& t) {
     t.pulso(texto("Terminal A voltou a ouvir.", "Terminal A is listening again."));
 }
 
+void conversarComPersonagem(const Partida& p) {
+    const auto id = p.jornada.selecao;
+    p.terminal.paragrafo(p.jornada.dificil() ? licao(id).fala : conversa(id.sala));
+}
+
 void epilogo(Partida& p) {
     auto& j = p.jornada;
     auto& t = p.terminal;

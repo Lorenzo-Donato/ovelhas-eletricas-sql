@@ -1,0 +1,64 @@
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def jogar(pasta, salas_resolvidas, dentro_da_sala, comandos):
+    save = Path(pasta) / "jornada"
+    save.write_text(
+        f"ovelhas-5\n{min(salas_resolvidas, 17)} 0 {int(dentro_da_sala)} 1 0 1\n"
+        + "".join(
+            f'0 0 {int(sala < salas_resolvidas and grau == 0)} 0 0 0\n""\n""\n0\n'
+            for sala in range(18) for grau in range(3)
+        )
+        + '0 0 0 0 0 0\n""\n""\n0\n' * 15
+    )
+    resultado = subprocess.run(
+        [sys.argv[1]], input=comandos, text=True, capture_output=True, check=True, timeout=10,
+        env=dict(os.environ, OVE_DB=os.environ["OVE_TEST_DB"], OVE_SAVE=str(save), NO_COLOR="1", OVE_LANG="en"),
+    )
+    assert not resultado.stderr, resultado.stderr
+    return resultado.stdout
+
+
+def testar_checagem(pasta):
+    saida = jogar(pasta, 6, True, (
+        "continue\n/check\nCREATE TABLE pens(code text PRIMARY KEY, capacity integer);\n"
+        "/check\nALTER TABLE pens ALTER COLUMN capacity SET NOT NULL, ADD CHECK (capacity > 0);\n"
+        "/check\nquit\n"
+    ))
+    assert saida.count("Objective not yet met.") == 2, saida
+    for retorno in ("CREATE TABLE", "ALTER TABLE", "Signal restored"):
+        assert retorno in saida, saida
+    for ajuda in ("Create the pens table.", "The lab did not find the requested structure",
+                  "Database state confirmed", "100%"):
+        assert ajuda not in saida, saida
+
+
+def testar_queries(pasta):
+    saida = jogar(pasta, 18, False, (
+        "queries\nguide\ne\n/talk\n/guide\n/solution\nSELECT 1;\n"
+        "WITH p AS (SELECT reader_id FROM shift) "
+        "SELECT r.id, r.title, a.name, v.name FROM posts r JOIN sheep a ON a.id=r.author_id "
+        "LEFT JOIN sheep v ON v.id=r.verifier_id CROSS JOIN p "
+        "WHERE r.is_public OR r.author_id=p.reader_id ORDER BY r.issued_at DESC, r.id DESC;\nquit\n"
+    ))
+    assert saida.count("Unavailable in Hard mode.") == 3, saida
+    assert saida.count("Messages came in from across the pasture.") == 2, saida
+    for retorno in ("Echo Archive · 0/15 · Hard", "Q1 / QUERIES", "Objective not yet met.",
+                    "Signal restored", "Echo Archive · 1/15 · Hard"):
+        assert retorno in saida, saida
+    for ajuda in ("SQL Pocket Notebook", "Result confirmed against both datasets",
+                  "Another way to get there", "Join sheep twice", "100%"):
+        assert ajuda not in saida, saida
+
+
+if __name__ == "__main__":
+    if not os.environ.get("OVE_TEST_DB"):
+        print("OVE_TEST_DB deve apontar para um banco descartável preparado por bootstrap.sql.")
+        sys.exit(77)
+    with tempfile.TemporaryDirectory(prefix="ovelhas-dificil-") as temporario:
+        testar_checagem(temporario)
+        testar_queries(temporario)

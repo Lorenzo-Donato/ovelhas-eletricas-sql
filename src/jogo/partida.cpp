@@ -3,6 +3,14 @@
 
 #include <iostream>
 
+std::string_view nomeDaDificuldade(Dificuldade dificuldade) {
+    return dificuldade == Dificuldade::dificil ? texto("Difícil", "Hard") : texto("Normal", "Normal");
+}
+
+void avisarSemAjuda() {
+    std::cout << texto("  Indisponível no modo difícil.\n", "  Unavailable in Hard mode.\n");
+}
+
 void Partida::salvar(bool avisar) const {
     try {
         saves.atual().salvar(jornada);

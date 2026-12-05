@@ -41,6 +41,64 @@ void migrarVersaoDois() {
              "Um save v2 com a história concluída pode iniciar QUERIES.");
 }
 
+void migrarVersaoTres() {
+    const LicaoId ultimaAntiga{totalSalas + 7, Grau::vigilia};
+    const LicaoId primeiraNova{totalSalas + 8, Grau::vigilia};
+    std::stringstream arquivo;
+    arquivo << "ovelhas-3\n25 0 0 1 2\n";
+    for (int i = 0; i < totalSalas; ++i) {
+        for (int g = 0; g < totalGraus; ++g) {
+            arquivo << "0 0 " << (g == 0 ? 1 : 0) << " 0 0 0\n\"\"\n\"\"\n0\n";
+        }
+    }
+    for (int i = 0; i < 8; ++i) {
+        arquivo << "3 3 1 3 0 1\n\"\"\n\"SELECT 1;\"\n0\n";
+    }
+    auto j = lerJornada(arquivo);
+    conferir(j.selecao == ultimaAntiga && j.final == Final::escutar && j.consultasResolvidas() == 8,
+             "O save v3 deve manter final, seleção e vitórias de QUERIES.");
+    conferir(j.stats(ultimaAntiga).primeiroAcerto == 3 && j.bancada(ultimaAntiga).ultimoEnvio == "SELECT 1;",
+             "O save v3 deve manter estatísticas e o último SQL enviado.");
+    conferir(j.liberada(primeiraNova) && !j.liberada({primeiraNova.sala + 1, Grau::vigilia}),
+             "Após Q8, apenas Q9 deve abrir no save migrado.");
+    j.stats(primeiraNova).conferir(true);
+    j.selecao = primeiraNova;
+    std::stringstream regravado;
+    escreverJornada(regravado, j);
+    const auto reaberto = lerJornada(regravado);
+    conferir(regravado.str().starts_with("ovelhas-5\n") && reaberto.selecao == primeiraNova
+                 && reaberto.consultasResolvidas() == 9,
+             "O save atualizado deve manter sessões da Bancada de Bolso.");
+}
+
+void gravarDificuldade() {
+    Jornada inicial;
+    inicial.dificuldade = Dificuldade::dificil;
+    inicial.stats({0, Grau::vigilia}).conferir(true);
+    inicial.selecao = {1, Grau::vigilia};
+    std::stringstream atual;
+    escreverJornada(atual, inicial);
+    const auto recuperada = lerJornada(atual);
+    conferir(recuperada.dificil() && recuperada.historia() == 1 && recuperada.selecao == inicial.selecao,
+             "Retomar uma jornada deve manter seu modo difícil e seu progresso.");
+
+    const auto formato = atual.str();
+    const auto fimCabecalho = formato.find('\n', formato.find('\n') + 1);
+    const auto estatisticas = formato.substr(fimCabecalho + 1);
+    std::istringstream legado("ovelhas-4\n1 0 0 0 0\n" + estatisticas);
+    const auto migrada = lerJornada(legado);
+    conferir(!migrada.dificil() && migrada.historia() == 1 && migrada.selecao == inicial.selecao,
+             "Uma jornada v4 deve manter o progresso e migrar para Normal.");
+
+    std::istringstream invalido("ovelhas-5\n1 0 0 0 0 2\n" + estatisticas);
+    try {
+        lerJornada(invalido);
+    } catch (const std::runtime_error&) {
+        return;
+    }
+    throw std::runtime_error("Um modo desconhecido deve invalidar o save.");
+}
+
 void liberarERetomarQueries() {
     Jornada j;
     const LicaoId primeira{totalSalas, Grau::vigilia};
@@ -92,14 +150,22 @@ void esquemaEmIngles() {
     conferir(sqlEmIngles("SELECT nome, carga FROM ovelhas WHERE sonho IS NULL;")
                  == "SELECT name, charge FROM sheep WHERE dream IS NULL;", "Traduzir tabelas e colunas.");
     conferir(sqlEmIngles("SELECT 'sem setor', 'Log interno' AS \"Preserve os registros\" -- nome\n")
-                 == "SELECT 'sem setor', 'Log interno' AS \"Preserve os registros\" -- nome\n",
-             "Valores da história, critérios e comentários não mudam.");
+                 == "SELECT 'no sector', 'Internal log' AS \"Preserve os registros\" -- nome\n",
+             "Traduzir valores da história e preservar critérios e comentários.");
     conferir(sqlEmIngles("to_regclass('baias') AND x IN ('(capacidade > 0)')")
                  == "to_regclass('pens') AND x IN ('(capacity > 0)')", "Literais que são código mudam.");
     conferir(sqlEmIngles("AS $$ BEGIN RAISE NOTICE '%', NEW.circuito; END; $$ $1")
                  == "AS $$ BEGIN RAISE NOTICE '%', NEW.circuit; END; $$ $1", "Corpos $$ são código.");
     conferir(textoEmIngles("Show each sheep's nome. Use 'sem registro' when sonho is NULL.")
-                 == "Show each sheep's name. Use 'sem registro' when dream is NULL.", "Traduzir o texto corrido.");
+                 == "Show each sheep's name. Use 'no record' when dream is NULL.", "Traduzir o texto corrido.");
+
+    conferir(sqlEmIngles("SELECT '(estado = ''pendente''::text)', 'O sinal das sete', 'farol/lacrado', 'Cobre', 'arbitrary text';")
+                 == "SELECT '(state = ''pending''::text)', 'The seven o''clock signal', 'lighthouse/sealed', 'Cobre', 'arbitrary text';",
+             "Localizar valores compostos e o texto de predicados, escapando apóstrofos.");
+    conferir(passoEmIngles("sino=99") == "bell=99" && passoEmIngles("BEGIN") == "BEGIN",
+             "Localizar rótulos do painel sem alterar comandos.");
+    conferir(textoEmIngles("Create baias with codigo text and capacidade integer.")
+                 == "Create pens with code text and capacity integer.", "Localizar o enunciado das baias.");
 
     // Cada tabela e coluna citada no modo inglês já deve estar traduzida: traduzir de novo não muda nada.
     mudarIdioma(Idioma::ingles);
@@ -121,6 +187,9 @@ void esquemaEmIngles() {
             }
             for (const auto termo : m.termos) {
                 exigirIngles(onde, termo, true);
+            }
+            for (const auto passo : m.passos) {
+                conferir(passoEmIngles(passo) == passo, "Localizar passos de cada missão.");
             }
         }
         if (sala < totalSalas) {
@@ -183,6 +252,8 @@ int main() {
         migrarLegado();
         retomarJornada();
         migrarVersaoDois();
+        migrarVersaoTres();
+        gravarDificuldade();
         liberarERetomarQueries();
     } catch (const std::exception& erro) {
         std::cerr << erro.what() << '\n';

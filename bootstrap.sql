@@ -11,3 +11,5 @@ GRANT CONNECT ON DATABASE sonhos_sql TO vigia;
 
 \connect sonhos_sql
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+
+\ir db/guard.sql

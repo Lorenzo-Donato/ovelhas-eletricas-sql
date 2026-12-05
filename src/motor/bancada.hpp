@@ -25,6 +25,7 @@ private:
     const Missao& missao_;
     Rascunho& rascunho_;
     Estatistica& estatistica_;
+    bool errosDetalhados_;
     std::unique_ptr<Laboratorio> laboratorio_;
     int nivelDica_ = 0;
 };

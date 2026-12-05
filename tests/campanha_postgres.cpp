@@ -1,3 +1,4 @@
+#include "campanha/guia.hpp"
 #include "i18n/idioma.hpp"
 #include "motor/bancada.hpp"
 
@@ -58,6 +59,15 @@ bool conferirCasosLimite(const char* conexao) {
         {6, 0, {"13", "14", "20"}},                    // Empate na revisão, data limite e cartão novo.
         {7, 3, {"0", "2", "0", "2"}},                  // Cota por coleção e saldo nunca negativo.
         {8, 1, {"4", "3", "2", "0"}},                  // As interações não multiplicam os cartões.
+        {9, 2, {"7", "120", "0"}},
+        {10, 1, {"4.50", "2.33", std::nullopt, "0.00", "0.13"}},
+        {11, 1, {"2", "0", "1"}},
+        {12, 0, {"RX-02", "RX-05"}},
+        {13, 2, {"9", "3", "12", "8", "2", "10", "1", "1", "23"}},
+        {13, 3, {"0", "0", "1", "0", "0", "1", "0", "1", "3"}},
+        {14, 1, {std::nullopt, "6", "4", "-16", std::nullopt, "-6"}},
+        {14, 2, {"10.00", "13.00", "15.33", "13.33", "31.00", "28.00"}},
+        {15, 0, {"1", "2", "3"}},
     };
     for (const auto& caso : casos) {
         const auto& missao = licao({totalSalas + caso.query - 1, Grau::vigilia});
@@ -75,6 +85,28 @@ bool conferirCasosLimite(const char* conexao) {
             return false;
         }
     }
+    return true;
+}
+
+bool conferirGuia(const char* conexao) {
+    const auto fichas = fichasSql();
+    for (const auto& ficha : fichas) {
+        try {
+            Missao missao;
+            missao.exemplo = ficha.exemplo;
+            missao.consulta = true;
+            Laboratorio lab(conexao, missao);
+            const auto exemplo = lab.executar(ficha.exemplo);
+            if (exemplo.venceu && !exemplo.resultados.empty() && !exemplo.resultados.front().linhas.empty()) {
+                continue;
+            }
+        } catch (const std::exception& erro) {
+            std::cerr << erro.what() << '\n';
+        }
+        std::cerr << "Exemplo inválido no Caderno SQL: " << ficha.titulo << '\n';
+        return false;
+    }
+    std::cout << fichas.size() << " valid SQL notebook examples.\n";
     return true;
 }
 
@@ -130,6 +162,39 @@ bool conferirMedidorEBancada(const char* conexao) {
     return certo;
 }
 
+bool conferirInglesDaOficina(const char* conexao) {
+    mudarIdioma(Idioma::ingles);
+    Jornada jornada;
+    const LicaoId baia{6, Grau::vigilia};
+    BancadaSql construcao(conexao, jornada, baia);
+    const auto semTabela = construcao.checar();
+    if (semTabela.pendencias.empty() || semTabela.pendencias.front() != "Create the pens table.") {
+        std::cerr << "O avaliador da oficina precisa pedir a tabela pens em inglês.\n";
+        return false;
+    }
+    construcao.enviar("CREATE TABLE pens (code text PRIMARY KEY, capacity integer NOT NULL CHECK (capacity > 0));");
+    if (!construcao.checar().venceu) {
+        return false;
+    }
+
+    const LicaoId reparos{8, Grau::vigilia};
+    // Histórico de uma bancada v2 que já usava nomes em inglês, mas valores em português.
+    jornada.bancada(reparos).comandos = {"INSERT INTO repairs VALUES ('reserva','fila');"};
+    BancadaSql retomada(conexao, jornada, reparos);
+    retomada.enviar("UPDATE repairs SET status = 'ready' WHERE item = 'bell'; DELETE FROM repairs WHERE item = 'simulation';");
+    if (!retomada.checar().venceu) {
+        std::cerr << "A bancada precisa reaplicar valores legados em inglês.\n";
+        return false;
+    }
+
+    const auto& permissao = licao({10, Grau::vigilia});
+    Laboratorio arquivo(conexao, permissao);
+    arquivo.executar(permissao.exemplo);
+    const auto leitura = arquivo.executar("SET ROLE guard; SELECT current_role, message FROM incidents;");
+    return arquivo.checar().venceu && leitura.resultados.size() == 2
+        && leitura.resultados.back().linhas == std::vector<Linha>{{"guard", "Oito authorized waking the flock on request."}};
+}
+
 }
 
 int main() {
@@ -142,5 +207,7 @@ int main() {
     const int falhasEn = conferirCampanha(conexao, Idioma::ingles);
     const bool limites = conferirCasosLimite(conexao);
     const bool bancada = conferirMedidorEBancada(conexao);
-    return falhasPt + falhasEn == 0 && limites && bancada ? 0 : 1;
+    const bool oficinaEmIngles = conferirInglesDaOficina(conexao);
+    const bool guia = conferirGuia(conexao);
+    return falhasPt + falhasEn == 0 && limites && bancada && oficinaEmIngles && guia ? 0 : 1;
 }

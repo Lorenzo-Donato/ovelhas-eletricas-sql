@@ -25,7 +25,11 @@ Cena mapaQueries(Partida& partida);
 bool abrirQueries(Partida& partida);
 Cena sala(Partida& partida);
 
+std::string_view nomeDaDificuldade(Dificuldade dificuldade);
+void avisarSemAjuda();
 void estatisticas(Partida& partida);
+void guiaSql(Partida& partida);
 void logo(const Terminal& terminal);
 void prefacio(const Terminal& terminal);
+void conversarComPersonagem(const Partida& partida);
 void epilogo(Partida& partida);

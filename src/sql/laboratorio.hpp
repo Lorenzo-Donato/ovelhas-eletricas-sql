@@ -10,7 +10,7 @@ void verificarConexao(std::string_view conexao);
 
 class Laboratorio {
 public:
-    Laboratorio(std::string_view conexao, const Missao& missao);
+    Laboratorio(std::string_view conexao, const Missao& missao, bool errosDetalhados = true);
     ~Laboratorio();
     Laboratorio(const Laboratorio&) = delete;
     Laboratorio& operator=(const Laboratorio&) = delete;
