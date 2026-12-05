@@ -1,0 +1,5 @@
+/build/
+/.ovelhas-save
+/.ovelhas-save.tmp
+/.ovelhas-save.lock
+/runtime/
