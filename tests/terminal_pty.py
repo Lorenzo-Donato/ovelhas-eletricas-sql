@@ -5,6 +5,7 @@ import pty
 import select
 import signal
 import struct
+import subprocess
 import sys
 import tempfile
 import termios
@@ -69,6 +70,24 @@ def jogar(programa, pasta, conexao):
         console.esperar("Sinal restaurado")
         console.esperar("Eco liberado")
         console.esperar("pasto> ")
+        console.enviar("menu")
+        console.esperar("[2] Novo jogo")
+        console.esperar("estação> ")
+        console.enviar("novo jogo")
+        console.esperar("Jornada 2 iniciada")
+        console.esperar("Prefácio")
+        console.esperar("0/18 história · 0/54 desafios")
+        console.esperar("pasto> ")
+        console.enviar("menu")
+        console.esperar("estação> ")
+        console.enviar("carregar")
+        console.esperar("[1] Jornada 1")
+        console.esperar("[2] Jornada 2 · ativa")
+        console.esperar("Enter para voltar > ")
+        console.enviar("1")
+        console.esperar("Jornada 1 carregada")
+        console.esperar("1/18 história · 1/54 desafios")
+        console.esperar("pasto> ")
         console.enviar("sair")
         console.esperar("próxima vigília")
         _, status = os.waitpid(console.pid, 0)
@@ -76,6 +95,19 @@ def jogar(programa, pasta, conexao):
         assert b"^[[A" not in console.saida
     finally:
         console.fechar()
+
+    reaberto = subprocess.run(
+        [programa], input="carregar\n2\nmenu\napagar\nAPAGAR\ncarregar\n1\nsair\n",
+        env=ambiente, text=True, capture_output=True, timeout=10, check=True,
+    )
+    assert "Continuar · Jornada 1" in reaberto.stdout
+    assert "Jornada 2 carregada" in reaberto.stdout
+    assert "0/18 história · 0/54 desafios" in reaberto.stdout
+    assert "Jornada apagada" in reaberto.stdout
+    assert "Jornada 1 carregada" in reaberto.stdout
+    assert "1/18 história · 1/54 desafios" in reaberto.stdout
+    assert save.exists()
+    assert not (Path(pasta) / "jornada.jornadas" / "2.save").exists()
 
 
 if __name__ == "__main__":
