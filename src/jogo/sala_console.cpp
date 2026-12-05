@@ -60,13 +60,16 @@ void ajudaDaSala(const Partida& p, const Missao& missao, bool breve) {
     }
     instrucoes(missao);
     if (breve) {
-        std::cout << texto("  /comandos lista os controles.\n", "  /help lists the controls.\n");
+        std::cout << texto("  /conversar ouve o personagem. /comandos lista os controles.\n",
+                           "  /talk speaks to the character. /help lists the controls.\n");
         return;
     }
-    std::cout << texto("  /licao repete o objetivo. /reiniciar restaura o banco da sala.\n"
+    std::cout << texto("  /conversar repete a fala. /licao repete o objetivo.\n"
+                       "  /reiniciar restaura o banco da sala.\n"
                        "  /salvar grava a sessão. /voltar retorna ao mapa. /menu volta à estação. /sair encerra.\n"
                        "  ↑↓ percorre o histórico. Ctrl-C limpa a linha. /modo vi ou /modo emacs muda a edição.\n",
-                       "  /lesson repeats the objective. /reset restores the room database.\n"
+                       "  /talk repeats the dialogue. /lesson repeats the objective.\n"
+                       "  /reset restores the room database.\n"
                        "  /save records the session. /back returns to the map. /menu returns to the station. /quit exits.\n"
                        "  ↑↓ recalls history. Ctrl-C clears the line. /mode vi or /mode emacs changes line editing.\n");
 }
@@ -77,9 +80,9 @@ void apresentarSala(const Partida& p, const BancadaSql& b) {
     const auto& m = b.missao();
     const auto faixa = fazParteDeQueries(id.sala) ? std::string_view("QUERIES") : nomeDoGrau(id.grau);
     t.titulo(rotuloDaSala(id.sala) + " / " + std::string(faixa) + " · " + std::string(m.titulo));
+    std::cout << t.cor(m.personagem, "1;93") << '\n';
+    t.paragrafo(m.fala);
     if (!p.jornada.dificil()) {
-        std::cout << t.cor(m.personagem, "1;93") << '\n';
-        t.paragrafo(m.fala);
         t.titulo(m.tema);
         t.paragrafo(m.licao);
     }

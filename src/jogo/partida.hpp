@@ -31,4 +31,5 @@ void estatisticas(Partida& partida);
 void guiaSql(Partida& partida);
 void logo(const Terminal& terminal);
 void prefacio(const Terminal& terminal);
+void conversarComPersonagem(const Partida& partida);
 void epilogo(Partida& partida);

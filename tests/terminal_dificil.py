@@ -39,13 +39,14 @@ def testar_checagem(pasta):
 
 def testar_queries(pasta):
     saida = jogar(pasta, 18, False, (
-        "queries\nguide\ne\n/guide\n/solution\nSELECT 1;\n"
+        "queries\nguide\ne\n/talk\n/guide\n/solution\nSELECT 1;\n"
         "WITH p AS (SELECT reader_id FROM shift) "
         "SELECT r.id, r.title, a.name, v.name FROM posts r JOIN sheep a ON a.id=r.author_id "
         "LEFT JOIN sheep v ON v.id=r.verifier_id CROSS JOIN p "
         "WHERE r.is_public OR r.author_id=p.reader_id ORDER BY r.issued_at DESC, r.id DESC;\nquit\n"
     ))
     assert saida.count("Unavailable in Hard mode.") == 3, saida
+    assert saida.count("Messages came in from across the pasture.") == 2, saida
     for retorno in ("Echo Archive · 0/15 · Hard", "Q1 / QUERIES", "Objective not yet met.",
                     "Signal restored", "Echo Archive · 1/15 · Hard"):
         assert retorno in saida, saida

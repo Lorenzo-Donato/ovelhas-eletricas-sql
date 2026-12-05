@@ -119,10 +119,11 @@ void ajuda(bool dificil) {
                        "  m redraws the map. atlas lists rooms. stats shows your results.\n"
                        "  mode vi or mode emacs changes line editing. epilogue returns to the radio.\n"
                        "  save records your journey. menu goes to the station. quit exits.\n");
+    std::cout << texto("  conversar ouve o personagem.", "  talk speaks to the character.");
     if (!dificil) {
-        std::cout << texto("  conversar ouve o personagem. guia abre o Caderno SQL.\n",
-                           "  talk speaks to the character. guide opens the SQL Notebook.\n");
+        std::cout << texto(" guia abre o Caderno SQL.", " guide opens the SQL Notebook.");
     }
+    std::cout << '\n';
 }
 
 bool mover(Partida& p, std::string_view cmd) {
@@ -184,11 +185,7 @@ Cena mapa(Partida& p) {
         } else if (cmd == "guia" || cmd == "guide") {
             guiaSql(p);
         } else if (cmd == "conversar" || cmd == "talk") {
-            if (j.dificil()) {
-                avisarSemAjuda();
-            } else {
-                p.terminal.paragrafo(conversa(j.selecao.sala));
-            }
+            conversarComPersonagem(p);
         } else if (cmd == "ajuda" || cmd == "help" || cmd == "?") {
             ajuda(j.dificil());
         } else if (cmd == "modo vi" || cmd == "modo emacs" || cmd == "mode vi" || cmd == "mode emacs") {

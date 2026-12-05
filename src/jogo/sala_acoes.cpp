@@ -27,7 +27,7 @@ std::string_view comandoDaSala(std::string_view nome) {
 bool permitidoNoDificil(std::string_view comando) {
     constexpr std::string_view permitidos[] = {
         "/voltar", "/mapa", "/menu", "/sair", "/comandos", "/ajuda", "/licao",
-        "/checar", "/reiniciar", "/modo", "/salvar"
+        "/conversar", "/checar", "/reiniciar", "/modo", "/salvar"
     };
     return std::ranges::find(permitidos, comando) != std::end(permitidos);
 }
@@ -105,7 +105,7 @@ bool material(Partida& p, BancadaSql& b, std::string_view nome, std::string_view
         }
         p.salvar();
     } else if (nome == "/conversar") {
-        p.terminal.paragrafo(conversa(p.jornada.selecao.sala));
+        conversarComPersonagem(p);
     } else if (nome == "/modelo") {
         std::cout << "\n" << m.exemplo << '\n';
     } else if (nome == "/dados") {
