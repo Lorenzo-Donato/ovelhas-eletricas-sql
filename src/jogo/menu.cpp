@@ -3,23 +3,69 @@
 
 #include <charconv>
 #include <iostream>
+#include <utility>
+#include <vector>
 
 namespace {
-void opcoes(Partida& p) {
-    p.terminal.titulo(mensagem("A estação de vigília", "The Vigil Station"));
-    if (p.saves.atual().existe()) {
-        const auto& j = p.jornada;
-        std::cout << mensagem("  [1] Continuar · Jornada ", "  [1] Continue · Journey ") << p.saves.numero()
-                  << " · " << rotuloDaSala(j.selecao.sala) << " / "
-                  << (fazParteDeQueries(j.selecao.sala) ? std::string_view("QUERIES") : nomeDoGrau(j.selecao.grau)) << " · " << j.sinais() << '/' << (totalSalas * totalGraus) << mensagem(" sinais\n", " signals\n");
+struct Opcao {
+    std::string_view comando;
+    std::string titulo;
+};
+
+std::string tituloContinuar(const Partida& p) {
+    const auto& j = p.jornada;
+    const auto faixa = fazParteDeQueries(j.selecao.sala) ? std::string_view("QUERIES") : nomeDoGrau(j.selecao.grau);
+    return mensagem("Continuar · Jornada ", "Continue · Journey ") + std::to_string(p.saves.numero())
+        + " · " + rotuloDaSala(j.selecao.sala) + " / " + std::string(faixa) + " · "
+        + std::to_string(j.sinais()) + '/' + std::to_string(totalSalas * totalGraus) + mensagem(" sinais", " signals");
+}
+
+std::vector<Opcao> opcoes(const Partida& p) {
+    const bool ativa = p.saves.atual().existe();
+    const bool temJornadas = ativa || !p.saves.listar().empty();
+    std::vector<Opcao> lista;
+    if (ativa) {
+        lista.push_back({"continuar", tituloContinuar(p)});
     }
-    std::cout << mensagem("  [2] Novo jogo\n  [3] Carregar jornada\n  [4] Estatísticas\n  [5] Prefácio\n  [6] Apagar save\n  [7] Sair\n", "  [2] New game\n  [3] Load journey\n  [4] Stats\n  [5] Prologue\n  [6] Delete save\n  [7] Quit\n");
-    std::cout << "  [8] Idioma / Language · " << texto("Português", "English") << '\n'
-              << "  [9] " << texto("Ovelhas Elétricas QUERIES", "Electric Sheep QUERIES");
-    if (p.jornada.historia() < totalSalas) {
-        std::cout << texto(" [fechado: conclua a Vigília]", " [locked: finish the Vigil]");
+    lista.push_back({"novo jogo", mensagem("Novo jogo", "New game")});
+    if (temJornadas) {
+        lista.push_back({"carregar", mensagem("Carregar jornada", "Load journey")});
     }
-    std::cout << '\n';
+    if (ativa) {
+        lista.push_back({"estatisticas", mensagem("Estatísticas", "Stats")});
+    }
+    lista.push_back({"prefacio", mensagem("Prefácio", "Prologue")});
+    if (ativa) {
+        lista.push_back({"apagar", mensagem("Apagar save", "Delete save")});
+    }
+    const Opcao sair{"sair", mensagem("Sair", "Quit")};
+    if (ativa) {
+        lista.push_back(sair);
+    }
+    lista.push_back({"idioma", "Idioma / Language · " + mensagem("Português", "English")});
+    if (ativa) {
+        auto titulo = mensagem("Ovelhas Elétricas QUERIES", "Electric Sheep QUERIES");
+        if (p.jornada.historia() < totalSalas) {
+            titulo += texto(" [fechado: conclua a Vigília]", " [locked: finish the Vigil]");
+        }
+        lista.push_back({"queries", std::move(titulo)});
+    } else {
+        lista.push_back(sair);
+    }
+    return lista;
+}
+
+std::string_view comandoSelecionado(std::string_view entrada, const std::vector<Opcao>& lista) {
+    if (entrada.empty()) {
+        return lista.front().comando;
+    }
+    std::size_t numero = 0;
+    const auto fim = entrada.data() + entrada.size();
+    const auto resultado = std::from_chars(entrada.data(), fim, numero);
+    if (resultado.ec == std::errc{} && resultado.ptr == fim && numero > 0 && numero <= lista.size()) {
+        return lista[numero - 1].comando;
+    }
+    return entrada;
 }
 
 void apagar(Partida& p) {
@@ -110,52 +156,59 @@ void escolherIdioma(Partida& p) {
 }
 
 Cena acaoMenu(Partida& p, std::string_view cmd) {
-    if (cmd == "8" || cmd == "idioma" || cmd == "language") {
+    if (cmd == "idioma" || cmd == "language") {
         escolherIdioma(p);
         return Cena::menu;
     }
-    if (cmd == "9" || cmd == "queries") {
+    if (cmd == "queries") {
         return abrirQueries(p) ? Cena::mapa : Cena::menu;
     }
-    if (cmd.empty() || cmd == "1" || cmd == "continuar" || cmd == "continue") {
+    if (cmd == "continuar" || cmd == "continue") {
         return p.saves.atual().existe() ? continuar(p) : novoJogo(p);
     }
-    if (cmd == "2" || cmd == "novo jogo" || cmd == "new game" || cmd == "new" || cmd == "novo" || cmd == "nova" || cmd == "comecar") {
+    if (cmd == "novo jogo" || cmd == "new game" || cmd == "new" || cmd == "novo" || cmd == "nova" || cmd == "comecar") {
         return novoJogo(p);
     }
-    if (cmd == "3" || cmd == "carregar" || cmd == "jornadas" || cmd == "load") {
+    if (cmd == "carregar" || cmd == "jornadas" || cmd == "load") {
         return carregar(p);
     }
-    if (cmd == "7" || cmd == "sair" || cmd == "quit" || cmd == "q") {
+    if (cmd == "sair" || cmd == "quit" || cmd == "q") {
         return Cena::sair;
     }
-    if (cmd == "4" || cmd == "estatisticas" || cmd == "stats") {
+    if (cmd == "estatisticas" || cmd == "stats") {
         estatisticas(p);
-    } else if (cmd == "5" || cmd == "prefacio" || cmd == "prologue") {
+    } else if (cmd == "prefacio" || cmd == "prologue") {
         prefacio(p.terminal);
-    } else if (cmd == "6" || cmd == "apagar" || cmd == "delete") {
+    } else if (cmd == "apagar" || cmd == "delete") {
         apagar(p);
     } else if (cmd == "modo vi" || cmd == "modo emacs" || cmd == "mode vi" || cmd == "mode emacs") {
         p.terminal.modoVi(cmd.ends_with(" vi"));
     } else {
-        std::cout << mensagem("  Escolha uma opção de 1 a 9.\n", "  Choose a menu option from 1 to 9.\n");
+        std::cout << mensagem("  Escolha uma das opções do menu.\n", "  Choose one of the displayed menu options.\n");
     }
     return Cena::menu;
 }
 }
 
 Cena menu(Partida& p) {
-    opcoes(p);
-    while (const auto linha = p.terminal.ler(mensagem("estação> ", "station> "))) {
+    while (true) {
+        const auto lista = opcoes(p);
+        p.terminal.titulo(texto("A estação de vigília", "The Vigil Station"));
+        for (std::size_t i = 0; i < lista.size(); ++i) {
+            std::cout << "  [" << i + 1 << "] " << lista[i].titulo << '\n';
+        }
+        const auto linha = p.terminal.ler(texto("estação> ", "station> "));
+        if (!linha) {
+            return Cena::sair;
+        }
         try {
-            const auto destino = acaoMenu(p, minusculas(aparar(*linha)));
+            const auto entrada = minusculas(aparar(*linha));
+            const auto destino = acaoMenu(p, comandoSelecionado(entrada, lista));
             if (destino != Cena::menu) {
                 return destino;
             }
         } catch (const std::exception& erro) {
             std::cerr << "  " << limpo(erro.what()) << '\n';
         }
-        opcoes(p);
     }
-    return Cena::sair;
 }
