@@ -1,0 +1,51 @@
+name: testes
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: farol-local
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      PGPASSWORD: farol-local
+      OVE_TEST_DB: host=localhost dbname=sonhos_sql user=pastor password=pasto-local
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependências
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev libedit-dev postgresql-client
+
+      - name: Prepara o banco
+        run: psql -h localhost -U postgres -d postgres -qX -f bootstrap.sql
+
+      - name: Compila
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build build --parallel 2>&1 | tee build.log
+          if grep -q "warning:" build.log; then echo "::error::A compilação gerou warnings."; exit 1; fi
+
+      - name: Testa
+        run: |
+          cd build
+          ctest --output-on-failure --no-tests=error 2>&1 | tee ctest.log
+          # Um teste pulado (código 77) passaria despercebido: aqui todos precisam rodar.
+          if grep -q "Not Run\|Skipped" ctest.log; then echo "::error::Algum teste foi pulado."; exit 1; fi
