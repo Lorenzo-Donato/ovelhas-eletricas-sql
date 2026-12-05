@@ -31,7 +31,7 @@ add_library(laboratorio_sql STATIC
 target_link_libraries(laboratorio_sql PUBLIC ovelhas_cpp PostgreSQL::PostgreSQL)
 
 add_library(motor STATIC
-    src/motor/jornada.cpp src/motor/arquivo.cpp src/motor/trava_arquivo.cpp
+    src/motor/jornada.cpp src/motor/jornadas.cpp src/motor/arquivo.cpp src/motor/trava_arquivo.cpp
     src/motor/formato.cpp src/motor/bancada.cpp)
 target_link_libraries(motor PUBLIC campanha laboratorio_sql)
 

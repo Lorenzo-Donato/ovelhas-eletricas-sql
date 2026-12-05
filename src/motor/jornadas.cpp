@@ -1,0 +1,120 @@
+#include "motor/jornadas.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <fstream>
+#include <limits>
+#include <stdexcept>
+#include <string_view>
+
+namespace {
+int numeroDoArquivo(const std::filesystem::path& caminho) {
+    if (caminho.extension() != ".save") {
+        return 0;
+    }
+    const auto nome = caminho.stem().string();
+    int numero = 0;
+    const auto resultado = std::from_chars(nome.data(), nome.data() + nome.size(), numero);
+    if (resultado.ec != std::errc{} || resultado.ptr != nome.data() + nome.size()
+        || numero < 2 || std::to_string(numero) != nome) {
+        return 0;
+    }
+    return numero;
+}
+}
+
+Jornadas::Jornadas(const std::filesystem::path& caminho)
+    : principal_(caminho), pasta_(caminho) {
+    pasta_ += ".jornadas";
+    const auto indice = pasta_ / "atual";
+    if (!std::filesystem::exists(indice)) {
+        return;
+    }
+    std::ifstream entrada(indice);
+    int numero = 0;
+    if (!(entrada >> numero) || numero < 1 || !(entrada >> std::ws).eof()) {
+        throw std::runtime_error("Não foi possível ler o número da jornada ativa.");
+    }
+    if (numero > 1) {
+        outra_ = std::make_unique<ArquivoDeJornada>(caminhoDe(numero));
+    }
+    numero_ = numero;
+}
+
+const ArquivoDeJornada& Jornadas::atual() const {
+    return outra_ ? *outra_ : principal_;
+}
+
+std::vector<int> Jornadas::listar() const {
+    std::vector<int> numeros;
+    if (principal_.existe()) {
+        numeros.push_back(1);
+    }
+    if (std::filesystem::exists(pasta_)) {
+        for (const auto& entrada : std::filesystem::directory_iterator(pasta_)) {
+            if (entrada.is_regular_file()) {
+                if (const int numero = numeroDoArquivo(entrada.path()); numero > 1) {
+                    numeros.push_back(numero);
+                }
+            }
+        }
+    }
+    std::ranges::sort(numeros);
+    return numeros;
+}
+
+void Jornadas::criar(const Jornada& inicial) {
+    if (!atual().existe()) {
+        atual().salvar(inicial);
+        return;
+    }
+    const auto numeros = listar();
+    const int ultimo = std::max(numero_, numeros.empty() ? 0 : numeros.back());
+    if (ultimo == std::numeric_limits<int>::max()) {
+        throw std::runtime_error("Não há outro número de jornada disponível.");
+    }
+    const int novo = ultimo + 1;
+    std::filesystem::create_directories(pasta_);
+    auto destino = std::make_unique<ArquivoDeJornada>(caminhoDe(novo));
+    destino->salvar(inicial);
+    try {
+        marcarAtiva(novo);
+    } catch (...) {
+        std::error_code erro;
+        std::filesystem::remove(caminhoDe(novo), erro);
+        throw;
+    }
+    outra_ = std::move(destino);
+    numero_ = novo;
+}
+
+Jornada Jornadas::abrir(int numero) {
+    const auto numeros = listar();
+    if (std::ranges::find(numeros, numero) == numeros.end()) {
+        throw std::runtime_error("Essa jornada não tem um save.");
+    }
+    if (numero == numero_) {
+        return atual().carregar();
+    }
+    auto destino = numero == 1 ? nullptr : std::make_unique<ArquivoDeJornada>(caminhoDe(numero));
+    auto jornada = (destino ? *destino : principal_).carregar();
+    marcarAtiva(numero);
+    outra_ = std::move(destino);
+    numero_ = numero;
+    return jornada;
+}
+
+std::filesystem::path Jornadas::caminhoDe(int numero) const {
+    return pasta_ / (std::to_string(numero) + ".save");
+}
+
+void Jornadas::marcarAtiva(int numero) {
+    const auto temporario = pasta_ / "atual.tmp";
+    std::ofstream saida(temporario, std::ios::trunc);
+    saida << numero << '\n';
+    saida.close();
+    if (!saida) {
+        throw std::runtime_error("Não foi possível registrar a jornada ativa.");
+    }
+    std::filesystem::rename(temporario, pasta_ / "atual");
+}
