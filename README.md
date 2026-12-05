@@ -28,6 +28,14 @@ Para compilar sem Docker, instale Bash, CMake 3.18+, um compilador C++20, os hea
 
 Use **Idioma / Language** no menu para escolher português ou inglês. A escolha fica salva para a próxima sessão. Também é possível iniciar diretamente com `OVE_LANG=en ./jogar.sh` ou `OVE_LANG=pt ./jogar.sh`. No modo inglês, o esquema e os valores de exemplo também são traduzidos. `baias(codigo, capacidade)` vira `pens(code, capacity)`, e `'pendente'` vira `'pending'`. Nos exercícios de permissões, use `guard`. Rascunhos guardados preservam o texto escrito pelo jogador.
 
+## Modo difícil
+
+Em **Novo jogo**, escolha **2. Difícil**. A dificuldade é gravada por jornada. Saves de versões anteriores abrem no modo **Normal**. Vigília, Eco, Aurora e QUERIES seguem a mesma progressão nos dois modos.
+
+No Difícil, cada sala mostra o objetivo e os requisitos que fazem parte dele. Você escreve SQL diretamente e vê as linhas retornadas, os erros do PostgreSQL e se cumpriu o objetivo. Dicas, lições, modelos, Caderno SQL, prévias de tabelas, preenchimento guiado, comparação automática de planos, rascunhos e autocompletar ficam desativados, assim como a barra e os detalhes da validação. O histórico de linha, **Ctrl-C**, o mapa e os saves continuam disponíveis.
+
+Consulte o esquema pelo próprio SQL quando precisar. As mudanças no banco continuam sendo validadas com `/checar`. Use `/reiniciar` para restaurar a bancada e tentar de novo.
+
 ## Ovelhas Elétricas QUERIES
 
 Concluir as 18 lições de **Vigília** abre o Arquivo de Ecos. Digite `queries` no mapa ou escolha **Ovelhas Elétricas QUERIES** no menu. Eco e Aurora continuam como desafios opcionais da campanha. Saves que já concluíram a Vigília recebem acesso direto à expansão.
@@ -70,7 +78,7 @@ O medidor combina técnica, formato e resultado nas consultas. Nos desafios que 
 
 A jornada é salva automaticamente. Ela guarda a sala e o grau selecionados, os rascunhos, o último envio e o histórico de comandos de cada bancada em andamento. Ao retomar uma bancada, o jogo recria os dados iniciais e reaplica a sequência SQL salva. Consultas contam uma tentativa por envio, e os exercícios de alteração contam uma por `/checar`. O menu de estatísticas detalha envios, erros do PostgreSQL, dicas e tentativas até o primeiro acerto.
 
-**Novo jogo** começa uma jornada separada do prefácio. Use **Carregar jornada** para voltar a uma partida anterior. **Continuar** retoma a última selecionada. **Apagar save** remove a jornada ativa após a confirmação com `APAGAR`.
+**Novo jogo** escolhe a dificuldade e começa uma jornada separada a partir do prefácio. Use **Carregar jornada** para voltar a uma partida anterior. **Continuar** retoma a última selecionada. **Apagar save** remove a jornada ativa após a confirmação com `APAGAR`.
 
 A primeira jornada fica em `.ovelhas-save`, e as adicionais ficam em `.ovelhas-save.jornadas/`. Defina `OVE_SAVE` para usar outro caminho base. Saves antigos mantêm as salas concluídas e o final escolhido. O caderno marca os primeiros acertos daquela versão como **legado**.
 
@@ -101,4 +109,6 @@ O teste da jornada roda localmente. Para incluir as 69 soluções nos dois idiom
 
 Run `OVE_LANG=en ./jogar.sh`, or choose **Idioma / Language → English** in the title menu. The campaign, objectives, dialogue and feedback are available in English. The English lessons use English SQL identifiers, example values and the `guard` role.
 
-Use **w/a/s/d** to move, **e** to enter and **↑/↓** to recall input. Inside a room, use `/data` for the schema and sample rows, `/hint` for a clue and `/help` for commands. Complete the 18 Vigil lessons to open **Electric Sheep QUERIES**. Type `queries` on the map to enter the 15 advanced cases. The Pocket Workshop opens after Q8. Type `guide` at the station or on a map, or `/guide` in a room, to try examples in the SQL Pocket Notebook. Your saved journeys and language preference are picked up on the next launch.
+Choose **New game → Hard** for a journey with only the objective, direct SQL and PostgreSQL output. The difficulty is saved with your journey.
+
+Use **w/a/s/d** to move, **e** to enter and **↑/↓** to recall input. Inside a room, use `/help` for the available commands. In Normal mode, `/data` shows the schema and sample rows and `/hint` gives you a clue. Complete the 18 Vigil lessons to open **Electric Sheep QUERIES**. Type `queries` on the map to enter the 15 advanced cases. The Pocket Workshop opens after Q8. Type `guide` at the station or on a map, or `/guide` in a room, to try examples in the SQL Pocket Notebook. Your saved journeys and language preference are picked up on the next launch.
