@@ -45,3 +45,24 @@ add_executable(ovelhas src/main.cpp
     src/jogo/partida.cpp src/jogo/mapa.cpp src/jogo/menu.cpp src/jogo/estatisticas.cpp
     src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/roteiro.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(teste_jornada tests/jornada.cpp)
+    target_link_libraries(teste_jornada PRIVATE motor)
+    add_test(NAME jornada COMMAND teste_jornada)
+
+    add_executable(teste_campanha tests/campanha_postgres.cpp)
+    target_link_libraries(teste_campanha PRIVATE motor)
+    add_test(NAME campanha_postgres COMMAND teste_campanha)
+    set_tests_properties(campanha_postgres PROPERTIES SKIP_RETURN_CODE 77)
+
+    if(UNIX)
+        find_package(Python3 COMPONENTS Interpreter QUIET)
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME terminal_pty COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/terminal_pty.py" "$<TARGET_FILE:ovelhas>")
+            set_tests_properties(terminal_pty PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
+        endif()
+    endif()
+endif()
