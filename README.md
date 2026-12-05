@@ -32,7 +32,7 @@ Use **Idioma / Language** no menu para escolher português ou inglês. A escolha
 
 Em **Novo jogo**, escolha **2. Difícil**. A dificuldade é gravada por jornada. Saves de versões anteriores abrem no modo **Normal**. Vigília, Eco, Aurora e QUERIES seguem a mesma progressão nos dois modos.
 
-No Difícil, cada sala mostra o objetivo e os requisitos que fazem parte dele. Você escreve SQL diretamente e vê as linhas retornadas, os erros do PostgreSQL e se cumpriu o objetivo. Dicas, lições, modelos, Caderno SQL, prévias de tabelas, preenchimento guiado, comparação automática de planos, rascunhos e autocompletar ficam desativados, assim como a barra e os detalhes da validação. O histórico de linha, **Ctrl-C**, o mapa e os saves continuam disponíveis.
+No Difícil, cada sala apresenta a fala do personagem e o objetivo da missão. Use `conversar` no mapa ou `/conversar` na sala para ouvir a fala de novo. Você escreve SQL diretamente e vê as linhas retornadas, os erros do PostgreSQL e se cumpriu o objetivo. Dicas, lições, modelos, Caderno SQL, prévias de tabelas, preenchimento guiado, comparação automática de planos, rascunhos e autocompletar ficam desativados, assim como a barra e os detalhes da validação. O histórico de linha, **Ctrl-C**, o mapa e os saves continuam disponíveis.
 
 Consulte o esquema pelo próprio SQL quando precisar. As mudanças no banco continuam sendo validadas com `/checar`. Use `/reiniciar` para restaurar a bancada e tentar de novo.
 
@@ -109,6 +109,6 @@ O teste da jornada roda localmente. Para incluir as 69 soluções nos dois idiom
 
 Run `OVE_LANG=en ./jogar.sh`, or choose **Idioma / Language → English** in the title menu. The campaign, objectives, dialogue and feedback are available in English. The English lessons use English SQL identifiers, example values and the `guard` role.
 
-Choose **New game → Hard** for a journey with only the objective, direct SQL and PostgreSQL output. The difficulty is saved with your journey.
+Choose **New game → Hard** for the story, mission objectives and direct SQL with PostgreSQL output. Use `talk` on the campaign map or `/talk` in a room to hear the dialogue again. The difficulty is saved with your journey.
 
 Use **w/a/s/d** to move, **e** to enter and **↑/↓** to recall input. Inside a room, use `/help` for the available commands. In Normal mode, `/data` shows the schema and sample rows and `/hint` gives you a clue. Complete the 18 Vigil lessons to open **Electric Sheep QUERIES**. Type `queries` on the map to enter the 15 advanced cases. The Pocket Workshop opens after Q8. Type `guide` at the station or on a map, or `/guide` in a room, to try examples in the SQL Pocket Notebook. Your saved journeys and language preference are picked up on the next launch.

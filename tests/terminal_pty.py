@@ -159,13 +159,17 @@ def jogar(programa, pasta, conexao):
         console.esperar("Indisponível no modo difícil")
         console.esperar("pasto> ")
         console.enviar("conversar")
-        console.esperar("Indisponível no modo difícil")
+        console.esperar("Todo mundo dormiu na mesma hora")
         console.esperar("pasto> ")
         console.enviar("e")
+        console.esperar("Todo mundo dormiu na mesma hora")
         console.esperar("Seu objetivo")
         console.esperar("sql> ")
-        for comando in ("/hint", "/modelo", "/guide", "/data all", "/conversar",
-                        "/fill", "/plan", "/edit", "/editor", "/draft", "/run"):
+        console.enviar("/conversar")
+        console.esperar("Todo mundo dormiu na mesma hora")
+        console.esperar("sql> ")
+        for comando in ("/hint", "/modelo", "/guide", "/data all", "/fill",
+                        "/plan", "/edit", "/editor", "/draft", "/run"):
             console.enviar(comando)
             console.esperar("Indisponível no modo difícil")
             console.esperar("sql> ")
@@ -198,6 +202,7 @@ def jogar(programa, pasta, conexao):
         assert b"^[[A" not in console.saida
         crua = console.saida.split("Jornada 2 iniciada".encode(), 1)[1]
         for ajuda in ("Você quis dizer", "Caderno SQL de Bolso", "Tab completa",
+                      "Dá para usar /dados", "Uma tabela organiza dados em linhas",
                       "Faltam linhas como", "Confira vírgulas", "HINT:", "100%"):
             assert ajuda.encode() not in crua, crua
     finally:
