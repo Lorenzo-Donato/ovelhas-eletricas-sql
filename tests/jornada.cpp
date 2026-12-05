@@ -92,14 +92,22 @@ void esquemaEmIngles() {
     conferir(sqlEmIngles("SELECT nome, carga FROM ovelhas WHERE sonho IS NULL;")
                  == "SELECT name, charge FROM sheep WHERE dream IS NULL;", "Traduzir tabelas e colunas.");
     conferir(sqlEmIngles("SELECT 'sem setor', 'Log interno' AS \"Preserve os registros\" -- nome\n")
-                 == "SELECT 'sem setor', 'Log interno' AS \"Preserve os registros\" -- nome\n",
-             "Valores da história, critérios e comentários não mudam.");
+                 == "SELECT 'no sector', 'Internal log' AS \"Preserve os registros\" -- nome\n",
+             "Traduzir valores da história e preservar critérios e comentários.");
     conferir(sqlEmIngles("to_regclass('baias') AND x IN ('(capacidade > 0)')")
                  == "to_regclass('pens') AND x IN ('(capacity > 0)')", "Literais que são código mudam.");
     conferir(sqlEmIngles("AS $$ BEGIN RAISE NOTICE '%', NEW.circuito; END; $$ $1")
                  == "AS $$ BEGIN RAISE NOTICE '%', NEW.circuit; END; $$ $1", "Corpos $$ são código.");
     conferir(textoEmIngles("Show each sheep's nome. Use 'sem registro' when sonho is NULL.")
-                 == "Show each sheep's name. Use 'sem registro' when dream is NULL.", "Traduzir o texto corrido.");
+                 == "Show each sheep's name. Use 'no record' when dream is NULL.", "Traduzir o texto corrido.");
+
+    conferir(sqlEmIngles("SELECT '(estado = ''pendente''::text)', 'O sinal das sete', 'farol/lacrado', 'Cobre', 'arbitrary text';")
+                 == "SELECT '(state = ''pending''::text)', 'The seven o''clock signal', 'lighthouse/sealed', 'Cobre', 'arbitrary text';",
+             "Localizar valores compostos e o texto de predicados, escapando apóstrofos.");
+    conferir(passoEmIngles("sino=99") == "bell=99" && passoEmIngles("BEGIN") == "BEGIN",
+             "Localizar rótulos do painel sem alterar comandos.");
+    conferir(textoEmIngles("Create baias with codigo text and capacidade integer.")
+                 == "Create pens with code text and capacity integer.", "Localizar o enunciado das baias.");
 
     // Cada tabela e coluna citada no modo inglês já deve estar traduzida: traduzir de novo não muda nada.
     mudarIdioma(Idioma::ingles);
@@ -121,6 +129,9 @@ void esquemaEmIngles() {
             }
             for (const auto termo : m.termos) {
                 exigirIngles(onde, termo, true);
+            }
+            for (const auto passo : m.passos) {
+                conferir(passoEmIngles(passo) == passo, "Localizar passos de cada missão.");
             }
         }
         if (sala < totalSalas) {
