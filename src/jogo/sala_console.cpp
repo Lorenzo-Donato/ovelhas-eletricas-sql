@@ -1,0 +1,120 @@
+#include "jogo/sala_console.hpp"
+#include "terminal/resultado.hpp"
+
+#include <algorithm>
+#include <iostream>
+
+namespace {
+void ajudaNormal(const Missao& missao, bool breve) {
+    std::cout << '\n' << (missao.consulta ? mensagem("  Envie a consulta para verificar.", "  Submit a query to check it.") : mensagem("  Envie SQL e use /checar para verificar o estado.", "  Run SQL and use /check to verify the database state."))
+              << mensagem("\n  ↑↓ histórico · Tab completa · /dados · /dica · /editar · /voltar", "\n  ↑↓ history · Tab completes · /data · /hint · /edit · /back");
+    if (missao.preencher) {
+        std::cout << mensagem(" · /preencher", " · /fill");
+    }
+    if (missao.exemplo.starts_with("EXPLAIN ")) {
+        std::cout << mensagem(" · /plano", " · /plan");
+    }
+    std::cout << texto(" · /guia", " · /guide") << '\n';
+    if (breve) {
+        std::cout << mensagem("  /comandos abre a lista da sala.\n", "  /help lists the room commands.\n");
+        return;
+    }
+    std::cout << mensagem("  /licao repete o objetivo; /conversar dá uma pista; /modelo mostra a solução.\n  /dados mostra as tabelas da missão; /dados tudo mostra todas. Ctrl-C limpa a linha.\n  /editar [vim|nvim|vi|nano|pico] abre o editor externo.\n  /editor edita em várias linhas; /rascunho mostra o texto; /rodar manda ao banco.\n  /modo vi e /modo emacs mudam as teclas do prompt.\n  /reiniciar restaura os dados; /salvar guarda a sessão; /menu volta à estação.\n", "  /lesson repeats the goal, /talk offers a clue, and /solution shows the reference query.\n  /data shows the mission's tables, and /data all shows every table. Ctrl-C clears the line.\n  /edit [vim|nvim|vi|nano|pico] opens an external editor.\n  /editor edits multiple lines, /draft shows the draft, and /run sends it to PostgreSQL.\n  /mode vi and /mode emacs change line editing.\n  /reset restores the data, /save saves the session, and /menu returns to the station.\n");
+}
+
+void instrucoes(const Missao& missao) {
+    std::cout << '\n' << (missao.consulta
+        ? texto("  Envie uma consulta de leitura por vez. A validação é automática.\n",
+                "  Submit one read-only query at a time. It is checked automatically.\n")
+        : texto("  Execute o SQL e use /checar para validar.\n",
+                "  Run your SQL and use /check to validate.\n"));
+}
+
+void requisitos(const Missao& missao) {
+    if (missao.termos.empty()) {
+        return;
+    }
+    std::cout << texto("  Técnicas exigidas nesta missão", "  Techniques required in this mission") << '\n';
+    for (const auto termo : missao.termos) {
+        std::cout << "    " << termo << '\n';
+    }
+}
+
+FluxoSala aposTentativa(Partida& p, const Tentativa& tentativa) {
+    if (tentativa.venceu) {
+        return FluxoSala::venceu;
+    }
+    p.salvar();
+    return FluxoSala::seguir;
+}
+
+void naoValidou() {
+    std::cout << texto("  Objetivo ainda não validado.\n", "  Objective not yet met.\n");
+}
+}
+
+void ajudaDaSala(const Partida& p, const Missao& missao, bool breve) {
+    if (!p.jornada.dificil()) {
+        ajudaNormal(missao, breve);
+        return;
+    }
+    instrucoes(missao);
+    if (breve) {
+        std::cout << texto("  /comandos lista os controles.\n", "  /help lists the controls.\n");
+        return;
+    }
+    std::cout << texto("  /licao repete o objetivo. /reiniciar restaura o banco da sala.\n"
+                       "  /salvar grava a sessão. /voltar retorna ao mapa. /menu volta à estação. /sair encerra.\n"
+                       "  ↑↓ percorre o histórico. Ctrl-C limpa a linha. /modo vi ou /modo emacs muda a edição.\n",
+                       "  /lesson repeats the objective. /reset restores the room database.\n"
+                       "  /save records the session. /back returns to the map. /menu returns to the station. /quit exits.\n"
+                       "  ↑↓ recalls history. Ctrl-C clears the line. /mode vi or /mode emacs changes line editing.\n");
+}
+
+void apresentarSala(const Partida& p, const BancadaSql& b) {
+    auto& t = p.terminal;
+    const auto id = p.jornada.selecao;
+    const auto& m = b.missao();
+    const auto faixa = fazParteDeQueries(id.sala) ? std::string_view("QUERIES") : nomeDoGrau(id.grau);
+    t.titulo(rotuloDaSala(id.sala) + " / " + std::string(faixa) + " · " + std::string(m.titulo));
+    if (!p.jornada.dificil()) {
+        std::cout << t.cor(m.personagem, "1;93") << '\n';
+        t.paragrafo(m.fala);
+        t.titulo(m.tema);
+        t.paragrafo(m.licao);
+    }
+    std::cout << '\n' << t.cor(texto("Seu objetivo", "Your objective"), "1;97") << '\n';
+    t.paragrafo(m.objetivo);
+    if (p.jornada.dificil()) {
+        requisitos(m);
+    }
+    ajudaDaSala(p, m, true);
+}
+
+FluxoSala mostrarEnvio(Partida& p, const Missao& missao, const Tentativa& tentativa) {
+    if (!p.jornada.dificil()) {
+        mostrarTentativa(p.terminal, tentativa);
+    } else {
+        for (const auto& resultado : tentativa.resultados) {
+            tabela(p.terminal, resultado, false);
+        }
+        if (tentativa.resultados.empty() && !tentativa.pendencias.empty()) {
+            std::cout << texto("  Nenhuma instrução executada.\n", "  No statement executed.\n");
+        } else if (missao.consulta && !tentativa.venceu && !tentativa.resultados.empty()
+                   && std::ranges::none_of(tentativa.resultados, [](const auto& r) { return !r.erro.empty(); })) {
+            naoValidou();
+        }
+    }
+    return aposTentativa(p, tentativa);
+}
+
+FluxoSala mostrarChecagem(Partida& p, const Missao& missao, const Tentativa& tentativa) {
+    if (!p.jornada.dificil()) {
+        mostrarTentativa(p.terminal, tentativa);
+    } else if (missao.consulta) {
+        instrucoes(missao);
+    } else if (!tentativa.venceu) {
+        naoValidou();
+    }
+    return aposTentativa(p, tentativa);
+}

@@ -11,6 +11,8 @@
 constexpr std::size_t limiteHistorico = 384 * 1024;
 constexpr std::size_t limiteComandos = 256;
 
+enum class Dificuldade { normal, dificil };
+
 enum class Final { nenhum, acordar, escutar };
 
 struct Estatistica {
@@ -39,6 +41,9 @@ public:
     bool dentroDeSala = false;
     bool viuPrefacio = false;
     Final final = Final::nenhum;
+    Dificuldade dificuldade = Dificuldade::normal;
+
+    bool dificil() const { return dificuldade == Dificuldade::dificil; }
 
     bool liberada(LicaoId id) const;
     bool resolveu(LicaoId id) const;

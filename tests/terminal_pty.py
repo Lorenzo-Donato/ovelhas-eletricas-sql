@@ -85,6 +85,13 @@ def jogar(programa, pasta, conexao):
         console.esperar("estação> ")
         assert not save.exists(), "Consultar o caderno não deve criar uma jornada"
         console.enviar("1")
+        console.esperar("Enter para Normal ou voltar > ")
+        console.enviar("voltar")
+        console.esperar("estação> ")
+        assert not save.exists(), "Cancelar a dificuldade não deve criar uma jornada"
+        console.enviar("1")
+        console.esperar("Enter para Normal ou voltar > ")
+        console.enviar("")
         console.esperar("pasto> ")
         for comando, sala in (("d", "B"), ("d", "C"), ("s", "F"), ("w", "C"), ("a", "B"), ("a", "A")):
             console.enviar(comando)
@@ -141,11 +148,40 @@ def jogar(programa, pasta, conexao):
         console.esperar("[2] Novo jogo")
         console.esperar("estação> ")
         console.enviar("novo jogo")
+        console.esperar("[2] Difícil")
+        console.esperar("Enter para Normal ou voltar > ")
+        console.enviar("2")
         console.esperar("Jornada 2 iniciada")
         console.esperar("Prefácio")
         console.esperar("0/18 história · 0/54 desafios")
         console.esperar("pasto> ")
-        console.enviar("menu")
+        console.enviar("guia")
+        console.esperar("Indisponível no modo difícil")
+        console.esperar("pasto> ")
+        console.enviar("conversar")
+        console.esperar("Indisponível no modo difícil")
+        console.esperar("pasto> ")
+        console.enviar("e")
+        console.esperar("Seu objetivo")
+        console.esperar("sql> ")
+        for comando in ("/hint", "/modelo", "/guide", "/data all", "/conversar",
+                        "/fill", "/plan", "/edit", "/editor", "/draft", "/run"):
+            console.enviar(comando)
+            console.esperar("Indisponível no modo difícil")
+            console.esperar("sql> ")
+        console.enviar("SEL\t nome FROM ovelhas;")
+        console.esperar("Nenhuma instrução executada")
+        console.esperar("sql> ")
+        console.enviar("SELECT nome FROM ovelha;")
+        console.esperar("O PostgreSQL respondeu")
+        console.esperar("sql> ")
+        console.enviar("SELECT nome, carga FROM ovelhas LIMIT 1;")
+        console.esperar("Objetivo ainda não validado")
+        console.esperar("sql> ")
+        console.enviar("/menu")
+        console.esperar("estação> ")
+        console.enviar("guide")
+        console.esperar("Indisponível no modo difícil")
         console.esperar("estação> ")
         console.enviar("carregar")
         console.esperar("[1] Jornada 1")
@@ -160,16 +196,25 @@ def jogar(programa, pasta, conexao):
         _, status = os.waitpid(console.pid, 0)
         assert status == 0
         assert b"^[[A" not in console.saida
+        crua = console.saida.split("Jornada 2 iniciada".encode(), 1)[1]
+        for ajuda in ("Você quis dizer", "Caderno SQL de Bolso", "Tab completa",
+                      "Faltam linhas como", "Confira vírgulas", "HINT:", "100%"):
+            assert ajuda.encode() not in crua, crua
     finally:
         console.fechar()
 
     reaberto = subprocess.run(
-        [programa], input="carregar\n2\nmenu\napagar\nAPAGAR\ncarregar\n1\nsair\n",
+        [programa],
+        input=("carregar\n2\n/hint\nSELECT nome, carga FROM ovelhas ORDER BY id DESC;\n"
+               "menu\napagar\nAPAGAR\ncarregar\n1\nsair\n"),
         env=ambiente, text=True, capture_output=True, timeout=10, check=True,
     )
     assert "Continuar · Jornada 1" in reaberto.stdout
     assert "Jornada 2 carregada" in reaberto.stdout
-    assert "0/18 história · 0/54 desafios" in reaberto.stdout
+    assert "Indisponível no modo difícil" in reaberto.stdout
+    assert "Sinal restaurado" in reaberto.stdout
+    assert "Outra forma de chegar lá" not in reaberto.stdout
+    assert "100%" not in reaberto.stdout
     assert "Jornada apagada" in reaberto.stdout
     assert "Jornada 1 carregada" in reaberto.stdout
     assert "1/18 história · 1/54 desafios" in reaberto.stdout

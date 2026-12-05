@@ -43,6 +43,10 @@ const FichaSql* escolher(std::span<const FichaSql> fichas, std::string_view cmd)
 }
 
 void guiaSql(Partida& p) {
+    if (p.jornada.dificil()) {
+        avisarSemAjuda();
+        return;
+    }
     const auto fichas = fichasSql();
     listarFichas(p, fichas);
     const FichaSql* aberta = nullptr;

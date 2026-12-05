@@ -21,7 +21,8 @@ std::string historicoCheio() {
 
 BancadaSql::BancadaSql(std::string_view conexao, Jornada& jornada, LicaoId id)
     : conexao_(conexao), missao_(licao(id)), rascunho_(jornada.bancada(id)),
-      estatistica_(jornada.stats(id)), laboratorio_(std::make_unique<Laboratorio>(conexao_, missao_)) {
+      estatistica_(jornada.stats(id)), errosDetalhados_(!jornada.dificil()),
+      laboratorio_(std::make_unique<Laboratorio>(conexao_, missao_, errosDetalhados_)) {
     for (const auto& sql : rascunho_.comandos) {
         laboratorio_->executar(idiomaAtual() == Idioma::ingles ? sqlEmIngles(sql) : sql);
     }
@@ -72,6 +73,6 @@ std::optional<std::pair<Resultado, Tentativa>> BancadaSql::plano() {
 }
 
 void BancadaSql::reiniciar() {
-    laboratorio_ = std::make_unique<Laboratorio>(conexao_, missao_);
+    laboratorio_ = std::make_unique<Laboratorio>(conexao_, missao_, errosDetalhados_);
     rascunho_.comandos.clear();
 }

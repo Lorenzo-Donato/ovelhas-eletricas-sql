@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(ovelhas_eletricas VERSION 2.2 LANGUAGES CXX)
+project(ovelhas_eletricas VERSION 2.3 LANGUAGES CXX)
 
 find_package(PostgreSQL REQUIRED)
 find_path(LibEdit_INCLUDE_DIR NAMES histedit.h REQUIRED)
@@ -52,7 +52,7 @@ target_include_directories(terminal_sql PRIVATE "${LibEdit_INCLUDE_DIR}")
 
 add_executable(ovelhas src/main.cpp
     src/jogo/partida.cpp src/jogo/mapa.cpp src/jogo/mapa_queries.cpp src/jogo/menu.cpp src/jogo/estatisticas.cpp
-    src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp)
+    src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/sala_console.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
 
 include(CTest)
@@ -71,7 +71,9 @@ if(BUILD_TESTING)
         if(Python3_Interpreter_FOUND)
             add_test(NAME terminal_pty COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/terminal_pty.py" "$<TARGET_FILE:ovelhas>")
-            set_tests_properties(terminal_pty PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
+            add_test(NAME terminal_dificil COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/terminal_dificil.py" "$<TARGET_FILE:ovelhas>")
+            set_tests_properties(terminal_pty terminal_dificil PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
         endif()
     endif()
 endif()

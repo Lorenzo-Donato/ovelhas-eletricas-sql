@@ -3,6 +3,7 @@
 
 #include <charconv>
 #include <iostream>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -17,7 +18,8 @@ std::string tituloContinuar(const Partida& p) {
     const auto faixa = fazParteDeQueries(j.selecao.sala) ? std::string_view("QUERIES") : nomeDoGrau(j.selecao.grau);
     return mensagem("Continuar · Jornada ", "Continue · Journey ") + std::to_string(p.saves.numero())
         + " · " + rotuloDaSala(j.selecao.sala) + " / " + std::string(faixa) + " · "
-        + std::to_string(j.sinais()) + '/' + std::to_string(totalSalas * totalGraus) + mensagem(" sinais", " signals");
+        + std::to_string(j.sinais()) + '/' + std::to_string(totalSalas * totalGraus) + mensagem(" sinais", " signals")
+        + " · " + std::string(nomeDaDificuldade(j.dificuldade));
 }
 
 std::vector<Opcao> opcoes(const Partida& p) {
@@ -87,8 +89,36 @@ Cena continuar(Partida& p) {
     return p.jornada.dentroDeSala ? Cena::sala : Cena::mapa;
 }
 
+std::optional<Dificuldade> escolherDificuldade(Terminal& terminal) {
+    terminal.titulo(texto("Dificuldade da jornada", "Journey difficulty"));
+    std::cout << "  [1] " << nomeDaDificuldade(Dificuldade::normal)
+              << texto(" · com ajudas\n", " · with help\n")
+              << "  [2] " << nomeDaDificuldade(Dificuldade::dificil)
+              << texto(" · SQL direto, sem dicas\n", " · raw SQL, no hints\n");
+    while (const auto linha = terminal.ler(texto("  Enter para Normal ou voltar > ", "  Enter for Normal, or back > "), Canal::campo)) {
+        const auto cmd = minusculas(aparar(*linha));
+        if (cmd.empty() || cmd == "1" || cmd == "normal") {
+            return Dificuldade::normal;
+        }
+        if (cmd == "2" || cmd == "dificil" || cmd == "difícil" || cmd == "hard") {
+            return Dificuldade::dificil;
+        }
+        if (cmd == "voltar" || cmd == "back") {
+            break;
+        }
+        std::cout << texto("  Escolha 1 ou 2. Digite voltar para cancelar.\n",
+                           "  Choose 1 or 2. Type back to cancel.\n");
+    }
+    return std::nullopt;
+}
+
 Cena novoJogo(Partida& p) {
+    const auto dificuldade = escolherDificuldade(p.terminal);
+    if (!dificuldade) {
+        return Cena::menu;
+    }
     Jornada inicial;
+    inicial.dificuldade = *dificuldade;
     inicial.viuPrefacio = true;
     p.saves.criar(inicial);
     p.jornada = std::move(inicial);
@@ -199,7 +229,9 @@ Cena menu(Partida& p) {
         for (std::size_t i = 0; i < lista.size(); ++i) {
             std::cout << "  [" << i + 1 << "] " << lista[i].titulo << '\n';
         }
-        std::cout << texto("  guia abre o Caderno SQL.\n", "  guide opens the SQL Notebook.\n");
+        if (!p.jornada.dificil()) {
+            std::cout << texto("  guia abre o Caderno SQL.\n", "  guide opens the SQL Notebook.\n");
+        }
         const auto linha = p.terminal.ler(texto("estação> ", "station> "));
         if (!linha) {
             return Cena::sair;
