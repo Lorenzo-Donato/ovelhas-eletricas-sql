@@ -31,15 +31,20 @@ void restaurar(Partida& p, BancadaSql& b, int antes) {
     p.terminal.paragrafo(b.missao().recompensa);
     // Comparar com outra solução certa é parte do aprendizado: mostramos a referência
     // quando ela difere da do jogador (ignorando maiúsculas, espaços e o ';' final).
-    if (b.missao().consulta && palavras(b.rascunho().ultimoEnvio) != palavras(b.missao().exemplo)
+    if (!j.dificil() && b.missao().consulta && palavras(b.rascunho().ultimoEnvio) != palavras(b.missao().exemplo)
         && palavras(b.rascunho().ultimoEnvio + ";") != palavras(b.missao().exemplo)) {
         std::cout << '\n' << p.terminal.cor(mensagem("Outra forma de chegar lá", "Another way to get there"), "1;97") << '\n'
                   << p.terminal.cor(b.missao().exemplo, "2") << '\n';
     }
     if (fazParteDeQueries(id.sala)) {
-        if (j.consultasResolvidas() == totalQueries) {
-            p.terminal.pulso(texto("As oito consultas do Arquivo de Ecos foram validadas.",
-                                  "All eight Echo Archive queries have been validated."));
+        if (id.sala == totalSalas + totalQueriesOriginais - 1 && j.stats(id).acertos == 1) {
+            p.terminal.pulso(texto("Bancada de Bolso liberada", "Pocket Workshop unlocked"));
+            p.terminal.paragrafo(texto("Íris puxa uma gaveta sob a mesa. «Chegaram sete recados que o Farol não soube ler. O primeiro está na Q9.»",
+                                     "Íris pulls out a drawer beneath the desk. “Seven reports came in that the Lighthouse couldn't read. The first is in Q9.”"));
+        }
+        if (id.sala == totalSalas + totalQueries - 1 && j.stats(id).acertos == 1) {
+            p.terminal.pulso(texto("Todas as consultas do Farol foram validadas.",
+                                  "All Lighthouse queries have been validated."));
             p.terminal.paragrafo(texto("Nuvem fecha o arquivo. «Se outra voz se perder na estática, agora a gente sabe onde procurar.»",
                                      "Nuvem closes the archive. “If another voice gets lost in the static, we'll know where to look.”"));
         }
@@ -70,7 +75,8 @@ void restaurar(Partida& p, BancadaSql& b, int antes) {
 // claramente incompleta, o prompt vira "...>". Linha vazia envia; Ctrl-C descarta tudo.
 std::optional<std::string> lerInstrucao(Partida& p, BancadaSql& b) {
     // A primeira linha se comporta como antes: Ctrl-C limpa e reabre o prompt.
-    auto primeira = p.terminal.ler(b.laboratorio().statusTransacao() + "sql> ", Canal::sql);
+    const bool completar = !p.jornada.dificil();
+    auto primeira = p.terminal.ler(b.laboratorio().statusTransacao() + "sql> ", Canal::sql, nullptr, completar);
     if (!primeira) {
         return primeira;
     }
@@ -84,7 +90,7 @@ std::optional<std::string> lerInstrucao(Partida& p, BancadaSql& b) {
     if (!aparar(sql).starts_with('/') && sqlIncompleto(sql)) {
         do {
             const auto mais = p.terminal.ler(std::string(largura(b.laboratorio().statusTransacao()), ' ') + "...> ",
-                                             Canal::sql, &cancelado);
+                                             Canal::sql, &cancelado, completar);
             if (cancelado) {
                 std::cout << mensagem("\n  Instrução descartada.\n", "\n  Statement discarded.\n");
                 return std::string{};
@@ -108,7 +114,9 @@ std::optional<std::string> lerInstrucao(Partida& p, BancadaSql& b) {
 
 Cena interagir(Partida& p, BancadaSql& b) {
     if (!b.rascunho().vazio()) {
-        std::cout << mensagem("  Bancada retomada. As setas recuperam o último envio, e /rascunho mostra a edição guardada.\n", "  Console resumed. The arrow keys recall your last submission, and /draft shows your saved edit.\n");
+        std::cout << (p.jornada.dificil() ? texto("  Bancada retomada.\n", "  Console resumed.\n")
+            : texto("  Bancada retomada. As setas recuperam o último envio, e /rascunho mostra a edição guardada.\n",
+                    "  Console resumed. The arrow keys recall your last submission, and /draft shows your saved edit.\n"));
         p.terminal.lembrar(Canal::sql, b.rascunho().ultimoEnvio);
     }
     const int historia = p.jornada.historia();

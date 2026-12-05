@@ -16,7 +16,12 @@ void atlas(const Partida& p) {
             const LicaoId id{i, static_cast<Grau>(g)};
             std::cout << (p.jornada.resolveu(id) ? '+' : p.jornada.liberada(id) ? '>' : '.');
         }
-        std::cout << "] " << licao({i, Grau::vigilia}).titulo << " · " << licao({i, Grau::vigilia}).tema << '\n';
+        const auto& missao = licao({i, Grau::vigilia});
+        std::cout << "] " << missao.titulo;
+        if (!p.jornada.dificil()) {
+            std::cout << " · " << missao.tema;
+        }
+        std::cout << '\n';
     }
     std::cout << mensagem("\n  [Vigília Eco Aurora]  + concluído   > aberto   . fechado\n", "\n  [Vigil Echo Dawn]  + complete   > open   . locked\n");
 }
@@ -25,6 +30,9 @@ void desenhar(const Partida& p) {
     const auto& j = p.jornada;
     const auto posicao = j.selecao.sala;
     p.terminal.titulo(mensagem("Mapa da vigília", "Vigil map"));
+    if (j.dificil()) {
+        std::cout << "  " << nomeDaDificuldade(j.dificuldade) << '\n';
+    }
     for (int d = 0; d < totalDistritos; ++d) {
         std::cout << "  ";
         for (int c = 0; c < salasPorDistrito; ++c) {
@@ -98,8 +106,24 @@ bool atalhoPara(Jornada& j, std::string_view cmd) {
     return selecionar(j, {destino[0] - 'a', nivel.empty() ? Grau::vigilia : static_cast<Grau>(nivel[0] - '1')});
 }
 
-void ajuda() {
-    std::cout << mensagem("\n  w/a/s/d anda pelo mapa, subir ou descer mantém a coluna. e ou Enter abre a sala.\n  1 Vigília · 2 Eco · 3 Aurora. Cada acerto abre o grau seguinte da sala.\n  proxima vai à próxima sala da história. ir A 2 vai direto ao Eco da sala A.\n  m ou mapa redesenha o mapa quando ele sair da tela.\n  conversar ouve o personagem. atlas abre o caderno de lições. estatisticas abre os números.\n  modo vi e modo emacs ajustam a edição de linha. epilogo volta ao rádio.\n  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n", "\n  w/a/s/d moves on the map. Up and down keep the column. e or Enter opens the room.\n  1 Vigil · 2 Echo · 3 Dawn. A clear unlocks the next tier in that room.\n  next goes to the next story room. go A 2 goes to Echo in room A.\n  m or map redraws the map when it scrolls away.\n  talk speaks to the character. atlas lists lessons, and stats shows your results.\n  mode vi and mode emacs change line editing. epilogue returns to the radio.\n  save records your journey. menu goes to the station. quit exits.\n");
+void ajuda(bool dificil) {
+    std::cout << texto("\n  w/a/s/d anda pelo mapa. e ou Enter abre a sala.\n"
+                       "  1 Vigília · 2 Eco · 3 Aurora. Cada acerto abre o grau seguinte.\n"
+                       "  proxima vai à próxima sala da história. ir A 2 vai ao Eco da sala A.\n"
+                       "  m redesenha o mapa. atlas lista as salas. estatisticas abre os números.\n"
+                       "  modo vi ou modo emacs ajusta a edição de linha. epilogo volta ao rádio.\n"
+                       "  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n",
+                       "\n  w/a/s/d moves on the map. e or Enter opens the room.\n"
+                       "  1 Vigil · 2 Echo · 3 Dawn. A clear unlocks the next tier.\n"
+                       "  next goes to the next story room. go A 2 opens Echo in room A.\n"
+                       "  m redraws the map. atlas lists rooms. stats shows your results.\n"
+                       "  mode vi or mode emacs changes line editing. epilogue returns to the radio.\n"
+                       "  save records your journey. menu goes to the station. quit exits.\n");
+    std::cout << texto("  conversar ouve o personagem.", "  talk speaks to the character.");
+    if (!dificil) {
+        std::cout << texto(" guia abre o Caderno SQL.", " guide opens the SQL Notebook.");
+    }
+    std::cout << '\n';
 }
 
 bool mover(Partida& p, std::string_view cmd) {
@@ -158,10 +182,12 @@ Cena mapa(Partida& p) {
             desenhar(p);
         } else if (cmd == "estatisticas" || cmd == "stats") {
             estatisticas(p);
+        } else if (cmd == "guia" || cmd == "guide") {
+            guiaSql(p);
         } else if (cmd == "conversar" || cmd == "talk") {
-            p.terminal.paragrafo(conversa(j.selecao.sala));
+            conversarComPersonagem(p);
         } else if (cmd == "ajuda" || cmd == "help" || cmd == "?") {
-            ajuda();
+            ajuda(j.dificil());
         } else if (cmd == "modo vi" || cmd == "modo emacs" || cmd == "mode vi" || cmd == "mode emacs") {
             p.terminal.modoVi(cmd.ends_with(" vi"));
         } else if (cmd == "salvar" || cmd == "save") {

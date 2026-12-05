@@ -2,7 +2,7 @@
 
 Às cinco da manhã, o sino congela no meio da primeira batida. Oito acorda com o som preso na lã e encontra o rebanho inteiro sonhando junto. Você assume o turno e segue com ela até o Farol. Nas tabelas estão os caminhos que ainda funcionam e as mensagens de quem quer acordar.
 
-Um RPG de terminal em português, escrito em C++20, com PostgreSQL 17, **18 salas e 54 desafios na campanha**, além de oito consultas de pós-jogo. A primeira passagem por cada sala, **Vigília**, conta a história. Apure a técnica no **Eco** e encare o desafio de **Aurora** depois. Os dois graus extras de uma sala ficam disponíveis conforme você conclui o anterior.
+Um RPG de terminal em português e inglês, escrito em C++20, com PostgreSQL 17, **18 salas e 54 desafios na campanha**, além de **15 consultas de pós-jogo**. A primeira passagem por cada sala, **Vigília**, conta a história. Apure a técnica no **Eco** e encare o desafio de **Aurora** depois. Os dois graus extras de uma sala ficam disponíveis conforme você conclui o anterior.
 
 ## Jogar
 
@@ -26,13 +26,31 @@ Para compilar sem Docker, instale Bash, CMake 3.18+, um compilador C++20, os hea
 
 ## Idioma
 
-Use **Idioma / Language** no menu para escolher português ou inglês. A escolha fica salva para a próxima sessão. Também é possível iniciar diretamente com `OVE_LANG=en ./jogar.sh` ou `OVE_LANG=pt ./jogar.sh`. No modo inglês, as tabelas e colunas também têm nomes em inglês (`ovelhas(nome, carga)` vira `sheep(name, charge)`); os valores dos dados, como `'pendente'`, e o papel `vigia` continuam iguais. O dicionário fica em `src/i18n/identificadores.cpp`. Rascunhos guardados usam os nomes do idioma em que foram escritos.
+Use **Idioma / Language** no menu para escolher português ou inglês. A escolha fica salva para a próxima sessão. Também é possível iniciar diretamente com `OVE_LANG=en ./jogar.sh` ou `OVE_LANG=pt ./jogar.sh`. No modo inglês, o esquema e os valores de exemplo também são traduzidos. `baias(codigo, capacidade)` vira `pens(code, capacity)`, e `'pendente'` vira `'pending'`. Nos exercícios de permissões, use `guard`. Rascunhos guardados preservam o texto escrito pelo jogador.
+
+## Modo difícil
+
+Em **Novo jogo**, escolha **2. Difícil**. A dificuldade é gravada por jornada. Saves de versões anteriores abrem no modo **Normal**. Vigília, Eco, Aurora e QUERIES seguem a mesma progressão nos dois modos.
+
+No Difícil, cada sala apresenta a fala do personagem e o objetivo da missão. Use `conversar` no mapa ou `/conversar` na sala para ouvir a fala de novo. Você escreve SQL diretamente e vê as linhas retornadas, os erros do PostgreSQL e se cumpriu o objetivo. Dicas, lições, modelos, Caderno SQL, prévias de tabelas, preenchimento guiado, comparação automática de planos, rascunhos e autocompletar ficam desativados, assim como a barra e os detalhes da validação. O histórico de linha, **Ctrl-C**, o mapa e os saves continuam disponíveis.
+
+Consulte o esquema pelo próprio SQL quando precisar. As mudanças no banco continuam sendo validadas com `/checar`. Use `/reiniciar` para restaurar a bancada e tentar de novo.
 
 ## Ovelhas Elétricas QUERIES
 
 Concluir as 18 lições de **Vigília** abre o Arquivo de Ecos. Digite `queries` no mapa ou escolha **Ovelhas Elétricas QUERIES** no menu. Eco e Aurora continuam como desafios opcionais da campanha. Saves que já concluíram a Vigília recebem acesso direto à expansão.
 
-São oito casos baseados nos padrões de consulta do DISCO, com esquema e dados fictícios do Farol. Você monta um feed com visibilidade e paginação por cursor, agrega interações em lote, recomenda ovelhas por interesses, atravessa amizades de segundo grau, organiza revisões e mede cotas diárias. O caso final combina pré-agregação e `LEFT JOIN LATERAL` para reunir o painel em uma consulta. Os desafios avançam de Q1 a Q8 e têm progresso próprio dentro da jornada.
+São oito casos baseados nos padrões de consulta do DISCO, com esquema e dados fictícios do Farol. Você monta um feed com visibilidade e paginação por cursor, agrega interações em lote, recomenda ovelhas por interesses, atravessa amizades de segundo grau, organiza revisões e mede cotas diárias. O caso final combina pré-agregação e `LEFT JOIN LATERAL` para reunir o painel em uma consulta. Esses casos vão de Q1 a Q8 e têm progresso próprio dentro da jornada.
+
+### Bancada de Bolso
+
+Ao concluir Q8, Íris abre uma gaveta com sete recados que o Farol não conseguiu ler. De Q9 a Q15, você recupera etiquetas com expressões regulares, calcula taxas sem perder precisão, preenche horas sem registro, cruza listas, distingue subtotais de valores nulos, compara leituras vizinhas e localiza duplicatas. Quem já concluiu Q8 pode entrar direto em Q9 com o save antigo.
+
+### Caderno SQL de Bolso
+
+Digite `guia` no menu ou no mapa, ou `/guia` em uma sala. As nove fichas explicam, entre outros temas, quando usar `WHERE` e `HAVING`, o que cada `COUNT` conta, e por que a posição de um filtro altera o resultado de um `LEFT JOIN`. Escolha uma ficha e pressione `r` para rodar o exemplo no PostgreSQL. Os exemplos usam seus próprios dados e não contam nas estatísticas da jornada.
+
+A Bancada e o Caderno foram inspirados por *SQL Pocket Guide*, de Alice Zhao (4ª edição, O’Reilly Media, 2021), em especial pelos capítulos sobre tipos, funções, funções de janela e casos de uso. As consultas, os dados e as cenas foram escritos para o jogo.
 
 ## Controles
 
@@ -40,6 +58,7 @@ São oito casos baseados nos padrões de consulta do DISCO, com esquema e dados 
 | --- | --- | --- |
 | Mapa | `w/a/s/d` e Enter, `e`, `proxima` | Anda, abre a sala ou vai ao próximo ponto da história. `w` e `s` mantêm a coluna |
 | Mapa | `1`, `2`, `3`, `ir A 2`, `atlas` | Escolhe Vigília, Eco ou Aurora, vai a um desafio liberado ou consulta o mapa das lições |
+| Menu, mapa e QUERIES | `guia` | Abre o Caderno SQL de Bolso. Na sala, use `/guia` |
 | Mapa e QUERIES | `m` | Redesenha o mapa (ou a lista de QUERIES) quando ele sair da tela |
 | Console SQL | **↑/↓**, **Tab**, `/modo vi` | Revê o histórico, completa prefixos de comandos ou usa as teclas de edição do vi |
 | Qualquer prompt | **Ctrl-C** | Descarta a linha, como no psql. Para encerrar, use `sair` no mapa ou `/sair` na sala |
@@ -59,7 +78,7 @@ O medidor combina técnica, formato e resultado nas consultas. Nos desafios que 
 
 A jornada é salva automaticamente. Ela guarda a sala e o grau selecionados, os rascunhos, o último envio e o histórico de comandos de cada bancada em andamento. Ao retomar uma bancada, o jogo recria os dados iniciais e reaplica a sequência SQL salva. Consultas contam uma tentativa por envio, e os exercícios de alteração contam uma por `/checar`. O menu de estatísticas detalha envios, erros do PostgreSQL, dicas e tentativas até o primeiro acerto.
 
-**Novo jogo** começa uma jornada separada do prefácio. Use **Carregar jornada** para voltar a uma partida anterior. **Continuar** retoma a última selecionada. **Apagar save** remove a jornada ativa após a confirmação com `APAGAR`.
+**Novo jogo** escolhe a dificuldade e começa uma jornada separada a partir do prefácio. Use **Carregar jornada** para voltar a uma partida anterior. **Continuar** retoma a última selecionada. **Apagar save** remove a jornada ativa após a confirmação com `APAGAR`.
 
 A primeira jornada fica em `.ovelhas-save`, e as adicionais ficam em `.ovelhas-save.jornadas/`. Defina `OVE_SAVE` para usar outro caminho base. Saves antigos mantêm as salas concluídas e o final escolhido. O caderno marca os primeiros acertos daquela versão como **legado**.
 
@@ -84,10 +103,12 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-O teste da jornada roda localmente. Para incluir as 62 soluções nos dois idiomas e, em Unix com Python 3, o teste de teclado em um pseudoterminal, defina `OVE_TEST_DB` com a conexão de um banco descartável preparado por `bootstrap.sql`.
+O teste da jornada roda localmente. Para incluir as 69 soluções nos dois idiomas e, em Unix com Python 3, o teste de teclado em um pseudoterminal, defina `OVE_TEST_DB` com a conexão de um banco descartável preparado por `bootstrap.sql`. O launcher e o Compose preparam o papel `guard`. Em um banco de treino existente configurado diretamente com `OVE_DB`, aplique `db/guard.sql` com a conta administradora.
 
 ## Quick start in English
 
-Run `OVE_LANG=en ./jogar.sh`, or choose **Idioma / Language → English** in the title menu. The campaign, objectives, dialogue and feedback are available in English. The SQL identifiers and sample values are the same in both languages.
+Run `OVE_LANG=en ./jogar.sh`, or choose **Idioma / Language → English** in the title menu. The campaign, objectives, dialogue and feedback are available in English. The English lessons use English SQL identifiers, example values and the `guard` role.
 
-Use **w/a/s/d** to move, **e** to enter and **↑/↓** to recall input. Inside a room, use `/data` for the schema and sample rows, `/hint` for a clue and `/help` for commands. Complete the 18 Vigil lessons to open **Electric Sheep QUERIES**. Type `queries` on the map to enter the eight advanced cases. Your saved journeys and language preference are picked up on the next launch.
+Choose **New game → Hard** for the story, mission objectives and direct SQL with PostgreSQL output. Use `talk` on the campaign map or `/talk` in a room to hear the dialogue again. The difficulty is saved with your journey.
+
+Use **w/a/s/d** to move, **e** to enter and **↑/↓** to recall input. Inside a room, use `/help` for the available commands. In Normal mode, `/data` shows the schema and sample rows and `/hint` gives you a clue. Complete the 18 Vigil lessons to open **Electric Sheep QUERIES**. Type `queries` on the map to enter the 15 advanced cases. The Pocket Workshop opens after Q8. Type `guide` at the station or on a map, or `/guide` in a room, to try examples in the SQL Pocket Notebook. Your saved journeys and language preference are picked up on the next launch.
