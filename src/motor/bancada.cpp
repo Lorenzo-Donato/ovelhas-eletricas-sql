@@ -1,5 +1,6 @@
 #include "motor/bancada.hpp"
 #include "i18n/idioma.hpp"
+#include "i18n/identificadores.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -22,7 +23,7 @@ BancadaSql::BancadaSql(std::string_view conexao, Jornada& jornada, LicaoId id)
     : conexao_(conexao), missao_(licao(id)), rascunho_(jornada.bancada(id)),
       estatistica_(jornada.stats(id)), laboratorio_(std::make_unique<Laboratorio>(conexao_, missao_)) {
     for (const auto& sql : rascunho_.comandos) {
-        laboratorio_->executar(sql);
+        laboratorio_->executar(idiomaAtual() == Idioma::ingles ? sqlEmIngles(sql) : sql);
     }
 }
 

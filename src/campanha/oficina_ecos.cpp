@@ -3,8 +3,8 @@
 namespace {
 constexpr auto conjuntoReparos = R"SQL(
 SELECT
-    (SELECT array_agg(item || '/' || status ORDER BY item) FROM reparos)
-      = ARRAY['farol/lacrado','reserva/fila','sino/pronto'] AS "Confira o inventário final";
+    ARRAY(SELECT item || '/' || status FROM reparos ORDER BY item)
+      = ARRAY(SELECT unnest(ARRAY['farol/lacrado','reserva/fila','sino/pronto']) ORDER BY 1) AS "Confira o inventário final";
 )SQL";
 }
 
@@ -108,8 +108,8 @@ SELECT EXISTS (SELECT FROM pg_constraint WHERE conrelid='bilhetes'::regclass
             "Ligue reparos.item a leituras.item. Reserva ainda não existe em reparos.",
             "UPDATE reparos r SET status = l.status FROM leituras l WHERE l.item = r.item;"
         }, R"SQL(
-SELECT (SELECT array_agg(item || '/' || status ORDER BY item) FROM reparos)
- = ARRAY['farol/lacrado','simulado/fila','sino/pronto'] AS "Só o sino deve mudar";
+SELECT ARRAY(SELECT item || '/' || status FROM reparos ORDER BY item)
+ = ARRAY(SELECT unnest(ARRAY['farol/lacrado','simulado/fila','sino/pronto']) ORDER BY 1) AS "Só o sino deve mudar";
 )SQL", {"UPDATE"}, {"FROM"}),
         estadoExtra(leituras, {
             "O inventário que fecha", "«A lista externa sabe o que chegou. Quero que o inventário reflita o turno, sem apagar o Farol.»",

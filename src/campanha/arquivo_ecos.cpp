@@ -2,7 +2,7 @@
 
 namespace {
 constexpr auto canaisMais = R"SQL(
-SELECT (SELECT array_agg(nome || '/' || frequencia ORDER BY nome) FROM canais)
+SELECT (SELECT array_agg(nome || '/' || frequencia ORDER BY frequencia) FROM canais)
  = ARRAY['antena/92','farol/100','sino/110'] AS "Confira as três frequências";
 )SQL";
 }
@@ -59,7 +59,7 @@ SELECT
             "Use dois UPDATE na primeira transação antes de ROLLBACK e um UPDATE na segunda.",
             "BEGIN;\nUPDATE painel SET carga=99 WHERE circuito='sino';\nUPDATE painel SET carga=99 WHERE circuito='ponte';\nROLLBACK;\nBEGIN;\nUPDATE painel SET carga=55 WHERE circuito='ponte';\nCOMMIT;"
         }, R"SQL(
-SELECT (SELECT array_agg(carga ORDER BY circuito) FROM painel)=ARRAY[55,10] AS "Deixe ponte em 55 e sino em 10";
+SELECT (SELECT array_agg(carga ORDER BY circuito = 'sino') FROM painel)=ARRAY[55,10] AS "Deixe ponte em 55 e sino em 10";
 )SQL", {"BEGIN", "sino=99", "ponte=99", "ROLLBACK", "BEGIN", "UPDATE", "COMMIT"}),
         estadoExtra(base[2], {
             "Uma vigília isolada", "«A decisão final precisa de uma visão coerente do painel. Primeiro descarte o teste e reabra o circuito.»",
@@ -68,7 +68,7 @@ SELECT (SELECT array_agg(carga ORDER BY circuito) FROM painel)=ARRAY[55,10] AS "
             "Depois do segundo BEGIN, use SET TRANSACTION ISOLATION LEVEL SERIALIZABLE antes do primeiro UPDATE.",
             "BEGIN;\nUPDATE painel SET carga=99 WHERE circuito='sino';\nROLLBACK;\nBEGIN;\nSET TRANSACTION ISOLATION LEVEL SERIALIZABLE;\nUPDATE painel SET carga=37 WHERE circuito='sino';\nUPDATE painel SET carga=42 WHERE circuito='ponte';\nCOMMIT;"
         }, R"SQL(
-SELECT (SELECT array_agg(carga ORDER BY circuito) FROM painel)=ARRAY[42,37] AS "Confirme ponte em 42 e sino em 37";
+SELECT (SELECT array_agg(carga ORDER BY circuito = 'sino') FROM painel)=ARRAY[42,37] AS "Confirme ponte em 42 e sino em 37";
 )SQL", {"BEGIN", "sino=99", "ROLLBACK", "BEGIN", "SET", "UPDATE", "COMMIT"},
         {"SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"})
     };

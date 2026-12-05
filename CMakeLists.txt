@@ -15,7 +15,7 @@ else()
 endif()
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(idioma STATIC src/i18n/idioma.cpp src/i18n/criterios.cpp src/i18n/identificadores.cpp)
+add_library(idioma STATIC src/i18n/idioma.cpp src/i18n/criterios.cpp src/i18n/identificadores.cpp src/i18n/valores.cpp)
 target_link_libraries(idioma PUBLIC ovelhas_cpp)
 
 add_library(campanha STATIC
