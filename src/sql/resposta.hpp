@@ -1,0 +1,30 @@
+#pragma once
+
+#include <optional>
+#include <string>
+#include <vector>
+
+using Celula = std::optional<std::string>;
+using Linha = std::vector<Celula>;
+
+struct Resultado {
+    std::string comando;
+    std::string erro;
+    std::string codigo;
+    std::vector<std::string> colunas;
+    std::vector<unsigned int> tipos;
+    std::vector<Linha> linhas;
+    int total = 0;
+};
+
+struct Medidor {
+    int valor = 0;
+    std::string criterio;
+};
+
+struct Tentativa {
+    std::vector<Resultado> resultados;
+    std::vector<std::string> pendencias;
+    bool venceu = false;
+    std::optional<Medidor> medidor;
+};

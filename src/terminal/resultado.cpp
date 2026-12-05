@@ -1,0 +1,95 @@
+#include "terminal/resultado.hpp"
+
+#include <algorithm>
+#include <iostream>
+
+void tabela(const Terminal& terminal, const Resultado& r) {
+    if (!r.erro.empty()) {
+        std::cout << terminal.cor("O PostgreSQL respondeu", "1;91") << '\n';
+        std::string_view msg(r.erro);
+        while (!msg.empty()) {
+            const auto fim = msg.find('\n');
+            std::cout << "  " << limpo(msg.substr(0, fim)) << '\n';
+            if (fim == msg.npos) {
+                break;
+            }
+            msg.remove_prefix(fim + 1);
+        }
+        if (r.codigo == "42601") {
+            std::cout << "  Confira vírgulas, parênteses e a ordem das cláusulas. Para várias linhas, use /editor.\n";
+        } else if (r.codigo == "42P01" || r.codigo == "42703") {
+            std::cout << "  /dados mostra os nomes e as colunas disponíveis.\n";
+        } else if (r.codigo == "25P02") {
+            std::cout << "  Use ROLLBACK ou volte a um SAVEPOINT antes de seguir.\n";
+        } else if (r.codigo == "57014") {
+            std::cout << "  O relógio interrompeu a instrução. Em uma recursão, confira a condição de parada.\n";
+        }
+        return;
+    }
+    if (r.colunas.empty()) {
+        if (!r.comando.empty()) {
+            std::cout << "  " << terminal.cor(limpo(r.comando), "92") << '\n';
+        }
+        return;
+    }
+    if (r.colunas.size() == 1 && r.colunas[0] == "QUERY PLAN") {
+        for (const auto& linha : r.linhas) {
+            std::cout << "  " << limpo(linha.front().value_or("NULL")) << '\n';
+        }
+        return;
+    }
+
+    constexpr std::size_t maxColunas = 10;
+    constexpr std::size_t maxLinhas = 12;
+    const auto larguraDisponivel = static_cast<std::size_t>(terminal.colunas() - 1);
+    const auto ncols = std::min({r.colunas.size(), maxColunas, larguraDisponivel / 8});
+    const auto maxCelula = std::min<std::size_t>(26, larguraDisponivel / ncols - 3);
+    const auto nlinhas = std::min(r.linhas.size(), maxLinhas);
+    std::vector<std::string> rotulos;
+    std::vector<std::size_t> larguras;
+    std::vector<std::vector<std::string>> linhas(nlinhas);
+    for (std::size_t i = 0; i < ncols; ++i) {
+        rotulos.push_back(cortar(limpo(r.colunas[i]), maxCelula));
+        larguras.push_back(largura(rotulos.back()));
+        for (std::size_t j = 0; j < nlinhas; ++j) {
+            linhas[j].push_back(cortar(limpo(r.linhas[j][i].value_or("<NULL>")), maxCelula));
+            larguras.back() = std::max(larguras.back(), largura(linhas[j].back()));
+        }
+    }
+    const auto imprimir = [&](const auto& linha) {
+        for (std::size_t i = 0; i < ncols; ++i) {
+            std::cout << "| " << linha[i] << std::string(larguras[i] - largura(linha[i]), ' ') << ' ';
+        }
+        std::cout << "|\n";
+    };
+    imprimir(rotulos);
+    for (const auto l : larguras) {
+        std::cout << '+' << std::string(l + 2, '-');
+    }
+    std::cout << "+\n";
+    for (const auto& linha : linhas) {
+        imprimir(linha);
+    }
+    std::cout << "  " << r.total << (r.total == 1 ? " linha" : " linhas");
+    if (nlinhas < static_cast<std::size_t>(r.total) || ncols < r.colunas.size()) {
+        std::cout << " (prévia)";
+    }
+    std::cout << '\n';
+}
+
+void mostrarTentativa(const Terminal& terminal, const Tentativa& tentativa) {
+    for (const auto& resultado : tentativa.resultados) {
+        tabela(terminal, resultado);
+    }
+    if (tentativa.medidor) {
+        const auto& medida = *tentativa.medidor;
+        constexpr int segmentos = 16;
+        const auto acesos = medida.valor * segmentos / 100;
+        const auto barra = "[" + std::string(acesos, '#') + std::string(segmentos - acesos, '.') + "]";
+        std::cout << "  " << terminal.cor(barra, tentativa.venceu ? "1;92" : "96")
+                  << ' ' << medida.valor << "%  " << medida.criterio << '\n';
+    }
+    for (const auto& falta : tentativa.pendencias) {
+        std::cout << "  " << terminal.cor("» ", "93") << falta << '\n';
+    }
+}

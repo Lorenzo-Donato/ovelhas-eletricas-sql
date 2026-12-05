@@ -1,0 +1,67 @@
+#include "campanha/conteudo.hpp"
+
+#include <utility>
+
+namespace {
+using Faixa = std::array<Missao, totalGraus>;
+using Campanha = std::array<Faixa, totalSalas>;
+
+void importar(Campanha& catalogo, int distrito, DistritoBase base,
+              DistritoExtras (*extras)(const DistritoBase&)) {
+    auto desafios = extras(base);
+    for (int sala = 0; sala < salasPorDistrito; ++sala) {
+        catalogo[distrito * salasPorDistrito + sala] = {
+            std::move(base[sala]), std::move(desafios[sala * 2]), std::move(desafios[sala * 2 + 1])
+        };
+    }
+}
+
+Campanha montar() {
+    Campanha catalogo{};
+    importar(catalogo, 0, pastoBase(), pastoExtras);
+    importar(catalogo, 1, estacaoBase(), estacaoExtras);
+    importar(catalogo, 2, oficinaBase(), oficinaExtras);
+    importar(catalogo, 3, arquivoBase(), arquivoExtras);
+    importar(catalogo, 4, subsoloBase(), subsoloExtras);
+    importar(catalogo, 5, farolBase(), farolExtras);
+    return catalogo;
+}
+
+void adaptar(Missao& base, const Variante& v) {
+    base.titulo = v.titulo;
+    base.fala = v.fala;
+    base.licao = v.licao;
+    base.objetivo = v.objetivo;
+    base.dica = v.dica;
+    base.exemplo = v.exemplo;
+    base.recompensa = "Uma nova linha entra na fita do Farol. Oito marca o sinal no caderno.";
+    base.preencher.reset();
+}
+}
+
+const Missao& licao(LicaoId id) {
+    static const auto catalogo = montar();
+    return catalogo.at(id.sala).at(static_cast<int>(id.grau));
+}
+
+std::string_view nomeDoGrau(Grau grau) {
+    static constexpr std::array nomes{"Vigília", "Eco", "Aurora"};
+    return nomes.at(static_cast<int>(grau));
+}
+
+Missao consultaExtra(Missao base, const Variante& v, std::vector<std::string_view> termos,
+                    bool ordenar) {
+    adaptar(base, v);
+    base.termos = std::move(termos);
+    base.ordemImporta = ordenar;
+    return base;
+}
+
+Missao estadoExtra(Missao base, const Variante& v, std::string_view verificacao,
+                  std::vector<std::string_view> passos, std::vector<std::string_view> termos) {
+    adaptar(base, v);
+    base.verificacao = verificacao;
+    base.passos = std::move(passos);
+    base.termos = std::move(termos);
+    return base;
+}

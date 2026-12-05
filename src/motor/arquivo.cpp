@@ -1,0 +1,48 @@
+#include "motor/arquivo.hpp"
+
+#include <fstream>
+#include <stdexcept>
+#include <utility>
+
+ArquivoDeJornada::ArquivoDeJornada(std::filesystem::path caminho)
+    : caminho_(std::move(caminho)), trava_(caminho_) {}
+
+bool ArquivoDeJornada::existe() const {
+    return std::filesystem::exists(caminho_);
+}
+
+Jornada ArquivoDeJornada::carregar() const {
+    if (!existe()) {
+        return {};
+    }
+    constexpr std::uintmax_t limiteArquivo = 64 * 1024 * 1024;
+    if (std::filesystem::file_size(caminho_) > limiteArquivo) {
+        throw std::runtime_error("O arquivo de progresso ultrapassa 64 MiB.");
+    }
+    std::ifstream entrada(caminho_, std::ios::binary);
+    if (!entrada) {
+        throw std::runtime_error("Não foi possível abrir o progresso em " + caminho_.string());
+    }
+    return lerJornada(entrada);
+}
+
+void ArquivoDeJornada::salvar(const Jornada& jornada) const {
+    auto temporario = caminho_;
+    temporario += ".tmp";
+    {
+        std::ofstream saida(temporario, std::ios::binary | std::ios::trunc);
+        escreverJornada(saida, jornada);
+        saida.close();
+        if (!saida) {
+            throw std::runtime_error("Não foi possível gravar " + caminho_.string());
+        }
+    }
+    std::filesystem::rename(temporario, caminho_);
+}
+
+void ArquivoDeJornada::apagar() const {
+    auto temporario = caminho_;
+    temporario += ".tmp";
+    std::filesystem::remove(temporario);
+    std::filesystem::remove(caminho_);
+}

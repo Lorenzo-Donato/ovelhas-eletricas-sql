@@ -1,0 +1,35 @@
+#pragma once
+
+#include "campanha/catalogo.hpp"
+
+using DistritoBase = std::array<Missao, salasPorDistrito>;
+using DistritoExtras = std::array<Missao, salasPorDistrito * (totalGraus - 1)>;
+
+DistritoBase pastoBase();
+DistritoBase estacaoBase();
+DistritoBase oficinaBase();
+DistritoBase arquivoBase();
+DistritoBase subsoloBase();
+DistritoBase farolBase();
+
+DistritoExtras pastoExtras(const DistritoBase& base);
+DistritoExtras estacaoExtras(const DistritoBase& base);
+DistritoExtras oficinaExtras(const DistritoBase& base);
+DistritoExtras arquivoExtras(const DistritoBase& base);
+DistritoExtras subsoloExtras(const DistritoBase& base);
+DistritoExtras farolExtras(const DistritoBase& base);
+
+struct Variante {
+    std::string_view titulo;
+    std::string_view fala;
+    std::string_view licao;
+    std::string_view objetivo;
+    std::string_view dica;
+    std::string_view exemplo;
+};
+
+Missao consultaExtra(Missao base, const Variante& variante,
+                    std::vector<std::string_view> termos, bool ordenar = false);
+Missao estadoExtra(Missao base, const Variante& variante, std::string_view verificacao,
+                   std::vector<std::string_view> passos,
+                   std::vector<std::string_view> termos = {});

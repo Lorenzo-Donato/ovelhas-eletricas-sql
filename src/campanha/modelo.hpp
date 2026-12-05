@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -19,8 +20,8 @@ struct Missao {
     std::string_view dados;
     std::string_view dica;
     std::string_view exemplo;
-    std::string_view seed;
-    std::string_view seedAlternativo;
+    std::string seed;
+    std::string seedAlternativo;
     std::string_view verificacao;
     std::string_view recompensa;
     bool consulta = false;
@@ -37,6 +38,3 @@ struct Distrito {
     std::string_view arte;
     std::string_view interludio;
 };
-
-extern const std::vector<Missao> missoes;
-extern const std::vector<Distrito> distritos;

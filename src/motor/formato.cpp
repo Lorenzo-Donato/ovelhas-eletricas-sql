@@ -1,0 +1,92 @@
+#include "motor/arquivo.hpp"
+
+#include <iomanip>
+#include <stdexcept>
+
+namespace {
+void exigir(bool condicao) {
+    if (!condicao) {
+        throw std::runtime_error("O progresso contém dados inválidos ou usa uma versão desconhecida. Use OVE_SAVE para abrir outra jornada.");
+    }
+}
+
+Jornada lerLegado(std::istream& entrada) {
+    int salas = -1;
+    std::string final;
+    exigir(static_cast<bool>(entrada >> salas >> final) && salas >= 0 && salas <= totalSalas);
+    exigir(final == "-" || (salas == totalSalas && (final == "acordar" || final == "escutar")));
+    Jornada jornada;
+    jornada.viuPrefacio = salas > 0;
+    for (int i = 0; i < salas; ++i) {
+        jornada.stats({i, Grau::vigilia}).acertos = 1;
+    }
+    if (final != "-") {
+        jornada.final = final == "acordar" ? Final::acordar : Final::escutar;
+    }
+    jornada.irParaProxima();
+    return jornada;
+}
+
+void lerDados(std::istream& entrada, Estatistica& s, Rascunho& r) {
+    std::size_t n = 0;
+    exigir(static_cast<bool>(entrada >> s.envios >> s.tentativas >> s.acertos >> s.primeiroAcerto
+        >> s.errosSql >> s.dicas >> std::quoted(r.texto) >> std::quoted(r.ultimoEnvio) >> n));
+    exigir(s.primeiroAcerto <= s.tentativas && s.errosSql <= s.envios && n <= limiteComandos
+        && r.texto.size() <= limiteSql && r.ultimoEnvio.size() <= limiteSql);
+    for (std::size_t i = 0; i < n; ++i) {
+        std::string sql;
+        exigir(static_cast<bool>(entrada >> std::quoted(sql)) && sql.size() <= limiteSql
+            && r.cabeNoHistorico(sql));
+        r.comandos.push_back(std::move(sql));
+    }
+}
+
+void escreverDados(std::ostream& saida, const Estatistica& s, const Rascunho& r) {
+    saida << s.envios << ' ' << s.tentativas << ' ' << s.acertos << ' ' << s.primeiroAcerto
+          << ' ' << s.errosSql << ' ' << s.dicas << '\n'
+          << std::quoted(r.texto) << '\n' << std::quoted(r.ultimoEnvio) << '\n'
+          << r.comandos.size() << '\n';
+    for (const auto& sql : r.comandos) {
+        saida << std::quoted(sql) << '\n';
+    }
+}
+}
+
+Jornada lerJornada(std::istream& entrada) {
+    std::string versao;
+    exigir(static_cast<bool>(entrada >> versao));
+    if (versao == "ovelhas-1") {
+        return lerLegado(entrada);
+    }
+    exigir(versao == "ovelhas-2");
+    Jornada jornada;
+    int sala = 0, grau = 0, final = 0;
+    exigir(static_cast<bool>(entrada >> sala >> grau >> jornada.dentroDeSala >> jornada.viuPrefacio >> final));
+    exigir(sala >= 0 && sala < totalSalas && grau >= 0 && grau < totalGraus && final >= 0 && final <= 2);
+    jornada.selecao = {sala, static_cast<Grau>(grau)};
+    jornada.final = static_cast<Final>(final);
+    for (int i = 0; i < totalSalas; ++i) {
+        for (int j = 0; j < totalGraus; ++j) {
+            const LicaoId id{i, static_cast<Grau>(j)};
+            lerDados(entrada, jornada.stats(id), jornada.bancada(id));
+            exigir(!jornada.resolveu(id) || jornada.liberada(id));
+        }
+    }
+    exigir(!jornada.dentroDeSala || jornada.liberada(jornada.selecao));
+    exigir(jornada.final == Final::nenhum || jornada.historia() == totalSalas);
+    entrada >> std::ws;
+    exigir(entrada.eof());
+    return jornada;
+}
+
+void escreverJornada(std::ostream& saida, const Jornada& jornada) {
+    saida << "ovelhas-2\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
+          << ' ' << jornada.dentroDeSala << ' ' << jornada.viuPrefacio << ' '
+          << static_cast<int>(jornada.final) << '\n';
+    for (int i = 0; i < totalSalas; ++i) {
+        for (int j = 0; j < totalGraus; ++j) {
+            const LicaoId id{i, static_cast<Grau>(j)};
+            escreverDados(saida, jornada.stats(id), jornada.bancada(id));
+        }
+    }
+}

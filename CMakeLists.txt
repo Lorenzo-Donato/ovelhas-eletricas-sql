@@ -1,14 +1,47 @@
-cmake_minimum_required(VERSION 3.16)
-project(ovelhas_eletricas VERSION 1.0 LANGUAGES CXX)
+cmake_minimum_required(VERSION 3.18)
+project(ovelhas_eletricas VERSION 2.0 LANGUAGES CXX)
 
 find_package(PostgreSQL REQUIRED)
-add_executable(ovelhas src/main.cpp src/banco.cpp src/campanha.cpp)
-target_compile_features(ovelhas PRIVATE cxx_std_20)
-target_link_libraries(ovelhas PRIVATE PostgreSQL::PostgreSQL)
-set_target_properties(ovelhas PROPERTIES CXX_EXTENSIONS OFF)
+find_path(LibEdit_INCLUDE_DIR NAMES histedit.h REQUIRED)
+find_library(LibEdit_LIBRARY NAMES edit REQUIRED)
 
+add_library(ovelhas_cpp INTERFACE)
+target_compile_features(ovelhas_cpp INTERFACE cxx_std_20)
+target_include_directories(ovelhas_cpp INTERFACE src)
 if(MSVC)
-    target_compile_options(ovelhas PRIVATE /W4 /utf-8)
+    target_compile_options(ovelhas_cpp INTERFACE /W4 /utf-8)
 else()
-    target_compile_options(ovelhas PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(ovelhas_cpp INTERFACE -Wall -Wextra -Wpedantic)
 endif()
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(campanha STATIC
+    src/campanha/catalogo.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp
+    src/campanha/pasto.cpp src/campanha/pasto_ecos.cpp
+    src/campanha/estacao.cpp src/campanha/estacao_ecos.cpp
+    src/campanha/oficina.cpp src/campanha/oficina_ecos.cpp
+    src/campanha/arquivo.cpp src/campanha/arquivo_ecos.cpp
+    src/campanha/subsolo.cpp src/campanha/subsolo_ecos.cpp
+    src/campanha/farol.cpp src/campanha/farol_ecos.cpp)
+target_link_libraries(campanha PUBLIC ovelhas_cpp)
+
+add_library(laboratorio_sql STATIC
+    src/sql/conexao.cpp src/sql/laboratorio.cpp src/sql/validacao.cpp
+    src/sql/linhas.cpp src/sql/tokenizacao.cpp)
+target_link_libraries(laboratorio_sql PUBLIC ovelhas_cpp PostgreSQL::PostgreSQL)
+
+add_library(motor STATIC
+    src/motor/jornada.cpp src/motor/arquivo.cpp src/motor/trava_arquivo.cpp
+    src/motor/formato.cpp src/motor/bancada.cpp)
+target_link_libraries(motor PUBLIC campanha laboratorio_sql)
+
+add_library(terminal_sql STATIC
+    src/terminal/entrada.cpp src/terminal/saida.cpp src/terminal/resultado.cpp
+    src/terminal/editor.cpp src/terminal/editor_externo.cpp)
+target_link_libraries(terminal_sql PUBLIC ovelhas_cpp PRIVATE "${LibEdit_LIBRARY}")
+target_include_directories(terminal_sql PRIVATE "${LibEdit_INCLUDE_DIR}")
+
+add_executable(ovelhas src/main.cpp
+    src/jogo/partida.cpp src/jogo/mapa.cpp src/jogo/menu.cpp src/jogo/estatisticas.cpp
+    src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/roteiro.cpp)
+target_link_libraries(ovelhas PRIVATE motor terminal_sql)

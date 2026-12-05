@@ -1,34 +1,10 @@
 #pragma once
 
-#include "campanha.hpp"
+#include "campanha/modelo.hpp"
+#include "sql/conexao.hpp"
 
-#include <libpq-fe.h>
-
-#include <memory>
 #include <optional>
-#include <string>
-#include <string_view>
 #include <utility>
-#include <vector>
-
-using Celula = std::optional<std::string>;
-using Linha = std::vector<Celula>;
-
-struct Resultado {
-    std::string comando;
-    std::string erro;
-    std::string codigo;
-    std::vector<std::string> colunas;
-    std::vector<Oid> tipos;
-    std::vector<Linha> linhas;
-    int total = 0;
-};
-
-struct Tentativa {
-    std::vector<Resultado> resultados;
-    std::vector<std::string> pendencias;
-    bool venceu = false;
-};
 
 void verificarConexao(std::string_view conexao);
 
@@ -43,9 +19,13 @@ public:
     Tentativa checar();
     std::vector<Resultado> amostras();
     std::optional<std::pair<Resultado, Tentativa>> plano();
+    std::string_view sqlDoPlano() const { return sqlPlano_; }
     std::string statusTransacao() const;
 
 private:
+    Tentativa julgarConsulta(std::string_view sql, const std::vector<std::string>& tokens);
+    Tentativa julgarScript(std::string_view sql, const std::vector<std::string>& tokens);
+    std::size_t conferirPassos(Tentativa& t) const;
     void criarEsquema(const std::string& esquema, std::string_view seed);
     void limpar() noexcept;
     static void receberAviso(void* contexto, const PGresult* aviso) noexcept;
@@ -53,7 +33,7 @@ private:
     std::vector<Resultado> script(std::string_view sql);
 
     const Missao& missao_;
-    std::unique_ptr<PGconn, decltype(&PQfinish)> conn_;
+    pg::Conexao conn_;
     std::string esquema_, alternativo_;
     Resultado esperado_, esperadoAlternativo_;
     std::string sqlPlano_;

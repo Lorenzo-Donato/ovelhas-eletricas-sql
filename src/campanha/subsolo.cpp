@@ -1,0 +1,49 @@
+#include "campanha/conteudo.hpp"
+#include "campanha/dados.hpp"
+
+using namespace dados;
+
+DistritoBase subsoloBase() {
+    return {
+    Missao {
+        "Marca na escada", "TCL / SAVEPOINT / ROLLBACK TO", "Oito",
+        "«Se eu errar a ponte de novo, preciso voltar até o degrau anterior. A carga do sino já está certa.»",
+        "SAVEPOINT marca um ponto dentro da transação. ROLLBACK TO SAVEPOINT desfaz as operações posteriores à marca e mantém a transação aberta para COMMIT.",
+        "Numa única transação, mude o sino para 35. Marque um SAVEPOINT, teste 99 na ponte e volte à marca. Confirme a mudança do sino com COMMIT mantendo a ponte em 20. Rode /checar.",
+        "painel(circuito, carga)\nO sino começa em 10 e a ponte em 20.",
+        "Use BEGIN e ajuste o sino. Marque SAVEPOINT teste, faça o teste da ponte, volte com ROLLBACK TO teste e confirme com COMMIT.",
+        "BEGIN;\nUPDATE painel SET carga = 35 WHERE circuito = 'sino';\nSAVEPOINT teste;\nUPDATE painel SET carga = 99 WHERE circuito = 'ponte';\nROLLBACK TO SAVEPOINT teste;\nCOMMIT;",
+        painel, "", R"SQL(
+SELECT EXISTS (SELECT FROM painel WHERE circuito='sino' AND carga=35) AS "Mantenha 35 no sino",
+       EXISTS (SELECT FROM painel WHERE circuito='ponte' AND carga=20) AS "Preserve a ponte em 20",
+       (SELECT count(*) FROM painel) = 2 AS "Preserve os dois circuitos";
+)SQL",
+        "Oito risca o degrau com giz. O caminho agora fica legível até de olhos fechados.",
+        false, false, {"SAVEPOINT", "ROLLBACK TO"}, {"BEGIN", "sino=35", "SAVEPOINT", "ponte=99", "ROLLBACK", "COMMIT"}, std::nullopt, true
+    },
+    Missao {
+        "A patrulha em duas etapas", "CTE / WITH", "Cobre",
+        "«Separe quem está acordada. Depois me dê só os setores dessa patrulha e a soma das baterias.»",
+        "Uma CTE (Common Table Expression) é uma expressão nomeada com WITH. Ela existe durante uma instrução e pode servir como entrada para a próxima etapa da consulta.",
+        "Use uma CTE para selecionar as ovelhas acordadas. Na consulta principal, mostre o nome dos setores que têm pelo menos uma delas e a soma de sua carga. Ignore ovelhas sem setor.",
+        "ovelhas(id, nome, setor_id, carga, sonho, acordada)\nsetores(id, nome)",
+        "Na CTE, selecione setor_id e carga com WHERE acordada. Na consulta principal, use JOIN e SUM(carga).",
+        "WITH patrulha AS (\n    SELECT setor_id, carga FROM ovelhas WHERE acordada\n)\nSELECT s.nome, SUM(p.carga)\nFROM patrulha p JOIN setores s ON s.id = p.setor_id\nGROUP BY s.id, s.nome;",
+        rebanho, outroRebanho, "",
+        "O rádio anuncia as reservas por setor. Há energia suficiente para reler a vigília inteira.",
+        true, false, {"WITH", "SUM"}
+    },
+    Missao {
+        "Fila sob a mesma lua", "Funções de janela / ROW_NUMBER / OVER", "Nuvem",
+        "«Cada setor quer uma fila própria para recarregar. Pode numerar os crachás sem juntar ninguém numa linha só?»",
+        "Uma função de janela calcula um valor para cada linha. OVER define a janela. PARTITION BY separa as filas, e ORDER BY dentro de OVER determina o lugar de cada linha em sua fila.",
+        "Para cada ovelha com setor, mostre nome do setor, nome da ovelha e sua posição. Numere com ROW_NUMBER do maior para o menor em carga, desempatando pelo nome crescente. A ordem final das linhas é livre.",
+        "ovelhas(id, nome, setor_id, carga, sonho, acordada)\nsetores(id, nome)",
+        "Use ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY o.carga DESC, o.nome), depois de ligar ovelhas a setores.",
+        "SELECT s.nome, o.nome,\n       ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY o.carga DESC, o.nome)\nFROM ovelhas o JOIN setores s ON s.id = o.setor_id;",
+        rebanho, outroRebanho, "",
+        "Nuvem ganha o primeiro lugar na Oficina. Ela troca sua vez com Lua e rasura as duas plaquinhas à mão.",
+        true, false, {"ROW_NUMBER", "OVER", "PARTITION BY"}
+    }
+    };
+}

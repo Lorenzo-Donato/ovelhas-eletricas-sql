@@ -2,20 +2,26 @@
 set -euo pipefail
 
 raiz="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
-    printf '%s\n' 'Uso: ./jogar.sh' 'Use o pacote Linux com runtime incluso ou uma instalação local de CMake, C++20, libpq e PostgreSQL 17+.' \
-        'OVE_PG_BIN aponta para os binários do servidor e OVE_SAVE define o arquivo de progresso.'
-    exit 0
-fi
-if [[ "$#" -ne 0 ]]; then
-    printf '%s\n' 'Opção desconhecida. Use ./jogar.sh --help.' >&2
-    exit 2
-fi
+for argumento in "$@"; do
+    case "$argumento" in
+        --help|-h)
+            printf '%s\n' 'Uso: ./jogar.sh [--sem-animacao]' \
+                'Use o pacote Linux ou instale CMake, C++20, libedit, libpq e PostgreSQL 17+.' \
+                'OVE_PG_BIN aponta para os binários do servidor e OVE_SAVE define o arquivo de progresso.'
+            exit 0
+            ;;
+        --sem-animacao) ;;
+        *)
+            printf '%s\n' 'Opção desconhecida. Use ./jogar.sh --help.' >&2
+            exit 2
+            ;;
+    esac
+done
 
 executavel="$raiz/runtime/ovelhas"
 if [[ -x "$executavel" ]]; then
     pgbin="$raiz/runtime/postgresql/bin"
-    export LD_LIBRARY_PATH="$raiz/runtime/postgresql/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH="$raiz/runtime/lib:$raiz/runtime/postgresql/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 else
     pgbin="${OVE_PG_BIN:-}"
 fi
@@ -35,7 +41,7 @@ fi
 
 if [[ ! -x "$executavel" ]]; then
     build="${OVE_BUILD_DIR:-$raiz/build}"
-    cmake -S "$raiz" -B "$build" -DCMAKE_BUILD_TYPE=Release
+    cmake -S "$raiz" -B "$build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
     cmake --build "$build" --parallel
     executavel="$build/ovelhas"
 fi
@@ -68,4 +74,4 @@ CONF
 }
 OVE_DB="host=$temporario dbname=sonhos_sql user=pastor" \
 OVE_SAVE="${OVE_SAVE:-$raiz/.ovelhas-save}" \
-    "$executavel"
+    "$executavel" "$@"

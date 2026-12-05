@@ -1,0 +1,57 @@
+#include "campanha/conteudo.hpp"
+
+namespace {
+Missao sonhosEmBranco(Missao base) {
+    base.seed += "UPDATE ovelhas SET sonho = '   ' WHERE id = 3;";
+    base.seedAlternativo += "UPDATE ovelhas SET sonho = '' WHERE id = 2;";
+    base.dados = "ovelhas(id, nome, setor_id, carga, sonho, acordada). Há sonhos NULL, vazios e preenchidos.";
+    return consultaExtra(base, {
+        "O espaço de um sonho", "«A fita tinha três espaços. Eu li como se fosse alguma coisa», diz Nuvem.",
+        "BTRIM retira espaços das pontas. NULLIF(a, b) devolve NULL se os valores forem iguais. Aplique COALESCE depois.",
+        "Mostre nome e sonho normalizado de todo o rebanho. Exiba 'sem registro' para NULL, texto vazio ou só espaços.",
+        "A ordem das funções acompanha o tratamento: limpar, comparar com texto vazio e preencher.",
+        "SELECT nome, COALESCE(NULLIF(BTRIM(sonho), ''), 'sem registro') FROM ovelhas;"
+    }, {"COALESCE", "NULLIF", "BTRIM"});
+}
+}
+
+DistritoExtras pastoExtras(const DistritoBase& base) {
+    return {
+        consultaExtra(base[0], {
+            "A bateria emprestada", "Oito prende uma pilha de cinco unidades em cada crachá. «Só para simular a viagem.»",
+            "Uma expressão em SELECT calcula um valor para cada linha. A operação na consulta apenas muda a saída.",
+            "Mostre nome e a carga somada a 5 para todas as ovelhas.",
+            "Use carga + 5 como segunda expressão do SELECT.",
+            "SELECT nome, carga + 5 AS carga_prevista FROM ovelhas;"
+        }, {}),
+        consultaExtra(base[0], {
+            "Duas filas para o primeiro trem", "«A Duna quer colar etiquetas nos crachás. Toda carga de 80 ou mais vai na fila prioritária.»",
+            "CASE testa condições em ordem e devolve o primeiro valor aplicável. ELSE cobre os casos restantes.",
+            "Mostre nome, carga e uma etiqueta 'prioridade' para carga de pelo menos 80 ou 'rotina' nos demais casos.",
+            "Use CASE WHEN carga >= 80 THEN ... ELSE ... END depois das duas primeiras colunas.",
+            "SELECT nome, carga, CASE WHEN carga >= 80 THEN 'prioridade' ELSE 'rotina' END FROM ovelhas;"
+        }, {"CASE"}),
+        consultaExtra(base[1], {
+            "O trem do meio", "«As baterias quase vazias ficam no posto. As cheias já têm assento. Quero três do meio.»",
+            "BETWEEN inclui os dois limites. AND exige que as duas condições sejam verdadeiras.",
+            "Entre as ovelhas acordadas com carga de 40 a 94 inclusive, mostre nome e carga de até três. Ordene da menor carga à maior e desempate pelo nome crescente.",
+            "Combine acordada com carga BETWEEN 40 AND 94, depois ordene por carga, nome.",
+            "SELECT nome, carga FROM ovelhas\nWHERE acordada AND carga BETWEEN 40 AND 94\nORDER BY carga, nome LIMIT 3;"
+        }, {"BETWEEN", "ORDER BY", "LIMIT"}, true),
+        consultaExtra(base[1], {
+            "Um assento a mais", "«Se duas baterias empatarem na última vaga, as duas vão. A ponte aguenta.»",
+            "FETCH FIRST com WITH TIES mantém todas as linhas empatadas no último lugar. O empate usa o ORDER BY da mesma etapa da consulta.",
+            "Mostre nome e carga das duas maiores posições por carga e inclua empates na segunda posição. Ordene a saída por carga decrescente e depois nome crescente.",
+            "Use uma subconsulta que ordena só por carga e aplica FETCH FIRST 2 ROWS WITH TIES. Desempate pelo nome do lado de fora.",
+            "SELECT nome, carga FROM (\n  SELECT nome, carga FROM ovelhas ORDER BY carga DESC FETCH FIRST 2 ROWS WITH TIES\n) vagas ORDER BY carga DESC, nome;"
+        }, {"ORDER BY", "FETCH FIRST", "WITH TIES"}, true),
+        consultaExtra(base[2], {
+            "Uma etiqueta para a ausência", "Nuvem quer uma linha para cada crachá, mesmo quando a lembrança sumiu.",
+            "Uma condição também pode aparecer como coluna. IS NULL produz true ou false para cada linha.",
+            "Mostre nome, o sonho ou 'sem registro' e, por último, um booleano que diga se o sonho original está ausente.",
+            "Use COALESCE(sonho, 'sem registro') e sonho IS NULL em colunas diferentes.",
+            "SELECT nome, COALESCE(sonho, 'sem registro'), sonho IS NULL FROM ovelhas;"
+        }, {"COALESCE", "IS NULL"}),
+        sonhosEmBranco(base[2])
+    };
+}

@@ -1,0 +1,23 @@
+#pragma once
+
+#include "campanha/modelo.hpp"
+
+#include <array>
+
+constexpr int salasPorDistrito = 3;
+constexpr int totalDistritos = 6;
+constexpr int totalSalas = salasPorDistrito * totalDistritos;
+constexpr int totalGraus = 3;
+
+enum class Grau { vigilia, eco, aurora };
+
+struct LicaoId {
+    int sala = 0;
+    Grau grau = Grau::vigilia;
+    bool operator==(const LicaoId&) const = default;
+};
+
+const Missao& licao(LicaoId id);
+std::string_view nomeDoGrau(Grau grau);
+std::string_view conversa(int sala);
+extern const std::array<Distrito, totalDistritos> distritos;
