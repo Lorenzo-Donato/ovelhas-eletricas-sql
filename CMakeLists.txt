@@ -35,7 +35,7 @@ target_link_libraries(campanha PUBLIC idioma)
 
 add_library(laboratorio_sql STATIC
     src/sql/conexao.cpp src/sql/laboratorio.cpp src/sql/validacao.cpp
-    src/sql/linhas.cpp src/sql/tokenizacao.cpp)
+    src/sql/linhas.cpp src/sql/tokenizacao.cpp src/sql/sugestao.cpp)
 target_link_libraries(laboratorio_sql PUBLIC idioma PostgreSQL::PostgreSQL)
 
 add_library(motor STATIC

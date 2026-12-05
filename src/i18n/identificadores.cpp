@@ -294,3 +294,8 @@ std::string_view identificadorEmIngles(std::string_view palavra) {
     const auto* par = procurar(palavra);
     return par ? par->second : palavra;
 }
+
+std::string_view identificadorEmPortugues(std::string_view palavra) {
+    const auto it = std::ranges::find(dicionario, palavra, &Par::second);
+    return it == std::end(dicionario) ? std::string_view{} : it->first;
+}

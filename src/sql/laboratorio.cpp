@@ -1,5 +1,6 @@
 #include "sql/laboratorio.hpp"
 #include "i18n/idioma.hpp"
+#include "sql/sugestao.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -37,6 +38,7 @@ Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao)
             sqlPlano_ = missao_.exemplo.substr(0, missao_.exemplo.find(';') + 1);
             planoOriginal_ = exigir(conn_.get(), sqlPlano_);
         }
+        nomesIniciais_ = nomesDoEsquema();
         avisos_.clear();
         avisosDoPainel_.clear();
     } catch (...) {
@@ -88,7 +90,38 @@ Resultado Laboratorio::consulta(std::string_view sql, const std::string& esquema
     auto r = converter(res.get(), conn_.get());
     r.avisos = std::exchange(avisos_, {});
     fixo(conn_.get(), "ROLLBACK;");
+    sugerir(r);
     return r;
+}
+
+std::pair<std::vector<std::string>, std::vector<std::string>> Laboratorio::nomesDoEsquema() {
+    std::pair<std::vector<std::string>, std::vector<std::string>> nomes;
+    const auto ler = [&](const std::string& sql, std::vector<std::string>& destino) {
+        for (const auto& linha : fixo(conn_.get(), sql).linhas) {
+            if (linha[0]) {
+                destino.push_back(*linha[0]);
+            }
+        }
+    };
+    const auto esquema = "'" + esquema_ + "'";
+    ler("SELECT c.relname::text FROM pg_catalog.pg_class c"
+        " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
+        " WHERE n.nspname = " + esquema + " AND c.relkind IN ('r','v','m','p');", nomes.first);
+    ler("SELECT DISTINCT a.attname::text FROM pg_catalog.pg_attribute a"
+        " JOIN pg_catalog.pg_class c ON c.oid = a.attrelid"
+        " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
+        " WHERE n.nspname = " + esquema + " AND c.relkind IN ('r','v','m','p')"
+        " AND a.attnum > 0 AND NOT a.attisdropped;", nomes.second);
+    return nomes;
+}
+
+void Laboratorio::sugerir(Resultado& r) {
+    if (r.erro.empty() || (r.codigo != "42P01" && r.codigo != "42703")) {
+        return;
+    }
+    // Numa transação abortada o catálogo não responde; usamos os nomes do início da sala.
+    const auto nomes = PQtransactionStatus(conn_.get()) == PQTRANS_IDLE ? nomesDoEsquema() : nomesIniciais_;
+    r.sugestao = sugerirNome(r.erro, r.codigo, nomes.first, nomes.second);
 }
 
 void Laboratorio::receberAviso(void* contexto, const PGresult* aviso) noexcept {
@@ -136,6 +169,10 @@ std::vector<Resultado> Laboratorio::script(std::string_view sql) {
         }
         auto r = converter(res.get(), conn_.get());
         r.avisos = std::exchange(avisos_, {});
+        if (!r.erro.empty()) {
+            // Ainda dentro do PQgetResult: não dá para consultar o catálogo agora.
+            r.sugestao = sugerirNome(r.erro, r.codigo, nomesIniciais_.first, nomesIniciais_.second);
+        }
         if (!r.comando.empty()) {
             comandos_.push_back(r.comando);
             comandos_.insert(comandos_.end(), avisosDoPainel_.begin(), avisosDoPainel_.end());

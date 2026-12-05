@@ -19,3 +19,6 @@ bool identificadorPortugues(std::string_view palavra);
 
 // O nome inglês de um identificador, ou o próprio nome se ele não muda.
 std::string_view identificadorEmIngles(std::string_view palavra);
+
+// O nome português de um identificador inglês do esquema, ou vazio se não houver.
+std::string_view identificadorEmPortugues(std::string_view palavra);
