@@ -7,20 +7,31 @@ services:
       POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C'
     volumes:
       - ./bootstrap.sql:/docker-entrypoint-initdb.d/01-pasto.sql:ro
+      - ./db/guard.sql:/docker-entrypoint-initdb.d/db/guard.sql:ro
       - dados:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U pastor -d sonhos_sql"]
       interval: 2s
       timeout: 3s
       retries: 20
+  atualizar-roles:
+    image: postgres:17
+    entrypoint: ["psql", "-X", "-h", "db", "-U", "postgres", "-d", "sonhos_sql", "-f", "/guard.sql"]
+    environment:
+      PGPASSWORD: 'farol-local'
+    volumes:
+      - ./db/guard.sql:/guard.sql:ro
+    depends_on:
+      db:
+        condition: service_healthy
   jogo:
     build: .
     environment:
       OVE_DB: 'host=db dbname=sonhos_sql user=pastor password=pasto-local'
       OVE_SAVE: '/save/progresso.txt'
     depends_on:
-      db:
-        condition: service_healthy
+      atualizar-roles:
+        condition: service_completed_successfully
     stdin_open: true
     tty: true
     volumes:
