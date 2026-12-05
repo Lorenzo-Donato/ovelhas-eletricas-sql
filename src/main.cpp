@@ -42,8 +42,8 @@ int main(int argc, char* argv[]) {
     try {
         verificarConexao(conexao);
         Terminal terminal(animar);
-        const ArquivoDeJornada arquivo(ambiente("OVE_SAVE", ".ovelhas-save"));
-        Partida partida{conexao, terminal, arquivo, arquivo.carregar()};
+        Jornadas saves(ambiente("OVE_SAVE", ".ovelhas-save"));
+        Partida partida{conexao, terminal, saves, saves.atual().carregar()};
         jogar(partida);
     } catch (const std::exception& erro) {
         std::cerr << "Não foi possível abrir a vigília. " << limpo(erro.what()) << '\n';

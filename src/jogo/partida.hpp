@@ -1,6 +1,6 @@
 #pragma once
 
-#include "motor/arquivo.hpp"
+#include "motor/jornadas.hpp"
 #include "terminal/terminal.hpp"
 
 #include <string>
@@ -10,7 +10,7 @@ enum class Cena { menu, mapa, sala, sair };
 struct Partida {
     std::string conexao;
     Terminal& terminal;
-    const ArquivoDeJornada& arquivo;
+    Jornadas& saves;
     Jornada jornada;
 
     void salvar(bool avisar = false) const;

@@ -4,7 +4,7 @@
 
 void Partida::salvar(bool avisar) const {
     try {
-        arquivo.salvar(jornada);
+        saves.atual().salvar(jornada);
         if (avisar) {
             std::cout << "  Jornada salva. O mapa, os rascunhos e as tentativas ficam aqui para o próximo turno.\n";
         }
