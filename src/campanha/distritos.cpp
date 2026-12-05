@@ -1,4 +1,5 @@
 #include "campanha/catalogo.hpp"
+#include "i18n/idioma.hpp"
 
 const std::array<Distrito, totalDistritos> distritos = {{
     {"Pasto de Espera", "Primeiras consultas", R"ART(
@@ -44,3 +45,25 @@ const std::array<Distrito, totalDistritos> distritos = {{
        _________|____|_________
 )ART", ""}
 }};
+
+const Distrito& distrito(int indice) {
+    if (idiomaAtual() == Idioma::portugues) {
+        return distritos.at(indice);
+    }
+    static const auto ingles = [] {
+        auto locais = distritos;
+        locais[0] = {"Holding Pasture", "First queries", locais[0].arte,
+            "Oito presses one ear to the ground. The five o'clock bell rang underground, where the cables should only carry power."};
+        locais[1] = {"Bridge Station", "Relationships and aggregates", locais[1].arte,
+            "The station logs show that the bell reached every sector. Someone in the workshop cut the wire that carried the reply."};
+        locais[2] = {"Wool Workshop", "Structure and integrity", locais[2].arte,
+            "Íris hands you the cut wire. A tiny inscription identifies the voice that ordered the wake-up. It belongs to Oito."};
+        locais[3] = {"Guard's Archive", "Data and privileges", locais[3].arte,
+            "The log contains Oito's request to wake the flock only when they ask. The controller lost the last part of the sentence."};
+        locais[4] = {"Clock Basement", "Transactions and staged queries", locais[4].arte,
+            "When the bell works again, it rings once. The network answers from beneath the Lighthouse, with voices Oito recognizes."};
+        locais[5] = {"Dream Lighthouse", "Windows, indexes and recursion", locais[5].arte, ""};
+        return locais;
+    }();
+    return ingles.at(indice);
+}

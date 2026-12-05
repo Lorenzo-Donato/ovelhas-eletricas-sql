@@ -1,4 +1,5 @@
 #include "campanha/catalogo.hpp"
+#include "i18n/idioma.hpp"
 
 std::string_view conversa(int sala) {
     static constexpr std::array<std::string_view, totalSalas> falas{
@@ -21,5 +22,28 @@ std::string_view conversa(int sala) {
         "Íris marca o estado da fita. «Um índice parcial só enxerga o seu recorte. Se a busca não diz de que lado da cerca está, a árvore não resolve sozinha.»",
         "Oito segura dois cabos. «Se a recursão não para, pergunta o que muda a cada volta. Um contador crescendo pode transformar o mesmo ponto em linhas diferentes.»"
     };
-    return falas.at(sala);
+    static constexpr std::array<std::string_view, totalSalas> falasEn{
+        "Oito taps the tag. “If you don't know a table, read a few rows first. Try /data or select a single column.”",
+        "Duna steps onto the platform. “The order changed after an update. I learned to write down a tiebreaker when it matters.”",
+        "Nuvem flips the sign. “A memory that never arrived and a blank memory are two different things.”",
+        "Faísca crosses out two names. “If both tables have a nome column, I spell out which table I want.”",
+        "Duna waves from the corner. “Start with the list you need to keep. That tells you what belongs to the left of LEFT JOIN.”",
+        "Faísca makes tally marks. “First decide which sheep go into the count. Then decide which totals you want.”",
+        "Íris puts away the tape measure. “If every card needs a measurement, say so in the table. A CHECK on capacity alone can allow NULL.”",
+        "Íris shows you a spare key. “Before adding CASCADE, I ask what else should go if this row disappears.”",
+        "Íris holds the breaker. “Before UPDATE, I run a SELECT with the same WHERE. That shows exactly which rows I'll reach.”",
+        "Cobre cleans the radio. “In an upsert, I keep the recorded frequency and the one that just arrived separate.”",
+        "Cobre holds up the key. “If you become vigia with SET ROLE, RESET ROLE gives you your role back. Try both views of the archive.”",
+        "Cobre passes the tape. “An aborted transaction needs ROLLBACK. Later commands only work after you deal with it.”",
+        "Oito points at the chalk mark. “Run a SELECT before COMMIT to see exactly what survived the trip back.”",
+        "Cobre opens two drawers. “Run each SELECT by itself first. Once they work, give them names in WITH.”",
+        "Nuvem lines up the tags. “Every sheep still has a row in a window. The partition tells you who shares the calculation.”",
+        "Íris leans toward the lens. “Look for the index name in the plan. A small table can be cheaper to read all at once.”",
+        "Íris marks the tape. “A partial index only sees its slice. The query needs to describe that slice, too.”",
+        "Oito holds two wires. “If the recursion won't stop, ask what changes each time. A growing counter can make the same node look like a new row.”"
+    };
+    if (fazParteDeQueries(sala)) {
+        return licao({sala, Grau::vigilia}).dica;
+    }
+    return texto(falas.at(sala), falasEn.at(sala));
 }

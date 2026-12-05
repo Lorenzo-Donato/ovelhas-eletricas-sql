@@ -1,0 +1,46 @@
+#include "campanha/ingles/textos.hpp"
+
+const DistritoIngles& estacaoEmIngles() {
+    static constexpr DistritoIngles distrito{{
+        {"Two signs for every place", "“Tags have numbers and platform signs have names. How do I tell who took the Antenna line?”",
+         "JOIN combines rows from two tables. ON defines the matching condition. setores.id identifies a sector, and ovelhas.setor_id points to it.",
+         "Show the sheep name and sector name for each sheep with a registered sector. Use JOIN to connect the tables.",
+         "Use aliases such as o and s. Match o.setor_id = s.id and select o.nome and s.nome.",
+         "The signs blink in sync again. Faísca notices that Duna has vanished from the board.", {}, "INNER JOIN / keys"},
+        {"The patrol roll call", "Faísca needs the names of the sheep who are awake and assigned to a patrol area.",
+         "After JOIN connects the tables, WHERE controls which matched pairs reach the result.",
+         "Show sector, sheep name and charge for every awake sheep with a registered sector.",
+         "Select s.nome, o.nome and o.carga, then filter on o.acordada.", {}, {}, "INNER JOIN / filtering"},
+        {"Company for the crossing", "Every sheep crossing the gallery needs a companion from the same sector.",
+         "A self join reads the same table with two aliases. Comparing the IDs prevents a pair from being listed twice.",
+         "Show sector and both names for each pair in the same sector, with the lower-ID sheep first. Exclude sheep without a sector.",
+         "Join ovelhas a to ovelhas b on matching setor_id and a.id < b.id. Join setores for the name.", {}, {}, "JOIN / self join"},
+        {"The sheep outside the route", "Duna steps out from behind a pillar. “Can you keep me on the list while my sector is blank?”",
+         "LEFT JOIN preserves every row from the left table. Missing matches produce NULLs in the right table's columns.",
+         "Show every sheep's name and its sector. Display 'sem setor' where there is no match. Use LEFT JOIN.",
+         "Put ovelhas on the left of the join and apply COALESCE to s.nome.",
+         "Duna's lamp blinks at the edge of the board. She decides to help with the count."},
+        {"The empty platform", "Duna wants the empty sectors to stay on the boarding map.",
+         "The table on the left determines which rows a LEFT JOIN preserves.",
+         "Show sector and sheep for every matching pair. If a sector is empty, show one row with 'vazio' in its second column.",
+         "Start from setores and use COALESCE on the name from ovelhas."},
+        {"Where nobody answers", "“A sector can be full and still have nobody awake to answer the radio.”",
+         "A predicate in ON determines what counts as a match. IS NULL then identifies sectors with no match.",
+         "List the names of sectors without any awake sheep. Include empty sectors.",
+         "Put o.acordada inside ON, then use o.id IS NULL in WHERE."},
+        {"Where the bell echoes", "“Two voices can carry the bell across the bridge. Which sectors have enough company?”",
+         "GROUP BY combines rows by key. COUNT(*) counts rows in a group. HAVING filters groups after aggregation.",
+         "Show name and sheep count for sectors with at least two sheep. Use GROUP BY and HAVING. Leave out sheep without a sector.",
+         "Join the tables, group by s.id and s.nome, and use HAVING COUNT(*) >= 2.",
+         "Faísca records each echo. Played together, the recordings reveal a click from the workshop."},
+        {"Counting by frequency", "Faísca wants the total occupancy next to the number of voices that can answer.",
+         "COUNT(column) ignores NULL. FILTER restricts the rows that enter one aggregate.",
+         "Show sector name, total sheep and total awake sheep for every sector. Empty sectors should have two zeros.",
+         "Use LEFT JOIN and COUNT(o.id), adding FILTER (WHERE o.acordada) to the third column.", {}, {}, "GROUP BY / COUNT / FILTER"},
+        {"The weight of silence", "“Counting voices is a start. Now tell me how much charge each group can share.”",
+         "You can use AVG and SUM in the same group. HAVING filters by the aggregate calculated for the group.",
+         "For sectors with total charge above 100, show sector, total charge and average charge rounded to two decimals. Ignore sheep without a sector.",
+         "Use SUM(o.carga) in both SELECT and HAVING, and ROUND(AVG(o.carga), 2) for the average.", {}, {}, "GROUP BY / SUM / AVG / HAVING"}
+    }};
+    return distrito;
+}

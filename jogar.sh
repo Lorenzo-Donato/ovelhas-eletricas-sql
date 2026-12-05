@@ -2,17 +2,26 @@
 set -euo pipefail
 
 raiz="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+frase() {
+    case "${OVE_LANG:-}" in
+        en|en-US|en-us|english) printf '%s\n' "$2" ;;
+        *) printf '%s\n' "$1" ;;
+    esac
+}
+
 for argumento in "$@"; do
     case "$argumento" in
         --help|-h)
-            printf '%s\n' 'Uso: ./jogar.sh [--sem-animacao]' \
-                'Use o pacote Linux ou instale CMake, C++20, libedit, libpq e PostgreSQL 17+.' \
-                'OVE_PG_BIN aponta para os binários do servidor e OVE_SAVE define o arquivo de progresso.'
+            frase 'Uso: ./jogar.sh [--sem-animacao]' 'Usage: ./jogar.sh [--sem-animacao]'
+            frase 'Use o pacote Linux ou instale CMake, C++20, libedit, libpq e PostgreSQL 17+.' \
+                  'Use the Linux package or install CMake, C++20, libedit, libpq, and PostgreSQL 17+.'
+            frase 'OVE_PG_BIN aponta para o servidor; OVE_SAVE escolhe o save e OVE_LANG escolhe pt ou en.' \
+                  'OVE_PG_BIN points to the server tools, OVE_SAVE selects a save, and OVE_LANG selects pt or en.'
             exit 0
             ;;
         --sem-animacao) ;;
         *)
-            printf '%s\n' 'Opção desconhecida. Use ./jogar.sh --help.' >&2
+            frase 'Opção desconhecida. Use ./jogar.sh --help.' 'Unknown option. Use ./jogar.sh --help.' >&2
             exit 2
             ;;
     esac
@@ -30,12 +39,14 @@ if [[ -z "$pgbin" ]] && command -v pg_config >/dev/null; then
 fi
 for ferramenta in initdb pg_ctl psql; do
     if [[ -z "$pgbin" || ! -x "$pgbin/$ferramenta" ]]; then
-        printf '%s\n' "PostgreSQL 17+ não encontrado ($ferramenta). Instale-o ou defina OVE_PG_BIN." >&2
+        frase "PostgreSQL 17+ não encontrado ($ferramenta). Instale-o ou defina OVE_PG_BIN." \
+              "PostgreSQL 17+ not found ($ferramenta). Install it or set OVE_PG_BIN." >&2
         exit 1
     fi
 done
 if [[ "$(id -u)" == "0" ]]; then
-    printf '%s\n' 'Execute como usuário comum. O initdb não aceita root.' >&2
+    frase 'Execute como usuário comum. O initdb não aceita root.' \
+          'Run as a regular user. initdb cannot run as root.' >&2
     exit 1
 fi
 

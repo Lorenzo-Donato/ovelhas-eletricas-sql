@@ -1,4 +1,5 @@
 #include "terminal/editor.hpp"
+#include "i18n/idioma.hpp"
 #include "sql/limites.hpp"
 
 #include <histedit.h>
@@ -34,7 +35,7 @@ public:
     ArquivoTemporario() {
         auto prefixo = (std::filesystem::temp_directory_path() / "ovelhas-editor.XXXXXX").string();
         if (!mkdtemp(prefixo.data())) {
-            throw std::runtime_error("Não foi possível criar o rascunho temporário.");
+            throw std::runtime_error(mensagem("Não foi possível criar o rascunho temporário.", "Could not create a temporary draft."));
         }
         pasta_ = prefixo;
     }
@@ -75,7 +76,7 @@ std::optional<bool> abrirEditor(std::string_view programa, const std::filesystem
 
 std::optional<std::string> editarEmPrograma(Terminal& terminal, std::string_view inicial, std::string_view programa) {
     if (!terminal.interativo()) {
-        std::cout << "  O editor externo precisa de um terminal interativo. Use /editor aqui.\n";
+        std::cout << mensagem("  O editor externo precisa de um terminal interativo. Use /editor aqui.\n", "  The external editor needs an interactive terminal. Use /editor here.\n");
         return std::nullopt;
     }
 #ifndef _WIN32
@@ -86,7 +87,7 @@ std::optional<std::string> editarEmPrograma(Terminal& terminal, std::string_view
         fonte << inicial;
         fonte.close();
         if (!fonte) {
-            throw std::runtime_error("Não foi possível escrever o rascunho temporário.");
+            throw std::runtime_error(mensagem("Não foi possível escrever o rascunho temporário.", "Could not write the temporary draft."));
         }
     }
     std::vector<std::string_view> opcoes;
@@ -106,7 +107,7 @@ std::optional<std::string> editarEmPrograma(Terminal& terminal, std::string_view
             continue;
         }
         if (!*estado) {
-            std::cout << "  O editor encerrou com erro. O rascunho anterior foi mantido.\n";
+            std::cout << mensagem("  O editor encerrou com erro. O rascunho anterior foi mantido.\n", "  The editor exited with an error. Your previous draft was kept.\n");
             return std::nullopt;
         }
         std::ifstream fonte(caminho, std::ios::binary);
@@ -114,16 +115,16 @@ std::optional<std::string> editarEmPrograma(Terminal& terminal, std::string_view
         fonte.read(texto.data(), static_cast<std::streamsize>(texto.size()));
         texto.resize(static_cast<std::size_t>(fonte.gcount()));
         if (!fonte.is_open() || fonte.bad() || texto.size() > limiteSql || texto.find('\0') != texto.npos) {
-            std::cout << "  O rascunho deve ser texto de até 64 KiB. O anterior foi mantido.\n";
+            std::cout << mensagem("  O rascunho deve ser texto de até 64 KiB. O anterior foi mantido.\n", "  Drafts must be text up to 64 KiB. Your previous draft was kept.\n");
             return std::nullopt;
         }
         return texto;
     }
-    std::cout << "  Editor não encontrado. Use /editar com outro programa ou abra /editor.\n";
+    std::cout << mensagem("  Editor não encontrado. Use /editar com outro programa ou abra /editor.\n", "  Editor not found. Use /edit with another program or open /editor.\n");
 #else
     static_cast<void>(inicial);
     static_cast<void>(programa);
-    std::cout << "  Use /editor para editar várias linhas neste terminal.\n";
+    std::cout << mensagem("  Use /editor para editar várias linhas neste terminal.\n", "  Use /editor to edit multiple lines in this terminal.\n");
 #endif
     return std::nullopt;
 }

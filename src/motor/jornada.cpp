@@ -24,6 +24,10 @@ bool Rascunho::vazio() const {
 }
 
 bool Jornada::liberada(LicaoId id) const {
+    if (fazParteDeQueries(id.sala)) {
+        return id.grau == Grau::vigilia && historia() == totalSalas
+            && (id.sala == totalSalas || resolveu({id.sala - 1, Grau::vigilia}));
+    }
     if (id.grau == Grau::vigilia) {
         return id.sala == 0 || resolveu({id.sala - 1, Grau::vigilia});
     }
@@ -50,23 +54,31 @@ int Jornada::sinais() const {
     return total;
 }
 
+int Jornada::consultasResolvidas() const {
+    return static_cast<int>(std::ranges::count_if(estatisticasQueries_, [](const auto& s) { return s.acertos > 0; }));
+}
+
 void Jornada::irParaProxima() {
     selecao = {std::min(historia(), totalSalas - 1), Grau::vigilia};
     dentroDeSala = false;
 }
 
 Estatistica& Jornada::stats(LicaoId id) {
-    return estatisticas_.at(id.sala).at(static_cast<int>(id.grau));
+    return fazParteDeQueries(id.sala) ? estatisticasQueries_.at(id.sala - totalSalas)
+                                     : estatisticas_.at(id.sala).at(static_cast<int>(id.grau));
 }
 
 const Estatistica& Jornada::stats(LicaoId id) const {
-    return estatisticas_.at(id.sala).at(static_cast<int>(id.grau));
+    return fazParteDeQueries(id.sala) ? estatisticasQueries_.at(id.sala - totalSalas)
+                                     : estatisticas_.at(id.sala).at(static_cast<int>(id.grau));
 }
 
 Rascunho& Jornada::bancada(LicaoId id) {
-    return bancadas_.at(id.sala).at(static_cast<int>(id.grau));
+    return fazParteDeQueries(id.sala) ? bancadasQueries_.at(id.sala - totalSalas)
+                                     : bancadas_.at(id.sala).at(static_cast<int>(id.grau));
 }
 
 const Rascunho& Jornada::bancada(LicaoId id) const {
-    return bancadas_.at(id.sala).at(static_cast<int>(id.grau));
+    return fazParteDeQueries(id.sala) ? bancadasQueries_.at(id.sala - totalSalas)
+                                     : bancadas_.at(id.sala).at(static_cast<int>(id.grau));
 }

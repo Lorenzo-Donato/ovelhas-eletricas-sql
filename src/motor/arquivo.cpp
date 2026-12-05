@@ -1,4 +1,5 @@
 #include "motor/arquivo.hpp"
+#include "i18n/idioma.hpp"
 
 #include <fstream>
 #include <stdexcept>
@@ -17,11 +18,11 @@ Jornada ArquivoDeJornada::carregar() const {
     }
     constexpr std::uintmax_t limiteArquivo = 64 * 1024 * 1024;
     if (std::filesystem::file_size(caminho_) > limiteArquivo) {
-        throw std::runtime_error("O arquivo de progresso ultrapassa 64 MiB.");
+        throw std::runtime_error(mensagem("O arquivo de progresso ultrapassa 64 MiB.", "The save file is larger than 64 MiB."));
     }
     std::ifstream entrada(caminho_, std::ios::binary);
     if (!entrada) {
-        throw std::runtime_error("Não foi possível abrir o progresso em " + caminho_.string());
+        throw std::runtime_error(mensagem("Não foi possível abrir o progresso em ", "Could not open the save at ") + caminho_.string());
     }
     return lerJornada(entrada);
 }
@@ -34,7 +35,7 @@ void ArquivoDeJornada::salvar(const Jornada& jornada) const {
         escreverJornada(saida, jornada);
         saida.close();
         if (!saida) {
-            throw std::runtime_error("Não foi possível gravar " + caminho_.string());
+            throw std::runtime_error(mensagem("Não foi possível gravar ", "Could not write to ") + caminho_.string());
         }
     }
     std::filesystem::rename(temporario, caminho_);

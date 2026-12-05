@@ -1,6 +1,7 @@
 #pragma once
 
 #include "motor/jornadas.hpp"
+#include "i18n/idioma.hpp"
 #include "terminal/terminal.hpp"
 
 #include <string>
@@ -11,6 +12,7 @@ struct Partida {
     std::string conexao;
     Terminal& terminal;
     Jornadas& saves;
+    const PreferenciaIdioma& preferenciaIdioma;
     Jornada jornada;
 
     void salvar(bool avisar = false) const;
@@ -19,6 +21,8 @@ struct Partida {
 void jogar(Partida& partida);
 Cena menu(Partida& partida);
 Cena mapa(Partida& partida);
+Cena mapaQueries(Partida& partida);
+bool abrirQueries(Partida& partida);
 Cena sala(Partida& partida);
 
 void estatisticas(Partida& partida);

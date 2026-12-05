@@ -1,4 +1,5 @@
 #include "motor/bancada.hpp"
+#include "i18n/idioma.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -11,8 +12,10 @@ Tentativa aviso(std::string texto) {
     return t;
 }
 
-constexpr auto historicoCheio =
-    "A bancada atingiu o limite de histórico. Use /reiniciar para limpar o estado e manter o rascunho.";
+std::string historicoCheio() {
+    return
+    mensagem("A bancada atingiu o limite de histórico. Use /reiniciar para limpar o estado e manter o rascunho.", "The console history is full. Use /reset to restore the data and keep your draft.");
+}
 }
 
 BancadaSql::BancadaSql(std::string_view conexao, Jornada& jornada, LicaoId id)
@@ -25,13 +28,13 @@ BancadaSql::BancadaSql(std::string_view conexao, Jornada& jornada, LicaoId id)
 
 Tentativa BancadaSql::enviar(std::string sql) {
     if (sql.size() > limiteSql || sql.find('\0') != sql.npos) {
-        return aviso("Use até 64 KiB de texto SQL por envio.");
+        return aviso(mensagem("Use até 64 KiB de texto SQL por envio.", "Submit at most 64 KiB of SQL text."));
     }
     if (sql.find_first_not_of(" \t\n\r") == sql.npos) {
-        return aviso("O rascunho está vazio.");
+        return aviso(mensagem("O rascunho está vazio.", "The draft is empty."));
     }
     if (!missao_.consulta && !rascunho_.cabeNoHistorico(sql)) {
-        return aviso(historicoCheio);
+        return aviso(historicoCheio());
     }
     auto t = laboratorio_->executar(sql);
     ++estatistica_.envios;
@@ -58,7 +61,7 @@ Tentativa BancadaSql::checar() {
 std::optional<std::pair<Resultado, Tentativa>> BancadaSql::plano() {
     const auto sql = laboratorio_->sqlDoPlano();
     if (!sql.empty() && !rascunho_.cabeNoHistorico(sql)) {
-        throw std::runtime_error(historicoCheio);
+        throw std::runtime_error(historicoCheio());
     }
     auto resultado = laboratorio_->plano();
     if (resultado) {

@@ -1,4 +1,5 @@
 #include "jogo/partida.hpp"
+#include "i18n/idioma.hpp"
 
 #include <iostream>
 
@@ -6,10 +7,10 @@ void Partida::salvar(bool avisar) const {
     try {
         saves.atual().salvar(jornada);
         if (avisar) {
-            std::cout << "  Jornada salva. O mapa, os rascunhos e as tentativas ficam aqui para o próximo turno.\n";
+            std::cout << mensagem("  Jornada salva. O mapa, os rascunhos e as tentativas ficam aqui para o próximo turno.\n", "  Journey saved. The map, drafts and attempts will be here for the next shift.\n");
         }
     } catch (const std::exception& erro) {
-        std::cerr << "  Falha ao salvar. " << limpo(erro.what()) << '\n';
+        std::cerr << mensagem("  Falha ao salvar. ", "  Could not save. ") << limpo(erro.what()) << '\n';
     }
 }
 
@@ -24,5 +25,5 @@ void jogar(Partida& partida) {
             case Cena::sair: break;
         }
     }
-    std::cout << "\n  Oito deixa uma lâmpada acesa para a próxima vigília.\n";
+    std::cout << mensagem("\n  Oito deixa uma lâmpada acesa para a próxima vigília.\n", "\n  Oito leaves a light on for the next vigil.\n");
 }

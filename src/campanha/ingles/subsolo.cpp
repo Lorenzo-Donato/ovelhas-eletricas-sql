@@ -1,0 +1,48 @@
+#include "campanha/ingles/textos.hpp"
+
+const DistritoIngles& subsoloEmIngles() {
+    static constexpr DistritoIngles distrito{{
+        {"A mark on the stairs", "“If I make another mistake on the bridge, take me back one step. The bell charge is already right.”",
+         "SAVEPOINT marks a position inside a transaction. ROLLBACK TO SAVEPOINT undoes later operations and leaves the transaction open.",
+         "In one transaction, set sino to 35. Mark a SAVEPOINT, test 99 on ponte, and go back to the mark. Commit the bell change and keep ponte at 20. Run /check.",
+         "Use BEGIN, update the bell, SAVEPOINT teste, test the bridge, ROLLBACK TO teste and COMMIT.",
+         "Oito chalks a mark on the stair. She could find the way back with her eyes closed.",
+         "painel(circuito, carga). The bell starts at 10 and the bridge starts at 20."},
+        {"Two chalk marks", "“Keep the bridge as it is after the first change, but let me back up to just before the bell test.”",
+         "Multiple savepoints can coexist. Rolling back to the more recent one keeps changes made before it.",
+         "In one transaction, mark inicio, set ponte to 45, mark teste and test 99 on sino. Go back to teste, set sino to 35 and commit.",
+         "ROLLBACK TO teste comes before the update to 35.", {}, "painel(circuito, carga). The bell starts at 10 and the bridge starts at 20."},
+        {"The mark that disappears", "Oito rubs out the inner chalk mark. “The outer one is still there. We can go back farther.”",
+         "RELEASE SAVEPOINT forgets a mark without committing. ROLLBACK TO an earlier mark can still undo changes made after that earlier point.",
+         "In one transaction mark marco, set sino to 35, mark interno and test 99 on ponte. Release interno, roll back to marco, set only ponte to 50, then commit. sino returns to 10.",
+         "Use RELEASE SAVEPOINT interno before ROLLBACK TO marco.", {},
+         "painel(circuito, carga). The bell starts at 10 and the bridge starts at 20.", "TCL / RELEASE SAVEPOINT"},
+        {"The patrol in two steps", "“Pick out the sheep who are awake. Then tell me which sectors are in the patrol and how much charge they have.”",
+         "A CTE is a named expression introduced by WITH. It lasts for a single statement and can feed the next step of the query.",
+         "Use a CTE to select awake sheep. In the outer query, show sector name and total charge for sectors with at least one awake sheep. Ignore sheep without a sector.",
+         "In the CTE, select setor_id and carga WHERE acordada. In the outer query, JOIN and SUM(carga).",
+         "The radio calls out the reserves. There is enough power to play the whole vigil back."},
+        {"Two sorting trays", "Cobre puts two cards on the desk. One lists the sheep, the other adds up their charge.",
+         "Separate CTEs with commas. A later CTE can read earlier ones.",
+         "Use two CTEs. First select awake sheep with a sector, then total their charge by sector. Show name and total charge for sectors with at least 100.",
+         "Make a patrulha CTE and a totais CTE, then filter the calculated total in WHERE."},
+        {"Above the patrol average", "“How much charge does a typical sector have? I need to know which ones can spare a battery.”",
+         "Use separate CTEs to compute group totals and a benchmark based on those totals.",
+         "Sum the charge of awake sheep by known sector. Show name and total only for sectors strictly above the average of the totals. Ignore sectors with no awake sheep.",
+         "Calculate AVG(total) over the totals CTE and compare against it in the outer SELECT."},
+        {"A queue beneath one moon", "“Each sector wants its own charging line. Can we number the tags and keep one row for each sheep?”",
+         "Window functions return a value for every row. PARTITION BY divides the rows into separate queues, and ORDER BY within OVER orders each queue.",
+         "For each sheep with a sector, show sector, sheep name and its ROW_NUMBER. Use decreasing charge in each sector, breaking ties by name ascending. The outer row order is free.",
+         "Join to setores, then use ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY o.carga DESC, o.nome).",
+         "Nuvem gets first place in the Workshop. She trades with Lua and corrects both tags by hand.", {}, "Window functions / ROW_NUMBER / OVER"},
+        {"A shared place in line", "Nuvem has the same charge as another sheep. “We should share the same place when they call the roll.”",
+         "DENSE_RANK gives tied rows the same rank and leaves no gaps. ORDER BY inside OVER determines the ties.",
+         "Show sector, sheep name and rank by descending charge within that sector. Equal charges share rank. Exclude sheep without a sector.",
+         "Use DENSE_RANK and only charge in the window order. Adding the name would break the tie.", {}, {}, "Window functions / DENSE_RANK"},
+        {"The running charge", "“By the time I reach the socket, how much charge has gone through it?”",
+         "ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW makes the window span the first row of the partition through the current row.",
+         "For each sheep with a sector, show sector, name and cumulative charge by sector. Sort highest charge first in each window and break ties by name ascending.",
+         "Use SUM(o.carga) OVER (...), with the ROWS frame after the window ORDER BY.", {}, {}, "Window functions / running SUM / frames"}
+    }};
+    return distrito;
+}

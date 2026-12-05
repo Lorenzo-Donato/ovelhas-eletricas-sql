@@ -1,4 +1,5 @@
 #include "sql/laboratorio.hpp"
+#include "i18n/idioma.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -30,7 +31,7 @@ Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao)
             esperado_ = consulta(missao_.exemplo, esquema_);
             esperadoAlternativo_ = consulta(missao_.exemplo, alternativo_);
             if (!esperado_.erro.empty() || !esperadoAlternativo_.erro.empty()) {
-                throw std::runtime_error("Falha na consulta de referência: "
+                throw std::runtime_error(mensagem("Falha na consulta de referência: ", "Reference query failed: ")
                   + esperado_.erro + esperadoAlternativo_.erro);
             }
         }
@@ -114,7 +115,8 @@ std::vector<Resultado> Laboratorio::script(std::string_view sql) {
     while (Resposta res{PQgetResult(conn_.get()), PQclear}) {
         const auto estado = PQresultStatus(res.get());
         if (estado == PGRES_COPY_IN) {
-            PQputCopyEnd(conn_.get(), "Use INSERT para carregar dados neste laboratório.");
+            PQputCopyEnd(conn_.get(), texto("Use INSERT para carregar dados neste laboratório.",
+                                          "Use INSERT to load data in this lab.").data());
             continue;
         }
         if (estado == PGRES_COPY_OUT) {
@@ -147,7 +149,7 @@ std::vector<Resultado> Laboratorio::amostras() {
         if (nome) {
             auto r = fixo(conn_.get(), "SELECT * FROM " + esquema_ + "." + nome.get() + " LIMIT 8;");
             if (r.erro.empty()) {
-                r.comando = *linha[0] + " (até oito linhas)";
+                r.comando = *linha[0] + mensagem(" (até oito linhas)", " (up to eight rows)");
             }
             amostras.push_back(std::move(r));
         }
@@ -164,9 +166,9 @@ std::optional<std::pair<Resultado, Tentativa>> Laboratorio::plano() {
 
 std::string Laboratorio::statusTransacao() const {
     switch (PQtransactionStatus(conn_.get())) {
-        case PQTRANS_INTRANS: return "[transação aberta] ";
-        case PQTRANS_INERROR: return "[transação abortada] ";
-        case PQTRANS_UNKNOWN: return "[conexão indisponível] ";
+        case PQTRANS_INTRANS: return mensagem("[transação aberta] ", "[open transaction] ");
+        case PQTRANS_INERROR: return mensagem("[transação abortada] ", "[aborted transaction] ");
+        case PQTRANS_UNKNOWN: return mensagem("[conexão indisponível] ", "[connection unavailable] ");
         default: return {};
     }
 }

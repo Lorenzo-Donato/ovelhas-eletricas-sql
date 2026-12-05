@@ -1,0 +1,47 @@
+#include "campanha/ingles/textos.hpp"
+
+const DistritoIngles& pastoEmIngles() {
+    static constexpr DistritoIngles distrito{{
+        {"The five o'clock census", "Oito nudges you with her nose. “Everyone fell asleep together. Read their tags before they go dark.”",
+         "A table organizes data into rows and columns. Each row in ovelhas describes one sheep. SELECT chooses the columns. FROM names the table.",
+         "Show every sheep's name and charge, in that column order. The row order is up to you.",
+         "Put a comma between nome and carga. A semicolon can end the statement.",
+         "Oito counts six tags. “We're all still here.” The first lamp comes on."},
+        {"The borrowed battery", "Oito clips a five-unit battery to each tag. “Just to simulate the trip.”",
+         "A SELECT expression calculates a value for each row. It affects the output of the query.",
+         "Show every sheep's name and its charge plus 5.",
+         "Use carga + 5 as the second expression in SELECT."},
+        {"Two lines for the first train", "“Duna wants labels on the tags. Every charge of 80 or more goes in the priority line.”",
+         "CASE tests conditions in order and returns the first applicable value. ELSE covers the remaining cases.",
+         "Show name, charge and a label of 'prioridade' for charge of at least 80, or 'rotina' otherwise.",
+         "Add CASE WHEN carga >= 80 THEN ... ELSE ... END after the first two columns."},
+        {"Enough charge to cross", "“The bridge can manage two trips. Send the fullest batteries first.”",
+         "WHERE keeps rows that match a condition. ORDER BY controls their order; DESC sorts largest first. LIMIT caps the output after sorting.",
+         "Show name and charge for the two most charged sheep among those with at least 80. Sort charge descending and break ties by name ascending.",
+         "Filter with carga >= 80. Separate ordering keys with a comma. ASC is the default.",
+         "Duna crosses. A second pair of footprints appears in the soot."},
+        {"The middle train", "“Flat batteries stay at the station. Full ones already have a seat. I need three from the middle.”",
+         "BETWEEN includes both endpoints. AND requires both conditions to be true.",
+         "Among awake sheep with a charge of 40 through 94 inclusive, show name and charge for up to three. Sort charge ascending and break ties by name ascending.",
+         "Combine acordada with carga BETWEEN 40 AND 94, then order by carga, nome."},
+        {"Room for one more", "“If two batteries tie for the last seat, both can cross. The bridge can handle it.”",
+         "FETCH FIRST with WITH TIES retains every row tied for the last place according to the ORDER BY at that query level.",
+         "Show name and charge for the top two positions by charge, including all ties for second place. Sort output by charge descending, then name ascending.",
+         "Use a subquery ordered by charge only with FETCH FIRST 2 ROWS WITH TIES. Break ties by name in the outer query."},
+        {"The unnamed dream", "“My tag has no dream written on it,” Nuvem says. “Does that mean I stopped dreaming?”",
+         "NULL represents an absent or unknown value. IS NULL finds those rows. COALESCE returns the first non-NULL argument.",
+         "Show name and the text 'sem registro' for sheep whose dream is NULL. Use IS NULL to filter and COALESCE for the label.",
+         "Use COALESCE(sonho, 'sem registro') as the second expression, and test sonho IS NULL in WHERE.",
+         "Nuvem turns her tag faceup. “Then I can still tell you what I saw.”"},
+        {"A label for what is missing", "Nuvem wants a row for every tag, even where the memory is missing.",
+         "A condition can be a result column. IS NULL yields a Boolean for each row.",
+         "Show name, dream or 'sem registro', and a Boolean indicating whether the original dream was NULL.",
+         "Put COALESCE(sonho, 'sem registro') and sonho IS NULL in separate columns."},
+        {"The space a dream takes", "“There were three spaces on the tape. I thought it meant something,” Nuvem says.",
+         "BTRIM removes spaces from both ends. NULLIF(a, b) returns NULL when the two values match. Apply COALESCE afterward.",
+         "Show every sheep's name and normalized dream. Display 'sem registro' for NULL, an empty string or a string made only of spaces.",
+         "Trim first, compare against the empty string with NULLIF, then apply COALESCE.", {},
+         "ovelhas(id, nome, setor_id, carga, sonho, acordada). Dreams can be NULL, empty, or filled in."}
+    }};
+    return distrito;
+}

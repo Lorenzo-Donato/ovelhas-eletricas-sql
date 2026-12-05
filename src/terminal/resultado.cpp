@@ -1,11 +1,12 @@
 #include "terminal/resultado.hpp"
+#include "i18n/idioma.hpp"
 
 #include <algorithm>
 #include <iostream>
 
 void tabela(const Terminal& terminal, const Resultado& r) {
     if (!r.erro.empty()) {
-        std::cout << terminal.cor("O PostgreSQL respondeu", "1;91") << '\n';
+        std::cout << terminal.cor(mensagem("O PostgreSQL respondeu", "PostgreSQL says"), "1;91") << '\n';
         std::string_view msg(r.erro);
         while (!msg.empty()) {
             const auto fim = msg.find('\n');
@@ -16,13 +17,13 @@ void tabela(const Terminal& terminal, const Resultado& r) {
             msg.remove_prefix(fim + 1);
         }
         if (r.codigo == "42601") {
-            std::cout << "  Confira vírgulas, parênteses e a ordem das cláusulas. Para várias linhas, use /editor.\n";
+            std::cout << mensagem("  Confira vírgulas, parênteses e a ordem das cláusulas. Para várias linhas, use /editor.\n", "  Check commas, parentheses and clause order. Use /editor for multiple lines.\n");
         } else if (r.codigo == "42P01" || r.codigo == "42703") {
-            std::cout << "  /dados mostra os nomes e as colunas disponíveis.\n";
+            std::cout << mensagem("  /dados mostra os nomes e as colunas disponíveis.\n", "  /data shows the available tables and columns.\n");
         } else if (r.codigo == "25P02") {
-            std::cout << "  Use ROLLBACK ou volte a um SAVEPOINT antes de seguir.\n";
+            std::cout << mensagem("  Use ROLLBACK ou volte a um SAVEPOINT antes de seguir.\n", "  Use ROLLBACK or roll back to a SAVEPOINT before continuing.\n");
         } else if (r.codigo == "57014") {
-            std::cout << "  O relógio interrompeu a instrução. Em uma recursão, confira a condição de parada.\n";
+            std::cout << mensagem("  O relógio interrompeu a instrução. Em uma recursão, confira a condição de parada.\n", "  The statement timed out. For a recursive query, check the stopping condition.\n");
         }
         return;
     }
@@ -70,9 +71,9 @@ void tabela(const Terminal& terminal, const Resultado& r) {
     for (const auto& linha : linhas) {
         imprimir(linha);
     }
-    std::cout << "  " << r.total << (r.total == 1 ? " linha" : " linhas");
+    std::cout << "  " << r.total << (r.total == 1 ? mensagem(" linha", " row") : mensagem(" linhas", " rows"));
     if (nlinhas < static_cast<std::size_t>(r.total) || ncols < r.colunas.size()) {
-        std::cout << " (prévia)";
+        std::cout << mensagem(" (prévia)", " (preview)");
     }
     std::cout << '\n';
 }

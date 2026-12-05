@@ -44,6 +44,7 @@ public:
     bool resolveu(LicaoId id) const;
     int historia() const;
     int sinais() const;
+    int consultasResolvidas() const;
     void irParaProxima();
     Estatistica& stats(LicaoId id);
     const Estatistica& stats(LicaoId id) const;
@@ -53,4 +54,6 @@ public:
 private:
     std::array<std::array<Estatistica, totalGraus>, totalSalas> estatisticas_{};
     std::array<std::array<Rascunho, totalGraus>, totalSalas> bancadas_{};
+    std::array<Estatistica, totalQueries> estatisticasQueries_{};
+    std::array<Rascunho, totalQueries> bancadasQueries_{};
 };

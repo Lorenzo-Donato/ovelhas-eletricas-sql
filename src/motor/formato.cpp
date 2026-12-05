@@ -1,4 +1,5 @@
 #include "motor/arquivo.hpp"
+#include "i18n/idioma.hpp"
 
 #include <iomanip>
 #include <stdexcept>
@@ -6,7 +7,7 @@
 namespace {
 void exigir(bool condicao) {
     if (!condicao) {
-        throw std::runtime_error("O progresso contém dados inválidos ou usa uma versão desconhecida. Use OVE_SAVE para abrir outra jornada.");
+        throw std::runtime_error(mensagem("O progresso contém dados inválidos ou usa uma versão desconhecida. Use OVE_SAVE para abrir outra jornada.", "The save contains invalid data or uses an unknown format. Set OVE_SAVE to open another journey."));
     }
 }
 
@@ -58,11 +59,13 @@ Jornada lerJornada(std::istream& entrada) {
     if (versao == "ovelhas-1") {
         return lerLegado(entrada);
     }
-    exigir(versao == "ovelhas-2");
+    const bool temQueries = versao == "ovelhas-3";
+    exigir(versao == "ovelhas-2" || temQueries);
     Jornada jornada;
     int sala = 0, grau = 0, final = 0;
     exigir(static_cast<bool>(entrada >> sala >> grau >> jornada.dentroDeSala >> jornada.viuPrefacio >> final));
-    exigir(sala >= 0 && sala < totalSalas && grau >= 0 && grau < totalGraus && final >= 0 && final <= 2);
+    exigir(sala >= 0 && sala < totalSalas + (temQueries ? totalQueries : 0)
+        && grau >= 0 && grau < totalGraus && (!fazParteDeQueries(sala) || grau == 0) && final >= 0 && final <= 2);
     jornada.selecao = {sala, static_cast<Grau>(grau)};
     jornada.final = static_cast<Final>(final);
     for (int i = 0; i < totalSalas; ++i) {
@@ -72,7 +75,14 @@ Jornada lerJornada(std::istream& entrada) {
             exigir(!jornada.resolveu(id) || jornada.liberada(id));
         }
     }
-    exigir(!jornada.dentroDeSala || jornada.liberada(jornada.selecao));
+    if (temQueries) {
+        for (int i = totalSalas; i < totalSalas + totalQueries; ++i) {
+            const LicaoId id{i, Grau::vigilia};
+            lerDados(entrada, jornada.stats(id), jornada.bancada(id));
+            exigir(!jornada.resolveu(id) || jornada.liberada(id));
+        }
+    }
+    exigir((!jornada.dentroDeSala && !fazParteDeQueries(sala)) || jornada.liberada(jornada.selecao));
     exigir(jornada.final == Final::nenhum || jornada.historia() == totalSalas);
     entrada >> std::ws;
     exigir(entrada.eof());
@@ -80,7 +90,7 @@ Jornada lerJornada(std::istream& entrada) {
 }
 
 void escreverJornada(std::ostream& saida, const Jornada& jornada) {
-    saida << "ovelhas-2\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
+    saida << "ovelhas-3\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
           << ' ' << jornada.dentroDeSala << ' ' << jornada.viuPrefacio << ' '
           << static_cast<int>(jornada.final) << '\n';
     for (int i = 0; i < totalSalas; ++i) {
@@ -88,5 +98,9 @@ void escreverJornada(std::ostream& saida, const Jornada& jornada) {
             const LicaoId id{i, static_cast<Grau>(j)};
             escreverDados(saida, jornada.stats(id), jornada.bancada(id));
         }
+    }
+    for (int i = totalSalas; i < totalSalas + totalQueries; ++i) {
+        const LicaoId id{i, Grau::vigilia};
+        escreverDados(saida, jornada.stats(id), jornada.bancada(id));
     }
 }

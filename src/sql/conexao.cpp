@@ -1,4 +1,5 @@
 #include "sql/conexao.hpp"
+#include "i18n/idioma.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -6,7 +7,7 @@
 namespace pg {
 constexpr int limiteVisual = 40;
 
-std::string mensagem(const char* s) {
+static std::string limparMensagemPg(const char* s) {
     std::string texto = s ? s : "";
     while (!texto.empty() && (texto.back() == '\n' || texto.back() == '\r')) {
         texto.pop_back();
@@ -17,14 +18,14 @@ std::string mensagem(const char* s) {
 Resultado converter(PGresult* res, PGconn* conn) {
     Resultado saida;
     if (!res) {
-        saida.erro = mensagem(PQerrorMessage(conn));
+        saida.erro = limparMensagemPg(PQerrorMessage(conn));
         return saida;
     }
     const auto estado = PQresultStatus(res);
     if (estado != PGRES_TUPLES_OK && estado != PGRES_COMMAND_OK && estado != PGRES_EMPTY_QUERY) {
-        saida.erro = mensagem(PQresultErrorMessage(res));
+        saida.erro = limparMensagemPg(PQresultErrorMessage(res));
         if (saida.erro.empty()) {
-            saida.erro = "Tipo de operação fora do console de treino.";
+            saida.erro = mensagem("Tipo de operação fora do console de treino.", "This operation is outside the training console.");
         }
         const char* codigo = PQresultErrorField(res, PG_DIAG_SQLSTATE);
         if (codigo) {
@@ -73,10 +74,10 @@ Conexao conectar(std::string_view dsn) {
     const char* valores[] = {alvo.c_str(), "5", "UTF8", nullptr};
     Conexao conn(PQconnectdbParams(chaves, valores, 1), PQfinish);
     if (PQstatus(conn.get()) != CONNECTION_OK) {
-        throw std::runtime_error(mensagem(PQerrorMessage(conn.get())));
+        throw std::runtime_error(limparMensagemPg(PQerrorMessage(conn.get())));
     }
     if (PQserverVersion(conn.get()) < 170000) {
-        throw std::runtime_error("O laboratório usa PostgreSQL 17 ou superior.");
+        throw std::runtime_error(mensagem("O laboratório usa PostgreSQL 17 ou superior.", "The lab requires PostgreSQL 17 or later."));
     }
     auto r = exigir(conn.get(), R"SQL(
         SELECT current_database() = 'sonhos_sql' AND current_user = 'pastor'
@@ -85,7 +86,7 @@ Conexao conectar(std::string_view dsn) {
         FROM pg_roles WHERE rolname = current_user;
     )SQL");
     if (r.linhas.empty() || r.linhas.front().front() != Celula{"t"}) {
-        throw std::runtime_error("Conecte ao banco do jogo (sonhos_sql) com o papel pastor e o papel vigia já criado.");
+        throw std::runtime_error(mensagem("Conecte ao banco do jogo (sonhos_sql) com o papel pastor e o papel vigia já criado.", "Connect to the game database (sonhos_sql) as pastor, with the vigia role already created."));
     }
     exigir(conn.get(), "SET statement_timeout = '4s'; SET lock_timeout = '2s'; SET work_mem = '4MB';");
     return conn;

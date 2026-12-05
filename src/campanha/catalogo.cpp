@@ -1,4 +1,7 @@
 #include "campanha/conteudo.hpp"
+#include "campanha/ingles/textos.hpp"
+#include "campanha/queries/conteudo.hpp"
+#include "i18n/idioma.hpp"
 
 #include <utility>
 
@@ -40,13 +43,46 @@ void adaptar(Missao& base, const Variante& v) {
 }
 
 const Missao& licao(LicaoId id) {
+    if (fazParteDeQueries(id.sala)) {
+        static const auto queries = missoesQueries();
+        if (idiomaAtual() == Idioma::portugues) {
+            return queries.at(id.sala - totalSalas);
+        }
+        static const auto ingles = [] {
+            auto catalogo = queries;
+            const auto& traducoes = queriesEmIngles();
+            for (int i = 0; i < totalQueries; ++i) {
+                traduzirMissao(catalogo[i], traducoes[i], true);
+            }
+            return catalogo;
+        }();
+        return ingles.at(id.sala - totalSalas);
+    }
     static const auto catalogo = montar();
-    return catalogo.at(id.sala).at(static_cast<int>(id.grau));
+    if (idiomaAtual() == Idioma::portugues) {
+        return catalogo.at(id.sala).at(static_cast<int>(id.grau));
+    }
+    static const auto ingles = [] {
+        auto traducao = catalogo;
+        const DistritoIngles* distritosEn[] = {
+            &pastoEmIngles(), &estacaoEmIngles(), &oficinaEmIngles(),
+            &arquivoEmIngles(), &subsoloEmIngles(), &farolEmIngles()
+        };
+        for (int i = 0; i < totalSalas; ++i) {
+            const auto& distritoEn = *distritosEn[i / salasPorDistrito];
+            for (int grau = 0; grau < totalGraus; ++grau) {
+                traduzirMissao(traducao[i][grau], distritoEn[(i % salasPorDistrito) * totalGraus + grau], false);
+            }
+        }
+        return traducao;
+    }();
+    return ingles.at(id.sala).at(static_cast<int>(id.grau));
 }
 
 std::string_view nomeDoGrau(Grau grau) {
     static constexpr std::array nomes{"Vigília", "Eco", "Aurora"};
-    return nomes.at(static_cast<int>(grau));
+    static constexpr std::array nomesEn{"Vigil", "Echo", "Dawn"};
+    return texto(nomes.at(static_cast<int>(grau)), nomesEn.at(static_cast<int>(grau)));
 }
 
 Missao consultaExtra(Missao base, const Variante& v, std::vector<std::string_view> termos,
@@ -64,4 +100,11 @@ Missao estadoExtra(Missao base, const Variante& v, std::string_view verificacao,
     base.passos = std::move(passos);
     base.termos = std::move(termos);
     return base;
+}
+
+std::string rotuloDaSala(int sala) {
+    if (fazParteDeQueries(sala)) {
+        return "Q" + std::to_string(sala - totalSalas + 1);
+    }
+    return std::string(1, static_cast<char>('A' + sala));
 }

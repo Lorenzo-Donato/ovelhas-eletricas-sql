@@ -1,4 +1,5 @@
 #include "motor/arquivo.hpp"
+#include "i18n/idioma.hpp"
 
 #include <stdexcept>
 
@@ -30,8 +31,7 @@ TravaDeArquivo::TravaDeArquivo(std::filesystem::path arquivo) {
         close(trava_);
     }
 #endif
-    throw std::runtime_error("O progresso está em uso ou a pasta não permite gravação. "
-                             "Feche a outra sessão ou escolha outro arquivo com OVE_SAVE.");
+    throw std::runtime_error(mensagem("O progresso está em uso ou a pasta não permite gravação. Feche a outra sessão ou escolha outro arquivo com OVE_SAVE.", "The save is in use or its directory is read-only. Close the other session or choose another path with OVE_SAVE."));
 }
 
 TravaDeArquivo::~TravaDeArquivo() {

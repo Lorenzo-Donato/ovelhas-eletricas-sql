@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(ovelhas_eletricas VERSION 2.0 LANGUAGES CXX)
+project(ovelhas_eletricas VERSION 2.1 LANGUAGES CXX)
 
 find_package(PostgreSQL REQUIRED)
 find_path(LibEdit_INCLUDE_DIR NAMES histedit.h REQUIRED)
@@ -15,6 +15,9 @@ else()
 endif()
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+add_library(idioma STATIC src/i18n/idioma.cpp src/i18n/criterios.cpp)
+target_link_libraries(idioma PUBLIC ovelhas_cpp)
+
 add_library(campanha STATIC
     src/campanha/catalogo.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp
     src/campanha/pasto.cpp src/campanha/pasto_ecos.cpp
@@ -24,13 +27,16 @@ add_library(campanha STATIC
     src/campanha/subsolo.cpp src/campanha/subsolo_ecos.cpp
     src/campanha/farol.cpp src/campanha/farol_ecos.cpp
     src/campanha/queries/catalogo.cpp src/campanha/queries/arquivo.cpp
-    src/campanha/queries/rede.cpp src/campanha/queries/revisao.cpp)
-target_link_libraries(campanha PUBLIC ovelhas_cpp)
+    src/campanha/queries/rede.cpp src/campanha/queries/revisao.cpp
+    src/campanha/ingles/traducao.cpp src/campanha/ingles/pasto.cpp src/campanha/ingles/estacao.cpp
+    src/campanha/ingles/oficina.cpp src/campanha/ingles/arquivo.cpp src/campanha/ingles/subsolo.cpp
+    src/campanha/ingles/farol.cpp src/campanha/ingles/queries.cpp)
+target_link_libraries(campanha PUBLIC idioma)
 
 add_library(laboratorio_sql STATIC
     src/sql/conexao.cpp src/sql/laboratorio.cpp src/sql/validacao.cpp
     src/sql/linhas.cpp src/sql/tokenizacao.cpp)
-target_link_libraries(laboratorio_sql PUBLIC ovelhas_cpp PostgreSQL::PostgreSQL)
+target_link_libraries(laboratorio_sql PUBLIC idioma PostgreSQL::PostgreSQL)
 
 add_library(motor STATIC
     src/motor/jornada.cpp src/motor/jornadas.cpp src/motor/arquivo.cpp src/motor/trava_arquivo.cpp
@@ -40,11 +46,11 @@ target_link_libraries(motor PUBLIC campanha laboratorio_sql)
 add_library(terminal_sql STATIC
     src/terminal/entrada.cpp src/terminal/saida.cpp src/terminal/resultado.cpp
     src/terminal/editor.cpp src/terminal/editor_externo.cpp)
-target_link_libraries(terminal_sql PUBLIC ovelhas_cpp PRIVATE "${LibEdit_LIBRARY}")
+target_link_libraries(terminal_sql PUBLIC idioma PRIVATE "${LibEdit_LIBRARY}")
 target_include_directories(terminal_sql PRIVATE "${LibEdit_INCLUDE_DIR}")
 
 add_executable(ovelhas src/main.cpp
-    src/jogo/partida.cpp src/jogo/mapa.cpp src/jogo/menu.cpp src/jogo/estatisticas.cpp
+    src/jogo/partida.cpp src/jogo/mapa.cpp src/jogo/mapa_queries.cpp src/jogo/menu.cpp src/jogo/estatisticas.cpp
     src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/roteiro.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
 

@@ -1,4 +1,5 @@
 #include "terminal/terminal.hpp"
+#include "i18n/idioma.hpp"
 
 #include <histedit.h>
 
@@ -22,9 +23,15 @@ bool tty() {
 #endif
 }
 
-constexpr std::array atalhos{
+constexpr std::array atalhosPt{
     "/editor", "/editar", "/rodar", "/rascunho", "/dados", "/dica", "/licao", "/conversar", "/modelo",
     "/preencher", "/checar", "/plano", "/reiniciar", "/voltar", "/salvar", "/comandos", "/sair",
+};
+constexpr std::array atalhosEn{
+    "/editor", "/edit", "/run", "/draft", "/data", "/hint", "/lesson", "/talk", "/solution",
+    "/fill", "/check", "/plan", "/reset", "/back", "/save", "/help", "/quit",
+};
+constexpr std::array termosSql{
     "SELECT", "FROM", "WHERE", "JOIN", "ORDER BY", "GROUP BY", "HAVING", "LIMIT", "WITH",
     "CREATE", "ALTER", "INSERT", "UPDATE", "DELETE", "EXPLAIN", "BEGIN", "COMMIT", "ROLLBACK"
 };
@@ -40,9 +47,9 @@ unsigned char completar(EditLine* el, int) {
     const auto chave = minusculas(std::string(palavra));
     std::string complemento;
     unsigned int coincidencias = 0;
-    for (const std::string_view candidato : atalhos) {
+    const auto comparar = [&](std::string_view candidato) {
         if (!minusculas(std::string(candidato)).starts_with(chave)) {
-            continue;
+            return;
         }
         const auto sufixo = candidato.substr(palavra.size());
         if (coincidencias++ == 0) {
@@ -51,6 +58,11 @@ unsigned char completar(EditLine* el, int) {
             const auto fim = std::mismatch(complemento.begin(), complemento.end(), sufixo.begin(), sufixo.end());
             complemento.erase(fim.first, complemento.end());
         }
+    };
+    if (palavra.starts_with('/')) {
+        std::ranges::for_each(idiomaAtual() == Idioma::ingles ? atalhosEn : atalhosPt, comparar);
+    } else {
+        std::ranges::for_each(termosSql, comparar);
     }
     if (coincidencias == 1) {
         complemento += ' ';
@@ -88,7 +100,7 @@ struct Terminal::Edicao {
             return static_cast<Edicao*>(eu)->prompt.c_str();
         });
         el_set(editor.get(), EL_SIGNAL, 1);
-        el_set(editor.get(), EL_ADDFN, "completar-sql", "Completar SQL ou comando da sala", completar);
+        el_set(editor.get(), EL_ADDFN, "completar-sql", texto("Completar SQL ou comando da sala", "Complete SQL or a room command").data(), completar);
     }
 
     History* historico(Canal canal) {

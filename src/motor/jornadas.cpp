@@ -1,4 +1,5 @@
 #include "motor/jornadas.hpp"
+#include "i18n/idioma.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -33,7 +34,7 @@ Jornadas::Jornadas(const std::filesystem::path& caminho)
     std::ifstream entrada(indice);
     int numero = 0;
     if (!(entrada >> numero) || numero < 1 || !(entrada >> std::ws).eof()) {
-        throw std::runtime_error("Não foi possível ler o número da jornada ativa.");
+        throw std::runtime_error(mensagem("Não foi possível ler o número da jornada ativa.", "Could not read the active journey number."));
     }
     if (numero > 1) {
         outra_ = std::make_unique<ArquivoDeJornada>(caminhoDe(numero));
@@ -71,7 +72,7 @@ void Jornadas::criar(const Jornada& inicial) {
     const auto numeros = listar();
     const int ultimo = std::max(numero_, numeros.empty() ? 0 : numeros.back());
     if (ultimo == std::numeric_limits<int>::max()) {
-        throw std::runtime_error("Não há outro número de jornada disponível.");
+        throw std::runtime_error(mensagem("Não há outro número de jornada disponível.", "There are no more journey numbers available."));
     }
     const int novo = ultimo + 1;
     std::filesystem::create_directories(pasta_);
@@ -91,7 +92,7 @@ void Jornadas::criar(const Jornada& inicial) {
 Jornada Jornadas::abrir(int numero) {
     const auto numeros = listar();
     if (std::ranges::find(numeros, numero) == numeros.end()) {
-        throw std::runtime_error("Essa jornada não tem um save.");
+        throw std::runtime_error(mensagem("Essa jornada não tem um save.", "That journey has no save file."));
     }
     if (numero == numero_) {
         return atual().carregar();
@@ -114,7 +115,7 @@ void Jornadas::marcarAtiva(int numero) {
     saida << numero << '\n';
     saida.close();
     if (!saida) {
-        throw std::runtime_error("Não foi possível registrar a jornada ativa.");
+        throw std::runtime_error(mensagem("Não foi possível registrar a jornada ativa.", "Could not record the active journey."));
     }
     std::filesystem::rename(temporario, pasta_ / "atual");
 }

@@ -1,5 +1,7 @@
 #include "sql/laboratorio.hpp"
+#include "i18n/idioma.hpp"
 #include "sql/linhas.hpp"
+#include "i18n/criterios.hpp"
 #include "sql/tokenizacao.hpp"
 
 #include <algorithm>
@@ -52,20 +54,20 @@ Tentativa Laboratorio::executar(std::string_view sql) {
 Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<std::string>& tokens) {
     Tentativa t;
     if (!pareceConsulta(tokens.front())) {
-        t.pendencias.emplace_back("Esta missão pede uma consulta que devolva linhas. Comece por SELECT ou WITH.");
-        t.medidor = Medidor{0, "Formato da instrução"};
+        t.pendencias.emplace_back(mensagem("Esta missão pede uma consulta que devolva linhas. Comece por SELECT ou WITH.", "This mission needs a query that returns rows. Start with SELECT or WITH."));
+        t.medidor = Medidor{0, mensagem("Formato da instrução", "Statement format")};
         return t;
     }
     const auto termos = ausentes(missao_.termos, [&](auto termo) { return temTermo(tokens, termo); });
     const int tecnica = cobertura(20, termos.size(), missao_.termos.size());
     auto r = consulta(sql, esquema_);
     if (!r.erro.empty()) {
-        t.medidor = Medidor{std::min(25, 5 + tecnica), "Formato e termos reconhecidos; o banco ainda retorna um erro"};
+        t.medidor = Medidor{std::min(25, 5 + tecnica), mensagem("Formato e termos reconhecidos; o banco ainda retorna um erro", "Statement format and terms recognized; PostgreSQL still returns an error")};
         t.resultados.push_back(std::move(r));
         return t;
     }
     if (!termos.empty()) {
-        t.pendencias.push_back("Experimente a técnica desta missão: " + listar(termos, ", ") + ".");
+        t.pendencias.push_back(mensagem("Experimente a técnica desta missão: ", "Use the technique for this mission: ") + listar(termos, ", ") + ".");
     }
     const auto problema = comparar(r, esperado_, missao_.ordemImporta);
     if (!problema.empty()) {
@@ -75,12 +77,12 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
     if (t.pendencias.empty()) {
         const auto eco = consulta(sql, alternativo_);
         if (!eco.erro.empty() || !comparar(eco, esperadoAlternativo_, missao_.ordemImporta).empty()) {
-            t.pendencias.emplace_back("Funcionou no mapa. O segundo conjunto usa outros valores; reveja a lógica.");
+            t.pendencias.emplace_back(mensagem("Funcionou no mapa. O segundo conjunto usa outros valores; reveja a lógica.", "It worked on the map, but the second dataset uses different values. Review the logic."));
         }
     }
     t.venceu = t.pendencias.empty();
     t.medidor = Medidor{t.venceu ? 100 : std::min(pontos, 95),
-                       t.venceu ? "Resultado confirmado nos dois conjuntos" : "Estimativa por técnica, colunas, linhas e ordem"};
+                       t.venceu ? mensagem("Resultado confirmado nos dois conjuntos", "Result confirmed against both datasets") : mensagem("Estimativa por técnica, colunas, linhas e ordem", "Estimate based on technique, columns, rows and ordering")};
     t.resultados.push_back(std::move(r));
     return t;
 }
@@ -105,26 +107,26 @@ Tentativa Laboratorio::julgarScript(std::string_view sql, const std::vector<std:
     });
     const int comandos = cobertura(55, faltam.size(), missao_.passos.size());
     t.medidor = Medidor{comandos + (aceito ? 20 : 0),
-                       "Sinais de execução; use /checar para confirmar o estado"};
+                       mensagem("Sinais de execução; use /checar para confirmar o estado", "Statements ran; use /check to verify the database state")};
     return t;
 }
 
 Tentativa Laboratorio::checar() {
     Tentativa t;
     if (missao_.consulta) {
-        t.pendencias.emplace_back("Envie sua consulta. A verificação ocorre assim que o PostgreSQL devolve as linhas.");
+        t.pendencias.emplace_back(mensagem("Envie sua consulta. A verificação ocorre assim que o PostgreSQL devolve as linhas.", "Submit your query. It will be checked when PostgreSQL returns the rows."));
         return t;
     }
     if (PQtransactionStatus(conn_.get()) != PQTRANS_IDLE) {
-        t.pendencias.emplace_back("Encerre a transação com COMMIT ou ROLLBACK antes de checar.");
+        t.pendencias.emplace_back(mensagem("Encerre a transação com COMMIT ou ROLLBACK antes de checar.", "End the transaction with COMMIT or ROLLBACK before checking."));
         return t;
     }
     const auto inicio = pg::fixo(conn_.get(), "BEGIN;");
     auto r = inicio.erro.empty() ? pg::fixo(conn_.get(), missao_.verificacao) : inicio;
     pg::fixo(conn_.get(), "ROLLBACK;");
     if (!r.erro.empty() || r.linhas.empty()) {
-        t.pendencias.emplace_back("O laboratório ainda não encontrou a estrutura pedida. Confira os nomes.");
-        t.medidor = Medidor{0, "O teste de estado não conseguiu ler a estrutura"};
+        t.pendencias.emplace_back(mensagem("O laboratório ainda não encontrou a estrutura pedida. Confira os nomes.", "The lab did not find the requested structure. Check the names."));
+        t.medidor = Medidor{0, mensagem("O teste de estado não conseguiu ler a estrutura", "The state check could not read the structure")};
         t.resultados.push_back(std::move(r));
         return t;
     }
@@ -132,7 +134,7 @@ Tentativa Laboratorio::checar() {
     const auto& linha = r.linhas.front();
     for (std::size_t i = 0; i < linha.size(); ++i) {
         if (linha[i] != Celula{"t"}) {
-            t.pendencias.push_back(r.colunas[i] + ".");
+            t.pendencias.push_back(std::string(traduzirCriterio(r.colunas[i])) + ".");
         }
     }
     const auto falhasDeEstado = t.pendencias.size();
@@ -141,13 +143,13 @@ Tentativa Laboratorio::checar() {
         return std::ranges::find(termosVistos_, termo) != termosVistos_.end();
     });
     if (!termos.empty()) {
-        t.pendencias.push_back("Execute a técnica da missão: " + listar(termos, ", ") + ".");
+        t.pendencias.push_back(mensagem("Execute a técnica da missão: ", "Use the technique for this mission: ") + listar(termos, ", ") + ".");
     }
     t.venceu = t.pendencias.empty();
     const int pontos = cobertura(65, falhasDeEstado, linha.size())
         + cobertura(25, faltam, missao_.passos.size()) + cobertura(10, termos.size(), missao_.termos.size());
     t.medidor = Medidor{t.venceu ? 100 : std::min(95, pontos),
-                       t.venceu ? "Estado do banco confirmado" : "Estimativa pelos testes de estado e pelo roteiro executado"};
+                       t.venceu ? mensagem("Estado do banco confirmado", "Database state confirmed") : mensagem("Estimativa pelos testes de estado e pelo roteiro executado", "Estimate based on state checks and the statements run")};
     return t;
 }
 
@@ -160,7 +162,7 @@ std::size_t Laboratorio::conferirPassos(Tentativa& t) const {
             }
         }
         if (passo != missao_.passos.end()) {
-            t.pendencias.push_back("Complete a sequência " + listar(missao_.passos, " → ") + ".");
+            t.pendencias.push_back(mensagem("Complete a sequência ", "Complete the sequence ") + listar(missao_.passos, " → ") + ".");
         }
         return static_cast<std::size_t>(missao_.passos.end() - passo);
     }
@@ -172,7 +174,7 @@ std::size_t Laboratorio::conferirPassos(Tentativa& t) const {
         }
     }
     if (!restante.empty()) {
-        t.pendencias.push_back("Execute " + listar(restante, ", ") + " nesta missão.");
+        t.pendencias.push_back(mensagem("Execute ", "Run ") + listar(restante, ", ") + mensagem(" nesta missão.", " in this mission."));
     }
     return restante.size();
 }

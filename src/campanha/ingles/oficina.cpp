@@ -1,0 +1,48 @@
+#include "campanha/ingles/textos.hpp"
+
+const DistritoIngles& oficinaEmIngles() {
+    static constexpr DistritoIngles distrito{{
+        {"A pen that stands up to use", "Íris lifts a freshly welded gate. “The last spreadsheet gave me a pen that could hold minus two sheep.”",
+         "DDL defines data structures. PRIMARY KEY uniquely identifies a row. NOT NULL requires a value, and CHECK applies a condition to it.",
+         "Create baias with codigo text as its primary key and a required integer capacidade with CHECK requiring a value above zero. Run /check.",
+         "Put constraints after the types. Use codigo text PRIMARY KEY and capacidade integer NOT NULL CHECK (...).",
+         "Íris tests both pens. For the first time, the wrong gate refuses to close.", "The workshop starts empty."},
+        {"Pencils down, gates open", "Íris wants every new pen to start open unless the card says otherwise.",
+         "DEFAULT supplies a value when INSERT omits a column. NOT NULL determines whether a row can store NULL there.",
+         "Create baias with codigo text as its primary key, a required positive integer capacidade, and required text abertura with default 'aberta'. Run /check.",
+         "Combine CHECK (capacidade > 0) with abertura text NOT NULL DEFAULT 'aberta'.", {}, "The workshop starts empty.",
+         "DDL / CREATE TABLE / DEFAULT"},
+        {"The sign that keeps count", "“The number of free spots was always wrong when somebody forgot to update the sign.”",
+         "A STORED generated column is computed from other columns in its row. PostgreSQL updates it when those values change.",
+         "Create baias with codigo text as primary key and required integers capacidade and ocupadas. Require positive capacity and occupancy from zero through capacity. Make vagas a stored generated column equal to capacidade minus ocupadas.",
+         "Use GENERATED ALWAYS AS (capacidade - ocupadas) STORED. A CHECK can refer to both columns.", {},
+         "The workshop starts empty.", "DDL / generated columns / CHECK"},
+        {"A note with a sender", "“One note was in two drawers. Another was signed by a pen that doesn't exist.”",
+         "ALTER TABLE changes a structure. A foreign key requires a match in another table. UNIQUE prevents duplicate values.",
+         "In bilhetes, make assinatura unique and have baia_codigo reference baias(codigo). Preserve both tables and their rows. Run /check.",
+         "Use ALTER TABLE bilhetes ADD UNIQUE (assinatura) and ADD FOREIGN KEY (baia_codigo) REFERENCES baias(codigo).",
+         "Oito's note has a valid sender. Íris recognizes the wire number on the back."},
+        {"Notes tied to the pen", "Íris says that when a pen is dismantled, the notes attached to it should go too.",
+         "ON DELETE CASCADE propagates a referenced row's deletion. A composite UNIQUE applies to a combination of columns.",
+         "In bilhetes, make the pair assinatura, baia_codigo unique and reference baias(codigo) from baia_codigo with ON DELETE CASCADE. Preserve the records.",
+         "Use two ADD clauses. Put ON DELETE CASCADE after REFERENCES.", {}, {}, "DDL / composite UNIQUE / ON DELETE CASCADE"},
+        {"Check the old cards later", "“We can enforce the new rule on incoming cards while we review the old ones.”",
+         "NOT VALID adds a foreign key without scanning existing rows. VALIDATE CONSTRAINT checks those existing rows afterward.",
+         "Add a foreign key named bilhetes_baia from bilhetes(baia_codigo) to baias(codigo) with NOT VALID. Then validate it. Preserve the records.",
+         "Use ADD CONSTRAINT ... FOREIGN KEY ... NOT VALID followed by VALIDATE CONSTRAINT.", {}, {}, "DDL / NOT VALID / VALIDATE CONSTRAINT"},
+        {"The shift list", "“The spare battery arrived, the bell is ready, and that fake test is back on the list.”",
+         "DML changes rows. INSERT adds them, UPDATE changes them and DELETE removes them. A precise WHERE bounds an update or deletion.",
+         "In reparos, insert reserva with status 'fila', change sino to 'pronto', and remove simulado. Preserve farol. Run /check.",
+         "Use WHERE item = '...' in UPDATE and DELETE. The primary key is item.",
+         "The spare battery powers the archive recorder. It holds a copy of the order that put the pasture to sleep."},
+        {"Only copy readings that match", "The terminal gets readings out of order. Íris wants to apply only those that correspond to a known repair.",
+         "UPDATE ... FROM takes new values from another table. A join condition identifies the rows to change.",
+         "Copy status from leituras to matching rows already in reparos by using UPDATE ... FROM. Keep every repair item.",
+         "Match reparos.item to leituras.item. reserva is not in reparos yet.", {}, {}, "DML / UPDATE ... FROM"},
+        {"Closing the inventory", "“The external list knows what arrived. Bring the inventory up to date and preserve the Lighthouse.”",
+         "INSERT ... SELECT copies query results. NOT EXISTS helps identify keys that are missing from the destination.",
+         "Update sino from the readings, insert items missing from reparos with INSERT ... SELECT, remove simulado and preserve farol.",
+         "Reuse the joined update, then insert SELECT results from leituras filtered through NOT EXISTS.", {}, {}, "DML / INSERT ... SELECT / NOT EXISTS"}
+    }};
+    return distrito;
+}

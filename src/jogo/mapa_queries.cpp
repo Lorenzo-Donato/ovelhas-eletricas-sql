@@ -1,0 +1,105 @@
+#include "jogo/partida.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <iostream>
+
+namespace {
+void desenharQueries(const Partida& p) {
+    p.terminal.titulo(texto("Ovelhas Elétricas QUERIES", "Electric Sheep QUERIES"));
+    std::cout << texto("  Arquivo de Ecos", "  Echo Archive")
+              << " · " << p.jornada.consultasResolvidas() << '/' << totalQueries << '\n';
+    for (int i = 0; i < totalQueries; ++i) {
+        const LicaoId id{totalSalas + i, Grau::vigilia};
+        const auto estado = p.jornada.resolveu(id) ? '+' : p.jornada.liberada(id) ? '>' : '#';
+        std::cout << "  " << (p.jornada.selecao == id ? '@' : ' ') << estado
+                  << " " << rotuloDaSala(id.sala) << "  " << licao(id).titulo << '\n';
+    }
+    std::cout << texto("  Q1–Q8 escolhem · e entra · mapa volta à Vigília · menu\n",
+                      "  Q1–Q8 select · e enters · map returns to the Vigil · menu\n");
+}
+
+std::optional<int> numeroDaQuery(std::string_view cmd) {
+    if (cmd.starts_with('q')) {
+        cmd.remove_prefix(1);
+    }
+    if (cmd.empty()) {
+        return std::nullopt;
+    }
+    int n = 0;
+    const auto fim = cmd.data() + cmd.size();
+    const auto resultado = std::from_chars(cmd.data(), fim, n);
+    if (resultado.ec == std::errc{} && resultado.ptr == fim && n >= 1 && n <= totalQueries) {
+        return n - 1;
+    }
+    return std::nullopt;
+}
+
+bool selecionarQuery(Partida& p, int indice) {
+    const LicaoId id{totalSalas + indice, Grau::vigilia};
+    if (!p.jornada.liberada(id)) {
+        std::cout << texto("  Resolva a consulta anterior primeiro.\n", "  Solve the previous query first.\n");
+        return false;
+    }
+    p.jornada.selecao = id;
+    p.jornada.dentroDeSala = false;
+    p.salvar();
+    return true;
+}
+}
+
+bool abrirQueries(Partida& p) {
+    if (p.jornada.historia() < totalSalas) {
+        const auto restantes = totalSalas - p.jornada.historia();
+        std::cout << texto("  QUERIES abre após as 18 lições da Vigília. Faltam ", "  QUERIES opens after all 18 Vigil lessons. Remaining: ")
+                  << restantes << ".\n";
+        return false;
+    }
+    if (!fazParteDeQueries(p.jornada.selecao.sala)) {
+        p.terminal.paragrafo(texto("Cobre entrega uma fita da última vigília. Ela reúne recados, amizades e cartões esquecidos. Oito acende a mesa do Arquivo de Ecos.",
+                                 "Cobre hands you a tape from the last vigil. It holds messages, friendships and forgotten study cards. Oito switches on the Echo Archive desk."));
+        selecionarQuery(p, std::min(p.jornada.consultasResolvidas(), totalQueries - 1));
+    } else {
+        p.jornada.dentroDeSala = false;
+        p.salvar();
+    }
+    return true;
+}
+
+Cena mapaQueries(Partida& p) {
+    desenharQueries(p);
+    while (const auto linha = p.terminal.ler("queries> ")) {
+        const auto cmd = minusculas(aparar(*linha));
+        if (cmd == "mapa" || cmd == "map" || cmd == "back" || cmd == "voltar") {
+            p.jornada.irParaProxima();
+            p.salvar();
+            return Cena::mapa;
+        }
+        if (cmd == "menu") {
+            return Cena::menu;
+        }
+        if (cmd == "q" || cmd == "sair" || cmd == "quit") {
+            return Cena::sair;
+        }
+        if (cmd.empty() || cmd == "e" || cmd == "enter") {
+            p.jornada.dentroDeSala = true;
+            p.salvar();
+            return Cena::sala;
+        }
+        if (const auto indice = numeroDaQuery(cmd)) {
+            if (selecionarQuery(p, *indice)) {
+                desenharQueries(p);
+            }
+        } else if (cmd == "proxima" || cmd == "next") {
+            selecionarQuery(p, std::min(p.jornada.consultasResolvidas(), totalQueries - 1));
+            desenharQueries(p);
+        } else if (cmd == "stats" || cmd == "estatisticas") {
+            estatisticas(p);
+        } else if (cmd == "salvar" || cmd == "save") {
+            p.salvar(true);
+        } else {
+            desenharQueries(p);
+        }
+    }
+    return Cena::sair;
+}

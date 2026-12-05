@@ -1,4 +1,5 @@
 #include "sql/linhas.hpp"
+#include "i18n/idioma.hpp"
 
 #include <algorithm>
 #include <iterator>
@@ -35,25 +36,25 @@ std::vector<Linha> normalizar(const Resultado& resultado, bool ordenado) {
 
 std::string comparar(const Resultado& resultado, const Resultado& esperado, bool ordenado) {
     if (resultado.colunas.size() != esperado.colunas.size()) {
-        return "Mostre " + std::to_string(esperado.colunas.size())
-            + (esperado.colunas.size() == 1 ? " coluna." : " colunas, na ordem do enunciado.");
+        return mensagem("Mostre ", "Show ") + std::to_string(esperado.colunas.size())
+            + (esperado.colunas.size() == 1 ? mensagem(" coluna.", " column.") : mensagem(" colunas, na ordem do enunciado.", " columns in the requested order."));
     }
     for (std::size_t i = 0; i < resultado.tipos.size(); ++i) {
         if (familia(resultado.tipos[i]) != familia(esperado.tipos[i])) {
-            return "O tipo da coluna " + std::to_string(i + 1) + " não corresponde ao que a missão pede.";
+            return mensagem("O tipo da coluna ", "Column ") + std::to_string(i + 1) + mensagem(" não corresponde ao que a missão pede.", " has a different type than the mission expects.");
         }
     }
     if (resultado.total != esperado.total) {
-        return std::string(resultado.total == 1 ? "Veio 1 linha" : "Vieram " + std::to_string(resultado.total) + " linhas")
-             + ". Neste conjunto, o Farol esperava " + std::to_string(esperado.total) + ".";
+        return std::string(resultado.total == 1 ? mensagem("Veio 1 linha", "Got 1 row") : mensagem("Vieram ", "Got ") + std::to_string(resultado.total) + mensagem(" linhas", " rows"))
+             + mensagem(". Neste conjunto, o Farol esperava ", ". For this dataset, the Lighthouse expected ") + std::to_string(esperado.total) + ".";
     }
     if (normalizar(resultado, ordenado) == normalizar(esperado, ordenado)) {
         return {};
     }
     if (ordenado && normalizar(resultado, false) == normalizar(esperado, false)) {
-        return "As linhas estão certas. Confira a ordem e os critérios de desempate.";
+        return mensagem("As linhas estão certas. Confira a ordem e os critérios de desempate.", "The rows match. Check the sort order and tie breakers.");
     }
-    return "Confira os valores, as colunas e as condições pedidas pela missão.";
+    return mensagem("Confira os valores, as colunas e as condições pedidas pela missão.", "Check the values, columns and filters requested by the mission.");
 }
 
 
