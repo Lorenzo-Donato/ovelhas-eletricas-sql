@@ -20,6 +20,7 @@ target_link_libraries(idioma PUBLIC ovelhas_cpp)
 
 add_library(campanha STATIC
     src/campanha/catalogo.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp src/campanha/guia.cpp
+    src/campanha/procedural.cpp
     src/campanha/pasto.cpp src/campanha/pasto_ecos.cpp
     src/campanha/estacao.cpp src/campanha/estacao_ecos.cpp
     src/campanha/oficina.cpp src/campanha/oficina_ecos.cpp
@@ -52,7 +53,7 @@ target_include_directories(terminal_sql PRIVATE "${LibEdit_INCLUDE_DIR}")
 
 add_executable(ovelhas src/main.cpp
     src/jogo/partida.cpp src/jogo/mapa.cpp src/jogo/mapa_queries.cpp src/jogo/menu.cpp src/jogo/estatisticas.cpp
-    src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/sala_console.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp)
+    src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/sala_console.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp src/jogo/revisao.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
 
 include(CTest)

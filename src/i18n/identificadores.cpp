@@ -20,7 +20,7 @@ const Par* procurar(std::string_view palavra) {
 }
 
 // Troca palavras inteiras do dicionário. $1 e afins não são identificadores.
-std::string trocarPalavras(std::string_view texto, bool valores = false) {
+std::string trocarPalavras(std::string_view texto, bool valores = false, std::span<const AliasSql> aliases = {}) {
     std::string saida;
     saida.reserve(texto.size());
     for (std::size_t i = 0; i < texto.size();) {
@@ -33,8 +33,13 @@ std::string trocarPalavras(std::string_view texto, bool valores = false) {
             ++fim;
         }
         const auto palavra = texto.substr(i, fim - i);
+        const auto alias = std::ranges::find(aliases, palavra, &AliasSql::first);
         const auto* par = procurar(palavra);
-        saida += par ? par->second : valores ? valorEmIngles(palavra) : palavra;
+        if (alias != aliases.end()) {
+            saida += alias->second;
+        } else {
+            saida += par ? par->second : valores ? valorEmIngles(palavra) : palavra;
+        }
         i = fim;
     }
     return saida;
@@ -94,12 +99,12 @@ std::string literalEmIngles(std::string_view conteudo) {
 
 }
 
-std::string sqlEmIngles(std::string_view sql) {
+std::string sqlEmIngles(std::string_view sql, std::span<const AliasSql> aliases) {
     std::string saida;
     saida.reserve(sql.size() + sql.size() / 8);
     std::size_t codigo = 0; // início do trecho de código ainda não copiado
     const auto copiarCodigo = [&](std::size_t ate) {
-        saida += trocarPalavras(sql.substr(codigo, ate - codigo));
+        saida += trocarPalavras(sql.substr(codigo, ate - codigo), false, aliases);
     };
     for (std::size_t i = 0; i < sql.size();) {
         const auto resto = sql.substr(i);

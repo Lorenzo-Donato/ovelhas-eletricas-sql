@@ -66,7 +66,7 @@ void migrarVersaoTres() {
     std::stringstream regravado;
     escreverJornada(regravado, j);
     const auto reaberto = lerJornada(regravado);
-    conferir(regravado.str().starts_with("ovelhas-5\n") && reaberto.selecao == primeiraNova
+    conferir(regravado.str().starts_with("ovelhas-6\n") && reaberto.selecao == primeiraNova
                  && reaberto.consultasResolvidas() == 9,
              "O save atualizado deve manter sessões da Bancada de Bolso.");
 }
@@ -82,13 +82,15 @@ void gravarDificuldade() {
     conferir(recuperada.dificil() && recuperada.historia() == 1 && recuperada.selecao == inicial.selecao,
              "Retomar uma jornada deve manter seu modo difícil e seu progresso.");
 
-    const auto formato = atual.str();
-    const auto fimCabecalho = formato.find('\n', formato.find('\n') + 1);
-    const auto estatisticas = formato.substr(fimCabecalho + 1);
+    std::string estatisticas = "2 2 1 2 0 0\n\"\"\n\"\"\n0\n";
+    for (int i = 1; i < totalDesafios; ++i) {
+        estatisticas += "0 0 0 0 0 0\n\"\"\n\"\"\n0\n";
+    }
     std::istringstream legado("ovelhas-4\n1 0 0 0 0\n" + estatisticas);
     const auto migrada = lerJornada(legado);
     conferir(!migrada.dificil() && migrada.historia() == 1 && migrada.selecao == inicial.selecao,
              "Uma jornada v4 deve manter o progresso e migrar para Normal.");
+    conferir(migrada.stats({0, Grau::vigilia}).revisarEm == diaAtual(), "A migração deve aproveitar as tentativas erradas.");
 
     std::istringstream invalido("ovelhas-5\n1 0 0 0 0 2\n" + estatisticas);
     try {
@@ -97,6 +99,39 @@ void gravarDificuldade() {
         return;
     }
     throw std::runtime_error("Um modo desconhecido deve invalidar o save.");
+}
+
+void gravarPesadeloERevisao() {
+    Jornada jornada;
+    jornada.dificuldade = Dificuldade::pesadelo;
+    jornada.semente = 314159;
+    constexpr DiaDeRevisao hoje = 20500;
+    const LicaoId primeira{0, Grau::vigilia};
+    const LicaoId segunda{1, Grau::vigilia};
+    auto& stats = jornada.stats(primeira);
+    stats.conferir(false, hoje);
+    stats.conferir(true, hoje);
+    conferir(stats.revisarEm == hoje + 1, "Um acerto antecipado deve guardar a data da primeira revisão.");
+    stats.conferir(true, hoje + 1);
+    jornada.stats(segunda).conferir(false, hoje + 1);
+    conferir(jornada.revisoes() == std::vector<LicaoId>{segunda, primeira}, "A revisão deve listar os vencimentos em ordem.");
+
+    std::stringstream arquivo;
+    escreverJornada(arquivo, jornada);
+    auto reaberta = lerJornada(arquivo);
+    conferir(reaberta.dificuldade == Dificuldade::pesadelo && reaberta.semente == jornada.semente
+             && reaberta.revisoes() == jornada.revisoes(), "O save deve preservar a semente e a fila de revisão.");
+    auto& retomada = reaberta.stats(primeira);
+    conferir(retomada.revisarEm == hoje + 4 && retomada.etapaRevisao == 1, "A primeira revisão deve adiar por três dias.");
+    for (const int intervalo : {7, 14, 30}) {
+        const auto revisadaEm = retomada.revisarEm;
+        retomada.conferir(true, revisadaEm);
+        conferir(retomada.revisarEm == revisadaEm + intervalo, "Acertos vencidos devem aumentar o intervalo.");
+    }
+    retomada.conferir(true, retomada.revisarEm);
+    conferir(retomada.revisarEm == 0, "O último acerto deve concluir o ciclo de revisão.");
+    retomada.conferir(false, hoje + 60);
+    conferir(retomada.revisarEm == hoje + 61 && retomada.etapaRevisao == 0, "Um novo erro deve reiniciar o ciclo.");
 }
 
 void liberarERetomarQueries() {
@@ -169,6 +204,20 @@ void esquemaEmIngles() {
 
     // Cada tabela e coluna citada no modo inglês já deve estar traduzida: traduzir de novo não muda nada.
     mudarIdioma(Idioma::ingles);
+    const auto& primeiraJuncao = licao({3, Grau::vigilia});
+    for (const auto trecho : {"sheep AS sh", "sectors AS sec", "sh.name", "sec.name"}) {
+        conferir(primeiraJuncao.dica.find(trecho) != std::string_view::npos
+                 && primeiraJuncao.exemplo.find(trecho) != std::string_view::npos
+                 && conversa(3).find(trecho) != std::string_view::npos,
+                 "A primeira dica de JOIN, o modelo e a conversa devem apresentar os mesmos aliases em inglês.");
+    }
+    const auto& janela = licao({14, Grau::vigilia});
+    conferir(janela.dica.find("PARTITION BY sec.id ORDER BY sh.charge DESC, sh.name") != std::string_view::npos
+             && janela.exemplo.find("PARTITION BY sec.id ORDER BY sh.charge DESC, sh.name") != std::string_view::npos,
+             "A dica de janela deve manter os aliases introduzidos na Estação.");
+    conferir(sqlEmIngles("SELECT o.nome FROM ovelhas AS o;") == "SELECT o.name FROM sheep AS o;",
+             "A tradução comum deve manter os aliases de comandos e rascunhos existentes.");
+
     std::string problemas;
     const auto exigirIngles = [&](const std::string& onde, std::string_view texto, bool sql) {
         if ((sql ? sqlEmIngles(texto) : textoEmIngles(texto)) != texto) {
@@ -197,6 +246,8 @@ void esquemaEmIngles() {
         }
     }
     mudarIdioma(Idioma::portugues);
+    conferir(licao({3, Grau::vigilia}).exemplo.find("ovelhas AS o") != std::string_view::npos,
+             "Os aliases localizados do modelo não alteram a campanha em português.");
     conferir(problemas.empty(), ("Restam nomes em português no modo inglês:\n" + problemas).c_str());
 }
 
@@ -254,6 +305,7 @@ int main() {
         migrarVersaoDois();
         migrarVersaoTres();
         gravarDificuldade();
+        gravarPesadeloERevisao();
         liberarERetomarQueries();
     } catch (const std::exception& erro) {
         std::cerr << erro.what() << '\n';

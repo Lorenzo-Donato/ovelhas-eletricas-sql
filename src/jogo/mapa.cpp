@@ -110,13 +110,15 @@ void ajuda(bool dificil) {
     std::cout << texto("\n  w/a/s/d anda pelo mapa. e ou Enter abre a sala.\n"
                        "  1 Vigília · 2 Eco · 3 Aurora. Cada acerto abre o grau seguinte.\n"
                        "  proxima vai à próxima sala da história. ir A 2 vai ao Eco da sala A.\n"
-                       "  m redesenha o mapa. atlas lista as salas. estatisticas abre os números.\n"
+                       "  m redesenha o mapa. atlas lista as salas. revisao abre as revisões.\n"
+                       "  estatisticas abre os números.\n"
                        "  modo vi ou modo emacs ajusta a edição de linha. epilogo volta ao rádio.\n"
                        "  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n",
                        "\n  w/a/s/d moves on the map. e or Enter opens the room.\n"
                        "  1 Vigil · 2 Echo · 3 Dawn. A clear unlocks the next tier.\n"
                        "  next goes to the next story room. go A 2 opens Echo in room A.\n"
-                       "  m redraws the map. atlas lists rooms. stats shows your results.\n"
+                       "  m redraws the map. atlas lists rooms. review opens spaced reviews.\n"
+                       "  stats shows your results.\n"
                        "  mode vi or mode emacs changes line editing. epilogue returns to the radio.\n"
                        "  save records your journey. menu goes to the station. quit exits.\n");
     std::cout << texto("  conversar ouve o personagem.", "  talk speaks to the character.");
@@ -182,6 +184,10 @@ Cena mapa(Partida& p) {
             desenhar(p);
         } else if (cmd == "estatisticas" || cmd == "stats") {
             estatisticas(p);
+        } else if (cmd == "revisao" || cmd == "revisão" || cmd == "review") {
+            if (abrirRevisao(p)) {
+                return Cena::sala;
+            }
         } else if (cmd == "guia" || cmd == "guide") {
             guiaSql(p);
         } else if (cmd == "conversar" || cmd == "talk") {
