@@ -1,10 +1,13 @@
 #pragma once
 
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 // Localiza identificadores e valores fictícios nos trechos SQL das lições.
-std::string sqlEmIngles(std::string_view sql);
+using AliasSql = std::pair<std::string_view, std::string_view>;
+std::string sqlEmIngles(std::string_view sql, std::span<const AliasSql> aliases = {});
 
 // Localiza nomes e valores citados em um enunciado ou critério em inglês.
 std::string textoEmIngles(std::string_view texto);

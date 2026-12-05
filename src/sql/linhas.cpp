@@ -20,8 +20,9 @@ std::vector<Linha> normalizar(const Resultado& resultado, bool ordenado) {
             if (familia(resultado.tipos[i]) == -2 && linha[i]) {
                 auto& numero = *linha[i];
                 const auto ponto = numero.find('.');
-                if (ponto != numero.npos && numero.find_first_not_of('0', ponto + 1) == numero.npos) {
-                    numero.resize(ponto);
+                if (ponto != numero.npos) {
+                    const auto ultimo = numero.find_last_not_of('0');
+                    numero.resize(ultimo == ponto ? ponto : ultimo + 1);
                 }
             }
         }
@@ -82,10 +83,6 @@ std::string amostra(const std::vector<Linha>& linhas) {
 
 // Quais linhas faltam e quais sobram, comparando como multiconjuntos.
 std::string diferencas(const Resultado& resultado, const Resultado& esperado) {
-    // As respostas guardam até 40 linhas; acima disso a comparação parcial enganaria.
-    if (resultado.total > static_cast<int>(resultado.linhas.size()) || esperado.total > static_cast<int>(esperado.linhas.size())) {
-        return {};
-    }
     const auto veio = normalizar(resultado, false);
     const auto alvo = normalizar(esperado, false);
     std::vector<Linha> faltam, sobram;

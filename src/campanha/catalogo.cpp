@@ -66,14 +66,20 @@ const Missao& licao(LicaoId id) {
     }
     static const auto ingles = [] {
         auto traducao = catalogo;
-        const DistritoIngles* distritosEn[] = {
-            &pastoEmIngles(), &estacaoEmIngles(), &oficinaEmIngles(),
-            &arquivoEmIngles(), &subsoloEmIngles(), &farolEmIngles()
+        static constexpr AliasSql aliasesRebanho[] = {{"o", "sh"}, {"s", "sec"}};
+        struct DistritoLocalizado {
+            const DistritoIngles& textos;
+            std::span<const AliasSql> aliases = {};
+        };
+        const DistritoLocalizado distritosEn[] = {
+            {pastoEmIngles()}, {estacaoEmIngles(), aliasesRebanho}, {oficinaEmIngles()},
+            {arquivoEmIngles()}, {subsoloEmIngles(), aliasesRebanho}, {farolEmIngles()}
         };
         for (int i = 0; i < totalSalas; ++i) {
-            const auto& distritoEn = *distritosEn[i / salasPorDistrito];
+            const auto& distritoEn = distritosEn[i / salasPorDistrito];
             for (int grau = 0; grau < totalGraus; ++grau) {
-                traduzirMissao(traducao[i][grau], distritoEn[(i % salasPorDistrito) * totalGraus + grau], false);
+                traduzirMissao(traducao[i][grau], distritoEn.textos[(i % salasPorDistrito) * totalGraus + grau],
+                               false, distritoEn.aliases);
             }
         }
         return traducao;

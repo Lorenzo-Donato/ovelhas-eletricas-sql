@@ -26,8 +26,9 @@ bool abrirQueries(Partida& partida);
 Cena sala(Partida& partida);
 
 std::string_view nomeDaDificuldade(Dificuldade dificuldade);
-void avisarSemAjuda();
+void avisarSemAjuda(Dificuldade dificuldade);
 void estatisticas(Partida& partida);
+bool abrirRevisao(Partida& partida);
 void guiaSql(Partida& partida);
 void logo(const Terminal& terminal);
 void prefacio(const Terminal& terminal);
