@@ -42,7 +42,7 @@ void desenhar(const Partida& p) {
         }
         std::cout << '\n';
         if (d + 1 < totalDistritos) {
-            std::cout << "         ||\n";
+            std::cout << "   ||    ||    ||\n";
         }
     }
     std::cout << "  " << j.historia() << '/' << totalSalas << " história · "
@@ -59,13 +59,11 @@ int passo(int pos, std::string_view cmd) {
     if (cmd == "d" && pos % salasPorDistrito < salasPorDistrito - 1) {
         return pos + 1;
     }
-    if (pos % salasPorDistrito == 1) {
-        if (cmd == "w" && pos >= salasPorDistrito) {
-            return pos - salasPorDistrito;
-        }
-        if (cmd == "s" && pos + salasPorDistrito < totalSalas) {
-            return pos + salasPorDistrito;
-        }
+    if (cmd == "w" && pos >= salasPorDistrito) {
+        return pos - salasPorDistrito;
+    }
+    if (cmd == "s" && pos + salasPorDistrito < totalSalas) {
+        return pos + salasPorDistrito;
     }
     return pos;
 }
@@ -97,7 +95,7 @@ bool atalhoPara(Jornada& j, std::string_view cmd) {
 }
 
 void ajuda() {
-    std::cout << "\n  w/a/s/d anda pelo mapa, a coluna central liga os distritos. e ou Enter abre a sala.\n"
+    std::cout << "\n  w/a/s/d anda pelo mapa, subir ou descer mantém a coluna. e ou Enter abre a sala.\n"
                  "  1 Vigília · 2 Eco · 3 Aurora. Cada acerto abre o grau seguinte da sala.\n"
                  "  proxima vai à próxima sala da história. ir A 2 vai direto ao Eco da sala A.\n"
                  "  conversar ouve o personagem. atlas abre o caderno de lições. estatisticas abre os números.\n"
@@ -110,7 +108,7 @@ bool mover(Partida& p, std::string_view cmd) {
     if (cmd == "w" || cmd == "a" || cmd == "s" || cmd == "d") {
         const int destino = passo(j.selecao.sala, cmd);
         if (destino == j.selecao.sala) {
-            std::cout << "  Há uma cerca aqui. O corredor fica na coluna do meio.\n";
+            std::cout << "  O mapa termina nessa direção.\n";
             return false;
         }
         j.selecao = {destino, Grau::vigilia};
