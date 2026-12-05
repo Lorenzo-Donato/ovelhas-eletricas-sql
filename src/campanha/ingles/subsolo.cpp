@@ -33,7 +33,7 @@ const DistritoIngles& subsoloEmIngles() {
         {"A queue beneath one moon", "“Each sector wants its own charging line. Can we number the tags and keep one row for each sheep?”",
          "Window functions return a value for every row. PARTITION BY divides the rows into separate queues, and ORDER BY within OVER orders each queue.",
          "For each sheep with a sector, show sector, sheep name and its ROW_NUMBER. Use decreasing charge in each sector, breaking ties by name ascending. The outer row order is free.",
-         "Join to sectors, then use ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY o.charge DESC, o.name).",
+         "Use sh for sheep and sec for sectors. Then use ROW_NUMBER() OVER (PARTITION BY sec.id ORDER BY sh.charge DESC, sh.name).",
          "Nuvem gets first place in the Workshop. She trades with Lua and corrects both tags by hand.", {}, "Window functions / ROW_NUMBER / OVER"},
         {"A shared place in line", "Nuvem has the same charge as another sheep. “We should share the same place when they call the roll.”",
          "DENSE_RANK gives tied rows the same rank and leaves no gaps. ORDER BY inside OVER determines the ties.",
@@ -42,7 +42,7 @@ const DistritoIngles& subsoloEmIngles() {
         {"The running charge", "“By the time I reach the socket, how much charge has gone through it?”",
          "ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW makes the window span the first row of the partition through the current row.",
          "For each sheep with a sector, show sector, name and cumulative charge by sector. Sort highest charge first in each window and break ties by name ascending.",
-         "Use SUM(o.charge) OVER (...), with the ROWS frame after the window ORDER BY.", {}, {}, "Window functions / running SUM / frames"}
+         "Use sheep AS sh and calculate SUM(sh.charge) OVER (...), with the ROWS frame after the window ORDER BY.", {}, {}, "Window functions / running SUM / frames"}
     }};
     return distrito;
 }

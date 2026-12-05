@@ -1,11 +1,62 @@
 #include "sql/conexao.hpp"
 #include "i18n/idioma.hpp"
+#include "sql/limites.hpp"
 
-#include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 namespace pg {
-constexpr int limiteVisual = 40;
+namespace {
+Linha copiarLinha(PGresult* res, int linha) {
+    Linha dados;
+    dados.reserve(PQnfields(res));
+    for (int coluna = 0; coluna < PQnfields(res); ++coluna) {
+        if (PQgetisnull(res, linha, coluna)) {
+            dados.emplace_back(std::nullopt);
+        } else {
+            dados.emplace_back(std::in_place, PQgetvalue(res, linha, coluna),
+                               static_cast<std::size_t>(PQgetlength(res, linha, coluna)));
+        }
+    }
+    return dados;
+}
+
+void copiarCabecalho(Resultado& resultado, PGresult* res) {
+    resultado.comando = PQcmdStatus(res);
+    for (int coluna = 0; coluna < PQnfields(res); ++coluna) {
+        resultado.colunas.emplace_back(PQfname(res, coluna));
+        resultado.tipos.push_back(PQftype(res, coluna));
+    }
+}
+
+std::size_t tamanhoDaLinha(PGresult* res) {
+    std::size_t bytes = sizeof(Linha) + static_cast<std::size_t>(PQnfields(res)) * sizeof(Celula);
+    for (int coluna = 0; coluna < PQnfields(res); ++coluna) {
+        if (!PQgetisnull(res, 0, coluna)) {
+            bytes += static_cast<std::size_t>(PQgetlength(res, 0, coluna)) + 1;
+        }
+    }
+    return bytes;
+}
+
+void cancelar(PGconn* conn) {
+    // A API está disponível também na libpq do Debian usada no Dockerfile.
+    std::unique_ptr<PGcancel, decltype(&PQfreeCancel)> pedido(PQgetCancel(conn), PQfreeCancel);
+    if (pedido) {
+        char erro[256]{};
+        PQcancel(pedido.get(), erro, sizeof(erro));
+    }
+}
+
+std::string mensagemDoLimite(bool linhas) {
+    if (linhas) {
+        return mensagem("O resultado excede o limite de ", "The result exceeds the limit of ")
+            + std::to_string(limiteLinhasResultado) + mensagem(" linhas.", " rows.");
+    }
+    return mensagem("O resultado excede o orçamento de ", "The result exceeds the budget of ")
+        + std::to_string(limiteBytesResultado / (1024 * 1024)) + mensagem(" MiB para as linhas.", " MiB for result rows.");
+}
+}
 
 static std::string limparMensagemPg(const char* s) {
     std::string texto = s ? s : "";
@@ -33,26 +84,85 @@ Resultado converter(PGresult* res, PGconn* conn) {
         }
         return saida;
     }
-    saida.comando = PQcmdStatus(res);
+    copiarCabecalho(saida, res);
     saida.total = PQntuples(res);
-    const int ncolunas = PQnfields(res);
-    for (int coluna = 0; coluna < ncolunas; ++coluna) {
-        saida.colunas.emplace_back(PQfname(res, coluna));
-        saida.tipos.push_back(PQftype(res, coluna));
-    }
-    for (int linha = 0; linha < std::min(saida.total, limiteVisual); ++linha) {
-        Linha dados;
-        for (int coluna = 0; coluna < ncolunas; ++coluna) {
-            if (PQgetisnull(res, linha, coluna)) {
-                dados.emplace_back(std::nullopt);
-            } else {
-                dados.emplace_back(std::in_place, PQgetvalue(res, linha, coluna),
-                                   static_cast<std::size_t>(PQgetlength(res, linha, coluna)));
-            }
-        }
-        saida.linhas.push_back(std::move(dados));
+    saida.linhas.reserve(saida.total);
+    for (int linha = 0; linha < saida.total; ++linha) {
+        saida.linhas.push_back(copiarLinha(res, linha));
     }
     return saida;
+}
+
+LeitorResultados::LeitorResultados(PGconn* conn, bool cancelarAoExceder)
+    : conn_(conn), cancelarAoExceder_(cancelarAoExceder) {
+    if (!PQsetSingleRowMode(conn_)) {
+        throw std::runtime_error(mensagem("Não foi possível receber o resultado linha a linha. Reinicie a bancada.",
+                                          "Could not receive rows individually. Reset the console."));
+    }
+}
+
+std::optional<Resultado> LeitorResultados::proximo() {
+    Resultado resultado;
+    while (Resposta res{PQgetResult(conn_), PQclear}) {
+        const auto estado = PQresultStatus(res.get());
+        if (estado == PGRES_SINGLE_TUPLE) {
+            if (limiteAtingido_) {
+                continue;
+            }
+            const auto tamanho = tamanhoDaLinha(res.get());
+            const bool muitasLinhas = linhas_ == limiteLinhasResultado;
+            if (muitasLinhas || tamanho > limiteBytesResultado - bytes_) {
+                limiteAtingido_ = true;
+                resultado = {};
+                resultado.excedeuLimite = true;
+                resultado.erro = mensagemDoLimite(muitasLinhas);
+                if (cancelarAoExceder_) {
+                    res.reset();
+                    cancelar(conn_);
+                }
+            } else {
+                resultado.linhas.push_back(copiarLinha(res.get(), 0));
+                ++linhas_;
+                bytes_ += tamanho;
+            }
+            continue;
+        }
+        if (estado == PGRES_COPY_IN) {
+            PQputCopyEnd(conn_, texto("Use INSERT para carregar dados neste laboratório.",
+                                     "Use INSERT to load data in this lab.").data());
+            continue;
+        }
+        if (estado == PGRES_COPY_OUT) {
+            char* dados = nullptr;
+            while (PQgetCopyData(conn_, &dados, 0) > 0) {
+                PQfreemem(dados);
+            }
+        }
+        if (limiteAtingido_ && (resultado.excedeuLimite || estado == PGRES_TUPLES_OK)) {
+            resultado.comando = PQcmdStatus(res.get());
+            return resultado;
+        }
+        if (estado == PGRES_TUPLES_OK) {
+            copiarCabecalho(resultado, res.get());
+            resultado.total = static_cast<int>(resultado.linhas.size());
+            return resultado;
+        }
+        // Um erro depois de linhas parciais invalida o resultado inteiro.
+        return converter(res.get(), conn_);
+    }
+    return std::nullopt;
+}
+
+Resultado consultar(PGconn* conn, std::string_view sql) {
+    if (!PQsendQueryParams(conn, std::string(sql).c_str(), 0, nullptr, nullptr, nullptr, nullptr, 0)) {
+        return converter(nullptr, conn);
+    }
+    LeitorResultados leitor(conn, true);
+    auto resultado = leitor.proximo();
+    // A conexão só pode receber o próximo comando depois de esgotar os resultados.
+    while (leitor.proximo()) {
+    }
+    return resultado ? std::move(*resultado) : converter(nullptr, conn);
 }
 
 Resultado fixo(PGconn* conn, std::string_view sql) {

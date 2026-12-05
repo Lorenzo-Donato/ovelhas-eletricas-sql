@@ -10,7 +10,8 @@ void verificarConexao(std::string_view conexao);
 
 class Laboratorio {
 public:
-    Laboratorio(std::string_view conexao, const Missao& missao, bool errosDetalhados = true);
+    Laboratorio(std::string_view conexao, const Missao& missao, bool errosDetalhados = true,
+                std::string_view dadosProcedurais = {});
     ~Laboratorio();
     Laboratorio(const Laboratorio&) = delete;
     Laboratorio& operator=(const Laboratorio&) = delete;
@@ -37,8 +38,8 @@ private:
 
     const Missao& missao_;
     pg::Conexao conn_;
-    std::string esquema_, alternativo_;
-    Resultado esperado_, esperadoAlternativo_;
+    std::string esquema_, alternativo_, procedural_;
+    Resultado esperado_, esperadoAlternativo_, esperadoProcedural_;
     std::string sqlPlano_;
     std::optional<Resultado> planoOriginal_;
     bool usarPainel_ = false;

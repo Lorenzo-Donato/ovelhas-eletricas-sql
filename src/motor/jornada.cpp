@@ -1,15 +1,38 @@
 #include "motor/jornada.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <ctime>
 #include <numeric>
 
-void Estatistica::conferir(bool aceito) {
+DiaDeRevisao diaAtual() {
+    using namespace std::chrono;
+    const auto agora = std::time(nullptr);
+    if (const auto* local = std::localtime(&agora)) {
+        const auto data = year(local->tm_year + 1900) / (local->tm_mon + 1) / local->tm_mday;
+        return sys_days(data).time_since_epoch().count();
+    }
+    return floor<days>(system_clock::now()).time_since_epoch().count();
+}
+
+void Estatistica::conferir(bool aceito, DiaDeRevisao hoje) {
     ++tentativas;
-    if (aceito) {
-        if (acertos == 0) {
-            primeiroAcerto = tentativas;
+    if (!aceito) {
+        etapaRevisao = 0;
+        revisarEm = hoje + diasEntreRevisoes.front();
+        return;
+    }
+    if (acertos == 0) {
+        primeiroAcerto = tentativas;
+    }
+    ++acertos;
+    if (revisarEm > 0 && revisarEm <= hoje) {
+        if (etapaRevisao + 1 == diasEntreRevisoes.size()) {
+            etapaRevisao = 0;
+            revisarEm = 0;
+        } else {
+            revisarEm = hoje + diasEntreRevisoes[++etapaRevisao];
         }
-        ++acertos;
     }
 }
 
@@ -56,6 +79,21 @@ int Jornada::sinais() const {
 
 int Jornada::consultasResolvidas() const {
     return static_cast<int>(std::ranges::count_if(estatisticasQueries_, [](const auto& s) { return s.acertos > 0; }));
+}
+
+std::vector<LicaoId> Jornada::revisoes() const {
+    std::vector<LicaoId> lista;
+    for (int sala = 0; sala < totalSalas + totalQueries; ++sala) {
+        const int graus = fazParteDeQueries(sala) ? 1 : totalGraus;
+        for (int grau = 0; grau < graus; ++grau) {
+            const LicaoId id{sala, static_cast<Grau>(grau)};
+            if (stats(id).revisarEm > 0 && liberada(id)) {
+                lista.push_back(id);
+            }
+        }
+    }
+    std::ranges::stable_sort(lista, {}, [&](LicaoId id) { return stats(id).revisarEm; });
+    return lista;
 }
 
 void Jornada::irParaProxima() {

@@ -19,9 +19,36 @@ std::string_view traduzirCampo(std::string_view nome) {
     const auto encontrado = std::ranges::find(traducoes, nome, &Par::first);
     return encontrado == std::end(traducoes) ? nome : encontrado->second;
 }
+
+void localizarEsquema(Missao& m, std::span<const AliasSql> aliasesExemplo) {
+    // O catálogo inglês vive até o fim do programa; o deque mantém os textos no lugar.
+    static std::deque<std::string> textos;
+    const auto guardar = [](std::string s) -> std::string_view { return textos.emplace_back(std::move(s)); };
+    m.seed = sqlEmIngles(m.seed);
+    m.seedAlternativo = sqlEmIngles(m.seedAlternativo);
+    m.exemplo = guardar(sqlEmIngles(m.exemplo, aliasesExemplo));
+    m.verificacao = guardar(sqlEmIngles(m.verificacao));
+    for (auto& termo : m.termos) {
+        termo = guardar(sqlEmIngles(termo));
+    }
+    for (auto& passo : m.passos) {
+        passo = guardar(passoEmIngles(passo));
+    }
+    if (m.preencher) {
+        for (auto& parte : m.preencher->partes) {
+            parte = guardar(sqlEmIngles(parte));
+        }
+        for (auto& campo : m.preencher->campos) {
+            campo = guardar(textoEmIngles(campo));
+        }
+    }
+    for (auto* campo : {&m.titulo, &m.tema, &m.fala, &m.licao, &m.objetivo, &m.dados, &m.dica, &m.recompensa}) {
+        *campo = guardar(textoEmIngles(*campo));
+    }
+}
 }
 
-void traduzirMissao(Missao& m, const TextoIngles& t, bool query) {
+void traduzirMissao(Missao& m, const TextoIngles& t, bool query, std::span<const AliasSql> aliasesExemplo) {
     m.titulo = t.titulo;
     m.fala = t.fala;
     m.licao = t.licao;
@@ -42,32 +69,5 @@ void traduzirMissao(Missao& m, const TextoIngles& t, bool query) {
             campo = traduzirCampo(campo);
         }
     }
-    localizarEsquema(m);
-}
-
-void localizarEsquema(Missao& m) {
-    // O catálogo inglês vive até o fim do programa; o deque mantém os textos no lugar.
-    static std::deque<std::string> textos;
-    const auto guardar = [](std::string s) -> std::string_view { return textos.emplace_back(std::move(s)); };
-    m.seed = sqlEmIngles(m.seed);
-    m.seedAlternativo = sqlEmIngles(m.seedAlternativo);
-    m.exemplo = guardar(sqlEmIngles(m.exemplo));
-    m.verificacao = guardar(sqlEmIngles(m.verificacao));
-    for (auto& termo : m.termos) {
-        termo = guardar(sqlEmIngles(termo));
-    }
-    for (auto& passo : m.passos) {
-        passo = guardar(passoEmIngles(passo));
-    }
-    if (m.preencher) {
-        for (auto& parte : m.preencher->partes) {
-            parte = guardar(sqlEmIngles(parte));
-        }
-        for (auto& campo : m.preencher->campos) {
-            campo = guardar(textoEmIngles(campo));
-        }
-    }
-    for (auto* campo : {&m.titulo, &m.tema, &m.fala, &m.licao, &m.objetivo, &m.dados, &m.dica, &m.recompensa}) {
-        *campo = guardar(textoEmIngles(*campo));
-    }
+    localizarEsquema(m, aliasesExemplo);
 }

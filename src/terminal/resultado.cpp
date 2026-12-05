@@ -59,6 +59,10 @@ void tabela(const Terminal& terminal, const Resultado& r, bool explicar) {
     for (const auto& aviso : r.avisos) {
         std::cout << "  " << terminal.cor(limpo(aviso), "2") << '\n';
     }
+    if (r.excedeuLimite) {
+        std::cout << "  " << terminal.cor(r.erro, "1;91") << '\n';
+        return;
+    }
     if (!r.erro.empty()) {
         std::cout << terminal.cor(mensagem("O PostgreSQL respondeu", "PostgreSQL says"), "1;91") << '\n';
         std::string_view msg(r.erro);
@@ -88,8 +92,10 @@ void tabela(const Terminal& terminal, const Resultado& r, bool explicar) {
         return;
     }
     if (r.colunas.size() == 1 && r.colunas[0] == "QUERY PLAN") {
-        for (const auto& linha : r.linhas) {
-            std::cout << "  " << limpo(linha.front().value_or("NULL")) << '\n';
+        constexpr std::size_t maxLinhasPlano = 40;
+        const auto nlinhas = std::min(r.linhas.size(), maxLinhasPlano);
+        for (std::size_t i = 0; i < nlinhas; ++i) {
+            std::cout << "  " << limpo(r.linhas[i].front().value_or("NULL")) << '\n';
         }
         return;
     }

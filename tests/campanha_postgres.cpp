@@ -29,9 +29,13 @@ bool conferirSolucao(const char* conexao, Jornada& jornada, LicaoId id) {
     return false;
 }
 
-int conferirCampanha(const char* conexao, Idioma idioma) {
+int conferirCampanha(const char* conexao, Idioma idioma, bool pesadelo = false) {
     mudarIdioma(idioma);
     Jornada jornada;
+    if (pesadelo) {
+        jornada.dificuldade = Dificuldade::pesadelo;
+        jornada.semente = 314159;
+    }
     int falhas = 0;
     for (int sala = 0; sala < totalSalas; ++sala) {
         for (int grau = 0; grau < totalGraus; ++grau) {
@@ -41,7 +45,7 @@ int conferirCampanha(const char* conexao, Idioma idioma) {
     for (int sala = totalSalas; sala < totalSalas + totalQueries; ++sala) {
         falhas += !conferirSolucao(conexao, jornada, {sala, Grau::vigilia});
     }
-    std::cout << (idioma == Idioma::portugues ? "PT" : "EN") << ": "
+    std::cout << (idioma == Idioma::portugues ? "PT" : "EN") << (pesadelo ? " Nightmare" : "") << ": "
               << totalDesafios - falhas << '/' << totalDesafios << " valid SQL solutions.\n";
     return falhas;
 }
@@ -108,6 +112,121 @@ bool conferirGuia(const char* conexao) {
     }
     std::cout << fichas.size() << " valid SQL notebook examples.\n";
     return true;
+}
+
+bool conferirResultadosCompletos(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    Missao missao;
+    missao.consulta = true;
+    missao.seed = "CREATE TABLE leituras AS SELECT id FROM generate_series(1, 50) AS s(id);";
+    missao.seedAlternativo = "CREATE TABLE leituras AS SELECT id FROM generate_series(101, 150) AS s(id);";
+    missao.exemplo = "SELECT id FROM leituras ORDER BY id;";
+
+    for (const bool ordenado : {false, true}) {
+        missao.ordemImporta = ordenado;
+        Laboratorio lab(conexao, missao);
+        const auto mapa = lab.executar("SELECT CASE WHEN id = 50 THEN 49 ELSE id END FROM leituras ORDER BY id;");
+        const auto eco = lab.executar("SELECT CASE WHEN id = 150 THEN 149 ELSE id END FROM leituras ORDER BY id;");
+        if (mapa.venceu || eco.venceu || mapa.pendencias.empty() || eco.pendencias.empty()) {
+            std::cerr << "Linhas acima da 40ª devem ser conferidas no mapa e no eco.\n";
+            return false;
+        }
+        const auto correto = lab.executar(missao.exemplo);
+        if (!correto.venceu || correto.resultados.empty() || correto.resultados.front().linhas.size() != 50) {
+            std::cerr << "Uma consulta correta deve conservar as 50 linhas e ser aprovada.\n";
+            return false;
+        }
+        const auto reordenado = lab.executar(
+            "SELECT id FROM leituras ORDER BY CASE id WHEN 49 THEN 50 WHEN 50 THEN 49 ELSE id END;");
+        if (reordenado.venceu == ordenado) {
+            std::cerr << "A troca da posição de linhas acima da 40ª só deve reprovar quando a ordem importa.\n";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool conferirEquivalenciaNumerica(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    Missao missao;
+    missao.consulta = true;
+    missao.exemplo = "SELECT 1, 1.2, 3.14, -12345678901234567890.1234567890123456789, NULL::numeric;";
+    Laboratorio lab(conexao, missao);
+    const auto equivalente = lab.executar(
+        "SELECT 1.00, 1.20, 3.14000, -12345678901234567890.123456789012345678900, NULL::numeric;");
+    if (!equivalente.venceu) {
+        std::cerr << "Zeros à direita da parte fracionária não devem alterar a comparação numérica.\n";
+        return false;
+    }
+    const auto diferente = lab.executar(
+        "SELECT 1.00, 1.20, 3.14000, -12345678901234567890.1234567890123456788, NULL::numeric;");
+    if (diferente.venceu || diferente.pendencias.empty()) {
+        std::cerr << "A comparação numérica deve distinguir valores de alta precisão.\n";
+        return false;
+    }
+    return true;
+}
+
+bool conferirOrcamentoDeResultados(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    Missao missao;
+    missao.consulta = true;
+    missao.seed = "CREATE TABLE volume(n integer); INSERT INTO volume VALUES (1);";
+    missao.seedAlternativo = "CREATE TABLE volume(n integer); INSERT INTO volume VALUES (1000000);";
+    missao.exemplo = "SELECT 1;";
+    Laboratorio lab(conexao, missao);
+    const auto limitado = [](const Tentativa& tentativa, std::string_view unidade) {
+        return !tentativa.venceu && tentativa.resultados.size() == 1
+            && tentativa.resultados.front().excedeuLimite && tentativa.resultados.front().linhas.empty()
+            && tentativa.resultados.front().erro.find(unidade) != std::string::npos;
+    };
+    if (!limitado(lab.executar("SELECT 1 FROM generate_series(1, 1000000);"), "25000 linhas")
+        || !limitado(lab.executar("SELECT 1 FROM volume, generate_series(1, n);"), "25000 linhas")
+        || !limitado(lab.executar("SELECT repeat('x', 65536) FROM generate_series(1, 100);"), "4 MiB")
+        || !limitado(lab.executar("SELECT repeat('x', 5 * 1024 * 1024);"), "4 MiB")
+        || !lab.executar(missao.exemplo).venceu) {
+        std::cerr << "O laboratório deve rejeitar resultados excessivos no mapa e no eco e aceitar o envio seguinte.\n";
+        return false;
+    }
+    const auto erroTardio = lab.executar("SELECT 100 / (n - 1000) FROM generate_series(1, 1000) AS s(n);");
+    if (erroTardio.venceu || erroTardio.resultados.size() != 1
+        || erroTardio.resultados.front().codigo != "22012" || !erroTardio.resultados.front().linhas.empty()) {
+        std::cerr << "Um erro PostgreSQL após linhas parciais deve invalidar todo o resultado.\n";
+        return false;
+    }
+    missao.consulta = false;
+    Laboratorio roteiro(conexao, missao);
+    const auto lote = roteiro.executar(
+        "SELECT generate_series(1, 15000); SELECT generate_series(1, 15000); INSERT INTO volume VALUES (2);");
+    if (lote.resultados.size() != 3 || lote.resultados[0].linhas.size() != 15000
+        || !lote.resultados[1].excedeuLimite || !lote.resultados[1].linhas.empty()
+        || lote.resultados[2].comando != "INSERT 0 1"
+        || roteiro.amostra("volume").linhas.size() != 2) {
+        std::cerr << "O teto de um roteiro vale para o envio inteiro e preserva a execução dos comandos.\n";
+        return false;
+    }
+    return true;
+}
+
+bool conferirSonhoProcedural(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    const LicaoId id{0, Grau::vigilia};
+    const auto dados = dadosProcedurais(id, 314159);
+    if (dados.empty() || dados != dadosProcedurais(id, 314159) || dados == dadosProcedurais(id, 314160)) {
+        std::cerr << "O gerador deve reproduzir a mesma semente e variar com outra.\n";
+        return false;
+    }
+    Missao missao;
+    missao.consulta = true;
+    missao.seed = "CREATE TABLE leituras (carga integer); INSERT INTO leituras VALUES (1);";
+    missao.seedAlternativo = "CREATE TABLE leituras (carga integer); INSERT INTO leituras VALUES (2);";
+    missao.exemplo = "SELECT carga FROM leituras;";
+    Laboratorio fixo(conexao, missao);
+    Laboratorio pesadelo(conexao, missao, false,
+                         "CREATE TABLE leituras (carga integer); INSERT INTO leituras VALUES (3);");
+    constexpr auto respostaIncompleta = "SELECT carga FROM leituras WHERE carga < 3;";
+    return fixo.executar(respostaIncompleta).venceu && !pesadelo.executar(respostaIncompleta).venceu
+        && pesadelo.executar(missao.exemplo).venceu;
 }
 
 bool conferirMedidorEBancada(const char* conexao) {
@@ -205,9 +324,17 @@ int main() {
     }
     const int falhasPt = conferirCampanha(conexao, Idioma::portugues);
     const int falhasEn = conferirCampanha(conexao, Idioma::ingles);
+    const int falhasPesadeloPt = conferirCampanha(conexao, Idioma::portugues, true);
+    const int falhasPesadeloEn = conferirCampanha(conexao, Idioma::ingles, true);
     const bool limites = conferirCasosLimite(conexao);
+    const bool resultadosCompletos = conferirResultadosCompletos(conexao);
+    const bool equivalenciaNumerica = conferirEquivalenciaNumerica(conexao);
+    const bool orcamentoDeResultados = conferirOrcamentoDeResultados(conexao);
+    const bool sonhoProcedural = conferirSonhoProcedural(conexao);
     const bool bancada = conferirMedidorEBancada(conexao);
     const bool oficinaEmIngles = conferirInglesDaOficina(conexao);
     const bool guia = conferirGuia(conexao);
-    return falhasPt + falhasEn == 0 && limites && bancada && oficinaEmIngles && guia ? 0 : 1;
+    return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
+        && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
+        && sonhoProcedural && bancada && oficinaEmIngles && guia ? 0 : 1;
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "campanha/conteudo.hpp"
+#include "i18n/identificadores.hpp"
 
 struct TextoIngles {
     std::string_view titulo;
@@ -25,6 +26,5 @@ const DistritoIngles& subsoloEmIngles();
 const DistritoIngles& farolEmIngles();
 const QueriesIngles& queriesEmIngles();
 const BolsoIngles& bolsoEmIngles();
-void traduzirMissao(Missao& missao, const TextoIngles& texto, bool query);
-// Troca os nomes de tabelas e colunas do SQL e dos textos pela versão inglesa do esquema.
-void localizarEsquema(Missao& missao);
+void traduzirMissao(Missao& missao, const TextoIngles& texto, bool query,
+                    std::span<const AliasSql> aliasesExemplo = {});

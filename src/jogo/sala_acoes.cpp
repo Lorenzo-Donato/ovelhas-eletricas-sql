@@ -154,7 +154,7 @@ FluxoSala acaoSala(Partida& p, BancadaSql& b, std::string entrada) {
     const auto nome = comandoDaSala(digitado);
     const auto argumento = corte == entrada.npos ? std::string{} : aparar(entrada.substr(corte + 1));
     if (p.jornada.dificil() && !permitidoNoDificil(nome)) {
-        avisarSemAjuda();
+        avisarSemAjuda(p.jornada.dificuldade);
         return FluxoSala::seguir;
     }
     if (nome == "/voltar" || nome == "/mapa") {

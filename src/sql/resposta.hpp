@@ -17,6 +17,7 @@ struct Resultado {
     std::vector<std::string> avisos;
     std::string sugestao; // "Você quis dizer ...?" para tabelas e colunas desconhecidas
     int total = 0;
+    bool excedeuLimite = false;
 };
 
 struct Medidor {

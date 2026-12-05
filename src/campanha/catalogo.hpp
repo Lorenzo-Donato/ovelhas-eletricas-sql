@@ -3,6 +3,7 @@
 #include "campanha/modelo.hpp"
 
 #include <array>
+#include <cstdint>
 
 constexpr int salasPorDistrito = 3;
 constexpr int totalDistritos = 6;
@@ -26,6 +27,7 @@ struct LicaoId {
 };
 
 const Missao& licao(LicaoId id);
+std::string dadosProcedurais(LicaoId id, std::uint32_t semente);
 std::string_view nomeDoGrau(Grau grau);
 std::string_view conversa(int sala);
 std::string rotuloDaSala(int sala);

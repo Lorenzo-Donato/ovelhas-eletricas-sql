@@ -22,7 +22,8 @@ std::string historicoCheio() {
 BancadaSql::BancadaSql(std::string_view conexao, Jornada& jornada, LicaoId id)
     : conexao_(conexao), missao_(licao(id)), rascunho_(jornada.bancada(id)),
       estatistica_(jornada.stats(id)), errosDetalhados_(!jornada.dificil()),
-      laboratorio_(std::make_unique<Laboratorio>(conexao_, missao_, errosDetalhados_)) {
+      dadosProcedurais_(jornada.dificuldade == Dificuldade::pesadelo ? dadosProcedurais(id, jornada.semente) : std::string{}),
+      laboratorio_(std::make_unique<Laboratorio>(conexao_, missao_, errosDetalhados_, dadosProcedurais_)) {
     for (const auto& sql : rascunho_.comandos) {
         laboratorio_->executar(idiomaAtual() == Idioma::ingles ? sqlEmIngles(sql) : sql);
     }
@@ -40,7 +41,7 @@ Tentativa BancadaSql::enviar(std::string sql) {
     }
     auto t = laboratorio_->executar(sql);
     ++estatistica_.envios;
-    if (std::ranges::any_of(t.resultados, [](const auto& r) { return !r.erro.empty(); })) {
+    if (std::ranges::any_of(t.resultados, [](const auto& r) { return !r.excedeuLimite && !r.erro.empty(); })) {
         ++estatistica_.errosSql;
     }
     if (missao_.consulta) {
@@ -73,6 +74,6 @@ std::optional<std::pair<Resultado, Tentativa>> BancadaSql::plano() {
 }
 
 void BancadaSql::reiniciar() {
-    laboratorio_ = std::make_unique<Laboratorio>(conexao_, missao_, errosDetalhados_);
+    laboratorio_ = std::make_unique<Laboratorio>(conexao_, missao_, errosDetalhados_, dadosProcedurais_);
     rascunho_.comandos.clear();
 }
