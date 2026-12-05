@@ -26,7 +26,8 @@ void resumoQueries(const Partida& p) {
 void resumo(const Partida& p) {
     const auto& j = p.jornada;
     p.terminal.titulo(texto("Caderno de estatísticas", "Stats logbook"));
-    std::cout << "  " << j.historia() << '/' << totalSalas << texto(" salas na história · ", " story rooms · ")
+    std::cout << "  " << nomeDaDificuldade(j.dificuldade) << '\n'
+              << "  " << j.historia() << '/' << totalSalas << texto(" salas na história · ", " story rooms · ")
               << j.sinais() << '/' << totalSalas * totalGraus << texto(" desafios concluídos\n", " campaign challenges complete\n")
               << texto("  Tentativas até o primeiro acerto\n  Sala  Vigília  Eco     Aurora\n",
                        "  Attempts to first clear\n  Room  Vigil   Echo    Dawn\n");

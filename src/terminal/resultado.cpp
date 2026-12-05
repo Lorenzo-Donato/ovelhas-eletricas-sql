@@ -55,7 +55,7 @@ std::string explicarErro(std::string_view codigo) {
 }
 }
 
-void tabela(const Terminal& terminal, const Resultado& r) {
+void tabela(const Terminal& terminal, const Resultado& r, bool explicar) {
     for (const auto& aviso : r.avisos) {
         std::cout << "  " << terminal.cor(limpo(aviso), "2") << '\n';
     }
@@ -69,6 +69,9 @@ void tabela(const Terminal& terminal, const Resultado& r) {
                 break;
             }
             msg.remove_prefix(fim + 1);
+        }
+        if (!explicar) {
+            return;
         }
         if (!r.sugestao.empty()) {
             std::cout << "  " << terminal.cor(r.sugestao, "1;93") << '\n';

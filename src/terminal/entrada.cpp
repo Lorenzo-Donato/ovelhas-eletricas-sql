@@ -87,6 +87,7 @@ struct Terminal::Edicao {
     std::string prompt;
     bool cancelado = false;
     bool canceladoVazio = false;
+    bool podeCompletar = true;
 
     Edicao() {
         if (!editor || std::ranges::any_of(historicos, [](const auto& h) { return !h; })) {
@@ -105,7 +106,12 @@ struct Terminal::Edicao {
             return static_cast<Edicao*>(eu)->prompt.c_str();
         });
         el_set(editor.get(), EL_SIGNAL, 1);
-        el_set(editor.get(), EL_ADDFN, "completar-sql", texto("Completar SQL ou comando da sala", "Complete SQL or a room command").data(), completar);
+        el_set(editor.get(), EL_ADDFN, "completar-sql", texto("Completar SQL ou comando da sala", "Complete SQL or a room command").data(),
+               +[](EditLine* el, int tecla) -> unsigned char {
+                   void* eu = nullptr;
+                   el_get(el, EL_CLIENTDATA, &eu);
+                   return static_cast<Edicao*>(eu)->podeCompletar ? completar(el, tecla) : CC_NORM;
+               });
         // Como no psql, Ctrl-C descarta a linha em vez de encerrar o jogo. Durante a edição
         // o terminal não gera SIGINT; a tecla chega como caractere e cai nesta função.
         el_set(editor.get(), EL_SETTY, "-d", "-isig", nullptr);
@@ -166,7 +172,7 @@ void Terminal::modoVi(bool ativo) {
     el_set(el, EL_BIND, "-a", "^C", "cancelar-linha", nullptr);
 }
 
-std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, bool* cancelado) {
+std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, bool* cancelado, bool completar) {
     std::string linha;
     if (cancelado) {
         *cancelado = false;
@@ -174,6 +180,7 @@ std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, b
     if (edicao_) {
         std::cout.flush();
         edicao_->prompt = prompt;
+        edicao_->podeCompletar = completar && (canal == Canal::sql || canal == Canal::editor);
         auto* el = edicao_->editor.get();
         el_set(el, EL_HIST, history, edicao_->historico(canal));
         int bytes = 0;

@@ -59,8 +59,9 @@ Jornada lerJornada(std::istream& entrada) {
     if (versao == "ovelhas-1") {
         return lerLegado(entrada);
     }
-    exigir(versao == "ovelhas-2" || versao == "ovelhas-3" || versao == "ovelhas-4");
-    const int consultasNoSave = versao == "ovelhas-4" ? totalQueries
+    const bool temDificuldade = versao == "ovelhas-5";
+    exigir(temDificuldade || versao == "ovelhas-4" || versao == "ovelhas-3" || versao == "ovelhas-2");
+    const int consultasNoSave = temDificuldade || versao == "ovelhas-4" ? totalQueries
                              : versao == "ovelhas-3" ? totalQueriesOriginais : 0;
     Jornada jornada;
     int sala = 0, grau = 0, final = 0;
@@ -69,6 +70,12 @@ Jornada lerJornada(std::istream& entrada) {
         && grau >= 0 && grau < totalGraus && (!fazParteDeQueries(sala) || grau == 0) && final >= 0 && final <= 2);
     jornada.selecao = {sala, static_cast<Grau>(grau)};
     jornada.final = static_cast<Final>(final);
+    if (temDificuldade) {
+        int dificuldade = 0;
+        exigir(static_cast<bool>(entrada >> dificuldade)
+            && (dificuldade == static_cast<int>(Dificuldade::normal) || dificuldade == static_cast<int>(Dificuldade::dificil)));
+        jornada.dificuldade = static_cast<Dificuldade>(dificuldade);
+    }
     for (int i = 0; i < totalSalas; ++i) {
         for (int j = 0; j < totalGraus; ++j) {
             const LicaoId id{i, static_cast<Grau>(j)};
@@ -89,9 +96,9 @@ Jornada lerJornada(std::istream& entrada) {
 }
 
 void escreverJornada(std::ostream& saida, const Jornada& jornada) {
-    saida << "ovelhas-4\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
+    saida << "ovelhas-5\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
           << ' ' << jornada.dentroDeSala << ' ' << jornada.viuPrefacio << ' '
-          << static_cast<int>(jornada.final) << '\n';
+          << static_cast<int>(jornada.final) << ' ' << static_cast<int>(jornada.dificuldade) << '\n';
     for (int i = 0; i < totalSalas; ++i) {
         for (int j = 0; j < totalGraus; ++j) {
             const LicaoId id{i, static_cast<Grau>(j)};

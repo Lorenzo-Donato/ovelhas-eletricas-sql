@@ -13,8 +13,11 @@ void verificarConexao(std::string_view conexao) {
     conectar(conexao);
 }
 
-Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao)
+Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao, bool errosDetalhados)
     : missao_(missao), conn_(conectar(conexao)) {
+    if (!errosDetalhados) {
+        PQsetErrorVerbosity(conn_.get(), PQERRORS_TERSE);
+    }
     const auto sufixo = std::chrono::steady_clock::now().time_since_epoch().count();
     esquema_ = "ov_" + std::to_string(PQbackendPID(conn_.get())) + "_" + std::to_string(sufixo);
     usarPainel_ = std::ranges::find(missao_.passos, "BEGIN") != missao_.passos.end();

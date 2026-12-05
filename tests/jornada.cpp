@@ -66,9 +66,37 @@ void migrarVersaoTres() {
     std::stringstream regravado;
     escreverJornada(regravado, j);
     const auto reaberto = lerJornada(regravado);
-    conferir(regravado.str().starts_with("ovelhas-4\n") && reaberto.selecao == primeiraNova
+    conferir(regravado.str().starts_with("ovelhas-5\n") && reaberto.selecao == primeiraNova
                  && reaberto.consultasResolvidas() == 9,
              "O save atualizado deve manter sessões da Bancada de Bolso.");
+}
+
+void gravarDificuldade() {
+    Jornada inicial;
+    inicial.dificuldade = Dificuldade::dificil;
+    inicial.stats({0, Grau::vigilia}).conferir(true);
+    inicial.selecao = {1, Grau::vigilia};
+    std::stringstream atual;
+    escreverJornada(atual, inicial);
+    const auto recuperada = lerJornada(atual);
+    conferir(recuperada.dificil() && recuperada.historia() == 1 && recuperada.selecao == inicial.selecao,
+             "Retomar uma jornada deve manter seu modo difícil e seu progresso.");
+
+    const auto formato = atual.str();
+    const auto fimCabecalho = formato.find('\n', formato.find('\n') + 1);
+    const auto estatisticas = formato.substr(fimCabecalho + 1);
+    std::istringstream legado("ovelhas-4\n1 0 0 0 0\n" + estatisticas);
+    const auto migrada = lerJornada(legado);
+    conferir(!migrada.dificil() && migrada.historia() == 1 && migrada.selecao == inicial.selecao,
+             "Uma jornada v4 deve manter o progresso e migrar para Normal.");
+
+    std::istringstream invalido("ovelhas-5\n1 0 0 0 0 2\n" + estatisticas);
+    try {
+        lerJornada(invalido);
+    } catch (const std::runtime_error&) {
+        return;
+    }
+    throw std::runtime_error("Um modo desconhecido deve invalidar o save.");
 }
 
 void liberarERetomarQueries() {
@@ -225,6 +253,7 @@ int main() {
         retomarJornada();
         migrarVersaoDois();
         migrarVersaoTres();
+        gravarDificuldade();
         liberarERetomarQueries();
     } catch (const std::exception& erro) {
         std::cerr << erro.what() << '\n';
