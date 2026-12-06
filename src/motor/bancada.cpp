@@ -22,7 +22,8 @@ std::string historicoCheio() {
 BancadaSql::BancadaSql(std::string_view conexao, Jornada& jornada, LicaoId id)
     : conexao_(conexao), missao_(licao(id)), rascunho_(jornada.bancada(id)),
       estatistica_(jornada.stats(id)), errosDetalhados_(!jornada.dificil()),
-      dadosProcedurais_(jornada.dificuldade == Dificuldade::pesadelo ? dadosProcedurais(id, jornada.semente) : std::string{}),
+      dadosProcedurais_(jornada.dificuldade == Dificuldade::pesadelo
+          ? dadosProcedurais(id, jornada.semente, jornada.versaoProcedural) : std::string{}),
       laboratorio_(std::make_unique<Laboratorio>(conexao_, missao_, errosDetalhados_, dadosProcedurais_)) {
     for (const auto& sql : rascunho_.comandos) {
         laboratorio_->executar(idiomaAtual() == Idioma::ingles ? sqlEmIngles(sql) : sql);

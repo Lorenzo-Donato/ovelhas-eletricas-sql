@@ -67,7 +67,7 @@ void migrarVersaoTres() {
     std::stringstream regravado;
     escreverJornada(regravado, j);
     const auto reaberto = lerJornada(regravado);
-    conferir(regravado.str().starts_with("ovelhas-6\n") && reaberto.selecao == primeiraNova
+    conferir(regravado.str().starts_with("ovelhas-7\n") && reaberto.selecao == primeiraNova
                  && reaberto.consultasResolvidas() == 9,
              "O save atualizado deve manter sessões da Bancada de Bolso.");
 }
@@ -121,7 +121,17 @@ void gravarPesadeloERevisao() {
     escreverJornada(arquivo, jornada);
     auto reaberta = lerJornada(arquivo);
     conferir(reaberta.dificuldade == Dificuldade::pesadelo && reaberta.semente == jornada.semente
+             && reaberta.versaoProcedural == VersaoProcedural::ajustada
              && reaberta.revisoes() == jornada.revisoes(), "O save deve preservar a semente e a fila de revisão.");
+    auto formatoAnterior = arquivo.str();
+    formatoAnterior.replace(0, std::string_view("ovelhas-7").size(), "ovelhas-6");
+    const auto fimCabecalho = formatoAnterior.find('\n', formatoAnterior.find('\n') + 1);
+    const auto sufixo = formatoAnterior.rfind(' ', fimCabecalho);
+    formatoAnterior.erase(sufixo, fimCabecalho - sufixo);
+    std::istringstream anterior(formatoAnterior);
+    const auto migrada = lerJornada(anterior);
+    conferir(migrada.semente == jornada.semente && migrada.versaoProcedural == VersaoProcedural::inicial,
+             "Uma jornada anterior ao ajuste deve abrir com o gerador original.");
     auto& retomada = reaberta.stats(primeira);
     conferir(retomada.revisarEm == hoje + 4 && retomada.etapaRevisao == 1, "A primeira revisão deve adiar por três dias.");
     for (const int intervalo : {7, 14, 30}) {
