@@ -26,5 +26,5 @@ const DistritoIngles& subsoloEmIngles();
 const DistritoIngles& farolEmIngles();
 const QueriesIngles& queriesEmIngles();
 const BolsoIngles& bolsoEmIngles();
-void traduzirMissao(Missao& missao, const TextoIngles& texto, bool query,
+void traduzirMissao(Missao& missao, const TextoIngles& texto,
                     std::span<const AliasSql> aliasesExemplo = {});

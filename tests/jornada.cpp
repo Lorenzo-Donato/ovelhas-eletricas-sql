@@ -1,4 +1,5 @@
 #include "motor/arquivo.hpp"
+#include "campanha/catalogo.hpp"
 #include "campanha/arte.hpp"
 #include "i18n/identificadores.hpp"
 #include "i18n/idioma.hpp"
@@ -8,6 +9,7 @@
 
 #include <algorithm>
 #include <string>
+#include <vector>
 
 #include <iostream>
 #include <random>
@@ -394,8 +396,25 @@ void desenharArte() {
     conferir(varreduraDoFarol().size() > 1, "O facho do Farol deve ter mais de um quadro.");
 }
 
+void fechosProprios() {
+    for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
+        mudarIdioma(idioma);
+        std::vector<std::string_view> vistos;
+        for (int sala = 0; sala < totalSalas + totalQueries; ++sala) {
+            for (int grau = 0; grau < (fazParteDeQueries(sala) ? 1 : totalGraus); ++grau) {
+                const auto& r = licao({sala, static_cast<Grau>(grau)}).recompensa;
+                conferir(!r.empty(), "Todo desafio precisa de um fecho.");
+                conferir(std::ranges::find(vistos, r) == vistos.end(), "Cada desafio deve ter um fecho próprio.");
+                vistos.push_back(r);
+            }
+        }
+    }
+    mudarIdioma(Idioma::portugues);
+}
+
 int main() {
     try {
+        fechosProprios();
         desenharArte();
         ajudasDeAprendizado();
         exercitarTokenizador();
