@@ -37,6 +37,25 @@ void atlas(const Partida& p) {
     std::cout << texto("\n  [Vigília Eco Aurora]  + concluído   > aberto   . fechado\n", "\n  [Vigil Echo Dawn]  + complete   > open   . locked\n");
 }
 
+void desenharSala(const Partida& p, int sala) {
+    const auto& j = p.jornada;
+    const LicaoId id{sala, Grau::vigilia};
+    const bool aqui = sala == j.selecao.sala;
+    const char marca = aqui ? '@' : j.resolveu(id) ? '+' : j.liberada(id) ? '>' : '#';
+    const std::string sinal{marca, static_cast<char>('A' + sala)};
+    std::cout << p.terminal.cor("[" + sinal + "]", aqui ? "1;96" : j.resolveu(id) ? "92" : j.liberada(id) ? "1;93" : "2");
+}
+
+void desenharChefe(const Partida& p, int d) {
+    const auto& j = p.jornada;
+    if (j.venceuChefe(d)) {
+        std::cout << p.terminal.cor(texto(" · chefe vencido", " · boss defeated"), "2");
+    } else if (j.chefeLiberado(d)) {
+        std::cout << p.terminal.cor(mensagem(" · chefe ", " · boss ") + std::to_string(j.etapasVencidas[d])
+                                    + '/' + std::to_string(etapasPorChefe[d]), "1;95");
+    }
+}
+
 void desenhar(const Partida& p) {
     const auto& j = p.jornada;
     const auto posicao = j.selecao.sala;
@@ -47,12 +66,7 @@ void desenhar(const Partida& p) {
     for (int d = 0; d < totalDistritos; ++d) {
         std::cout << "  ";
         for (int c = 0; c < salasPorDistrito; ++c) {
-            const int sala = d * salasPorDistrito + c;
-            const LicaoId id{sala, Grau::vigilia};
-            const char marca = sala == posicao ? '@' : j.resolveu(id) ? '+' : j.liberada(id) ? '>' : '#';
-            const std::string sinal{marca, static_cast<char>('A' + sala)};
-            std::cout << p.terminal.cor("[" + sinal + "]",
-                         sala == posicao ? "1;96" : j.resolveu(id) ? "92" : j.liberada(id) ? "1;93" : "2");
+            desenharSala(p, d * salasPorDistrito + c);
             if (c + 1 < salasPorDistrito) {
                 std::cout << "--";
             }
@@ -61,12 +75,7 @@ void desenhar(const Partida& p) {
             std::cout << "   " << distrito(d).nome;
         }
         if (p.terminal.colunas() >= 66) {
-            if (j.venceuChefe(d)) {
-                std::cout << p.terminal.cor(texto(" · chefe vencido", " · boss defeated"), "2");
-            } else if (j.chefeLiberado(d)) {
-                std::cout << p.terminal.cor(mensagem(" · chefe ", " · boss ") + std::to_string(j.etapasVencidas[d])
-                                            + '/' + std::to_string(etapasPorChefe[d]), "1;95");
-            }
+            desenharChefe(p, d);
         }
         std::cout << '\n';
         if (d + 1 < totalDistritos) {

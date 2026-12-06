@@ -1,6 +1,11 @@
 #include "campanha/conteudo.hpp"
 
 namespace {
+Missao comTema(Missao m, std::string_view tema) {
+    m.tema = tema;
+    return m;
+}
+
 constexpr auto conjuntoReparos = R"SQL(
 SELECT
     ARRAY(SELECT item || '/' || status FROM reparos ORDER BY item)
@@ -16,16 +21,27 @@ INSERT INTO leituras VALUES ('sino','pronto'),('reserva','fila');
 )SQL";
     leituras.dados = "reparos(item, status) e leituras(item, status)";
     return {
-        estadoExtra(base[0], {
-            "Baias com estado inicial", "Íris pede que toda baia nova comece aberta, salvo quando a ficha disser o contrário.",
-            "DEFAULT aplica um valor quando a coluna fica de fora do INSERT. NOT NULL resolve outra questão: se a coluna pode armazenar NULL.",
-            "Crie baias com codigo text como chave primária, capacidade integer obrigatória e positiva e abertura text obrigatória com padrão 'aberta'. Rode /checar.",
-            "Combine CHECK (capacidade > 0) e abertura text NOT NULL DEFAULT 'aberta'.",
-            "CREATE TABLE baias (codigo text PRIMARY KEY, capacidade integer NOT NULL CHECK (capacidade > 0), abertura text NOT NULL DEFAULT 'aberta');"
+        comTema(estadoExtra(base[0], {
+            "Baias com estado inicial", "Íris pede que toda baia nova comece aberta, salvo quando a ficha disser o contrário, e que o número de cada baia saia do próprio banco.",
+            "DEFAULT aplica um valor quando a coluna fica de fora do INSERT. NOT NULL resolve outra questão: se a coluna pode armazenar NULL. "
+            "Para o id, a prática recomendada no PostgreSQL é id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY. bigint guarda inteiros de 8 bytes, até cerca de 9,2 quintilhões; integer para em uns 2,1 bilhões, um limite que uma tabela movimentada pode alcançar. "
+            "GENERATED ... AS IDENTITY faz o banco numerar as linhas sozinho: o INSERT deixa o id de fora e recebe 1, 2, 3... ALWAYS recusa um id escrito à mão, a não ser com OVERRIDING SYSTEM VALUE; BY DEFAULT aceitaria. "
+            "serial e bigserial fazem algo parecido, mas são o jeito antigo: criam uma sequência à parte, com dono e permissões separados da tabela. "
+            "text continua bom para chaves naturais, como o código da baia, que vêm do mundo real; aqui ele fica obrigatório e único (NOT NULL UNIQUE), mas deixa de ser a chave. "
+            "Dois nomes costumam confundir: LONG não existe no PostgreSQL (é um tipo do Oracle), e SERIALIZABLE é um nível de isolamento de transação, não um tipo de coluna.",
+            "Crie baias com id bigint gerado sempre como identidade e chave primária, codigo text obrigatório e único, capacidade integer obrigatória e positiva e abertura text obrigatória com padrão 'aberta'. Rode /checar.",
+            "Comece por id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY. Depois use codigo text NOT NULL UNIQUE, CHECK (capacidade > 0) e abertura text NOT NULL DEFAULT 'aberta'.",
+            "CREATE TABLE baias (\n    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    codigo text NOT NULL UNIQUE,\n    capacidade integer NOT NULL CHECK (capacidade > 0),\n    abertura text NOT NULL DEFAULT 'aberta'\n);"
         }, R"SQL(
 SELECT
- EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('baias') AND contype='p'
-         AND pg_get_constraintdef(oid)='PRIMARY KEY (codigo)') AS "Defina a chave de codigo",
+ EXISTS (SELECT FROM pg_attribute WHERE attrelid=to_regclass('baias') AND attname='id'
+         AND atttypid='bigint'::regtype AND attidentity='a')
+ AND EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('baias') AND contype='p'
+         AND pg_get_constraintdef(oid)='PRIMARY KEY (id)') AS "Use id bigint GENERATED ALWAYS AS IDENTITY como chave",
+ EXISTS (SELECT FROM pg_attribute WHERE attrelid=to_regclass('baias') AND attname='codigo'
+         AND atttypid='text'::regtype AND attnotnull)
+ AND EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('baias') AND contype='u'
+         AND pg_get_constraintdef(oid)='UNIQUE (codigo)') AS "Mantenha codigo obrigatório e único",
  EXISTS (SELECT FROM pg_attribute WHERE attrelid=to_regclass('baias') AND attname='capacidade'
          AND atttypid='integer'::regtype AND attnotnull)
  AND EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('baias') AND contype='c'
@@ -35,13 +51,14 @@ SELECT
          WHERE a.attrelid=to_regclass('baias') AND a.attname='abertura' AND a.attnotnull
          AND a.atttypid='text'::regtype AND pg_get_expr(d.adbin,d.adrelid)='''aberta''::text')
  AS "Use abertura text NOT NULL DEFAULT aberta";
-)SQL", {"CREATE TABLE"}, {"DEFAULT"}),
-        estadoExtra(base[0], {
+)SQL", {"CREATE TABLE"}, {"IDENTITY", "DEFAULT"}), "DDL / IDENTITY / DEFAULT"),
+
+        comTema(estadoExtra(base[0], {
             "A placa que se recalcula", "«A placa de vagas ficou errada toda vez que alguém esqueceu de trocar o número à mão.»",
             "Uma coluna gerada STORED é calculada a partir das demais colunas da linha e atualizada quando elas mudam.",
-            "Crie baias com codigo text como chave primária e os inteiros obrigatórios capacidade e ocupadas. Garanta capacidade positiva e ocupadas entre zero e capacidade. Crie vagas como capacidade menos ocupadas, gerada e armazenada.",
-            "Defina GENERATED ALWAYS AS (capacidade - ocupadas) STORED. Um CHECK pode envolver as duas colunas.",
-            "CREATE TABLE baias (codigo text PRIMARY KEY, capacidade int NOT NULL CHECK (capacidade > 0),\n ocupadas int NOT NULL CHECK (ocupadas BETWEEN 0 AND capacidade),\n vagas int GENERATED ALWAYS AS (capacidade - ocupadas) STORED);"
+            "Crie baias com id bigint GENERATED ALWAYS AS IDENTITY como chave primária, codigo text obrigatório e único e os inteiros obrigatórios capacidade e ocupadas. Garanta capacidade positiva e ocupadas entre zero e capacidade. Crie vagas como capacidade menos ocupadas, gerada e armazenada.",
+            "Defina GENERATED ALWAYS AS (capacidade - ocupadas) STORED. Um CHECK pode envolver as duas colunas. O id segue o padrão da sala anterior.",
+            "CREATE TABLE baias (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, codigo text NOT NULL UNIQUE,\n capacidade int NOT NULL CHECK (capacidade > 0),\n ocupadas int NOT NULL CHECK (ocupadas BETWEEN 0 AND capacidade),\n vagas int GENERATED ALWAYS AS (capacidade - ocupadas) STORED);"
         }, R"SQL(
 CREATE FUNCTION pg_temp.provar_baia(cap integer, ocup integer, vagas_esperadas integer)
 RETURNS boolean LANGUAGE plpgsql AS $$
@@ -55,8 +72,12 @@ EXCEPTION WHEN check_violation THEN
 END;
 $$;
 SELECT
- EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('baias')
-         AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (codigo)') AS "Defina a chave da baia",
+ EXISTS (SELECT FROM pg_attribute WHERE attrelid=to_regclass('baias') AND attname='id'
+         AND atttypid='bigint'::regtype AND attidentity='a')
+ AND EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('baias')
+         AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (id)')
+ AND EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('baias')
+         AND contype='u' AND pg_get_constraintdef(oid)='UNIQUE (codigo)') AS "Use id identity como chave e codigo único",
  (SELECT count(*) FROM pg_attribute WHERE attrelid=to_regclass('baias') AND attnotnull
     AND atttypid='integer'::regtype AND attname IN ('capacidade','ocupadas'))=2
  AND EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('baias') AND contype='c'
@@ -70,7 +91,7 @@ SELECT
  EXISTS (SELECT FROM pg_attribute a JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
          WHERE a.attrelid=to_regclass('baias') AND a.attname='vagas' AND a.attgenerated='s'
          AND pg_get_expr(d.adbin,d.adrelid)='(capacidade - ocupadas)') AS "Gere vagas a partir da ocupação";
-)SQL", {"CREATE TABLE"}, {"GENERATED ALWAYS"}),
+)SQL", {"CREATE TABLE"}, {"GENERATED ALWAYS"}), "DDL / IDENTITY / colunas geradas"),
         estadoExtra(base[1], {
             "Bilhetes presos à baia", "Íris avisa que, quando uma baia for desmontada, seus bilhetes devem sair junto.",
             "Uma chave estrangeira com ON DELETE CASCADE propaga exclusões. Um UNIQUE composto torna única a combinação das colunas.",

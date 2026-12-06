@@ -29,6 +29,45 @@ std::string entreAspas(std::string_view texto, std::size_t de) {
 }
 }
 
+namespace {
+// O engano mais provável depois de trocar de idioma: usar o nome do outro esquema.
+std::string nomeDoOutroIdioma(const std::string& minusculo) {
+    if (idiomaAtual() == Idioma::ingles && identificadorPortugues(minusculo)) {
+        return "In English mode, " + minusculo + " is called " + std::string(identificadorEmIngles(minusculo)) + ".";
+    }
+    if (idiomaAtual() == Idioma::portugues) {
+        if (const auto pt = identificadorEmPortugues(minusculo); !pt.empty()) {
+            return "No modo português, " + minusculo + " se chama " + std::string(pt) + ".";
+        }
+    }
+    return {};
+}
+
+// Só um nome entre aspas chega ao erro com maiúsculas: sem aspas, o PostgreSQL já teria convertido.
+std::string caixaEntreAspas(const std::string& nome, const std::string& minusculo, const std::vector<std::string>& candidatos) {
+    if (nome == minusculo || std::ranges::find(candidatos, minusculo) == candidatos.end()) {
+        return {};
+    }
+    return mensagem("Entre aspas duplas, o PostgreSQL respeita maiúsculas e minúsculas: \"" + nome + "\" não é " + minusculo
+                        + ". Sem aspas, " + nome + " e " + minusculo + " são o mesmo nome. Tire as aspas ou escreva " + minusculo + ".",
+                    "Inside double quotes, PostgreSQL keeps upper and lower case: \"" + nome + "\" is not " + minusculo
+                        + ". Without quotes, " + nome + " and " + minusculo + " are the same name. Drop the quotes or write " + minusculo + ".");
+}
+
+const std::string* maisParecido(const std::string& nome, const std::vector<std::string>& candidatos) {
+    const std::string* melhor = nullptr;
+    std::size_t menor = 0;
+    for (const auto& candidato : candidatos) {
+        const auto d = distancia(nome, candidato);
+        if (d > 0 && (!melhor || d < menor)) {
+            melhor = &candidato;
+            menor = d;
+        }
+    }
+    return melhor && menor <= std::max<std::size_t>(1, nome.size() / 3) ? melhor : nullptr;
+}
+}
+
 std::string nomeDesconhecido(std::string_view erro) {
     if (const auto relacao = erro.find("relation \""); relacao != erro.npos) {
         if (const auto coluna = erro.find("column "); coluna == erro.npos || coluna > relacao) {
@@ -70,32 +109,16 @@ std::string sugerirNome(std::string_view erro, std::string_view codigo,
     }
     std::string minusculo(nome);
     std::ranges::transform(minusculo, minusculo.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-
-    // O engano mais provável depois de trocar de idioma: usar o nome do outro esquema.
-    if (idiomaAtual() == Idioma::ingles && identificadorPortugues(minusculo)) {
-        return "In English mode, " + minusculo + " is called " + std::string(identificadorEmIngles(minusculo)) + ".";
-    }
-    if (idiomaAtual() == Idioma::portugues) {
-        if (const auto pt = identificadorEmPortugues(minusculo); !pt.empty()) {
-            return "No modo português, " + minusculo + " se chama " + std::string(pt) + ".";
+    const auto& candidatos = codigo == "42P01" ? tabelas : colunas;
+    for (auto dica : {nomeDoOutroIdioma(minusculo), caixaEntreAspas(nome, minusculo, candidatos)}) {
+        if (!dica.empty()) {
+            return dica;
         }
     }
     // O PostgreSQL já sugere colunas parecidas na linha HINT; não repetimos o palpite.
     if (erro.find("HINT:") != erro.npos) {
         return {};
     }
-    const auto& candidatos = codigo == "42P01" ? tabelas : colunas;
-    const std::string* melhor = nullptr;
-    std::size_t menor = 0;
-    for (const auto& candidato : candidatos) {
-        const auto d = distancia(minusculo, candidato);
-        if (d > 0 && (!melhor || d < menor)) {
-            melhor = &candidato;
-            menor = d;
-        }
-    }
-    if (!melhor || menor > std::max<std::size_t>(1, minusculo.size() / 3)) {
-        return {};
-    }
-    return mensagem("Você quis dizer ", "Did you mean ") + *melhor + "?";
+    const auto* melhor = maisParecido(minusculo, candidatos);
+    return melhor ? mensagem("Você quis dizer ", "Did you mean ") + *melhor + "?" : std::string{};
 }

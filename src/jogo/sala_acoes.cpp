@@ -59,6 +59,12 @@ void mostrarDados(Partida& p, BancadaSql& b, std::string_view argumento) {
         p.terminal.paragrafo(mensagem("Outras tabelas: ", "Other tables: ") + nomes
                              + mensagem(". /dados tudo mostra todas.", ". /data all shows every table."), 2);
     }
+    if (!exibir.empty()) {
+        std::cout << '\n';
+        p.terminal.paragrafo(mensagem("Você também pode olhar qualquer tabela direto no SQL, como em SELECT * FROM ",
+                                      "You can also look at any table straight from SQL, as in SELECT * FROM ")
+                             + exibir.front() + ';', 2);
+    }
 }
 
 using ComandoDaSala = Comando<FluxoSala, Partida&, BancadaSql&, std::string_view, std::string_view>;

@@ -9,16 +9,21 @@ const DistritoIngles& oficinaEmIngles() {
          "Create pens with code text as its primary key and a required integer capacity with CHECK requiring a value above zero. Run /check.",
          "Put constraints after the types. Use code text PRIMARY KEY and capacity integer NOT NULL CHECK (...).",
          "Íris tests both pens. For the first time, the wrong gate refuses to close.", "The workshop starts empty."},
-        {"Pencils down, gates open", "Íris wants every new pen to start open unless the card says otherwise.",
-         "DEFAULT supplies a value when INSERT omits a column. NOT NULL determines whether a row can store NULL there.",
-         "Create pens with code text as its primary key, a required positive integer capacity, and required text opening with default 'open'. Run /check.",
-         "Combine CHECK (capacity > 0) with opening text NOT NULL DEFAULT 'open'.", {}, "The workshop starts empty.",
-         "DDL / CREATE TABLE / DEFAULT"},
+        {"Pencils down, gates open", "Íris wants every new pen to start open unless the card says otherwise, and wants the database itself to number each pen.",
+         "DEFAULT supplies a value when INSERT omits a column. NOT NULL determines whether a row can store NULL there. "
+         "For the id, the recommended PostgreSQL practice is id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY. bigint stores 8-byte integers, up to about 9.2 quintillion; integer stops near 2.1 billion, a limit a busy table can reach. "
+         "GENERATED ... AS IDENTITY makes the database number the rows: INSERT leaves the id out and gets 1, 2, 3... ALWAYS rejects a hand-written id unless you use OVERRIDING SYSTEM VALUE; BY DEFAULT would accept it. "
+         "serial and bigserial do something similar, but they are the old way: they create a separate sequence, with its own owner and permissions. "
+         "text is still right for natural keys, like the pen code, which come from the real world; here it stays required and unique (NOT NULL UNIQUE) but is no longer the key. "
+         "Two names often cause confusion: LONG does not exist in PostgreSQL (it is an Oracle type), and SERIALIZABLE is a transaction isolation level, not a column type.",
+         "Create pens with an id bigint always generated as identity and primary key, required unique code text, a required positive integer capacity, and required text opening with default 'open'. Run /check.",
+         "Start with id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY. Then use code text NOT NULL UNIQUE, CHECK (capacity > 0) and opening text NOT NULL DEFAULT 'open'.", {}, "The workshop starts empty.",
+         "DDL / IDENTITY / DEFAULT"},
         {"The sign that keeps count", "“The number of free spots was always wrong when somebody forgot to update the sign.”",
          "A STORED generated column is computed from other columns in its row. PostgreSQL updates it when those values change.",
-         "Create pens with code text as primary key and required integers capacity and occupied. Require positive capacity and occupancy from zero through capacity. Make vacancies a stored generated column equal to capacity minus occupied.",
-         "Use GENERATED ALWAYS AS (capacity - occupied) STORED. A CHECK can refer to both columns.", {},
-         "The workshop starts empty.", "DDL / generated columns / CHECK"},
+         "Create pens with id bigint GENERATED ALWAYS AS IDENTITY as primary key, required unique code text, and required integers capacity and occupied. Require positive capacity and occupancy from zero through capacity. Make vacancies a stored generated column equal to capacity minus occupied.",
+         "Use GENERATED ALWAYS AS (capacity - occupied) STORED. A CHECK can refer to both columns. The id follows the previous room's pattern.", {},
+         "The workshop starts empty.", "DDL / IDENTITY / generated columns"},
         {"A note with a sender", "“One note was in two drawers. Another was signed by a pen that doesn't exist.”",
          "ALTER TABLE changes a structure. A foreign key requires a match in another table. UNIQUE prevents duplicate values.",
          "In notes, make signature unique and have pen_code reference pens(code). Preserve both tables and their rows. Run /check.",

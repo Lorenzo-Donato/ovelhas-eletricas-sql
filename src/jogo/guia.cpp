@@ -1,3 +1,4 @@
+#include "jogo/comandos.hpp"
 #include "campanha/guia.hpp"
 #include "jogo/partida.hpp"
 #include "jogo/sala_console.hpp"
@@ -35,6 +36,28 @@ void demonstrar(Partida& p, const FichaSql& ficha) {
     }
 }
 
+// Comandos com barra da prática. Devolve false quando o jogador pede para voltar.
+bool comandoDaPratica(Partida& p, const FichaSql& ficha, const Missao& missao, Laboratorio& laboratorio,
+                      std::string_view cmd) {
+    if (atende("/voltar|/back", cmd)) {
+        return false;
+    }
+    if (atende("/dados|/data", cmd)) {
+        for (const auto& nome : laboratorio.tabelas()) {
+            std::cout << '\n' << nome << '\n';
+            tabela(p.terminal, laboratorio.amostra(nome));
+        }
+    } else if (atende("/dica|/hint", cmd)) {
+        p.terminal.paragrafo(ficha.dica);
+    } else if (atende("/modelo|/solution", cmd)) {
+        std::cout << '\n' << missao.exemplo << '\n';
+    } else {
+        std::cout << texto("  Use /dados, /dica, /modelo ou /voltar.\n",
+                           "  Use /data, /hint, /solution or /back.\n");
+    }
+    return true;
+}
+
 void praticar(Partida& p, const FichaSql& ficha) {
     try {
         const auto missao = ficha.prepararMissao(true);
@@ -50,22 +73,10 @@ void praticar(Partida& p, const FichaSql& ficha) {
             if (sql.empty()) {
                 continue;
             }
-            const auto cmd = minusculas(sql);
-            if (cmd == "/voltar" || cmd == "/back") {
-                return;
-            }
-            if (cmd == "/dados" || cmd == "/data") {
-                for (const auto& nome : laboratorio.tabelas()) {
-                    std::cout << '\n' << nome << '\n';
-                    tabela(p.terminal, laboratorio.amostra(nome));
+            if (sql.starts_with('/')) {
+                if (!comandoDaPratica(p, ficha, missao, laboratorio, minusculas(sql))) {
+                    return;
                 }
-            } else if (cmd == "/dica" || cmd == "/hint") {
-                p.terminal.paragrafo(ficha.dica);
-            } else if (cmd == "/modelo" || cmd == "/solution") {
-                std::cout << '\n' << missao.exemplo << '\n';
-            } else if (sql.starts_with('/')) {
-                std::cout << texto("  Use /dados, /dica, /modelo ou /voltar.\n",
-                                   "  Use /data, /hint, /solution or /back.\n");
             } else if (sql.size() > limiteSql || sql.find('\0') != sql.npos) {
                 std::cout << texto("  Use até 64 KiB de texto SQL por envio.\n",
                                    "  Submit at most 64 KiB of SQL text.\n");
@@ -92,6 +103,18 @@ const FichaSql* escolher(std::span<const FichaSql> fichas, std::span<const Ficha
     }
     return numero <= fichas.size() ? &fichas[numero - 1] : &praticas[numero - fichas.size() - 1];
 }
+
+void abrirFicha(const Partida& p, const FichaSql& ficha) {
+    p.terminal.titulo(ficha.titulo);
+    p.terminal.paragrafo(ficha.ideia);
+    std::cout << '\n' << ficha.exemplo << "\n\n"
+              << texto("  r roda o exemplo sem contar tentativa. m lista as fichas.",
+                       "  r runs the example without counting an attempt. m lists the cards.");
+    if (ficha.pratica) {
+        std::cout << texto(" p abre o exercício.", " p opens the exercise.");
+    }
+    std::cout << '\n';
+}
 }
 
 void guiaSql(Partida& p) {
@@ -105,26 +128,18 @@ void guiaSql(Partida& p) {
     const FichaSql* aberta = nullptr;
     while (const auto linha = p.terminal.ler(texto("guia> ", "guide> "))) {
         const auto cmd = minusculas(aparar(*linha));
-        if (cmd.empty() || cmd == "voltar" || cmd == "back") {
+        if (cmd.empty() || atende("voltar|back", cmd)) {
             return;
         }
-        if (cmd == "m" || cmd == "lista" || cmd == "list") {
+        if (atende("m|lista|list", cmd)) {
             listarFichas(p, fichas, praticas);
-        } else if (aberta && (cmd == "r" || cmd == "rodar" || cmd == "run")) {
+        } else if (aberta && atende("r|rodar|run", cmd)) {
             demonstrar(p, *aberta);
-        } else if (aberta && aberta->pratica && (cmd == "p" || cmd == "praticar" || cmd == "practice")) {
+        } else if (aberta && aberta->pratica && atende("p|praticar|practice", cmd)) {
             praticar(p, *aberta);
         } else if (const auto ficha = escolher(fichas, praticas, cmd)) {
             aberta = ficha;
-            p.terminal.titulo(ficha->titulo);
-            p.terminal.paragrafo(ficha->ideia);
-            std::cout << '\n' << ficha->exemplo << "\n\n"
-                      << texto("  r roda o exemplo sem contar tentativa. m lista as fichas.",
-                               "  r runs the example without counting an attempt. m lists the cards.");
-            if (ficha->pratica) {
-                std::cout << texto(" p abre o exercício.", " p opens the exercise.");
-            }
-            std::cout << '\n';
+            abrirFicha(p, *ficha);
         } else {
             std::cout << texto("  Digite o número de uma ficha ou m para listar.\n",
                                "  Enter a card number or m for the list.\n");
