@@ -1,4 +1,4 @@
-#include "jogo/partida.hpp"
+#include "jogo/comandos.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -82,58 +82,70 @@ bool abrirQueries(Partida& p) {
     return true;
 }
 
+namespace {
+void ajudaQueries(const Partida& p) {
+    std::cout << texto("\n  Q1–Q15 escolhem uma consulta liberada · e ou Enter entra · proxima vai à primeira pendente.\n"
+                       "  m redesenha a lista · estatisticas abre os números · revisao abre as revisões.\n"
+                       "  salvar grava a jornada · mapa volta à Vigília · menu volta à estação · sair encerra o jogo.\n",
+                       "\n  Q1–Q15 select an unlocked query · e or Enter enters · next goes to the first open one.\n"
+                       "  m redraws the list · stats shows your results · review opens spaced reviews.\n"
+                       "  save records the journey · map returns to the Vigil · menu goes to the station · quit exits the game.\n");
+    if (!p.jornada.dificil()) {
+        std::cout << texto("  guia abre o Caderno SQL.\n", "  guide opens the SQL Notebook.\n");
+    }
+}
+
+constexpr ComandoDeCena comandosDeQueries[] = {
+    {"mapa|map|voltar|back", [](Partida& p) -> std::optional<Cena> {
+        p.jornada.irParaProxima();
+        p.salvar();
+        return Cena::mapa;
+    }},
+    {"menu", [](Partida&) -> std::optional<Cena> { return Cena::menu; }},
+    {"sair|quit", [](Partida&) -> std::optional<Cena> { return Cena::sair; }},
+    {"e|enter|entrar|", [](Partida& p) -> std::optional<Cena> {
+        p.jornada.dentroDeSala = true;
+        p.salvar();
+        return Cena::sala;
+    }},
+    {"proxima|próxima|next", [](Partida& p) -> std::optional<Cena> {
+        selecionarQuery(p, std::min(p.jornada.consultasResolvidas(), totalQueries - 1));
+        desenharQueries(p);
+        return std::nullopt;
+    }},
+    {"salvar|save", [](Partida& p) -> std::optional<Cena> {
+        p.salvar(true);
+        return std::nullopt;
+    }},
+    {"m|lista|list", [](Partida& p) -> std::optional<Cena> {
+        desenharQueries(p);
+        return std::nullopt;
+    }},
+    {"ajuda|help|?", [](Partida& p) -> std::optional<Cena> {
+        ajudaQueries(p);
+        return std::nullopt;
+    }},
+    // "q" sozinho parece o começo de Q1–Q15; aqui ele não encerra o jogo.
+    {"q", [](Partida&) -> std::optional<Cena> {
+        std::cout << texto("  Digite Q1–Q15 para escolher uma consulta. Para encerrar o jogo, use sair.\n",
+                           "  Type Q1–Q15 to pick a query. To exit the game, use quit.\n");
+        return std::nullopt;
+    }},
+};
+}
+
 Cena mapaQueries(Partida& p) {
     desenharQueries(p);
     while (const auto linha = p.terminal.ler("queries> ")) {
         const auto cmd = minusculas(aparar(*linha));
-        if (cmd == "mapa" || cmd == "map" || cmd == "back" || cmd == "voltar") {
-            p.jornada.irParaProxima();
-            p.salvar();
-            return Cena::mapa;
-        }
-        if (cmd == "menu") {
-            return Cena::menu;
-        }
-        if (cmd == "sair" || cmd == "quit") {
-            return Cena::sair;
-        }
-        if (cmd.empty() || cmd == "e" || cmd == "enter") {
-            p.jornada.dentroDeSala = true;
-            p.salvar();
-            return Cena::sala;
-        }
         if (const auto indice = numeroDaQuery(cmd)) {
             if (selecionarQuery(p, *indice)) {
                 desenharQueries(p);
             }
-        } else if (cmd == "proxima" || cmd == "next") {
-            selecionarQuery(p, std::min(p.jornada.consultasResolvidas(), totalQueries - 1));
-            desenharQueries(p);
-        } else if (cmd == "stats" || cmd == "estatisticas") {
-            estatisticas(p);
-        } else if (cmd == "revisao" || cmd == "revisão" || cmd == "review") {
-            if (abrirRevisao(p)) {
-                return Cena::sala;
+        } else if (const auto* comando = comandoDeCena(comandosDeQueries, cmd)) {
+            if (const auto destino = comando->acao(p)) {
+                return *destino;
             }
-        } else if (cmd == "guia" || cmd == "guide") {
-            guiaSql(p);
-        } else if (cmd == "salvar" || cmd == "save") {
-            p.salvar(true);
-        } else if (cmd == "m" || cmd == "lista" || cmd == "list") {
-            desenharQueries(p);
-        } else if (cmd == "ajuda" || cmd == "help" || cmd == "?") {
-            std::cout << texto("\n  Q1–Q15 escolhem uma consulta liberada · e ou Enter entra · proxima vai à primeira pendente.\n"
-                               "  m redesenha a lista · estatisticas abre os números · revisao abre as revisões.\n"
-                               "  salvar grava a jornada · mapa volta à Vigília · menu volta à estação · sair encerra o jogo.\n",
-                               "\n  Q1–Q15 select an unlocked query · e or Enter enters · next goes to the first open one.\n"
-                               "  m redraws the list · stats shows your results · review opens spaced reviews.\n"
-                               "  save records the journey · map returns to the Vigil · menu goes to the station · quit exits the game.\n");
-            if (!p.jornada.dificil()) {
-                std::cout << texto("  guia abre o Caderno SQL.\n", "  guide opens the SQL Notebook.\n");
-            }
-        } else if (cmd == "q") {
-            std::cout << texto("  Digite Q1–Q15 para escolher uma consulta. Para encerrar o jogo, use sair.\n",
-                               "  Type Q1–Q15 to pick a query. To exit the game, use quit.\n");
         } else {
             std::cout << texto("  Comando desconhecido. Use Q1–Q15, e, m, mapa ou ajuda.\n",
                                "  Unknown command. Use Q1–Q15, e, m, map, or help.\n");

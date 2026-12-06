@@ -1,4 +1,4 @@
-#include "jogo/partida.hpp"
+#include "jogo/comandos.hpp"
 #include "i18n/idioma.hpp"
 
 #include <iostream>
@@ -6,7 +6,7 @@
 
 namespace {
 void atlas(const Partida& p) {
-    p.terminal.titulo(mensagem("Atlas do Farol", "Lighthouse Atlas"));
+    p.terminal.titulo(texto("Atlas do Farol", "Lighthouse Atlas"));
     for (int i = 0; i < totalSalas; ++i) {
         if (i % salasPorDistrito == 0) {
             std::cout << "\n  " << distrito(i / salasPorDistrito).nome << '\n';
@@ -34,13 +34,13 @@ void atlas(const Partida& p) {
             std::cout << '\n';
         }
     }
-    std::cout << mensagem("\n  [Vigília Eco Aurora]  + concluído   > aberto   . fechado\n", "\n  [Vigil Echo Dawn]  + complete   > open   . locked\n");
+    std::cout << texto("\n  [Vigília Eco Aurora]  + concluído   > aberto   . fechado\n", "\n  [Vigil Echo Dawn]  + complete   > open   . locked\n");
 }
 
 void desenhar(const Partida& p) {
     const auto& j = p.jornada;
     const auto posicao = j.selecao.sala;
-    p.terminal.titulo(mensagem("Mapa da vigília", "Vigil map"));
+    p.terminal.titulo(texto("Mapa da vigília", "Vigil map"));
     if (j.dificil()) {
         std::cout << "  " << nomeDaDificuldade(j.dificuldade) << '\n';
     }
@@ -60,16 +60,24 @@ void desenhar(const Partida& p) {
         if (p.terminal.colunas() >= 44) {
             std::cout << "   " << distrito(d).nome;
         }
+        if (p.terminal.colunas() >= 66) {
+            if (j.venceuChefe(d)) {
+                std::cout << p.terminal.cor(texto(" · chefe vencido", " · boss defeated"), "2");
+            } else if (j.chefeLiberado(d)) {
+                std::cout << p.terminal.cor(mensagem(" · chefe ", " · boss ") + std::to_string(j.etapasVencidas[d])
+                                            + '/' + std::to_string(etapasPorChefe[d]), "1;95");
+            }
+        }
         std::cout << '\n';
         if (d + 1 < totalDistritos) {
             std::cout << "   ||    ||    ||\n";
         }
     }
-    std::cout << "  " << j.historia() << '/' << totalSalas << mensagem(" história · ", " story · ")
-              << j.sinais() << '/' << totalSalas * totalGraus << mensagem(" desafios\n", " challenges\n")
+    std::cout << "  " << j.historia() << '/' << totalSalas << texto(" história · ", " story · ")
+              << j.sinais() << '/' << totalSalas * totalGraus << texto(" desafios\n", " challenges\n")
               << "  " << static_cast<char>('A' + posicao) << " / " << nomeDoGrau(j.selecao.grau)
               << " · " << licao(j.selecao).titulo << '\n'
-              << mensagem("  w/a/s/d andar · e entrar · 1/2/3 grau · m mapa · atlas · ajuda\n", "  w/a/s/d move · e enter · 1/2/3 tier · m map · atlas · help\n");
+              << texto("  w/a/s/d andar · e entrar · 1/2/3 grau · m mapa · atlas · ajuda\n", "  w/a/s/d move · e enter · 1/2/3 tier · m map · atlas · help\n");
     const int d = posicao / salasPorDistrito;
     if (j.chefeLiberado(d) && !j.venceuChefe(d)) {
         std::cout << "  " << chefeDoDistrito(d).nome << " · " << j.etapasVencidas[d] << '/' << etapasPorChefe[d]
@@ -103,10 +111,10 @@ bool selecionar(Jornada& j, LicaoId id) {
                 std::cout << texto("  Vença o chefe do distrito anterior para abrir esta sala. Use proxima para voltar ao confronto.\n",
                                    "  Defeat the previous district's boss to open this room. Use next to return to the encounter.\n");
             } else {
-                std::cout << mensagem("  Terminal apagado. Restaure a sala anterior da história.\n", "  This terminal is dark. Restore the previous story room first.\n");
+                std::cout << texto("  Terminal apagado. Restaure a sala anterior da história.\n", "  This terminal is dark. Restore the previous story room first.\n");
             }
         } else {
-            std::cout << mensagem("  Conclua o grau anterior desta sala para abrir ", "  Finish the previous tier in this room to unlock ") << nomeDoGrau(id.grau) << ".\n";
+            std::cout << texto("  Conclua o grau anterior desta sala para abrir ", "  Finish the previous tier in this room to unlock ") << nomeDoGrau(id.grau) << ".\n";
         }
         return false;
     }
@@ -115,13 +123,13 @@ bool selecionar(Jornada& j, LicaoId id) {
 }
 
 bool atalhoPara(Jornada& j, std::string_view cmd) {
-    std::istringstream texto{std::string(cmd)};
+    std::istringstream partes{std::string(cmd)};
     std::string ir, destino, nivel, sobra;
-    texto >> ir >> destino;
-    texto >> nivel;
+    partes >> ir >> destino;
+    partes >> nivel;
     if (destino.size() != 1 || destino[0] < 'a' || destino[0] >= 'a' + totalSalas
-        || (!nivel.empty() && (nivel.size() != 1 || nivel[0] < '1' || nivel[0] > '3')) || texto >> sobra) {
-        std::cout << mensagem("  Use ir seguido de uma letra de A a R e, opcionalmente, de 1 a 3.\n", "  Use go with a letter from A to R and an optional tier from 1 to 3.\n");
+        || (!nivel.empty() && (nivel.size() != 1 || nivel[0] < '1' || nivel[0] > '3')) || partes >> sobra) {
+        std::cout << texto("  Use ir seguido de uma letra de A a R e, opcionalmente, de 1 a 3.\n", "  Use go with a letter from A to R and an optional tier from 1 to 3.\n");
         return false;
     }
     return selecionar(j, {destino[0] - 'a', nivel.empty() ? Grau::vigilia : static_cast<Grau>(nivel[0] - '1')});
@@ -156,7 +164,7 @@ bool mover(Partida& p, std::string_view cmd) {
     if (cmd == "w" || cmd == "a" || cmd == "s" || cmd == "d") {
         const int destino = passo(j.selecao.sala, cmd);
         if (destino == j.selecao.sala) {
-            std::cout << mensagem("  O mapa termina nessa direção.\n", "  The map ends in that direction.\n");
+            std::cout << texto("  O mapa termina nessa direção.\n", "  The map ends in that direction.\n");
             return false;
         }
         j.selecao = {destino, Grau::vigilia};
@@ -172,66 +180,73 @@ bool mover(Partida& p, std::string_view cmd) {
     if (cmd == "1" || cmd == "2" || cmd == "3") {
         return selecionar(j, {j.selecao.sala, static_cast<Grau>(cmd[0] - '1')});
     }
-    std::cout << mensagem("  Use ajuda para ver os comandos do mapa.\n", "  Type help for map commands.\n");
+    std::cout << texto("  Use ajuda para ver os comandos do mapa.\n", "  Type help for map commands.\n");
     return false;
 }
+
+std::optional<Cena> entrar(Partida& p) {
+    auto& j = p.jornada;
+    if (const auto chefe = j.chefeQueBloqueia(); chefe
+        && j.selecao == LicaoId{(*chefe + 1) * salasPorDistrito - 1, Grau::vigilia}
+        && abrirChefe(p, *chefe)) {
+        return Cena::chefe;
+    }
+    if (selecionar(j, j.selecao)) {
+        j.dentroDeSala = true;
+        p.salvar();
+        return Cena::sala;
+    }
+    return std::nullopt;
+}
+
+constexpr ComandoDeCena comandosDoMapa[] = {
+    {"menu", [](Partida&) -> std::optional<Cena> { return Cena::menu; }},
+    {"sair|quit|q", [](Partida&) -> std::optional<Cena> { return Cena::sair; }},
+    {"queries", [](Partida& p) -> std::optional<Cena> {
+        return abrirQueries(p) ? std::optional{Cena::mapa} : std::nullopt;
+    }},
+    {"chefe|boss", [](Partida& p) -> std::optional<Cena> {
+        return abrirChefe(p, p.jornada.selecao.sala / salasPorDistrito) ? std::optional{Cena::chefe} : std::nullopt;
+    }},
+    {"e|enter|entrar|", entrar},
+    {"atlas", [](Partida& p) -> std::optional<Cena> {
+        atlas(p);
+        return std::nullopt;
+    }},
+    {"mapa|map|m", [](Partida& p) -> std::optional<Cena> {
+        desenhar(p);
+        return std::nullopt;
+    }},
+    {"conversar|talk", [](Partida& p) -> std::optional<Cena> {
+        conversarComPersonagem(p);
+        return std::nullopt;
+    }},
+    {"ajuda|help|?", [](Partida& p) -> std::optional<Cena> {
+        ajuda(p.jornada.dificil());
+        return std::nullopt;
+    }},
+    {"salvar|save", [](Partida& p) -> std::optional<Cena> {
+        p.salvar(true);
+        return std::nullopt;
+    }},
+    {"epilogo|epílogo|epilogue", [](Partida& p) -> std::optional<Cena> {
+        epilogo(p);
+        return std::nullopt;
+    }},
+};
 }
 
 Cena mapa(Partida& p) {
-    auto& j = p.jornada;
-    if (fazParteDeQueries(j.selecao.sala)) {
+    if (fazParteDeQueries(p.jornada.selecao.sala)) {
         return mapaQueries(p);
     }
     desenhar(p);
-    while (const auto linha = p.terminal.ler(mensagem("pasto> ", "pasture> "))) {
+    while (const auto linha = p.terminal.ler(texto("pasto> ", "pasture> "))) {
         const auto cmd = minusculas(aparar(*linha));
-        if (cmd == "menu") {
-            return Cena::menu;
-        }
-        if (cmd == "sair" || cmd == "quit" || cmd == "q") {
-            return Cena::sair;
-        }
-        if (cmd == "queries") {
-            if (abrirQueries(p)) {
-                return Cena::mapa;
+        if (const auto* comando = comandoDeCena(comandosDoMapa, cmd)) {
+            if (const auto destino = comando->acao(p)) {
+                return *destino;
             }
-        } else if (cmd == "chefe" || cmd == "boss") {
-            if (abrirChefe(p, j.selecao.sala / salasPorDistrito)) {
-                return Cena::chefe;
-            }
-        } else if (cmd == "e" || cmd == "enter" || cmd.empty()) {
-            if (const auto chefe = j.chefeQueBloqueia(); chefe
-                && j.selecao == LicaoId{(*chefe + 1) * salasPorDistrito - 1, Grau::vigilia}
-                && abrirChefe(p, *chefe)) {
-                return Cena::chefe;
-            }
-            if (selecionar(j, j.selecao)) {
-                j.dentroDeSala = true;
-                p.salvar();
-                return Cena::sala;
-            }
-        } else if (cmd == "atlas") {
-            atlas(p);
-        } else if (cmd == "mapa" || cmd == "map" || cmd == "m") {
-            desenhar(p);
-        } else if (cmd == "estatisticas" || cmd == "stats") {
-            estatisticas(p);
-        } else if (cmd == "revisao" || cmd == "revisão" || cmd == "review") {
-            if (abrirRevisao(p)) {
-                return Cena::sala;
-            }
-        } else if (cmd == "guia" || cmd == "guide") {
-            guiaSql(p);
-        } else if (cmd == "conversar" || cmd == "talk") {
-            conversarComPersonagem(p);
-        } else if (cmd == "ajuda" || cmd == "help" || cmd == "?") {
-            ajuda(j.dificil());
-        } else if (cmd == "modo vi" || cmd == "modo emacs" || cmd == "mode vi" || cmd == "mode emacs") {
-            p.terminal.modoVi(cmd.ends_with(" vi"));
-        } else if (cmd == "salvar" || cmd == "save") {
-            p.salvar(true);
-        } else if (cmd == "epilogo" || cmd == "epilogue") {
-            epilogo(p);
         } else if (mover(p, cmd)) {
             p.salvar();
             desenhar(p);

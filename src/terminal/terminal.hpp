@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -24,7 +25,11 @@ public:
     void titulo(std::string_view texto) const;
     void paragrafo(std::string_view texto, std::size_t recuo = 0) const;
     void pulso(std::string_view texto) const;
+    // Desenha os quadros no mesmo lugar, um depois do outro. Sem animação (--sem-animacao,
+    // OVE_ANIMACAO=0 ou saída que não é um terminal), mostra só o último quadro.
+    void animar(std::span<const std::string> quadros, int intervaloMs, std::string_view estilo = {}) const;
     bool interativo() const { return interativo_; }
+    bool animado() const { return animar_; }
     int colunas() const;
 
 private:

@@ -24,7 +24,7 @@ std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, b
         do {
             const auto mais = terminal.ler(prompt, Canal::sql, &cancelado, completar);
             if (cancelado) {
-                std::cout << mensagem("\n  Instrução descartada.\n", "\n  Statement discarded.\n");
+                std::cout << texto("\n  Instrução descartada.\n", "\n  Statement discarded.\n");
                 return std::string{};
             }
             if (!mais || aparar(*mais).empty()) {
@@ -46,19 +46,19 @@ std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, b
 namespace {
 void ajudaNormal(const Missao& missao, bool breve) {
     std::cout << '\n' << (missao.consulta ? mensagem("  Envie a consulta para verificar.", "  Submit a query to check it.") : mensagem("  Envie SQL e use /checar para verificar o estado.", "  Run SQL and use /check to verify the database state."))
-              << mensagem("\n  ↑↓ histórico · Tab completa · /dados · /dica · /editar · /voltar", "\n  ↑↓ history · Tab completes · /data · /hint · /edit · /back");
+              << texto("\n  ↑↓ histórico · Tab completa · /dados · /dica · /editar · /voltar", "\n  ↑↓ history · Tab completes · /data · /hint · /edit · /back");
     if (missao.preencher) {
-        std::cout << mensagem(" · /preencher", " · /fill");
+        std::cout << texto(" · /preencher", " · /fill");
     }
     if (missao.exemplo.starts_with("EXPLAIN ")) {
-        std::cout << mensagem(" · /plano", " · /plan");
+        std::cout << texto(" · /plano", " · /plan");
     }
     std::cout << texto(" · /guia", " · /guide") << '\n';
     if (breve) {
-        std::cout << mensagem("  /comandos abre a lista da sala.\n", "  /help lists the room commands.\n");
+        std::cout << texto("  /comandos abre a lista da sala.\n", "  /help lists the room commands.\n");
         return;
     }
-    std::cout << mensagem("  /licao repete o objetivo; /conversar dá uma pista; /modelo mostra a solução.\n  /dados mostra as tabelas da missão; /dados tudo mostra todas. Ctrl-C limpa a linha.\n  /editar [vim|nvim|vi|nano|pico] abre o editor externo.\n  /editor edita em várias linhas; /rascunho mostra o texto; /rodar manda ao banco.\n  /modo vi e /modo emacs mudam as teclas do prompt.\n  /reiniciar restaura os dados; /salvar guarda a sessão; /menu volta à estação.\n", "  /lesson repeats the goal, /talk offers a clue, and /solution shows the reference query.\n  /data shows the mission's tables, and /data all shows every table. Ctrl-C clears the line.\n  /edit [vim|nvim|vi|nano|pico] opens an external editor.\n  /editor edits multiple lines, /draft shows the draft, and /run sends it to PostgreSQL.\n  /mode vi and /mode emacs change line editing.\n  /reset restores the data, /save saves the session, and /menu returns to the station.\n");
+    std::cout << texto("  /licao repete o objetivo; /conversar dá uma pista; /modelo mostra a solução.\n  /dados mostra as tabelas da missão; /dados tudo mostra todas. Ctrl-C limpa a linha.\n  /editar [vim|nvim|vi|nano|pico] abre o editor externo.\n  /editor edita em várias linhas; /rascunho mostra o texto; /rodar manda ao banco.\n  /modo vi e /modo emacs mudam as teclas do prompt.\n  /reiniciar restaura os dados; /salvar guarda a sessão; /menu volta à estação.\n", "  /lesson repeats the goal, /talk offers a clue, and /solution shows the reference query.\n  /data shows the mission's tables, and /data all shows every table. Ctrl-C clears the line.\n  /edit [vim|nvim|vi|nano|pico] opens an external editor.\n  /editor edits multiple lines, /draft shows the draft, and /run sends it to PostgreSQL.\n  /mode vi and /mode emacs change line editing.\n  /reset restores the data, /save saves the session, and /menu returns to the station.\n");
 }
 
 void instrucoes(const Missao& missao) {
@@ -75,7 +75,7 @@ void requisitos(const Missao& missao) {
     }
     std::cout << texto("  Técnicas exigidas nesta missão", "  Techniques required in this mission") << '\n';
     for (const auto termo : missao.termos) {
-        std::cout << "    " << termo << '\n';
+        std::cout << "    " << rotuloDoTermo(termo) << '\n';
     }
 }
 

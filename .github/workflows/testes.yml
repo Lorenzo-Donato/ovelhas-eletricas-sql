@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   testes:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     services:
       db:
@@ -29,7 +29,7 @@ jobs:
       PGPASSWORD: farol-local
       OVE_TEST_DB: host=localhost dbname=sonhos_sql user=pastor password=pasto-local
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Dependências
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev libedit-dev postgresql-client

@@ -5,6 +5,7 @@
 #include "sql/tokenizacao.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <initializer_list>
 #include <optional>
 
@@ -19,7 +20,7 @@ std::string listar(const std::vector<std::string_view>& termos, std::string_view
         if (!texto.empty()) {
             texto += separador;
         }
-        texto += termo;
+        texto += rotuloDoTermo(termo);
     }
     return texto;
 }
@@ -67,6 +68,34 @@ bool variasInstrucoes(const std::vector<std::string>& tokens) {
     return std::any_of(ponto, tokens.end(), [](const auto& t) { return t != ";"; });
 }
 
+bool palavraSimples(const std::string& token) {
+    return !token.empty() && (std::isalpha(static_cast<unsigned char>(token.front())) || token.front() == '_');
+}
+
+// "SELECT nome carga FROM ovelhas" é válido: carga vira o apelido de nome. Quem esqueceu a
+// vírgula só vê uma coluna a menos; achamos o par para explicar o que aconteceu.
+std::optional<std::pair<std::string, std::string>> apelidoSemVirgula(const std::vector<std::string>& tokens) {
+    static constexpr std::string_view chaves[] = {
+        "SELECT", "DISTINCT", "ALL", "AS", "FROM", "CASE", "WHEN", "THEN", "ELSE", "END", "AND", "OR",
+        "NOT", "IS", "NULL", "IN", "LIKE", "ILIKE", "BETWEEN", "OVER", "FILTER", "ON", "TRUE", "FALSE",
+    };
+    const auto chave = [](const std::string& t) { return std::ranges::find(chaves, t) != std::end(chaves); };
+    int nivel = 0;
+    for (std::size_t i = 1; i + 1 < tokens.size(); ++i) {
+        const auto& t = tokens[i];
+        nivel += t == "(" ? 1 : t == ")" ? -1 : 0;
+        if (nivel == 0 && t == "FROM") {
+            return std::nullopt;
+        }
+        const auto& seguinte = tokens[i + 1];
+        if (nivel == 0 && palavraSimples(t) && palavraSimples(seguinte) && !chave(t) && !chave(seguinte)
+            && tokens[i - 1] != "." && (i + 2 >= tokens.size() || tokens[i + 2] != "(")) {
+            return std::pair{t, seguinte};
+        }
+    }
+    return std::nullopt;
+}
+
 bool pareceConsulta(std::string_view primeiro) {
     return primeiro == "SELECT" || primeiro == "WITH" || primeiro == "TABLE"
         || primeiro == "VALUES" || primeiro == "(";
@@ -108,33 +137,35 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
     if (!termos.empty()) {
         t.pendencias.push_back(mensagem("Experimente a técnica desta missão: ", "Use the technique for this mission: ") + listar(termos, ", ") + ".");
     }
-    const auto problema = comparar(r, esperado_, missao_.ordemImporta);
-    if (!problema.empty()) {
+    const auto& principal = conjuntos_.front();
+    if (const auto problema = comparar(r, principal.esperado, missao_.ordemImporta); !problema.empty()) {
         t.pendencias.push_back(problema);
+        if (tokens.front() == "SELECT" && r.colunas.size() < principal.esperado.colunas.size()) {
+            if (const auto par = apelidoSemVirgula(tokens)) {
+                auto [coluna, apelido] = *par;
+                for (auto* nome : {&coluna, &apelido}) {
+                    std::ranges::transform(*nome, nome->begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                }
+                t.pendencias.push_back(mensagem("Faltou uma vírgula? Em \"", "Missing a comma? In \"") + coluna + ' ' + apelido
+                    + mensagem("\", o PostgreSQL entende ", "\", PostgreSQL reads ") + apelido
+                    + mensagem(" como um apelido para ", " as an alias for ") + coluna + ".");
+            }
+        }
     }
-    if (t.pendencias.empty()) {
-        auto eco = consulta(sql, alternativo_);
-        if (eco.excedeuLimite) {
-            t.resultados.push_back(std::move(eco));
+    // Só vale conferir os outros conjuntos quando o principal já bateu.
+    for (auto conjunto = conjuntos_.begin() + 1; t.pendencias.empty() && conjunto != conjuntos_.end(); ++conjunto) {
+        auto outro = consulta(sql, conjunto->esquema);
+        if (outro.excedeuLimite) {
+            t.resultados.push_back(std::move(outro));
             return t;
         }
-        if (!eco.erro.empty() || !comparar(eco, esperadoAlternativo_, missao_.ordemImporta).empty()) {
-            t.pendencias.emplace_back(mensagem("Funcionou no mapa. O segundo conjunto usa outros valores; reveja a lógica.", "It worked on the map, but the second dataset uses different values. Review the logic."));
-        }
-    }
-    if (t.pendencias.empty() && !procedural_.empty()) {
-        auto sonho = consulta(sql, procedural_);
-        if (sonho.excedeuLimite) {
-            t.resultados.push_back(std::move(sonho));
-            return t;
-        }
-        if (!sonho.erro.empty() || !comparar(sonho, esperadoProcedural_, missao_.ordemImporta).empty()) {
-            t.pendencias.emplace_back(mensagem("A lógica divergiu no conjunto procedural.", "The logic differed on the procedural dataset."));
+        if (!outro.erro.empty() || !comparar(outro, conjunto->esperado, missao_.ordemImporta).empty()) {
+            t.pendencias.push_back(conjunto->falha);
         }
     }
     t.venceu = t.pendencias.empty();
-    const int pontos = t.venceu ? 100 : std::min(25 + tecnica + pontosDasLinhas(r, esperado_, missao_.ordemImporta), 95);
-    const auto confirmado = procedural_.empty()
+    const int pontos = t.venceu ? 100 : std::min(25 + tecnica + pontosDasLinhas(r, principal.esperado, missao_.ordemImporta), 95);
+    const auto confirmado = conjuntos_.size() < 3
         ? texto("Resultado confirmado nos dois conjuntos", "Result confirmed against both datasets")
         : texto("Resultado confirmado nos três conjuntos", "Result confirmed against all three datasets");
     t.medidor = Medidor{pontos,

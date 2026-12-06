@@ -1,0 +1,27 @@
+#pragma once
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+// Arte em ASCII que não pertence a uma sala: abertura, chefes e finais.
+// As animações são listas de quadros para Terminal::animar; o último quadro é a
+// imagem que fica na tela (e a única mostrada quando a animação está desligada).
+
+// Uma ovelha pula a cerca sob a lua. O último quadro é o logotipo.
+std::vector<std::string> saltoDaOvelha();
+
+// O retrato de cada chefe, mostrado ao abrir o confronto.
+std::string_view arteDoChefe(int distrito);
+
+// O facho do Farol varre o pasto e para apontado para o rebanho.
+std::vector<std::string> varreduraDoFarol();
+
+// O retrato do chefe se desfaz em estática, de cima para baixo.
+std::vector<std::string> dissolver(std::string_view arte);
+
+// A arte aparece de cima para baixo, uma linha por quadro, como um monitor ligando.
+std::vector<std::string> revelar(std::string_view arte);
+
+// A arte sem as quebras de linha que abrem e fecham um bloco R"ART(...)ART".
+std::string_view semMargens(std::string_view arte);
