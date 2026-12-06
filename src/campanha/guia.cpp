@@ -3,6 +3,22 @@
 
 #include <array>
 
+Missao FichaSql::prepararMissao(bool exercicio) const {
+    Missao missao;
+    missao.exemplo = exemplo;
+    missao.consulta = true;
+    if (pratica) {
+        missao.seed = std::string(pratica->dados.esquema) + std::string(pratica->dados.original);
+        missao.seedAlternativo = std::string(pratica->dados.esquema) + std::string(pratica->dados.alternativo);
+        if (exercicio) {
+            missao.exemplo = pratica->solucao;
+            missao.termos = {pratica->tecnica, "ORDER BY"};
+            missao.ordemImporta = true;
+        }
+    }
+    return missao;
+}
+
 std::span<const FichaSql> fichasSql() {
     // Exemplos autônomos, sem dependência do esquema ou do idioma da missão.
     static constexpr std::array<std::string_view, 9> exemplos{{
@@ -45,7 +61,7 @@ ORDER BY id;)SQL"
         {"Limpar e validar texto", "Tire os espaços antes de procurar um padrão. As âncoras ^ e $ verificam a string inteira. Grupos entre parênteses permitem recuperar partes.", exemplos[3]},
         {"Tipos, divisão e zero", "Escolha o tipo antes de calcular. Divisão inteira perde a fração. NULLIF troca o divisor zero por NULL para sinalizar uma razão indefinida.", exemplos[4]},
         {"Faixas de tempo sem sobreposição", "Use >= para o início e < para o próximo limite. A leitura às 06h entra na hora das 06h. DATE_TRUNC produz a marca do início da hora.", exemplos[5]},
-        {"Combinar resultados", "UNION ALL mantém cópias. INTERSECT encontra o que as listas têm em comum e EXCEPT retira o que aparece à direita. Use parênteses para tornar a intenção visível.", exemplos[6]},
+        {"Combinar resultados", "UNION, INTERSECT e EXCEPT combinam consultas com a mesma quantidade de colunas e tipos compatíveis em cada posição. INTERSECT tem precedência sobre UNION e EXCEPT. Use parênteses para definir a ordem, e ORDER BY no fim para ordenar o resultado.", exemplos[6]},
         {"Detalhe e subtotal", "GROUPING SETS reúne relatórios de granularidade diferente. GROUPING vale 1 quando a dimensão do argumento ficou fora da agregação. Isso distingue o subtotal do NULL original.", exemplos[7]},
         {"Janelas que mantêm as linhas", "LAG usa a linha anterior segundo a ordem da janela. ROWS permite escolher quantas linhas entram na média. Acrescente um desempate único se a ordem puder empatar.", exemplos[8]}
     }};
@@ -56,7 +72,7 @@ ORDER BY id;)SQL"
         {"Cleaning and validating text", "Trim spaces before checking a pattern. The ^ and $ anchors match the whole string. Parentheses capture pieces of the match.", exemplos[3]},
         {"Data types, division and zero", "Choose a type before doing the math. Integer division drops the fraction. NULLIF turns a zero denominator into NULL to mark an undefined rate.", exemplos[4]},
         {"Time ranges without overlap", "Use >= for the start and < for the next boundary. A 06:00 reading belongs to the 06:00 hour. DATE_TRUNC gives you the start of the hour.", exemplos[5]},
-        {"Combining query results", "UNION ALL keeps copies. INTERSECT keeps what both lists contain, and EXCEPT removes what's on the right. Parentheses make the intended order explicit.", exemplos[6]},
+        {"Combining query results", "UNION, INTERSECT and EXCEPT combine queries with the same number of columns and compatible types at each position. INTERSECT binds more tightly than UNION and EXCEPT. Use parentheses to control evaluation and put ORDER BY at the end to sort the result.", exemplos[6]},
         {"Detail and subtotals", "GROUPING SETS combines different levels of a report. GROUPING returns 1 when its argument was omitted from the grouping set. That separates a subtotal from a source NULL.", exemplos[7]},
         {"Windows that keep the rows", "LAG follows the previous row in the window order. A ROWS frame controls how many rows reach the average. Add a unique tie breaker when needed.", exemplos[8]}
     }};
