@@ -78,8 +78,8 @@ Chefe pasto(Idioma idioma) {
                         "The guide leads the flock through. This time, the counter rings once."}, R"SQL(
 CREATE TABLE badges (id integer PRIMARY KEY, tag text, charge integer NOT NULL);
 INSERT INTO badges VALUES
- (100*@+1,'copper',8), (100*@+2,NULL,40), (100*@+3,'cloud',8),
- (100*@+4,'dune',7+(@%2)*3), (100*@+5,CASE WHEN @=0 THEN 'spark' END,5);
+ (100*@+1,'copper',6), (100*@+2,NULL,40), (100*@+3,'cloud',8),
+ (100*@+4,'dune',8+(@%2)*3), (100*@+5,CASE WHEN @=0 THEN 'spark' END,5);
 )SQL", {
         std::move(identificar),
         consulta(r.objetivo(

@@ -48,16 +48,14 @@ void localizarEsquema(Missao& m, std::span<const AliasSql> aliasesExemplo) {
 }
 }
 
-void traduzirMissao(Missao& m, const TextoIngles& t, bool query, std::span<const AliasSql> aliasesExemplo) {
+void traduzirMissao(Missao& m, const TextoIngles& t, std::span<const AliasSql> aliasesExemplo) {
     m.titulo = t.titulo;
     m.fala = t.fala;
     m.licao = t.licao;
     m.objetivo = t.objetivo;
     m.dica = t.dica;
-    m.recompensa = t.recompensa.empty()
-        ? (query ? "The query closes a page in the Lighthouse logbook."
-                 : "A new line goes onto the Lighthouse tape. Oito marks the signal in her notebook.")
-        : t.recompensa;
+    // Eco, Aurora e QUERIES recebem o fecho próprio depois (recompensaPropria).
+    m.recompensa = t.recompensa;
     if (!t.dados.empty()) {
         m.dados = t.dados;
     }
