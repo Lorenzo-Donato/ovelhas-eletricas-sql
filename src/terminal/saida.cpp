@@ -20,7 +20,19 @@ std::string aparar(std::string_view v) {
 }
 
 std::string minusculas(std::string v) {
-    std::ranges::transform(v, v.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    // ASCII e as maiúsculas acentuadas do Latin-1 em UTF-8 (À a Þ, menos ×): "REVISÃO" vira "revisão".
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        const auto c = static_cast<unsigned char>(v[i]);
+        if (c >= 'A' && c <= 'Z') {
+            v[i] = static_cast<char>(c + ('a' - 'A'));
+        } else if (c == 0xC3 && i + 1 < v.size()) {
+            const auto prox = static_cast<unsigned char>(v[i + 1]);
+            if (prox >= 0x80 && prox <= 0x9E && prox != 0x97) {
+                v[i + 1] = static_cast<char>(prox + 0x20);
+            }
+            ++i;
+        }
+    }
     return v;
 }
 
