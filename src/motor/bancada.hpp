@@ -8,6 +8,8 @@
 class BancadaSql {
 public:
     BancadaSql(std::string_view conexao, Jornada& jornada, LicaoId id);
+    BancadaSql(std::string_view conexao, const Missao& missao, Rascunho& rascunho, Estatistica& stats,
+               bool errosDetalhados, std::string dadosProcedurais = {});
     Tentativa enviar(std::string sql);
     Tentativa checar();
     std::optional<std::pair<Resultado, Tentativa>> plano();

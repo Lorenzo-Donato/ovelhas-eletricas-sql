@@ -48,11 +48,16 @@ bool Rascunho::vazio() const {
 
 bool Jornada::liberada(LicaoId id) const {
     if (fazParteDeQueries(id.sala)) {
-        return id.grau == Grau::vigilia && historia() == totalSalas
+        return id.grau == Grau::vigilia && concluiuVigilia()
             && (id.sala == totalSalas || resolveu({id.sala - 1, Grau::vigilia}));
     }
     if (id.grau == Grau::vigilia) {
-        return id.sala == 0 || resolveu({id.sala - 1, Grau::vigilia});
+        if (id.sala == 0) {
+            return true;
+        }
+        const int distrito = id.sala / salasPorDistrito;
+        return resolveu({id.sala - 1, Grau::vigilia})
+            && (id.sala % salasPorDistrito != 0 || distrito <= distritosLegados || venceuChefe(distrito - 1));
     }
     return resolveu({id.sala, static_cast<Grau>(static_cast<int>(id.grau) - 1)});
 }
@@ -67,6 +72,35 @@ int Jornada::historia() const {
         ++sala;
     }
     return sala;
+}
+
+bool Jornada::concluiuVigilia() const {
+    return historia() == totalSalas && (distritosLegados == totalDistritos || venceuChefe(totalDistritos - 1));
+}
+
+bool Jornada::chefeLiberado(int distrito) const {
+    return historia() >= (distrito + 1) * salasPorDistrito;
+}
+
+bool Jornada::venceuChefe(int distrito) const {
+    return etapasVencidas.at(distrito) == etapasPorChefe.at(distrito);
+}
+
+int Jornada::chefesVencidos() const {
+    int vencidos = 0;
+    for (int distrito = 0; distrito < totalDistritos; ++distrito) {
+        vencidos += venceuChefe(distrito);
+    }
+    return vencidos;
+}
+
+std::optional<int> Jornada::chefeQueBloqueia() const {
+    const int salas = historia();
+    const int distritos = salas / salasPorDistrito;
+    if (salas % salasPorDistrito == 0 && distritos > distritosLegados && !venceuChefe(distritos - 1)) {
+        return distritos - 1;
+    }
+    return std::nullopt;
 }
 
 int Jornada::sinais() const {
@@ -97,7 +131,9 @@ std::vector<LicaoId> Jornada::revisoes() const {
 }
 
 void Jornada::irParaProxima() {
-    selecao = {std::min(historia(), totalSalas - 1), Grau::vigilia};
+    const auto pendente = chefeQueBloqueia();
+    const int sala = pendente ? (*pendente + 1) * salasPorDistrito - 1 : std::min(historia(), totalSalas - 1);
+    selecao = {sala, Grau::vigilia};
     dentroDeSala = false;
 }
 

@@ -16,8 +16,14 @@ struct Opcao {
 
 std::string tituloContinuar(const Partida& p) {
     const auto& j = p.jornada;
+    const auto prefixo = mensagem("Continuar · Jornada ", "Continue · Journey ") + std::to_string(p.saves.numero());
+    if (j.dentroDeChefe >= 0) {
+        const int d = j.dentroDeChefe;
+        return prefixo + " · " + std::string(chefeDoDistrito(d).nome) + " · "
+            + std::to_string(j.etapasVencidas[d]) + '/' + std::to_string(etapasPorChefe[d]);
+    }
     const auto faixa = fazParteDeQueries(j.selecao.sala) ? std::string_view("QUERIES") : nomeDoGrau(j.selecao.grau);
-    return mensagem("Continuar · Jornada ", "Continue · Journey ") + std::to_string(p.saves.numero())
+    return prefixo
         + " · " + rotuloDaSala(j.selecao.sala) + " / " + std::string(faixa) + " · "
         + std::to_string(j.sinais()) + '/' + std::to_string(totalSalas * totalGraus) + mensagem(" sinais", " signals")
         + " · " + std::string(nomeDaDificuldade(j.dificuldade));
@@ -37,7 +43,7 @@ std::vector<Opcao> opcoes(const Partida& p) {
     if (ativa) {
         lista.push_back({"estatisticas", mensagem("Estatísticas", "Stats")});
         auto titulo = mensagem("Ovelhas Elétricas QUERIES", "Electric Sheep QUERIES");
-        if (p.jornada.historia() < totalSalas) {
+        if (!p.jornada.concluiuVigilia()) {
             titulo += texto(" [fechado: conclua a Vigília]", " [locked: finish the Vigil]");
         }
         lista.push_back({"queries", std::move(titulo)});
@@ -86,6 +92,9 @@ Cena continuar(Partida& p) {
         prefacio(p.terminal);
         p.jornada.viuPrefacio = true;
         p.salvar();
+    }
+    if (p.jornada.dentroDeChefe >= 0) {
+        return Cena::chefe;
     }
     return p.jornada.dentroDeSala ? Cena::sala : Cena::mapa;
 }

@@ -83,7 +83,9 @@ FluxoSala aposTentativa(Partida& p, const Tentativa& tentativa) {
     if (tentativa.venceu) {
         return FluxoSala::venceu;
     }
-    p.salvar();
+    if (p.jornada.dentroDeChefe < 0) {
+        p.salvar();
+    }
     return FluxoSala::seguir;
 }
 
@@ -113,20 +115,27 @@ void ajudaDaSala(const Partida& p, const Missao& missao, bool breve) {
                        "  ↑↓ recalls history. Ctrl-C clears the line. /mode vi or /mode emacs changes line editing.\n");
 }
 
-void apresentarSala(const Partida& p, const BancadaSql& b) {
+void apresentarSala(const Partida& p, const BancadaSql& b, std::string_view titulo) {
     auto& t = p.terminal;
     const auto id = p.jornada.selecao;
     const auto& m = b.missao();
     const auto faixa = fazParteDeQueries(id.sala) ? std::string_view("QUERIES") : nomeDoGrau(id.grau);
-    t.titulo(rotuloDaSala(id.sala) + " / " + std::string(faixa) + " · " + std::string(m.titulo));
+    if (titulo.empty()) {
+        t.titulo(rotuloDaSala(id.sala) + " / " + std::string(faixa) + " · " + std::string(m.titulo));
+    } else {
+        t.titulo(titulo);
+    }
     std::cout << t.cor(m.personagem, "1;93") << '\n';
     t.paragrafo(m.fala);
-    if (!p.jornada.dificil()) {
+    if (!p.jornada.dificil() && !m.tema.empty()) {
         t.titulo(m.tema);
         t.paragrafo(m.licao);
     }
     std::cout << '\n' << t.cor(texto("Seu objetivo", "Your objective"), "1;97") << '\n';
     t.paragrafo(m.objetivo);
+    if (!titulo.empty()) {
+        std::cout << '\n' << m.dados << '\n';
+    }
     if (p.jornada.dificil()) {
         requisitos(m);
     }
