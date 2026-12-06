@@ -1,10 +1,12 @@
 #include "motor/arquivo.hpp"
+#include "campanha/arte.hpp"
 #include "i18n/identificadores.hpp"
 #include "i18n/idioma.hpp"
 #include "sql/linhas.hpp"
 #include "sql/sugestao.hpp"
 #include "sql/tokenizacao.hpp"
 
+#include <algorithm>
 #include <string>
 
 #include <iostream>
@@ -369,8 +371,32 @@ void exercitarTokenizador() {
     }
 }
 
+void desenharArte() {
+    conferir(rotuloDoTermo("LEFT") == "LEFT JOIN" && rotuloDoTermo("COALESCE") == "COALESCE",
+             "Termos conferidos por uma palavra devem aparecer por inteiro.");
+    conferir(semMargens("\n  ab\n cd\n\n") == "  ab\n cd" && semMargens("\n\n").empty(),
+             "semMargens deve tirar só as quebras de linha das pontas.");
+    const auto salto = saltoDaOvelha();
+    conferir(salto.size() > 1, "A abertura deve ter mais de um quadro.");
+    for (const auto& quadro : salto) {
+        conferir(std::ranges::count(quadro, '\n') == std::ranges::count(salto.back(), '\n'),
+                 "Todos os quadros de uma animação devem ter a mesma altura.");
+    }
+    for (int d = 0; d < totalDistritos; ++d) {
+        const auto retrato = semMargens(arteDoChefe(d));
+        const auto quadros = dissolver(retrato);
+        conferir(!retrato.empty() && quadros.front() == std::string(retrato),
+                 "O primeiro quadro da dissolução deve ser o retrato inteiro.");
+        conferir(quadros.back().find_first_not_of(" \n") == std::string::npos,
+                 "O último quadro da dissolução deve estar vazio.");
+        conferir(revelar(retrato).back() == std::string(retrato), "A revelação deve terminar no retrato inteiro.");
+    }
+    conferir(varreduraDoFarol().size() > 1, "O facho do Farol deve ter mais de um quadro.");
+}
+
 int main() {
     try {
+        desenharArte();
         ajudasDeAprendizado();
         exercitarTokenizador();
         esquemaEmIngles();

@@ -76,7 +76,7 @@ std::optional<bool> abrirEditor(std::string_view programa, const std::filesystem
 
 std::optional<std::string> editarEmPrograma(Terminal& terminal, std::string_view inicial, std::string_view programa) {
     if (!terminal.interativo()) {
-        std::cout << mensagem("  O editor externo precisa de um terminal interativo. Use /editor aqui.\n", "  The external editor needs an interactive terminal. Use /editor here.\n");
+        std::cout << texto("  O editor externo precisa de um terminal interativo. Use /editor aqui.\n", "  The external editor needs an interactive terminal. Use /editor here.\n");
         return std::nullopt;
     }
 #ifndef _WIN32
@@ -107,24 +107,24 @@ std::optional<std::string> editarEmPrograma(Terminal& terminal, std::string_view
             continue;
         }
         if (!*estado) {
-            std::cout << mensagem("  O editor encerrou com erro. O rascunho anterior foi mantido.\n", "  The editor exited with an error. Your previous draft was kept.\n");
+            std::cout << texto("  O editor encerrou com erro. O rascunho anterior foi mantido.\n", "  The editor exited with an error. Your previous draft was kept.\n");
             return std::nullopt;
         }
         std::ifstream fonte(caminho, std::ios::binary);
-        std::string texto(limiteSql + 1, '\0');
-        fonte.read(texto.data(), static_cast<std::streamsize>(texto.size()));
-        texto.resize(static_cast<std::size_t>(fonte.gcount()));
-        if (!fonte.is_open() || fonte.bad() || texto.size() > limiteSql || texto.find('\0') != texto.npos) {
-            std::cout << mensagem("  O rascunho deve ser texto de até 64 KiB. O anterior foi mantido.\n", "  Drafts must be text up to 64 KiB. Your previous draft was kept.\n");
+        std::string conteudo(limiteSql + 1, '\0');
+        fonte.read(conteudo.data(), static_cast<std::streamsize>(conteudo.size()));
+        conteudo.resize(static_cast<std::size_t>(fonte.gcount()));
+        if (!fonte.is_open() || fonte.bad() || conteudo.size() > limiteSql || conteudo.find('\0') != conteudo.npos) {
+            std::cout << texto("  O rascunho deve ser texto de até 64 KiB. O anterior foi mantido.\n", "  Drafts must be text up to 64 KiB. Your previous draft was kept.\n");
             return std::nullopt;
         }
-        return texto;
+        return conteudo;
     }
-    std::cout << mensagem("  Editor não encontrado. Use /editar com outro programa ou abra /editor.\n", "  Editor not found. Use /edit with another program or open /editor.\n");
+    std::cout << texto("  Editor não encontrado. Use /editar com outro programa ou abra /editor.\n", "  Editor not found. Use /edit with another program or open /editor.\n");
 #else
     static_cast<void>(inicial);
     static_cast<void>(programa);
-    std::cout << mensagem("  Use /editor para editar várias linhas neste terminal.\n", "  Use /editor to edit multiple lines in this terminal.\n");
+    std::cout << texto("  Use /editor para editar várias linhas neste terminal.\n", "  Use /editor to edit multiple lines in this terminal.\n");
 #endif
     return std::nullopt;
 }

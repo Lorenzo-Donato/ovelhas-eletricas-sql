@@ -55,51 +55,39 @@ std::string explicarErro(std::string_view codigo) {
 }
 }
 
-void tabela(const Terminal& terminal, const Resultado& r, bool explicar) {
-    for (const auto& aviso : r.avisos) {
-        std::cout << "  " << terminal.cor(limpo(aviso), "2") << '\n';
+namespace {
+void mostrarErro(const Terminal& terminal, const Resultado& r, bool explicar) {
+    std::cout << terminal.cor(texto("O PostgreSQL respondeu", "PostgreSQL says"), "1;91") << '\n';
+    std::string_view msg(r.erro);
+    while (!msg.empty()) {
+        const auto fim = msg.find('\n');
+        std::cout << "  " << limpo(msg.substr(0, fim)) << '\n';
+        if (fim == msg.npos) {
+            break;
+        }
+        msg.remove_prefix(fim + 1);
     }
-    if (r.excedeuLimite) {
-        std::cout << "  " << terminal.cor(r.erro, "1;91") << '\n';
+    if (!explicar) {
         return;
     }
-    if (!r.erro.empty()) {
-        std::cout << terminal.cor(mensagem("O PostgreSQL respondeu", "PostgreSQL says"), "1;91") << '\n';
-        std::string_view msg(r.erro);
-        while (!msg.empty()) {
-            const auto fim = msg.find('\n');
-            std::cout << "  " << limpo(msg.substr(0, fim)) << '\n';
-            if (fim == msg.npos) {
-                break;
-            }
-            msg.remove_prefix(fim + 1);
-        }
-        if (!explicar) {
-            return;
-        }
-        if (!r.sugestao.empty()) {
-            std::cout << "  " << terminal.cor(r.sugestao, "1;93") << '\n';
-        }
-        if (const auto explicacao = explicarErro(r.codigo); !explicacao.empty()) {
-            terminal.paragrafo(explicacao, 2);
-        }
-        return;
+    if (!r.sugestao.empty()) {
+        std::cout << "  " << terminal.cor(r.sugestao, "1;93") << '\n';
     }
-    if (r.colunas.empty()) {
-        if (!r.comando.empty()) {
-            std::cout << "  " << terminal.cor(limpo(r.comando), "92") << '\n';
-        }
-        return;
+    if (const auto explicacao = explicarErro(r.codigo); !explicacao.empty()) {
+        terminal.paragrafo(explicacao, 2);
     }
-    if (r.colunas.size() == 1 && r.colunas[0] == "QUERY PLAN") {
-        constexpr std::size_t maxLinhasPlano = 40;
-        const auto nlinhas = std::min(r.linhas.size(), maxLinhasPlano);
-        for (std::size_t i = 0; i < nlinhas; ++i) {
-            std::cout << "  " << limpo(r.linhas[i].front().value_or("NULL")) << '\n';
-        }
-        return;
-    }
+}
 
+void mostrarPlano(const Resultado& r) {
+    constexpr std::size_t maxLinhasPlano = 40;
+    const auto nlinhas = std::min(r.linhas.size(), maxLinhasPlano);
+    for (std::size_t i = 0; i < nlinhas; ++i) {
+        std::cout << "  " << limpo(r.linhas[i].front().value_or("NULL")) << '\n';
+    }
+}
+
+// Uma grade no estilo do psql, ajustada à largura do terminal: até 10 colunas e 12 linhas.
+void mostrarGrade(const Terminal& terminal, const Resultado& r) {
     constexpr std::size_t maxColunas = 10;
     constexpr std::size_t maxLinhas = 12;
     const auto larguraDisponivel = static_cast<std::size_t>(terminal.colunas() - 1);
@@ -131,9 +119,9 @@ void tabela(const Terminal& terminal, const Resultado& r, bool explicar) {
     for (const auto& linha : linhas) {
         imprimir(linha);
     }
-    std::cout << "  " << r.total << (r.total == 1 ? mensagem(" linha", " row") : mensagem(" linhas", " rows"));
+    std::cout << "  " << r.total << (r.total == 1 ? texto(" linha", " row") : texto(" linhas", " rows"));
     if (nlinhas < static_cast<std::size_t>(r.total) || ncols < r.colunas.size()) {
-        std::cout << mensagem(" (prévia)", " (preview)");
+        std::cout << texto(" (prévia)", " (preview)");
     }
     std::cout << '\n';
     // Em terminais estreitos os cabeçalhos são cortados; os nomes completos importam para escrever SQL.
@@ -146,6 +134,26 @@ void tabela(const Terminal& terminal, const Resultado& r, bool explicar) {
             nomes += (nomes.empty() ? "" : ", ") + limpo(c);
         }
         terminal.paragrafo(mensagem("Colunas: ", "Columns: ") + nomes, 2);
+    }
+}
+}
+
+void tabela(const Terminal& terminal, const Resultado& r, bool explicar) {
+    for (const auto& aviso : r.avisos) {
+        std::cout << "  " << terminal.cor(limpo(aviso), "2") << '\n';
+    }
+    if (r.excedeuLimite) {
+        std::cout << "  " << terminal.cor(r.erro, "1;91") << '\n';
+    } else if (!r.erro.empty()) {
+        mostrarErro(terminal, r, explicar);
+    } else if (r.colunas.empty()) {
+        if (!r.comando.empty()) {
+            std::cout << "  " << terminal.cor(limpo(r.comando), "92") << '\n';
+        }
+    } else if (r.colunas.size() == 1 && r.colunas[0] == "QUERY PLAN") {
+        mostrarPlano(r);
+    } else {
+        mostrarGrade(terminal, r);
     }
 }
 

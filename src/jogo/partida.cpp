@@ -29,7 +29,7 @@ void Partida::salvar(bool avisar) const {
                         "  Journey saved. The map, drafts and attempts will be here for the next shift.\n"));
         }
     } catch (const std::exception& erro) {
-        std::cerr << mensagem("  Falha ao salvar. ", "  Could not save. ") << limpo(erro.what()) << '\n';
+        std::cerr << texto("  Falha ao salvar. ", "  Could not save. ") << limpo(erro.what()) << '\n';
     }
 }
 
@@ -45,5 +45,5 @@ void jogar(Partida& partida) {
             case Cena::sair: break;
         }
     }
-    std::cout << mensagem("\n  Oito deixa uma lâmpada acesa para a próxima vigília.\n", "\n  Oito leaves a light on for the next vigil.\n");
+    std::cout << texto("\n  Oito deixa uma lâmpada acesa para a próxima vigília.\n", "\n  Oito leaves a light on for the next vigil.\n");
 }

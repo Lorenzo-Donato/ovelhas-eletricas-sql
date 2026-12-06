@@ -1,4 +1,5 @@
 #include "jogo/sala_console.hpp"
+#include "campanha/arte.hpp"
 #include "i18n/idioma.hpp"
 
 #include "sql/tokenizacao.hpp"
@@ -7,13 +8,8 @@
 #include <string>
 
 namespace {
-void restaurar(Partida& p, BancadaSql& b) {
-    auto& j = p.jornada;
-    const auto id = j.selecao;
-    b.rascunho().comandos.clear();
-    b.rascunho().texto.clear();
-    j.dentroDeSala = false;
-    // O cursor avança para o próximo desafio; Enter no mapa não reabre a sala já concluída.
+// O cursor avança para o próximo desafio; Enter no mapa não reabre a sala já concluída.
+void avancarCursor(Jornada& j, LicaoId id) {
     const auto proximoGrau = static_cast<int>(id.grau) + 1;
     if (fazParteDeQueries(id.sala)) {
         if (fazParteDeQueries(id.sala + 1)) {
@@ -24,41 +20,67 @@ void restaurar(Partida& p, BancadaSql& b) {
     } else if (id.grau == Grau::vigilia && j.historia() < totalSalas) {
         j.irParaProxima();
     }
-    p.salvar();
-    p.terminal.pulso(mensagem("Sinal restaurado", "Signal restored"));
-    p.terminal.paragrafo(b.missao().recompensa);
+}
+
+// Comparar com outra solução certa é parte do aprendizado: mostramos a referência
+// quando ela difere da do jogador (ignorando maiúsculas, espaços e o ';' final).
+void outraForma(const Partida& p, const Missao& m, const Rascunho& r) {
+    if (p.jornada.dificil() || !m.consulta || palavras(r.ultimoEnvio) == palavras(m.exemplo)
+        || palavras(r.ultimoEnvio + ";") == palavras(m.exemplo)) {
+        return;
+    }
+    std::cout << '\n' << p.terminal.cor(texto("Outra forma de chegar lá", "Another way to get there"), "1;97") << '\n'
+              << p.terminal.cor(m.exemplo, "2") << '\n';
+}
+
+// Cenas curtas na primeira vez que o jogador fecha um marco do Arquivo de Ecos.
+void marcosDeQueries(const Partida& p, LicaoId id) {
+    if (p.jornada.stats(id).acertos != 1) {
+        return;
+    }
+    if (id.sala == totalSalas + totalQueriesOriginais - 1) {
+        p.terminal.pulso(texto("Bancada de Bolso liberada", "Pocket Workshop unlocked"));
+        p.terminal.paragrafo(texto("Íris puxa uma gaveta sob a mesa. «Chegaram sete recados que o Farol não soube ler. O primeiro está na Q9.»",
+                                 "Íris pulls out a drawer beneath the desk. “Seven reports came in that the Lighthouse couldn't read. The first is in Q9.”"));
+    }
+    if (id.sala == totalSalas + totalQueries - 1) {
+        p.terminal.pulso(texto("Todas as consultas do Farol foram validadas.", "All Lighthouse queries have been validated."));
+        p.terminal.paragrafo(texto("Nuvem fecha o arquivo. «Se outra voz se perder na estática, agora a gente sabe onde procurar.»",
+                                 "Nuvem closes the archive. “If another voice gets lost in the static, we'll know where to look.”"));
+    }
+}
+
+void marcosDaCampanha(const Partida& p, LicaoId id) {
+    const auto& j = p.jornada;
     if (!j.dificil() && id == LicaoId{salasPorDistrito, Grau::vigilia} && j.stats(id).acertos == 1) {
         p.terminal.paragrafo(texto("Abra guia no mapa para treinar UNION, INTERSECT e EXCEPT nas lições com prática do Caderno SQL.",
                                   "Open guide on the map to practice UNION, INTERSECT and EXCEPT in the SQL Notebook exercises."));
     }
-    // Comparar com outra solução certa é parte do aprendizado: mostramos a referência
-    // quando ela difere da do jogador (ignorando maiúsculas, espaços e o ';' final).
-    if (!j.dificil() && b.missao().consulta && palavras(b.rascunho().ultimoEnvio) != palavras(b.missao().exemplo)
-        && palavras(b.rascunho().ultimoEnvio + ";") != palavras(b.missao().exemplo)) {
-        std::cout << '\n' << p.terminal.cor(mensagem("Outra forma de chegar lá", "Another way to get there"), "1;97") << '\n'
-                  << p.terminal.cor(b.missao().exemplo, "2") << '\n';
-    }
-    if (fazParteDeQueries(id.sala)) {
-        if (id.sala == totalSalas + totalQueriesOriginais - 1 && j.stats(id).acertos == 1) {
-            p.terminal.pulso(texto("Bancada de Bolso liberada", "Pocket Workshop unlocked"));
-            p.terminal.paragrafo(texto("Íris puxa uma gaveta sob a mesa. «Chegaram sete recados que o Farol não soube ler. O primeiro está na Q9.»",
-                                     "Íris pulls out a drawer beneath the desk. “Seven reports came in that the Lighthouse couldn't read. The first is in Q9.”"));
-        }
-        if (id.sala == totalSalas + totalQueries - 1 && j.stats(id).acertos == 1) {
-            p.terminal.pulso(texto("Todas as consultas do Farol foram validadas.",
-                                  "All Lighthouse queries have been validated."));
-            p.terminal.paragrafo(texto("Nuvem fecha o arquivo. «Se outra voz se perder na estática, agora a gente sabe onde procurar.»",
-                                     "Nuvem closes the archive. “If another voice gets lost in the static, we'll know where to look.”"));
-        }
-        return;
-    }
-    if (proximoGrau < totalGraus) {
-        std::cout << "  " << nomeDoGrau(static_cast<Grau>(proximoGrau)) << mensagem(" liberado nesta sala", " unlocked in this room")
-                  << " · " << mensagem("ir ", "go ") << rotuloDaSala(id.sala) << ' ' << proximoGrau + 1 << ".\n";
+    if (const auto proximoGrau = static_cast<int>(id.grau) + 1; proximoGrau < totalGraus) {
+        std::cout << "  " << nomeDoGrau(static_cast<Grau>(proximoGrau)) << texto(" liberado nesta sala", " unlocked in this room")
+                  << " · " << texto("ir ", "go ") << rotuloDaSala(id.sala) << ' ' << proximoGrau + 1 << ".\n";
     }
     if (j.sinais() == totalSalas * totalGraus) {
-        p.terminal.pulso(mensagem("O Farol já recebeu todos os 54 sinais.", "The Lighthouse has received all 54 campaign signals."));
-        p.terminal.paragrafo(mensagem("Oito passa o caderno para Nuvem. «Na próxima vigília, é você quem vai ouvir a primeira resposta.»", "Oito hands the logbook to Nuvem. “Next vigil, you'll hear the first answer.”"));
+        p.terminal.pulso(texto("O Farol já recebeu todos os 54 sinais.", "The Lighthouse has received all 54 campaign signals."));
+        p.terminal.paragrafo(texto("Oito passa o caderno para Nuvem. «Na próxima vigília, é você quem vai ouvir a primeira resposta.»", "Oito hands the logbook to Nuvem. “Next vigil, you'll hear the first answer.”"));
+    }
+}
+
+void restaurar(Partida& p, BancadaSql& b) {
+    auto& j = p.jornada;
+    const auto id = j.selecao;
+    b.rascunho().comandos.clear();
+    b.rascunho().texto.clear();
+    j.dentroDeSala = false;
+    avancarCursor(j, id);
+    p.salvar();
+    p.terminal.pulso(texto("Sinal restaurado", "Signal restored"));
+    p.terminal.paragrafo(b.missao().recompensa);
+    outraForma(p, b.missao(), b.rascunho());
+    if (fazParteDeQueries(id.sala)) {
+        marcosDeQueries(p, id);
+    } else {
+        marcosDaCampanha(p, id);
     }
 }
 
@@ -106,12 +128,13 @@ Cena sala(Partida& p) {
         const int n = p.jornada.selecao.sala;
         const auto& local = distrito(fazParteDeQueries(n) ? totalDistritos - 1 : n / salasPorDistrito);
         if (p.terminal.colunas() >= 45) {
-            std::cout << p.terminal.cor(local.arte, "36");
+            std::cout << '\n';
+            p.terminal.animar(revelar(semMargens(local.arte)), 30, "36");
         }
         apresentarSala(p, bancada);
         return interagir(p, bancada);
     } catch (const std::exception& erro) {
-        std::cerr << mensagem("  O laboratório perdeu o sinal. ", "  The lab lost its signal. ") << limpo(erro.what()) << '\n';
+        std::cerr << texto("  O laboratório perdeu o sinal. ", "  The lab lost its signal. ") << limpo(erro.what()) << '\n';
         p.jornada.dentroDeSala = false;
         p.salvar();
         return Cena::mapa;

@@ -15,3 +15,8 @@ bool sqlIncompleto(std::string_view sql);
 // O formato de uma solução sem entregar os nomes: palavras-chave, funções, números e
 // pontuação ficam; tabelas, colunas, apelidos e textos viram ___.
 std::string esqueleto(std::string_view sql);
+
+// Como mostrar um termo exigido ao jogador. Alguns termos são conferidos por uma palavra
+// só, para aceitar variações ("LEFT" aceita LEFT JOIN e LEFT OUTER JOIN), mas aparecem
+// por inteiro nas mensagens.
+std::string_view rotuloDoTermo(std::string_view termo);

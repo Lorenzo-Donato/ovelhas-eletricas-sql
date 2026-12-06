@@ -12,7 +12,7 @@ Na pasta do jogo:
 ./jogar.sh
 ```
 
-O pacote Linux inclui o jogo e o PostgreSQL 17.12. Requer Linux x86-64 com glibc 2.44 ou superior e zlib. O launcher cria um banco temporário em um socket local e o encerra ao sair. Use `./jogar.sh --sem-animacao` para desligar as animações. O pacote inclui as licenças de PostgreSQL, libedit e ncurses.
+O pacote Linux inclui o jogo e o PostgreSQL 17.12. Requer Linux x86-64 com glibc 2.44 ou superior e zlib. O launcher cria um banco temporário em um socket local e o encerra ao sair. Use `./jogar.sh --sem-animacao` (ou `OVE_ANIMACAO=0`) para desligar as animações. O pacote inclui as licenças de PostgreSQL, libedit e ncurses.
 
 ### A partir do código-fonte
 
@@ -128,7 +128,7 @@ Digite `revisao` no menu, no mapa ou em QUERIES. Quando uma tentativa falha, o d
 
 ## Estrutura e testes
 
-`src/campanha` contém os dados e o roteiro de cada distrito e de QUERIES. `src/i18n` mantém o idioma e as mensagens de validação. `src/sql` executa e valida SQL; `src/motor` governa o progresso, a bancada e a persistência. `src/terminal` trata entrada, edição e apresentação. `src/jogo` conecta esses módulos nas telas do jogo.
+`src/campanha` contém os dados e o roteiro de cada distrito e de QUERIES. `src/i18n` mantém o idioma e as mensagens de validação. `src/sql` executa e valida SQL; `src/motor` governa o progresso, a bancada e a persistência. `src/terminal` trata entrada, edição, apresentação e animações. `src/jogo` conecta esses módulos nas telas do jogo; cada tela declara seus comandos, com os apelidos em português e inglês, numa tabela (`src/jogo/comandos.hpp`). A arte em ASCII dos distritos fica em `src/campanha/distritos.cpp`, e a da abertura, dos chefes e do final, em `src/campanha/arte.cpp`.
 
 ```sh
 cmake -S . -B build

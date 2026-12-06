@@ -117,3 +117,36 @@ void Terminal::pulso(std::string_view texto) const {
     }
     std::cout << cor("[ * ]", "1;92") << ' ' << texto << '\n';
 }
+
+void Terminal::animar(std::span<const std::string> quadros, int intervaloMs, std::string_view estilo) const {
+    // Cada linha apaga o resto da linha anterior (\033[K), para quadros de larguras diferentes.
+    const auto desenhar = [&](std::string_view quadro, bool limpar) {
+        std::size_t linhas = 0;
+        while (true) {
+            const auto fim = quadro.find('\n');
+            const auto linha = quadro.substr(0, fim);
+            std::cout << (estilo.empty() ? std::string(linha) : cor(linha, estilo)) << (limpar ? "\033[K\n" : "\n");
+            ++linhas;
+            if (fim == quadro.npos) {
+                return linhas;
+            }
+            quadro.remove_prefix(fim + 1);
+        }
+    };
+    if (quadros.empty()) {
+        return;
+    }
+    if (!animar_) {
+        desenhar(quadros.back(), false);
+        return;
+    }
+    std::size_t anteriores = 0;
+    for (const auto& quadro : quadros) {
+        if (anteriores > 0) {
+            std::cout << "\033[" << anteriores << "A\r";
+        }
+        anteriores = desenhar(quadro, true);
+        std::cout << std::flush;
+        std::this_thread::sleep_for(std::chrono::milliseconds(intervaloMs));
+    }
+}

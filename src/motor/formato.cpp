@@ -1,6 +1,7 @@
 #include "motor/arquivo.hpp"
 #include "i18n/idioma.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <iomanip>
 #include <stdexcept>
@@ -65,87 +66,119 @@ void escreverDados(std::ostream& saida, const Estatistica& s, const Rascunho& r)
 }
 }
 
+namespace {
+// O que cada versão do save grava. Saves antigos continuam abrindo: o que eles não
+// têm recebe o valor padrão da jornada.
+struct FormatoDoSave {
+    std::string_view versao;
+    int consultas;
+    bool dificuldade;
+    bool revisao;
+    bool versaoProcedural;
+    bool chefes;
+};
+
+constexpr FormatoDoSave formatos[] = {
+    {"ovelhas-2", 0, false, false, false, false},
+    {"ovelhas-3", totalQueriesOriginais, false, false, false, false},
+    {"ovelhas-4", totalQueries, false, false, false, false},
+    {"ovelhas-5", totalQueries, true, false, false, false},
+    {"ovelhas-6", totalQueries, true, true, false, false},
+    {"ovelhas-7", totalQueries, true, true, true, false},
+    {"ovelhas-8", totalQueries, true, true, true, true},
+};
+constexpr std::string_view versaoAtual = "ovelhas-8";
+
+template <typename Enum>
+Enum lerEnum(std::istream& entrada, Enum minimo, Enum maximo) {
+    int valor = 0;
+    exigir(static_cast<bool>(entrada >> valor)
+        && valor >= static_cast<int>(minimo) && valor <= static_cast<int>(maximo));
+    return static_cast<Enum>(valor);
+}
+
+void lerCabecalho(std::istream& entrada, const FormatoDoSave& f, Jornada& j) {
+    int sala = 0, grau = 0, final = 0;
+    exigir(static_cast<bool>(entrada >> sala >> grau >> j.dentroDeSala >> j.viuPrefacio >> final));
+    exigir(sala >= 0 && sala < totalSalas + f.consultas
+        && grau >= 0 && grau < totalGraus && (!fazParteDeQueries(sala) || grau == 0) && final >= 0 && final <= 2);
+    j.selecao = {sala, static_cast<Grau>(grau)};
+    j.final = static_cast<Final>(final);
+    if (f.dificuldade) {
+        j.dificuldade = lerEnum(entrada, Dificuldade::normal, f.revisao ? Dificuldade::pesadelo : Dificuldade::dificil);
+    }
+    if (f.revisao) {
+        exigir(static_cast<bool>(entrada >> j.semente));
+    }
+    if (f.versaoProcedural) {
+        j.versaoProcedural = lerEnum(entrada, VersaoProcedural::inicial, VersaoProcedural::ajustada);
+    } else if (j.dificuldade == Dificuldade::pesadelo) {
+        j.versaoProcedural = VersaoProcedural::inicial;
+    }
+}
+
+void lerChefes(std::istream& entrada, Jornada& j) {
+    exigir(static_cast<bool>(entrada >> j.dentroDeChefe >> j.distritosLegados)
+        && j.dentroDeChefe >= -1 && j.dentroDeChefe < totalDistritos
+        && j.distritosLegados >= 0 && j.distritosLegados <= totalDistritos);
+    j.abrigoDoFarol = lerEnum(entrada, Abrigo::nenhum, Abrigo::tunel);
+    for (int i = 0; i < totalDistritos; ++i) {
+        exigir(static_cast<bool>(entrada >> j.etapasVencidas[i])
+            && j.etapasVencidas[i] >= 0 && j.etapasVencidas[i] <= etapasPorChefe[i]);
+    }
+}
+
+// Um save editado à mão ou corrompido não pode abrir uma jornada impossível.
+void validarCampanha(const Jornada& j) {
+    exigir(j.distritosLegados <= j.historia() / salasPorDistrito);
+    exigir((j.etapasVencidas.back() > 0) == (j.abrigoDoFarol != Abrigo::nenhum));
+    for (int i = 0; i < totalDistritos; ++i) {
+        exigir(j.etapasVencidas[i] == 0 || j.chefeLiberado(i));
+    }
+    if (const int chefe = j.dentroDeChefe; chefe >= 0) {
+        exigir(!j.dentroDeSala && j.selecao == LicaoId{(chefe + 1) * salasPorDistrito - 1, Grau::vigilia}
+            && j.chefeLiberado(chefe) && !j.venceuChefe(chefe));
+    }
+    for (int i = 0; i < totalSalas; ++i) {
+        for (int g = 0; g < totalGraus; ++g) {
+            const LicaoId id{i, static_cast<Grau>(g)};
+            exigir(!j.resolveu(id) || j.liberada(id));
+        }
+    }
+}
+}
+
 Jornada lerJornada(std::istream& entrada) {
     std::string versao;
     exigir(static_cast<bool>(entrada >> versao));
     if (versao == "ovelhas-1") {
         return lerLegado(entrada);
     }
-    const bool temChefes = versao == "ovelhas-8";
-    const bool temVersaoProcedural = temChefes || versao == "ovelhas-7";
-    const bool temRevisao = temVersaoProcedural || versao == "ovelhas-6";
-    const bool temDificuldade = temRevisao || versao == "ovelhas-5";
-    exigir(temDificuldade || versao == "ovelhas-4" || versao == "ovelhas-3" || versao == "ovelhas-2");
-    const int consultasNoSave = temDificuldade || versao == "ovelhas-4" ? totalQueries
-                             : versao == "ovelhas-3" ? totalQueriesOriginais : 0;
+    const auto formato = std::ranges::find(formatos, versao, &FormatoDoSave::versao);
+    exigir(formato != std::end(formatos));
+    const auto& f = *formato;
+
     Jornada jornada;
-    int sala = 0, grau = 0, final = 0;
-    exigir(static_cast<bool>(entrada >> sala >> grau >> jornada.dentroDeSala >> jornada.viuPrefacio >> final));
-    exigir(sala >= 0 && sala < totalSalas + consultasNoSave
-        && grau >= 0 && grau < totalGraus && (!fazParteDeQueries(sala) || grau == 0) && final >= 0 && final <= 2);
-    jornada.selecao = {sala, static_cast<Grau>(grau)};
-    jornada.final = static_cast<Final>(final);
-    if (temDificuldade) {
-        int dificuldade = 0;
-        exigir(static_cast<bool>(entrada >> dificuldade)
-            && dificuldade >= static_cast<int>(Dificuldade::normal)
-            && dificuldade <= static_cast<int>(temRevisao ? Dificuldade::pesadelo : Dificuldade::dificil));
-        jornada.dificuldade = static_cast<Dificuldade>(dificuldade);
-    }
-    if (temRevisao) {
-        exigir(static_cast<bool>(entrada >> jornada.semente));
-    }
-    if (temVersaoProcedural) {
-        int gerador = 0;
-        exigir(static_cast<bool>(entrada >> gerador)
-            && (gerador == static_cast<int>(VersaoProcedural::inicial)
-                || gerador == static_cast<int>(VersaoProcedural::ajustada)));
-        jornada.versaoProcedural = static_cast<VersaoProcedural>(gerador);
-    } else if (jornada.dificuldade == Dificuldade::pesadelo) {
-        jornada.versaoProcedural = VersaoProcedural::inicial;
-    }
-    if (temChefes) {
-        int abrigo = 0;
-        exigir(static_cast<bool>(entrada >> jornada.dentroDeChefe >> jornada.distritosLegados >> abrigo)
-            && jornada.dentroDeChefe >= -1 && jornada.dentroDeChefe < totalDistritos
-            && jornada.distritosLegados >= 0 && jornada.distritosLegados <= totalDistritos
-            && abrigo >= static_cast<int>(Abrigo::nenhum) && abrigo <= static_cast<int>(Abrigo::tunel));
-        jornada.abrigoDoFarol = static_cast<Abrigo>(abrigo);
-        for (int i = 0; i < totalDistritos; ++i) {
-            exigir(static_cast<bool>(entrada >> jornada.etapasVencidas[i])
-                && jornada.etapasVencidas[i] >= 0 && jornada.etapasVencidas[i] <= etapasPorChefe[i]);
-        }
+    lerCabecalho(entrada, f, jornada);
+    if (f.chefes) {
+        lerChefes(entrada, jornada);
     }
     for (int i = 0; i < totalSalas; ++i) {
-        for (int j = 0; j < totalGraus; ++j) {
-            const LicaoId id{i, static_cast<Grau>(j)};
-            lerDados(entrada, jornada.stats(id), jornada.bancada(id), temRevisao);
+        for (int g = 0; g < totalGraus; ++g) {
+            const LicaoId id{i, static_cast<Grau>(g)};
+            lerDados(entrada, jornada.stats(id), jornada.bancada(id), f.revisao);
         }
     }
-    if (!temChefes) {
+    if (!f.chefes) {
         jornada.distritosLegados = jornada.historia() / salasPorDistrito;
     }
-    exigir(jornada.distritosLegados <= jornada.historia() / salasPorDistrito);
-    exigir((jornada.etapasVencidas.back() > 0) == (jornada.abrigoDoFarol != Abrigo::nenhum));
-    for (int i = 0; i < totalDistritos; ++i) {
-        exigir(jornada.etapasVencidas[i] == 0 || jornada.chefeLiberado(i));
-    }
-    if (const int chefe = jornada.dentroDeChefe; chefe >= 0) {
-        exigir(!jornada.dentroDeSala && sala == (chefe + 1) * salasPorDistrito - 1 && grau == 0
-            && jornada.chefeLiberado(chefe) && !jornada.venceuChefe(chefe));
-    }
-    for (int i = 0; i < totalSalas; ++i) {
-        for (int j = 0; j < totalGraus; ++j) {
-            const LicaoId id{i, static_cast<Grau>(j)};
-            exigir(!jornada.resolveu(id) || jornada.liberada(id));
-        }
-    }
-    for (int i = totalSalas; i < totalSalas + consultasNoSave; ++i) {
+    validarCampanha(jornada);
+    for (int i = totalSalas; i < totalSalas + f.consultas; ++i) {
         const LicaoId id{i, Grau::vigilia};
-        lerDados(entrada, jornada.stats(id), jornada.bancada(id), temRevisao);
+        lerDados(entrada, jornada.stats(id), jornada.bancada(id), f.revisao);
         exigir(!jornada.resolveu(id) || jornada.liberada(id));
     }
-    exigir((!jornada.dentroDeSala && !fazParteDeQueries(sala)) || jornada.liberada(jornada.selecao));
+    exigir((!jornada.dentroDeSala && !fazParteDeQueries(jornada.selecao.sala)) || jornada.liberada(jornada.selecao));
     exigir(jornada.final == Final::nenhum || jornada.concluiuVigilia());
     entrada >> std::ws;
     exigir(entrada.eof());
@@ -153,7 +186,7 @@ Jornada lerJornada(std::istream& entrada) {
 }
 
 void escreverJornada(std::ostream& saida, const Jornada& jornada) {
-    saida << "ovelhas-8\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
+    saida << versaoAtual << '\n' << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
           << ' ' << jornada.dentroDeSala << ' ' << jornada.viuPrefacio << ' '
           << static_cast<int>(jornada.final) << ' ' << static_cast<int>(jornada.dificuldade) << ' ' << jornada.semente
           << ' ' << static_cast<int>(jornada.versaoProcedural) << ' ' << jornada.dentroDeChefe
