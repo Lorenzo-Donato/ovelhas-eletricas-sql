@@ -253,18 +253,70 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="ovelhas-pty-") as temporario:
         jogar(sys.argv[1], temporario, banco)
 
+    with tempfile.TemporaryDirectory(prefix="ovelhas-chefe-") as temporario:
+        save = Path(temporario) / "jornada"
+        save.write_text("ovelhas-1\n2\n-\n")
+        env = dict(os.environ, OVE_DB=banco, OVE_SAVE=str(save), OVE_MODO="emacs", NO_COLOR="1", OVE_LANG="pt")
+        antes = subprocess.run(
+            [sys.argv[1]], text=True, capture_output=True, check=True, timeout=10, env=env,
+            input=(
+                "continuar\ne\nSELECT nome, COALESCE(sonho, 'sem registro') FROM ovelhas WHERE sonho IS NULL;\n"
+                "/voltar\nir D\nproxima\ne\n/dados\n/modelo\nSELECT id FROM crachas;\n"
+                "SELECT id FROM crachas WHERE etiqueta IS NULL;\n/menu\nsair\n"
+            ),
+        )
+        for linha in ("A Ovelha Anômala", "Vença o chefe do distrito anterior", "Objetivo 2/2", "Objetivo validado",
+                      "crachas(id, etiqueta, carga)", "SELECT id FROM crachas WHERE etiqueta IS NULL;", "faísca"):
+            assert linha in antes.stdout, antes.stdout
+        assert antes.stdout.count("Objetivo validado") == 1, antes.stdout
+        retomada = subprocess.run(
+            [sys.argv[1]], text=True, capture_output=True, check=True, timeout=10, env=env,
+            input="continuar\n/reiniciar\nSELECT id FROM crachas ORDER BY carga DESC, id LIMIT 1;\ne\n/sair\n",
+        )
+        for linha in ("Objetivo 2/2", "Chefe vencido", "D / Vigília"):
+            assert linha in retomada.stdout, retomada.stdout
+        assert "Objetivo 1/2" not in retomada.stdout, retomada.stdout
+
     with tempfile.TemporaryDirectory(prefix="ovelhas-queries-") as temporario:
         save = Path(temporario) / "jornada"
         save.write_text("ovelhas-1\n17\n-\n")
         env = dict(os.environ, OVE_DB=banco, OVE_SAVE=str(save), OVE_MODO="emacs", NO_COLOR="1")
         env.pop("OVE_LANG", None)
 
-        jornada = subprocess.run(
+        farol = subprocess.run(
             [sys.argv[1]], text=True, capture_output=True, check=True, timeout=10, env=env,
             input=(
                 "8\n2\nqueries\ncontinue\ne\n"
                 "WITH RECURSIVE pontos(p) AS (VALUES ('lighthouse'::text) UNION "
                 "SELECT e.destination FROM links e JOIN pontos p ON e.origin=p.p) SELECT p FROM pontos;\n"
+                "/check\nUPDATE shelter_control SET plan='yard' WHERE id=1;\n/check\n"
+                "UPDATE shelter_control SET plan='tunnel' WHERE id=1;\n/check\n/quit\n"
+            ),
+        )
+        for linha in ("QUERIES opens after the Vigil. Rooms remaining: 1.",
+                      "What the Lighthouse dreams", "The Astronaut God", "Objective 2/5"):
+            assert linha in farol.stdout, farol.stdout
+        assert farol.stdout.count("Objective cleared") == 1, farol.stdout
+        assert "Electric Sheep QUERIES unlocked" not in farol.stdout, farol.stdout
+        farol_pt = subprocess.run(
+            [sys.argv[1]], text=True, capture_output=True, check=True, timeout=10, env=dict(env, OVE_LANG="pt"),
+            input=(
+                "continuar\n/dados\n"
+                "SELECT ar.peca FROM armadura ar JOIN controle_abrigo sc ON sc.rota=ar.lado "
+                "LEFT JOIN escudos sh ON sh.peca=ar.peca WHERE sh.peca IS NULL;\n/sair\n"
+            ),
+        )
+        for linha in ("Objetivo 2/5", "Objetivo 3/5", "controle_abrigo(id, rota)", "dobradica"):
+            assert linha in farol_pt.stdout, farol_pt.stdout
+        jornada = subprocess.run(
+            [sys.argv[1]], text=True, capture_output=True, check=True, timeout=10, env=env,
+            input=(
+                "continue\n"
+                "SELECT tn.circuit FROM tendons tn LEFT JOIN weak_points wp USING (part) GROUP BY tn.circuit "
+                "HAVING COUNT(wp.part)>0 AND SUM(CASE WHEN NOT tn.controllable THEN 1 ELSE 0 END)=0;\n"
+                "SELECT ac.circuit || '-' || sc.plan FROM active_circuits ac CROSS JOIN shelter_control sc;\n"
+                "WITH RECURSIVE signal(point) AS (SELECT port FROM signal_ports UNION SELECT lk.destination "
+                "FROM links lk JOIN signal sg ON sg.point=lk.origin) SELECT point FROM signal;\n"
                 "listen\nqueries\nq\ne\n/hint\n"
                 "SELECT r.id, r.title, a.name, v.name FROM posts r JOIN sheep a ON a.id=r.author_id "
                 "LEFT JOIN sheep v ON v.id=r.verifier_id CROSS JOIN shift p "
@@ -273,8 +325,7 @@ if __name__ == "__main__":
             ),
         )
         for linha in (
-            "The Vigil Station", "QUERIES opens after all 18 Vigil lessons. Remaining: 1.",
-            "What the Lighthouse dreams", "Electric Sheep QUERIES unlocked",
+            "The Vigil Station", "Objective 3/5", "beam-1-tunnel", "Electric Sheep QUERIES unlocked",
             "Type Q1–Q15 to pick a query. To exit the game, use quit.",
             "Who can read what?", "Join sheep twice with different aliases.",
             "Result confirmed against both datasets", "Q2 / QUERIES · The page after the signal",

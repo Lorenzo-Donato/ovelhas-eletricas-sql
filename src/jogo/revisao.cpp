@@ -54,6 +54,7 @@ bool abrirRevisao(Partida& p) {
         const auto leitura = std::from_chars(entrada.data(), fim, numero);
         if (leitura.ec == std::errc{} && leitura.ptr == fim && numero > 0 && numero <= prontas) {
             p.jornada.selecao = lista.at(numero - 1);
+            p.jornada.dentroDeChefe = -1;
             p.jornada.dentroDeSala = true;
             p.salvar();
             return true;

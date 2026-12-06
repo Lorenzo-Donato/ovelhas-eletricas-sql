@@ -25,6 +25,7 @@ Jornada lerLegado(std::istream& entrada) {
     if (final != "-") {
         jornada.final = final == "acordar" ? Final::acordar : Final::escutar;
     }
+    jornada.distritosLegados = salas / salasPorDistrito;
     jornada.irParaProxima();
     return jornada;
 }
@@ -70,7 +71,8 @@ Jornada lerJornada(std::istream& entrada) {
     if (versao == "ovelhas-1") {
         return lerLegado(entrada);
     }
-    const bool temVersaoProcedural = versao == "ovelhas-7";
+    const bool temChefes = versao == "ovelhas-8";
+    const bool temVersaoProcedural = temChefes || versao == "ovelhas-7";
     const bool temRevisao = temVersaoProcedural || versao == "ovelhas-6";
     const bool temDificuldade = temRevisao || versao == "ovelhas-5";
     exigir(temDificuldade || versao == "ovelhas-4" || versao == "ovelhas-3" || versao == "ovelhas-2");
@@ -102,10 +104,39 @@ Jornada lerJornada(std::istream& entrada) {
     } else if (jornada.dificuldade == Dificuldade::pesadelo) {
         jornada.versaoProcedural = VersaoProcedural::inicial;
     }
+    if (temChefes) {
+        int abrigo = 0;
+        exigir(static_cast<bool>(entrada >> jornada.dentroDeChefe >> jornada.distritosLegados >> abrigo)
+            && jornada.dentroDeChefe >= -1 && jornada.dentroDeChefe < totalDistritos
+            && jornada.distritosLegados >= 0 && jornada.distritosLegados <= totalDistritos
+            && abrigo >= static_cast<int>(Abrigo::nenhum) && abrigo <= static_cast<int>(Abrigo::tunel));
+        jornada.abrigoDoFarol = static_cast<Abrigo>(abrigo);
+        for (int i = 0; i < totalDistritos; ++i) {
+            exigir(static_cast<bool>(entrada >> jornada.etapasVencidas[i])
+                && jornada.etapasVencidas[i] >= 0 && jornada.etapasVencidas[i] <= etapasPorChefe[i]);
+        }
+    }
     for (int i = 0; i < totalSalas; ++i) {
         for (int j = 0; j < totalGraus; ++j) {
             const LicaoId id{i, static_cast<Grau>(j)};
             lerDados(entrada, jornada.stats(id), jornada.bancada(id), temRevisao);
+        }
+    }
+    if (!temChefes) {
+        jornada.distritosLegados = jornada.historia() / salasPorDistrito;
+    }
+    exigir(jornada.distritosLegados <= jornada.historia() / salasPorDistrito);
+    exigir((jornada.etapasVencidas.back() > 0) == (jornada.abrigoDoFarol != Abrigo::nenhum));
+    for (int i = 0; i < totalDistritos; ++i) {
+        exigir(jornada.etapasVencidas[i] == 0 || jornada.chefeLiberado(i));
+    }
+    if (const int chefe = jornada.dentroDeChefe; chefe >= 0) {
+        exigir(!jornada.dentroDeSala && sala == (chefe + 1) * salasPorDistrito - 1 && grau == 0
+            && jornada.chefeLiberado(chefe) && !jornada.venceuChefe(chefe));
+    }
+    for (int i = 0; i < totalSalas; ++i) {
+        for (int j = 0; j < totalGraus; ++j) {
+            const LicaoId id{i, static_cast<Grau>(j)};
             exigir(!jornada.resolveu(id) || jornada.liberada(id));
         }
     }
@@ -115,17 +146,22 @@ Jornada lerJornada(std::istream& entrada) {
         exigir(!jornada.resolveu(id) || jornada.liberada(id));
     }
     exigir((!jornada.dentroDeSala && !fazParteDeQueries(sala)) || jornada.liberada(jornada.selecao));
-    exigir(jornada.final == Final::nenhum || jornada.historia() == totalSalas);
+    exigir(jornada.final == Final::nenhum || jornada.concluiuVigilia());
     entrada >> std::ws;
     exigir(entrada.eof());
     return jornada;
 }
 
 void escreverJornada(std::ostream& saida, const Jornada& jornada) {
-    saida << "ovelhas-7\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
+    saida << "ovelhas-8\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
           << ' ' << jornada.dentroDeSala << ' ' << jornada.viuPrefacio << ' '
           << static_cast<int>(jornada.final) << ' ' << static_cast<int>(jornada.dificuldade) << ' ' << jornada.semente
-          << ' ' << static_cast<int>(jornada.versaoProcedural) << '\n';
+          << ' ' << static_cast<int>(jornada.versaoProcedural) << ' ' << jornada.dentroDeChefe
+          << ' ' << jornada.distritosLegados << ' ' << static_cast<int>(jornada.abrigoDoFarol);
+    for (const int etapas : jornada.etapasVencidas) {
+        saida << ' ' << etapas;
+    }
+    saida << '\n';
     for (int i = 0; i < totalSalas; ++i) {
         for (int j = 0; j < totalGraus; ++j) {
             const LicaoId id{i, static_cast<Grau>(j)};

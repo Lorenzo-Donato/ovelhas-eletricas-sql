@@ -81,14 +81,14 @@ void mostrarDados(Partida& p, BancadaSql& b, std::string_view argumento) {
     }
 }
 
-bool material(Partida& p, BancadaSql& b, std::string_view nome, std::string_view argumento) {
+bool material(Partida& p, BancadaSql& b, std::string_view nome, std::string_view argumento, std::string_view titulo) {
     const auto& m = b.missao();
     if (nome == "/guia") {
         guiaSql(p);
     } else if (nome == "/comandos" || nome == "/ajuda") {
         ajudaDaSala(p, m, false);
     } else if (nome == "/licao") {
-        apresentarSala(p, b);
+        apresentarSala(p, b, titulo);
     } else if (nome == "/dica") {
         ++b.estatistica().dicas;
         const int nivel = b.proximaDica();
@@ -105,7 +105,11 @@ bool material(Partida& p, BancadaSql& b, std::string_view nome, std::string_view
         }
         p.salvar();
     } else if (nome == "/conversar") {
-        conversarComPersonagem(p);
+        if (titulo.empty()) {
+            conversarComPersonagem(p);
+        } else {
+            p.terminal.paragrafo(m.fala);
+        }
     } else if (nome == "/modelo") {
         std::cout << "\n" << m.exemplo << '\n';
     } else if (nome == "/dados") {
@@ -142,7 +146,7 @@ FluxoSala alterarRascunho(Partida& p, BancadaSql& b, std::string_view nome, std:
 }
 }
 
-FluxoSala acaoSala(Partida& p, BancadaSql& b, std::string entrada) {
+FluxoSala acaoSala(Partida& p, BancadaSql& b, std::string entrada, std::string_view titulo) {
     if (entrada.empty()) {
         return FluxoSala::seguir;
     }
@@ -166,7 +170,7 @@ FluxoSala acaoSala(Partida& p, BancadaSql& b, std::string entrada) {
     if (nome == "/sair") {
         return FluxoSala::sair;
     }
-    if (material(p, b, nome, minusculas(argumento))) {
+    if (material(p, b, nome, minusculas(argumento), titulo)) {
         return FluxoSala::seguir;
     }
     if (nome == "/editor" || nome == "/editar" || nome == "/rodar" || nome == "/rascunho") {

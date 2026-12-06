@@ -40,6 +40,8 @@ void migrarVersaoDois() {
     conferir(j.historia() == totalSalas && j.final == Final::acordar, "O save v2 deve preservar história e final.");
     conferir(j.liberada({totalSalas, Grau::vigilia}) && j.consultasResolvidas() == 0,
              "Um save v2 com a história concluída pode iniciar QUERIES.");
+    conferir(j.chefesVencidos() == 0 && j.chefeLiberado(5),
+             "O legado deve manter o final e permitir enfrentar os chefes.");
 }
 
 void migrarVersaoTres() {
@@ -67,7 +69,7 @@ void migrarVersaoTres() {
     std::stringstream regravado;
     escreverJornada(regravado, j);
     const auto reaberto = lerJornada(regravado);
-    conferir(regravado.str().starts_with("ovelhas-7\n") && reaberto.selecao == primeiraNova
+    conferir(regravado.str().starts_with("ovelhas-8\n") && reaberto.selecao == primeiraNova
                  && reaberto.consultasResolvidas() == 9,
              "O save atualizado deve manter sessões da Bancada de Bolso.");
 }
@@ -123,15 +125,16 @@ void gravarPesadeloERevisao() {
     conferir(reaberta.dificuldade == Dificuldade::pesadelo && reaberta.semente == jornada.semente
              && reaberta.versaoProcedural == VersaoProcedural::ajustada
              && reaberta.revisoes() == jornada.revisoes(), "O save deve preservar a semente e a fila de revisão.");
-    auto formatoAnterior = arquivo.str();
-    formatoAnterior.replace(0, std::string_view("ovelhas-7").size(), "ovelhas-6");
-    const auto fimCabecalho = formatoAnterior.find('\n', formatoAnterior.find('\n') + 1);
-    const auto sufixo = formatoAnterior.rfind(' ', fimCabecalho);
-    formatoAnterior.erase(sufixo, fimCabecalho - sufixo);
-    std::istringstream anterior(formatoAnterior);
+    const auto atual = arquivo.str();
+    const auto fimCabecalho = atual.find('\n', atual.find('\n') + 1);
+    const std::string cabecalhoAntigo = "0 0 0 0 0 2 314159";
+    std::istringstream anterior("ovelhas-6\n" + cabecalhoAntigo + atual.substr(fimCabecalho));
     const auto migrada = lerJornada(anterior);
     conferir(migrada.semente == jornada.semente && migrada.versaoProcedural == VersaoProcedural::inicial,
              "Uma jornada anterior ao ajuste deve abrir com o gerador original.");
+    std::istringstream v7("ovelhas-7\n" + cabecalhoAntigo + " 2" + atual.substr(fimCabecalho));
+    conferir(lerJornada(v7).versaoProcedural == VersaoProcedural::ajustada,
+             "Uma jornada v7 precisa manter a versão do gerador.");
     auto& retomada = reaberta.stats(primeira);
     conferir(retomada.revisarEm == hoje + 4 && retomada.etapaRevisao == 1, "A primeira revisão deve adiar por três dias.");
     for (const int intervalo : {7, 14, 30}) {
@@ -150,10 +153,18 @@ void liberarERetomarQueries() {
     const LicaoId primeira{totalSalas, Grau::vigilia};
     const LicaoId segunda{totalSalas + 1, Grau::vigilia};
     for (int i = 0; i < totalSalas - 1; ++i) {
+        conferir(j.liberada({i, Grau::vigilia}), "O chefe anterior deve liberar a próxima sala.");
         j.stats({i, Grau::vigilia}).conferir(true);
+        if (auto chefe = j.chefeQueBloqueia()) {
+            conferir(!j.liberada({i + 1, Grau::vigilia}), "O chefe deve bloquear a entrada no distrito seguinte.");
+            j.etapasVencidas[*chefe] = etapasPorChefe[*chefe];
+        }
     }
     conferir(!j.liberada(primeira), "QUERIES deve permanecer bloqueada após 17 salas.");
     j.stats({totalSalas - 1, Grau::vigilia}).conferir(true);
+    conferir(!j.liberada(primeira) && !j.concluiuVigilia(), "R sozinha não libera QUERIES.");
+    j.etapasVencidas.back() = etapasPorChefe.back();
+    j.abrigoDoFarol = Abrigo::tunel;
     conferir(j.liberada(primeira) && !j.liberada(segunda), "Só Q1 abre ao concluir a Vigília.");
     j.stats(primeira).conferir(true);
     j.selecao = segunda;
@@ -165,6 +176,33 @@ void liberarERetomarQueries() {
     conferir(recuperada.consultasResolvidas() == 1 && recuperada.selecao == segunda && recuperada.dentroDeSala,
              "O save deve retomar o arquivo na consulta selecionada após uma vitória.");
     conferir(recuperada.bancada(segunda).texto == j.bancada(segunda).texto, "O rascunho de QUERIES deve ser preservado.");
+}
+
+void retomarChefe() {
+    Jornada j;
+    for (int sala = 0; sala < salasPorDistrito; ++sala) {
+        j.stats({sala, Grau::vigilia}).conferir(true);
+    }
+    j.irParaProxima();
+    j.dentroDeChefe = 0;
+    j.etapasVencidas.front() = 1;
+    std::stringstream arquivo;
+    escreverJornada(arquivo, j);
+    const auto recuperada = lerJornada(arquivo);
+    conferir(recuperada.dentroDeChefe == 0 && recuperada.etapasVencidas.front() == 1,
+             "O checkpoint deve retomar o segundo objetivo do Pasto.");
+    conferir(recuperada.selecao == LicaoId{2, Grau::vigilia} && !recuperada.liberada({3, Grau::vigilia}),
+             "O checkpoint parcial não deve abrir o próximo distrito.");
+
+    j.etapasVencidas.front() = etapasPorChefe.front() + 1;
+    std::stringstream invalido;
+    escreverJornada(invalido, j);
+    try {
+        lerJornada(invalido);
+    } catch (const std::runtime_error&) {
+        return;
+    }
+    throw std::runtime_error("Uma etapa fora da faixa deve invalidar o save.");
 }
 
 void retomarJornada() {
@@ -342,6 +380,7 @@ int main() {
         migrarVersaoTres();
         gravarDificuldade();
         gravarPesadeloERevisao();
+        retomarChefe();
         liberarERetomarQueries();
     } catch (const std::exception& erro) {
         std::cerr << erro.what() << '\n';

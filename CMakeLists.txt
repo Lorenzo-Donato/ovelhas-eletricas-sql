@@ -20,7 +20,7 @@ target_link_libraries(idioma PUBLIC ovelhas_cpp)
 
 add_library(campanha STATIC
     src/campanha/catalogo.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp src/campanha/guia.cpp
-    src/campanha/procedural.cpp src/campanha/guia_pratica.cpp
+    src/campanha/procedural.cpp src/campanha/guia_pratica.cpp src/campanha/chefes.cpp
     src/campanha/pasto.cpp src/campanha/pasto_ecos.cpp
     src/campanha/estacao.cpp src/campanha/estacao_ecos.cpp
     src/campanha/oficina.cpp src/campanha/oficina_ecos.cpp
@@ -53,7 +53,8 @@ target_include_directories(terminal_sql PRIVATE "${LibEdit_INCLUDE_DIR}")
 
 add_executable(ovelhas src/main.cpp
     src/jogo/partida.cpp src/jogo/mapa.cpp src/jogo/mapa_queries.cpp src/jogo/menu.cpp src/jogo/estatisticas.cpp
-    src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/sala_console.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp src/jogo/revisao.cpp)
+    src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/sala_console.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp
+    src/jogo/revisao.cpp src/jogo/chefe.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
 
 include(CTest)
@@ -71,6 +72,11 @@ if(BUILD_TESTING)
     target_link_libraries(teste_pesadelo PRIVATE motor)
     add_test(NAME pesadelo_postgres COMMAND teste_pesadelo)
     set_tests_properties(pesadelo_postgres PROPERTIES SKIP_RETURN_CODE 77)
+
+    add_executable(teste_chefes tests/chefes_postgres.cpp)
+    target_link_libraries(teste_chefes PRIVATE motor)
+    add_test(NAME chefes_postgres COMMAND teste_chefes)
+    set_tests_properties(chefes_postgres PROPERTIES SKIP_RETURN_CODE 77)
 
     if(UNIX)
         find_package(Python3 COMPONENTS Interpreter QUIET)

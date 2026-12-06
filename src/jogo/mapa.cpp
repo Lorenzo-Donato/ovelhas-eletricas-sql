@@ -22,6 +22,17 @@ void atlas(const Partida& p) {
             std::cout << " · " << missao.tema;
         }
         std::cout << '\n';
+        if ((i + 1) % salasPorDistrito == 0) {
+            const int d = i / salasPorDistrito;
+            const auto& j = p.jornada;
+            std::cout << texto("    Chefe · ", "    Boss · ");
+            if (j.chefeLiberado(d)) {
+                std::cout << chefeDoDistrito(d).nome << " · " << j.etapasVencidas[d] << '/' << etapasPorChefe[d];
+            } else {
+                std::cout << texto("fechado", "locked");
+            }
+            std::cout << '\n';
+        }
     }
     std::cout << mensagem("\n  [Vigília Eco Aurora]  + concluído   > aberto   . fechado\n", "\n  [Vigil Echo Dawn]  + complete   > open   . locked\n");
 }
@@ -59,7 +70,12 @@ void desenhar(const Partida& p) {
               << "  " << static_cast<char>('A' + posicao) << " / " << nomeDoGrau(j.selecao.grau)
               << " · " << licao(j.selecao).titulo << '\n'
               << mensagem("  w/a/s/d andar · e entrar · 1/2/3 grau · m mapa · atlas · ajuda\n", "  w/a/s/d move · e enter · 1/2/3 tier · m map · atlas · help\n");
-    if (j.historia() == totalSalas) {
+    const int d = posicao / salasPorDistrito;
+    if (j.chefeLiberado(d) && !j.venceuChefe(d)) {
+        std::cout << "  " << chefeDoDistrito(d).nome << " · " << j.etapasVencidas[d] << '/' << etapasPorChefe[d]
+                  << texto(" objetivos · chefe para entrar\n", " objectives · type boss to enter\n");
+    }
+    if (j.concluiuVigilia()) {
         std::cout << texto("  queries abre o Arquivo de Ecos.\n", "  queries opens the Echo Archive.\n");
     }
 }
@@ -83,7 +99,12 @@ int passo(int pos, std::string_view cmd) {
 bool selecionar(Jornada& j, LicaoId id) {
     if (!j.liberada(id)) {
         if (id.grau == Grau::vigilia) {
-            std::cout << mensagem("  Terminal apagado. Restaure a sala anterior da história.\n", "  This terminal is dark. Restore the previous story room first.\n");
+            if (const auto chefe = j.chefeQueBloqueia(); chefe && id.sala == (*chefe + 1) * salasPorDistrito) {
+                std::cout << texto("  Vença o chefe do distrito anterior para abrir esta sala. Use proxima para voltar ao confronto.\n",
+                                   "  Defeat the previous district's boss to open this room. Use next to return to the encounter.\n");
+            } else {
+                std::cout << mensagem("  Terminal apagado. Restaure a sala anterior da história.\n", "  This terminal is dark. Restore the previous story room first.\n");
+            }
         } else {
             std::cout << mensagem("  Conclua o grau anterior desta sala para abrir ", "  Finish the previous tier in this room to unlock ") << nomeDoGrau(id.grau) << ".\n";
         }
@@ -109,14 +130,16 @@ bool atalhoPara(Jornada& j, std::string_view cmd) {
 void ajuda(bool dificil) {
     std::cout << texto("\n  w/a/s/d anda pelo mapa. e ou Enter abre a sala.\n"
                        "  1 Vigília · 2 Eco · 3 Aurora. Cada acerto abre o grau seguinte.\n"
-                       "  proxima vai à próxima sala da história. ir A 2 vai ao Eco da sala A.\n"
+                       "  proxima segue a história. chefe abre o confronto do distrito selecionado.\n"
+                       "  ir A 2 vai ao Eco da sala A.\n"
                        "  m redesenha o mapa. atlas lista as salas. revisao abre as revisões.\n"
                        "  estatisticas abre os números.\n"
                        "  modo vi ou modo emacs ajusta a edição de linha. epilogo volta ao rádio.\n"
                        "  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n",
                        "\n  w/a/s/d moves on the map. e or Enter opens the room.\n"
                        "  1 Vigil · 2 Echo · 3 Dawn. A clear unlocks the next tier.\n"
-                       "  next goes to the next story room. go A 2 opens Echo in room A.\n"
+                       "  next follows the story. boss enters the selected district's encounter.\n"
+                       "  go A 2 opens Echo in room A.\n"
                        "  m redraws the map. atlas lists rooms. review opens spaced reviews.\n"
                        "  stats shows your results.\n"
                        "  mode vi or mode emacs changes line editing. epilogue returns to the radio.\n"
@@ -172,7 +195,16 @@ Cena mapa(Partida& p) {
             if (abrirQueries(p)) {
                 return Cena::mapa;
             }
+        } else if (cmd == "chefe" || cmd == "boss") {
+            if (abrirChefe(p, j.selecao.sala / salasPorDistrito)) {
+                return Cena::chefe;
+            }
         } else if (cmd == "e" || cmd == "enter" || cmd.empty()) {
+            if (const auto chefe = j.chefeQueBloqueia(); chefe
+                && j.selecao == LicaoId{(*chefe + 1) * salasPorDistrito - 1, Grau::vigilia}
+                && abrirChefe(p, *chefe)) {
+                return Cena::chefe;
+            }
             if (selecionar(j, j.selecao)) {
                 j.dentroDeSala = true;
                 p.salvar();

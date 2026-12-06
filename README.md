@@ -2,7 +2,7 @@
 
 Às cinco da manhã, o sino congela no meio da primeira batida. Oito acorda com o som preso na lã e encontra o rebanho inteiro sonhando junto. Você assume o turno e segue com ela até o Farol. Nas tabelas estão os caminhos que ainda funcionam e as mensagens de quem quer acordar.
 
-Um RPG de terminal em português e inglês, escrito em C++20, com PostgreSQL 17, **18 salas e 54 desafios na campanha**, além de **15 consultas de pós-jogo**. A primeira passagem por cada sala, **Vigília**, conta a história. Apure a técnica no **Eco** e encare o desafio de **Aurora** depois. Os dois graus extras de uma sala ficam disponíveis conforme você conclui o anterior.
+Um RPG de terminal em português e inglês, escrito em C++20, com PostgreSQL 17, **18 salas, 54 desafios de sala, seis chefes** e **15 consultas de pós-jogo**. A primeira passagem por cada sala, **Vigília**, conta a história. Apure a técnica no **Eco** e encare o desafio de **Aurora** depois. Os dois graus extras de uma sala ficam disponíveis conforme você conclui o anterior.
 
 ## Jogar
 
@@ -30,7 +30,7 @@ Use **Idioma / Language** no menu para escolher português ou inglês. A escolha
 
 ## Modo difícil
 
-Em **Novo jogo**, escolha **2. Difícil**. A dificuldade é gravada por jornada. Saves de versões anteriores abrem no modo **Normal**. Vigília, Eco, Aurora e QUERIES seguem a mesma progressão nos dois modos.
+Em **Novo jogo**, escolha **2. Difícil**. A dificuldade é gravada por jornada. Saves anteriores à escolha de dificuldade abrem no modo **Normal**. A progressão da campanha e de QUERIES é a mesma em todas as dificuldades.
 
 No Difícil, cada sala apresenta a fala do personagem e o objetivo da missão. Use `conversar` no mapa ou `/conversar` na sala para ouvir a fala de novo. Você escreve SQL diretamente e vê as linhas retornadas, os erros do PostgreSQL e se cumpriu o objetivo. Dicas, lições, modelos, Caderno SQL, prévias de tabelas, preenchimento guiado, comparação automática de planos, rascunhos e autocompletar ficam desativados, assim como a barra e os detalhes da validação. O histórico de linha, **Ctrl-C**, o mapa e os saves continuam disponíveis.
 
@@ -38,11 +38,19 @@ Consulte o esquema pelo próprio SQL quando precisar. As mudanças no banco cont
 
 ## Modo Pesadelo
 
-Em **Novo jogo**, escolha **3. Pesadelo**. As missões de consulta, incluindo QUERIES, conferem três conjuntos de dados. O mapa e o Eco usam os dados fixos, e um terceiro conjunto acrescenta casos gerados para a missão, como empates, `NULL`, duplicatas e horas sem leituras. O save guarda a semente e a versão do gerador. Reabrir ou reiniciar a sala reproduz o mesmo conjunto, inclusive em jornadas anteriores ao ajuste de balanceamento. A semente aparece nas estatísticas. O Pesadelo usa os controles do Difícil. Missões de alteração mantêm a verificação de estado com `/checar`.
+Em **Novo jogo**, escolha **3. Pesadelo**. As missões de consulta, incluindo chefes e QUERIES, conferem três conjuntos de dados. O mapa e o Eco usam os dados fixos, e um terceiro conjunto acrescenta casos gerados para a missão, como empates, `NULL`, duplicatas e horas sem leituras. O save guarda a semente e a versão do gerador. Reabrir ou reiniciar a sala reproduz o mesmo conjunto, inclusive em jornadas anteriores ao ajuste de balanceamento. A semente aparece nas estatísticas. O Pesadelo usa os controles do Difícil. Missões de alteração mantêm a verificação de estado com `/checar`.
+
+## Chefes da Vigília
+
+O chefe de cada distrito aparece após a terceira sala de Vigília e abre a passagem para o próximo. Cada confronto tem de dois a cinco objetivos. Uma decisão validada altera o banco do próximo objetivo. Na Estação, por exemplo, as rotas que você confirma viram a tabela usada para localizar os setores expostos. No Farol, escolher a crista ou o túnel muda a investigação e o ponto de partida do sinal.
+
+O jogo salva a cada objetivo concluído. Você pode tentar quantas vezes quiser. `/reiniciar` restaura o início do objetivo atual. `/menu` seguido de **Continuar** retoma o confronto. Depois de `/voltar`, selecione o distrito e digite `chefe` (ou `boss`). Os desafios de Eco e Aurora continuam acessíveis durante a pausa.
+
+Os nomes das tabelas, as colunas e os valores dos chefes acompanham o idioma da jornada. No Pasto, por exemplo, `crachas(id, etiqueta, carga)` vira `badges(id, tag, charge)` em inglês. O objetivo lista as tabelas relevantes, e no modo Normal `/dados`, `/dica` e `/modelo` dão as mesmas ajudas das salas. O atlas mostra os objetivos concluídos por distrito. Jornadas anteriores conservam as passagens já abertas e podem enfrentar os chefes desses distritos pelo mapa.
 
 ## Ovelhas Elétricas QUERIES
 
-Concluir as 18 lições de **Vigília** abre o Arquivo de Ecos. Digite `queries` no mapa ou escolha **Ovelhas Elétricas QUERIES** no menu. Eco e Aurora continuam como desafios opcionais da campanha. Saves que já concluíram a Vigília recebem acesso direto à expansão.
+Concluir as 18 lições de **Vigília** e vencer o chefe do Farol abre o Arquivo de Ecos. Digite `queries` no mapa ou escolha **Ovelhas Elétricas QUERIES** no menu. Eco e Aurora continuam como desafios opcionais da campanha. Saves que já concluíram a Vigília recebem acesso direto à expansão.
 
 Os oito primeiros casos usam esquema e dados fictícios do Farol. Você monta um feed com visibilidade e paginação por cursor, agrega interações em lote, recomenda ovelhas por interesses, atravessa amizades de segundo grau, organiza revisões e mede cotas diárias. O caso final combina pré-agregação e `LEFT JOIN LATERAL` para reunir o painel em uma consulta. Esses casos vão de Q1 a Q8 e têm progresso próprio dentro da jornada.
 
@@ -68,6 +76,7 @@ A Bancada e o Caderno foram inspirados por *SQL Pocket Guide*, de Alice Zhao (4�
 | --- | --- | --- |
 | Mapa | `w/a/s/d` e Enter, `e`, `proxima` | Anda, abre a sala ou vai ao próximo ponto da história. `w` e `s` mantêm a coluna |
 | Mapa | `1`, `2`, `3`, `ir A 2`, `atlas` | Escolhe Vigília, Eco ou Aurora, vai a um desafio liberado ou consulta o mapa das lições |
+| Mapa | `chefe` | Abre ou retoma o confronto do distrito selecionado |
 | Menu, mapa e QUERIES | `guia` | Abre o Caderno SQL de Bolso. Na sala, use `/guia` |
 | Mapa e QUERIES | `m` | Redesenha o mapa (ou a lista de QUERIES) quando ele sair da tela |
 | Console SQL | **↑/↓**, **Tab**, `/modo vi` | Revê o histórico, completa prefixos de comandos ou usa as teclas de edição do vi |
@@ -108,14 +117,14 @@ Digite `revisao` no menu, no mapa ou em QUERIES. Quando uma tentativa falha, o d
 
 ## A rota até o Farol
 
-| Distrito | O que você pratica |
-| --- | --- |
-| Pasto de Espera | Projeção, `CASE`, filtros, ordenação, empates, `NULL`, `COALESCE` e `NULLIF` |
-| Estação das Pontes | Joins, autojunção, junção externa, anti-join, agregações e `FILTER` |
-| Oficina de Lã | Chaves, `CHECK`, `DEFAULT`, colunas geradas, `CASCADE`, validação de constraints e DML com `RETURNING` |
-| Arquivo do Vigia | Upsert condicional, privilégios por coluna, views, transações e isolamento |
-| Subsolo da Hora | Savepoints, CTEs em etapas, classificação e janelas móveis |
-| Farol dos Sonhos | Índices compostos, de cobertura, parciais e por expressão, `EXPLAIN` e recursão com ciclos |
+| Distrito | O que você pratica | Chefe |
+| --- | --- | --- |
+| Pasto de Espera | Projeção, `CASE`, filtros, ordenação, empates, `NULL`, `COALESCE` e `NULLIF` | A Ovelha Anômala |
+| Estação das Pontes | Joins, autojunção, junção externa, anti-join, agregações e `FILTER` | O Pastor de Três Cabeças |
+| Oficina de Lã | Chaves, `CHECK`, `DEFAULT`, colunas geradas, `CASCADE`, validação de constraints e DML com `RETURNING` | A Tesoura de Íris |
+| Arquivo do Vigia | Upsert condicional, privilégios por coluna, views, transações e isolamento | O Arquivista |
+| Subsolo da Hora | Savepoints, CTEs em etapas, classificação e janelas móveis | O Relojoeiro |
+| Farol dos Sonhos | Índices compostos, de cobertura, parciais e por expressão, `EXPLAIN` e recursão com ciclos | O Deus Astronauta |
 
 ## Estrutura e testes
 
@@ -129,7 +138,7 @@ ctest --test-dir build --output-on-failure
 
 Para repetir a comparação de balanceamento com o banco de testes configurado, rode `./build/teste_pesadelo 256 0 1 --sondas` e `./build/teste_pesadelo 256 0 2 --sondas`. A saída mostra a faixa de linhas, os resultados vazios, os resultados distintos e quantas respostas incompletas seriam identificadas nas missões selecionadas. Omita `--sondas` para percorrer as 42 consultas a cada semente.
 
-O teste da jornada roda localmente. Para incluir as 69 soluções nos dois idiomas e, em Unix com Python 3, o teste de teclado em um pseudoterminal, defina `OVE_TEST_DB` com a conexão de um banco descartável preparado por `bootstrap.sql`. O launcher e o Compose preparam o papel `guard`. Em um banco de treino existente configurado diretamente com `OVE_DB`, aplique `db/guard.sql` com a conta administradora.
+O teste da jornada roda localmente. Para incluir as 69 soluções de sala e de QUERIES, os 20 objetivos dos chefes nos dois idiomas e, em Unix com Python 3, os testes de terminal, defina `OVE_TEST_DB` com a conexão de um banco descartável preparado por `bootstrap.sql`. O launcher e o Compose preparam o papel `guard`. Em um banco de treino existente configurado diretamente com `OVE_DB`, aplique `db/guard.sql` com a conta administradora.
 
 ## Quick start in English
 
@@ -139,4 +148,4 @@ Choose **New game → Hard** for the story, mission objectives and direct SQL wi
 
 Choose **New game → Nightmare** to add a reproducible procedural dataset to every query challenge. Type `review` at the station or on a map to revisit challenges scheduled from incorrect attempts.
 
-Use **w/a/s/d** to move, **e** to enter and **↑/↓** to recall input. Inside a room, use `/help` for the available commands. In Normal mode, `/data` shows the schema and sample rows and `/hint` gives you a clue. Complete the 18 Vigil lessons to open **Electric Sheep QUERIES**. Type `queries` on the map to enter the 15 advanced cases. The Pocket Workshop opens after Q8. Type `guide` at the station or on a map, or `/guide` in a room, to try examples in the SQL Pocket Notebook. Your saved journeys and language preference are picked up on the next launch.
+Use **w/a/s/d** to move, **e** to enter and **↑/↓** to recall input. Inside a room, use `/help` for the available commands. In Normal mode, `/data` shows the schema and sample rows and `/hint` gives you a clue. A boss appears after every three Vigil rooms. Each cleared objective is saved, and you can resume a fight with `boss` on the map. Defeat the Lighthouse boss to open **Electric Sheep QUERIES**. Type `queries` on the map to enter the 15 advanced cases. The Pocket Workshop opens after Q8. Type `guide` at the station or on a map, or `/guide` in a room, to try examples in the SQL Pocket Notebook. Your saved journeys and language preference are picked up on the next launch.

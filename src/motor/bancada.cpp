@@ -20,15 +20,19 @@ std::string historicoCheio() {
 }
 
 BancadaSql::BancadaSql(std::string_view conexao, Jornada& jornada, LicaoId id)
-    : conexao_(conexao), missao_(licao(id)), rascunho_(jornada.bancada(id)),
-      estatistica_(jornada.stats(id)), errosDetalhados_(!jornada.dificil()),
-      dadosProcedurais_(jornada.dificuldade == Dificuldade::pesadelo
-          ? dadosProcedurais(id, jornada.semente, jornada.versaoProcedural) : std::string{}),
-      laboratorio_(std::make_unique<Laboratorio>(conexao_, missao_, errosDetalhados_, dadosProcedurais_)) {
+    : BancadaSql(conexao, licao(id), jornada.bancada(id), jornada.stats(id), !jornada.dificil(),
+          jornada.dificuldade == Dificuldade::pesadelo
+          ? dadosProcedurais(id, jornada.semente, jornada.versaoProcedural) : std::string{}) {
     for (const auto& sql : rascunho_.comandos) {
         laboratorio_->executar(idiomaAtual() == Idioma::ingles ? sqlEmIngles(sql) : sql);
     }
 }
+
+BancadaSql::BancadaSql(std::string_view conexao, const Missao& missao, Rascunho& rascunho,
+                       Estatistica& stats, bool errosDetalhados, std::string dadosProcedurais)
+    : conexao_(conexao), missao_(missao), rascunho_(rascunho), estatistica_(stats),
+      errosDetalhados_(errosDetalhados), dadosProcedurais_(std::move(dadosProcedurais)),
+      laboratorio_(std::make_unique<Laboratorio>(conexao_, missao_, errosDetalhados_, dadosProcedurais_)) {}
 
 Tentativa BancadaSql::enviar(std::string sql) {
     if (sql.size() > limiteSql || sql.find('\0') != sql.npos) {
