@@ -8,7 +8,9 @@ DistritoBase oficinaBase() {
     Missao {
         "Uma baia que aguenta o tranco", "DDL / CREATE TABLE / PRIMARY KEY / CHECK", "Íris",
         "Íris ergue uma porta recém-soldada. «Preciso de baias identificáveis de verdade. A última planilha aceitava uma baia com capacidade de menos duas ovelhas.»",
-        "DDL é a linguagem de definição de dados. CREATE TABLE cria a estrutura. PRIMARY KEY identifica cada linha de forma única. NOT NULL exige um valor e CHECK aplica uma condição ao valor informado.",
+        "Até aqui você leu dados com SELECT. DDL, a linguagem de definição de dados, muda a estrutura do banco: CREATE TABLE cria uma tabela, ALTER TABLE altera e DROP TABLE remove. Esses comandos não devolvem linhas, por isso a sala confere o resultado com /checar. "
+        "No CREATE TABLE, as colunas ficam entre parênteses, separadas por vírgula, cada uma no formato nome tipo restrições. O tipo diz o que a coluna guarda: text para texto e integer para números inteiros. "
+        "As restrições são regras que o banco aplica a cada INSERT e UPDATE. PRIMARY KEY identifica cada linha e recusa valores repetidos ou NULL. NOT NULL obriga a coluna a ter valor. CHECK (condição) recusa a linha quando a condição é falsa: com CHECK (capacidade > 0), um INSERT com capacidade -2 falha. Um NULL passa pelo CHECK, por isso ele costuma vir junto com NOT NULL.",
         "Crie baias com codigo do tipo text como chave primária. Defina capacidade como integer obrigatório, com CHECK para exigir valor maior que zero. Rode /checar.",
         "A oficina começa vazia nesta missão.",
         "Defina as restrições logo após os tipos. Use codigo text PRIMARY KEY e capacidade integer NOT NULL CHECK (...).",

@@ -3,7 +3,9 @@
 const DistritoIngles& oficinaEmIngles() {
     static constexpr DistritoIngles distrito{{
         {"A pen that stands up to use", "Íris lifts a freshly welded gate. “The last spreadsheet gave me a pen that could hold minus two sheep.”",
-         "DDL defines data structures. PRIMARY KEY uniquely identifies a row. NOT NULL requires a value, and CHECK applies a condition to it.",
+         "So far you have read data with SELECT. DDL, the data definition language, changes the structure of the database: CREATE TABLE creates a table, ALTER TABLE changes one and DROP TABLE removes it. These commands return no rows, so this room checks your work with /check. "
+         "In CREATE TABLE, the columns go inside parentheses, separated by commas, each written as name type constraints. The type says what the column holds: text for text and integer for whole numbers. "
+         "Constraints are rules the database enforces on every INSERT and UPDATE. PRIMARY KEY identifies each row and rejects duplicates and NULL. NOT NULL requires a value. CHECK (condition) rejects a row when the condition is false: with CHECK (capacity > 0), an INSERT with capacity -2 fails. A NULL passes a CHECK, which is why CHECK usually comes with NOT NULL.",
          "Create pens with code text as its primary key and a required integer capacity with CHECK requiring a value above zero. Run /check.",
          "Put constraints after the types. Use code text PRIMARY KEY and capacity integer NOT NULL CHECK (...).",
          "Íris tests both pens. For the first time, the wrong gate refuses to close.", "The workshop starts empty."},
