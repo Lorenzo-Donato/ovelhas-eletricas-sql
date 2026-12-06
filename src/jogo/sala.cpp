@@ -7,7 +7,7 @@
 #include <string>
 
 namespace {
-void restaurar(Partida& p, BancadaSql& b, int antes) {
+void restaurar(Partida& p, BancadaSql& b) {
     auto& j = p.jornada;
     const auto id = j.selecao;
     b.rascunho().comandos.clear();
@@ -56,17 +56,6 @@ void restaurar(Partida& p, BancadaSql& b, int antes) {
         std::cout << "  " << nomeDoGrau(static_cast<Grau>(proximoGrau)) << mensagem(" liberado nesta sala", " unlocked in this room")
                   << " · " << mensagem("ir ", "go ") << rotuloDaSala(id.sala) << ' ' << proximoGrau + 1 << ".\n";
     }
-    if (j.historia() > antes && j.historia() % salasPorDistrito == 0) {
-        if (j.historia() == totalSalas) {
-            epilogo(p);
-            p.terminal.pulso(texto("Ovelhas Elétricas QUERIES liberado", "Electric Sheep QUERIES unlocked"));
-            p.terminal.paragrafo(texto("Cobre encontra uma segunda fita do Farol. Digite queries no mapa para abrir o Arquivo de Ecos.",
-                                     "Cobre finds a second Lighthouse tape. Type queries on the map to open the Echo Archive."));
-        } else {
-            p.terminal.titulo(mensagem("Entre distritos", "Between districts"));
-            p.terminal.paragrafo(distrito((j.historia() - 1) / salasPorDistrito).interludio);
-        }
-    }
     if (j.sinais() == totalSalas * totalGraus) {
         p.terminal.pulso(mensagem("O Farol já recebeu todos os 54 sinais.", "The Lighthouse has received all 54 campaign signals."));
         p.terminal.paragrafo(mensagem("Oito passa o caderno para Nuvem. «Na próxima vigília, é você quem vai ouvir a primeira resposta.»", "Oito hands the logbook to Nuvem. “Next vigil, you'll hear the first answer.”"));
@@ -98,7 +87,11 @@ Cena interagir(Partida& p, BancadaSql& b) {
             case FluxoSala::menu: p.salvar(); return Cena::menu;
             case FluxoSala::sair: p.salvar(); return Cena::sair;
             case FluxoSala::venceu:
-                restaurar(p, b, historia);
+                restaurar(p, b);
+                if (const auto chefe = p.jornada.chefeQueBloqueia(); chefe && p.jornada.historia() > historia) {
+                    abrirChefe(p, *chefe);
+                    return Cena::chefe;
+                }
                 return Cena::mapa;
         }
     }

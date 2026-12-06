@@ -53,6 +53,7 @@ bool selecionarQuery(Partida& p, int indice) {
         return false;
     }
     p.jornada.selecao = id;
+    p.jornada.dentroDeChefe = -1;
     p.jornada.dentroDeSala = false;
     p.salvar();
     return true;
@@ -60,10 +61,14 @@ bool selecionarQuery(Partida& p, int indice) {
 }
 
 bool abrirQueries(Partida& p) {
-    if (p.jornada.historia() < totalSalas) {
+    if (!p.jornada.concluiuVigilia()) {
         const auto restantes = totalSalas - p.jornada.historia();
-        std::cout << texto("  QUERIES abre após as 18 lições da Vigília. Faltam ", "  QUERIES opens after all 18 Vigil lessons. Remaining: ")
-                  << restantes << ".\n";
+        if (restantes > 0) {
+            std::cout << texto("  QUERIES abre ao concluir a Vigília. Salas restantes: ", "  QUERIES opens after the Vigil. Rooms remaining: ")
+                      << restantes << ".\n";
+        } else {
+            std::cout << texto("  Vença o chefe do Farol para abrir QUERIES.\n", "  Defeat the Lighthouse boss to open QUERIES.\n");
+        }
         return false;
     }
     if (!fazParteDeQueries(p.jornada.selecao.sala)) {

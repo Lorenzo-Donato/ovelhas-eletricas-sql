@@ -13,7 +13,7 @@ std::string primeiro(const Estatistica& s) {
 }
 
 void resumoQueries(const Partida& p) {
-    if (p.jornada.historia() != totalSalas) {
+    if (!p.jornada.concluiuVigilia()) {
         return;
     }
     std::cout << "\n  QUERIES · " << p.jornada.consultasResolvidas() << '/' << totalQueries << '\n';
@@ -31,7 +31,8 @@ void resumo(const Partida& p) {
         std::cout << texto(" · semente ", " · seed ") << j.semente;
     }
     std::cout << "\n  " << j.historia() << '/' << totalSalas << texto(" salas na história · ", " story rooms · ")
-              << j.sinais() << '/' << totalSalas * totalGraus << texto(" desafios concluídos\n", " campaign challenges complete\n")
+              << j.sinais() << '/' << totalSalas * totalGraus << texto(" desafios concluídos · ", " campaign challenges complete · ")
+              << j.chefesVencidos() << '/' << totalDistritos << texto(" chefes vencidos\n", " bosses defeated\n")
               << texto("  Tentativas até o primeiro acerto\n  Sala  Vigília  Eco     Aurora\n",
                        "  Attempts to first clear\n  Room  Vigil   Echo    Dawn\n");
     for (int i = 0; i < totalSalas; ++i) {
