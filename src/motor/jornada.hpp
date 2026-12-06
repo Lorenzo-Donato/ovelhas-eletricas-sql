@@ -49,6 +49,7 @@ public:
     Final final = Final::nenhum;
     Dificuldade dificuldade = Dificuldade::normal;
     std::uint32_t semente = 0;
+    VersaoProcedural versaoProcedural = VersaoProcedural::ajustada;
 
     bool dificil() const { return dificuldade != Dificuldade::normal; }
 

@@ -38,7 +38,7 @@ Consulte o esquema pelo próprio SQL quando precisar. As mudanças no banco cont
 
 ## Modo Pesadelo
 
-Em **Novo jogo**, escolha **3. Pesadelo**. As missões de consulta, incluindo QUERIES, conferem três conjuntos de dados. O mapa e o Eco usam os dados fixos, e um terceiro conjunto acrescenta casos gerados para a missão, como empates, `NULL`, duplicatas e tabelas sem linhas. A semente fica gravada na jornada e aparece nas estatísticas. Reabrir ou reiniciar a sala reproduz o mesmo conjunto. O Pesadelo usa os controles do Difícil. Missões de alteração mantêm a verificação de estado com `/checar`.
+Em **Novo jogo**, escolha **3. Pesadelo**. As missões de consulta, incluindo QUERIES, conferem três conjuntos de dados. O mapa e o Eco usam os dados fixos, e um terceiro conjunto acrescenta casos gerados para a missão, como empates, `NULL`, duplicatas e horas sem leituras. O save guarda a semente e a versão do gerador. Reabrir ou reiniciar a sala reproduz o mesmo conjunto, inclusive em jornadas anteriores ao ajuste de balanceamento. A semente aparece nas estatísticas. O Pesadelo usa os controles do Difícil. Missões de alteração mantêm a verificação de estado com `/checar`.
 
 ## Ovelhas Elétricas QUERIES
 
@@ -126,6 +126,8 @@ cmake -S . -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
+
+Para repetir a comparação de balanceamento com o banco de testes configurado, rode `./build/teste_pesadelo 256 0 1 --sondas` e `./build/teste_pesadelo 256 0 2 --sondas`. A saída mostra a faixa de linhas, os resultados vazios, os resultados distintos e quantas respostas incompletas seriam identificadas nas missões selecionadas. Omita `--sondas` para percorrer as 42 consultas a cada semente.
 
 O teste da jornada roda localmente. Para incluir as 69 soluções nos dois idiomas e, em Unix com Python 3, o teste de teclado em um pseudoterminal, defina `OVE_TEST_DB` com a conexão de um banco descartável preparado por `bootstrap.sql`. O launcher e o Compose preparam o papel `guard`. Em um banco de treino existente configurado diretamente com `OVE_DB`, aplique `db/guard.sql` com a conta administradora.
 

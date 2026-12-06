@@ -70,7 +70,8 @@ Jornada lerJornada(std::istream& entrada) {
     if (versao == "ovelhas-1") {
         return lerLegado(entrada);
     }
-    const bool temRevisao = versao == "ovelhas-6";
+    const bool temVersaoProcedural = versao == "ovelhas-7";
+    const bool temRevisao = temVersaoProcedural || versao == "ovelhas-6";
     const bool temDificuldade = temRevisao || versao == "ovelhas-5";
     exigir(temDificuldade || versao == "ovelhas-4" || versao == "ovelhas-3" || versao == "ovelhas-2");
     const int consultasNoSave = temDificuldade || versao == "ovelhas-4" ? totalQueries
@@ -92,6 +93,15 @@ Jornada lerJornada(std::istream& entrada) {
     if (temRevisao) {
         exigir(static_cast<bool>(entrada >> jornada.semente));
     }
+    if (temVersaoProcedural) {
+        int gerador = 0;
+        exigir(static_cast<bool>(entrada >> gerador)
+            && (gerador == static_cast<int>(VersaoProcedural::inicial)
+                || gerador == static_cast<int>(VersaoProcedural::ajustada)));
+        jornada.versaoProcedural = static_cast<VersaoProcedural>(gerador);
+    } else if (jornada.dificuldade == Dificuldade::pesadelo) {
+        jornada.versaoProcedural = VersaoProcedural::inicial;
+    }
     for (int i = 0; i < totalSalas; ++i) {
         for (int j = 0; j < totalGraus; ++j) {
             const LicaoId id{i, static_cast<Grau>(j)};
@@ -112,9 +122,10 @@ Jornada lerJornada(std::istream& entrada) {
 }
 
 void escreverJornada(std::ostream& saida, const Jornada& jornada) {
-    saida << "ovelhas-6\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
+    saida << "ovelhas-7\n" << jornada.selecao.sala << ' ' << static_cast<int>(jornada.selecao.grau)
           << ' ' << jornada.dentroDeSala << ' ' << jornada.viuPrefacio << ' '
-          << static_cast<int>(jornada.final) << ' ' << static_cast<int>(jornada.dificuldade) << ' ' << jornada.semente << '\n';
+          << static_cast<int>(jornada.final) << ' ' << static_cast<int>(jornada.dificuldade) << ' ' << jornada.semente
+          << ' ' << static_cast<int>(jornada.versaoProcedural) << '\n';
     for (int i = 0; i < totalSalas; ++i) {
         for (int j = 0; j < totalGraus; ++j) {
             const LicaoId id{i, static_cast<Grau>(j)};
