@@ -3,6 +3,7 @@
 #include "sql/linhas.hpp"
 #include "i18n/criterios.hpp"
 #include "sql/tokenizacao.hpp"
+#include "sql/lexico.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -34,6 +35,25 @@ std::vector<std::string_view> ausentes(const std::vector<std::string_view>& term
         }
     }
     return falta;
+}
+
+// Primeiro texto entre aspas simples com letra maiúscula, para lembrar que 'Pronto' e 'pronto' diferem.
+std::optional<std::string_view> textoComMaiuscula(std::string_view sql) {
+    for (std::size_t i = 0; i < sql.size(); ++i) {
+        if (sql[i] != '\'') {
+            continue;
+        }
+        const auto fim = lexico::fimDoTexto(sql, i);
+        if (fim == sql.npos) {
+            return std::nullopt;
+        }
+        const auto conteudo = sql.substr(i, fim - i);
+        if (std::ranges::any_of(conteudo, [](unsigned char c) { return c >= 'A' && c <= 'Z'; })) {
+            return conteudo;
+        }
+        i = fim - 1;
+    }
+    return std::nullopt;
 }
 
 int cobertura(int peso, std::size_t falta, std::size_t total) {
@@ -140,6 +160,12 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
     const auto& principal = conjuntos_.front();
     if (const auto problema = comparar(r, principal.esperado, missao_.ordemImporta); !problema.empty()) {
         t.pendencias.push_back(problema);
+        if (r.linhas.empty() && !principal.esperado.linhas.empty()) {
+            if (const auto literal = textoComMaiuscula(sql)) {
+                t.pendencias.push_back(mensagem("Nenhuma linha voltou. Textos entre aspas simples diferenciam maiúsculas: ", "No rows came back. Text in single quotes is case-sensitive: ")
+                    + std::string(*literal) + mensagem(" só encontra o valor escrito exatamente assim. Confira com SELECT DISTINCT na coluna.", " only matches a value written exactly that way. Check with SELECT DISTINCT on the column."));
+            }
+        }
         if (tokens.front() == "SELECT" && r.colunas.size() < principal.esperado.colunas.size()) {
             if (const auto par = apelidoSemVirgula(tokens)) {
                 auto [coluna, apelido] = *par;
