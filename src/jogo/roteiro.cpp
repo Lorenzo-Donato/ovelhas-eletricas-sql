@@ -1,18 +1,13 @@
 #include "jogo/partida.hpp"
+#include "campanha/arte.hpp"
 
 #include <iostream>
 
 void logo(const Terminal& t) {
-    std::cout << t.cor(R"ART(
-             .              .                 _
-                   _  _                    .-' )
-                 _( \/ )_         .        '--'
-                (  ~~~   o>
-                 '-m---m-'
-
-)ART", "1;96");
-    std::cout << t.cor(texto("          OVELHAS ELÉTRICAS SONHAM COM SQL?\n",
-                           "          DO ELECTRIC SHEEP DREAM IN SQL?\n"), "1;96")
+    std::cout << '\n';
+    t.animar(saltoDaOvelha(), 120, "1;96");
+    std::cout << '\n' << t.cor(texto("          OVELHAS ELÉTRICAS SONHAM COM SQL?\n",
+                                   "          DO ELECTRIC SHEEP DREAM IN SQL?\n"), "1;96")
               << "          =================================\n";
 }
 

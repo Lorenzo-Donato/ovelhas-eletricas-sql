@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <utility>
 
 namespace {
 using namespace lexico;
@@ -155,4 +156,11 @@ std::string esqueleto(std::string_view sql) {
 bool temTermo(const std::vector<std::string>& tokens, std::string_view termo) {
     const auto esperado = palavras(termo);
     return std::search(tokens.begin(), tokens.end(), esperado.begin(), esperado.end()) != tokens.end();
+}
+
+std::string_view rotuloDoTermo(std::string_view termo) {
+    using Par = std::pair<std::string_view, std::string_view>;
+    static constexpr Par rotulos[] = {{"LEFT", "LEFT JOIN"}, {"RIGHT", "RIGHT JOIN"}, {"FULL", "FULL JOIN"}};
+    const auto it = std::ranges::find(rotulos, termo, &Par::first);
+    return it == std::end(rotulos) ? termo : it->second;
 }

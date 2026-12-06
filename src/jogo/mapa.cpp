@@ -60,6 +60,14 @@ void desenhar(const Partida& p) {
         if (p.terminal.colunas() >= 44) {
             std::cout << "   " << distrito(d).nome;
         }
+        if (p.terminal.colunas() >= 66) {
+            if (j.venceuChefe(d)) {
+                std::cout << p.terminal.cor(texto(" · chefe vencido", " · boss defeated"), "2");
+            } else if (j.chefeLiberado(d)) {
+                std::cout << p.terminal.cor(mensagem(" · chefe ", " · boss ") + std::to_string(j.etapasVencidas[d])
+                                            + '/' + std::to_string(etapasPorChefe[d]), "1;95");
+            }
+        }
         std::cout << '\n';
         if (d + 1 < totalDistritos) {
             std::cout << "   ||    ||    ||\n";

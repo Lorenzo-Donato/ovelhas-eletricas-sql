@@ -1,4 +1,5 @@
 #include "jogo/sala_console.hpp"
+#include "campanha/arte.hpp"
 #include "i18n/idioma.hpp"
 
 #include "sql/tokenizacao.hpp"
@@ -127,7 +128,8 @@ Cena sala(Partida& p) {
         const int n = p.jornada.selecao.sala;
         const auto& local = distrito(fazParteDeQueries(n) ? totalDistritos - 1 : n / salasPorDistrito);
         if (p.terminal.colunas() >= 45) {
-            std::cout << p.terminal.cor(local.arte, "36");
+            std::cout << '\n';
+            p.terminal.animar(revelar(semMargens(local.arte)), 30, "36");
         }
         apresentarSala(p, bancada);
         return interagir(p, bancada);

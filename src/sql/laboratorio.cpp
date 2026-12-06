@@ -29,8 +29,10 @@ Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao, bool er
         if (missao_.consulta) {
             prepararConjunto(esquema_, {}, {});
             prepararConjunto(esquema_ + "_eco", missao_.seedAlternativo,
-                             mensagem("Funcionou no mapa. O segundo conjunto usa outros valores; reveja a lógica.",
-                                      "It worked on the map, but the second dataset uses different values. Review the logic."));
+                             mensagem("Bateu com os dados que você vê, mas errou num segundo conjunto com outros valores. "
+                                      "Confira os limites (> ou >=), empates e NULL, e não dependa de ids ou nomes específicos.",
+                                      "It matched the data you can see but failed on a second dataset with different values. "
+                                      "Check boundaries (> or >=), ties and NULL, and don't rely on specific ids or names."));
             if (!dadosProcedurais.empty()) {
                 prepararConjunto(esquema_ + "_sonho", dadosProcedurais,
                                  mensagem("A lógica divergiu no conjunto procedural.", "The logic differed on the procedural dataset."));
