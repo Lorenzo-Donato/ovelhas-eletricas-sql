@@ -166,7 +166,7 @@ INSERT INTO moves VALUES ('copper','north'), ('dune','south'), ('cloud','south')
             {"Registro de baias", "Pen register"},
             {"«As fichas aprovadas já estão no armário. Abra apenas as baias que passaram na inspeção.»",
              "“The approved plans are in the cabinet. Open only pens that passed inspection.”"},
-            {"Cadastre em pens o code e o slots de todas e somente as baias aprovadas em pen_plans. Use /checar.",
+            {"Cadastre em pens as colunas code e slots de todas e somente as baias aprovadas em pen_plans. Use /checar.",
              "Insert the code and slots of every approved pen in pen_plans into pens. Leave out other pens. Use /check."},
             "pen_plans(code, slots, approved)\npens(code, slots)",
             {"INSERT INTO ... SELECT copia as linhas que passaram no WHERE.",
