@@ -108,33 +108,24 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
     if (!termos.empty()) {
         t.pendencias.push_back(mensagem("Experimente a técnica desta missão: ", "Use the technique for this mission: ") + listar(termos, ", ") + ".");
     }
-    const auto problema = comparar(r, esperado_, missao_.ordemImporta);
-    if (!problema.empty()) {
+    const auto& principal = conjuntos_.front();
+    if (const auto problema = comparar(r, principal.esperado, missao_.ordemImporta); !problema.empty()) {
         t.pendencias.push_back(problema);
     }
-    if (t.pendencias.empty()) {
-        auto eco = consulta(sql, alternativo_);
-        if (eco.excedeuLimite) {
-            t.resultados.push_back(std::move(eco));
+    // Só vale conferir os outros conjuntos quando o principal já bateu.
+    for (auto conjunto = conjuntos_.begin() + 1; t.pendencias.empty() && conjunto != conjuntos_.end(); ++conjunto) {
+        auto outro = consulta(sql, conjunto->esquema);
+        if (outro.excedeuLimite) {
+            t.resultados.push_back(std::move(outro));
             return t;
         }
-        if (!eco.erro.empty() || !comparar(eco, esperadoAlternativo_, missao_.ordemImporta).empty()) {
-            t.pendencias.emplace_back(mensagem("Funcionou no mapa. O segundo conjunto usa outros valores; reveja a lógica.", "It worked on the map, but the second dataset uses different values. Review the logic."));
-        }
-    }
-    if (t.pendencias.empty() && !procedural_.empty()) {
-        auto sonho = consulta(sql, procedural_);
-        if (sonho.excedeuLimite) {
-            t.resultados.push_back(std::move(sonho));
-            return t;
-        }
-        if (!sonho.erro.empty() || !comparar(sonho, esperadoProcedural_, missao_.ordemImporta).empty()) {
-            t.pendencias.emplace_back(mensagem("A lógica divergiu no conjunto procedural.", "The logic differed on the procedural dataset."));
+        if (!outro.erro.empty() || !comparar(outro, conjunto->esperado, missao_.ordemImporta).empty()) {
+            t.pendencias.push_back(conjunto->falha);
         }
     }
     t.venceu = t.pendencias.empty();
-    const int pontos = t.venceu ? 100 : std::min(25 + tecnica + pontosDasLinhas(r, esperado_, missao_.ordemImporta), 95);
-    const auto confirmado = procedural_.empty()
+    const int pontos = t.venceu ? 100 : std::min(25 + tecnica + pontosDasLinhas(r, principal.esperado, missao_.ordemImporta), 95);
+    const auto confirmado = conjuntos_.size() < 3
         ? texto("Resultado confirmado nos dois conjuntos", "Result confirmed against both datasets")
         : texto("Resultado confirmado nos três conjuntos", "Result confirmed against all three datasets");
     t.medidor = Medidor{pontos,

@@ -1,4 +1,5 @@
 #include "i18n/identificadores.hpp"
+#include "sql/lexico.hpp"
 #include "i18n/dicionario.hpp"
 #include "i18n/valores.hpp"
 
@@ -115,60 +116,42 @@ std::string sqlEmIngles(std::string_view sql, std::span<const AliasSql> aliases)
             i = codigo = fim;
         } else if (resto.starts_with("/*")) {
             copiarCodigo(i);
-            const auto achou = sql.find("*/", i + 2);
-            const auto fim = achou == sql.npos ? sql.size() : achou + 2;
+            const auto fim = std::min(lexico::fimDoComentario(sql, i), sql.size());
             saida += sql.substr(i, fim - i);
             i = codigo = fim;
         } else if (sql[i] == '"') {
             // Apelidos entre aspas duplas são os critérios do /checar, traduzidos à parte.
             copiarCodigo(i);
-            const auto achou = sql.find('"', i + 1);
-            const auto fim = achou == sql.npos ? sql.size() : achou + 1;
+            const auto fim = std::min(lexico::fimDoTexto(sql, i), sql.size());
             saida += sql.substr(i, fim - i);
             i = codigo = fim;
         } else if (sql[i] == '\'') {
             copiarCodigo(i);
-            const bool escape = i > 0 && (sql[i - 1] == 'E' || sql[i - 1] == 'e') && (i < 2 || !letra(sql[i - 2]));
-            auto fim = i + 1;
-            while (fim < sql.size()) {
-                if (escape && sql[fim] == '\\') {
-                    fim += 2;
-                } else if (sql[fim] == '\'' && fim + 1 < sql.size() && sql[fim + 1] == '\'') {
-                    fim += 2;
-                } else if (sql[fim] == '\'') {
-                    break;
-                } else {
-                    ++fim;
-                }
-            }
-            fim = std::min(fim, sql.size());
-            const auto conteudo = sql.substr(i + 1, fim - i - 1);
+            const auto fecha = lexico::fimDoTexto(sql, i);
+            const auto fimConteudo = fecha == sql.npos ? sql.size() : fecha - 1;
             saida += '\'';
-            saida += literalEmIngles(conteudo);
-            if (fim < sql.size()) {
+            saida += literalEmIngles(sql.substr(i + 1, fimConteudo - i - 1));
+            if (fecha != sql.npos) {
                 saida += '\'';
             }
-            i = codigo = std::min(fim + 1, sql.size());
+            i = codigo = fecha == sql.npos ? sql.size() : fecha;
         } else if (sql[i] == '$' && (i == 0 || !letra(sql[i - 1]))) {
             // Um corpo $tag$...$tag$ é código (PL/pgSQL): os delimitadores ficam, o resto é traduzido.
-            const auto fimTag = sql.find('$', i + 1);
-            const auto tag = fimTag == sql.npos ? std::string_view{} : sql.substr(i + 1, fimTag - i - 1);
-            const bool ehTag = fimTag != sql.npos && std::ranges::all_of(tag, letra)
-                && (tag.empty() || !std::isdigit(static_cast<unsigned char>(tag.front())));
-            if (!ehTag) {
+            const auto marca = lexico::marcaDeCifrao(sql, i);
+            if (marca.empty()) {
                 ++i;
                 continue;
             }
             copiarCodigo(i);
-            const auto marca = sql.substr(i, fimTag - i + 1);
-            const auto fecha = sql.find(marca, fimTag + 1);
-            const auto corpoFim = fecha == sql.npos ? sql.size() : fecha;
+            const auto inicioCorpo = i + marca.size();
+            const auto fecha = lexico::fimDoCifrao(sql, i, marca);
+            const auto corpoFim = fecha == sql.npos ? sql.size() : fecha - marca.size();
             saida += marca;
-            saida += sqlEmIngles(sql.substr(fimTag + 1, corpoFim - fimTag - 1));
+            saida += sqlEmIngles(sql.substr(inicioCorpo, corpoFim - inicioCorpo));
             if (fecha != sql.npos) {
                 saida += marca;
             }
-            i = codigo = fecha == sql.npos ? sql.size() : fecha + marca.size();
+            i = codigo = fecha == sql.npos ? sql.size() : fecha;
         } else {
             ++i;
         }
