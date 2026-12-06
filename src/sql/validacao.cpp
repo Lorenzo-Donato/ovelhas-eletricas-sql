@@ -116,6 +116,30 @@ std::optional<std::pair<std::string, std::string>> apelidoSemVirgula(const std::
     return std::nullopt;
 }
 
+// Palpites extras quando o resultado não bate: texto com maiúsculas que zerou o resultado
+// ou vírgula esquecida entre duas colunas.
+void palpitesDoResultado(std::vector<std::string>& pendencias, std::string_view sql,
+                         const std::vector<std::string>& tokens, const Resultado& obtido, const Resultado& esperado) {
+    if (obtido.linhas.empty() && !esperado.linhas.empty()) {
+        if (const auto literal = textoComMaiuscula(sql)) {
+            pendencias.push_back(mensagem("Nenhuma linha voltou. Textos entre aspas simples diferenciam maiúsculas: ", "No rows came back. Text in single quotes is case-sensitive: ")
+                + std::string(*literal) + mensagem(" só encontra o valor escrito exatamente assim. Confira com SELECT DISTINCT na coluna.", " only matches a value written exactly that way. Check with SELECT DISTINCT on the column."));
+        }
+    }
+    if (tokens.front() != "SELECT" || obtido.colunas.size() >= esperado.colunas.size()) {
+        return;
+    }
+    if (const auto par = apelidoSemVirgula(tokens)) {
+        auto [coluna, apelido] = *par;
+        for (auto* nome : {&coluna, &apelido}) {
+            std::ranges::transform(*nome, nome->begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        }
+        pendencias.push_back(mensagem("Faltou uma vírgula? Em \"", "Missing a comma? In \"") + coluna + ' ' + apelido
+            + mensagem("\", o PostgreSQL entende ", "\", PostgreSQL reads ") + apelido
+            + mensagem(" como um apelido para ", " as an alias for ") + coluna + ".");
+    }
+}
+
 bool pareceConsulta(std::string_view primeiro) {
     return primeiro == "SELECT" || primeiro == "WITH" || primeiro == "TABLE"
         || primeiro == "VALUES" || primeiro == "(";
@@ -160,23 +184,7 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
     const auto& principal = conjuntos_.front();
     if (const auto problema = comparar(r, principal.esperado, missao_.ordemImporta); !problema.empty()) {
         t.pendencias.push_back(problema);
-        if (r.linhas.empty() && !principal.esperado.linhas.empty()) {
-            if (const auto literal = textoComMaiuscula(sql)) {
-                t.pendencias.push_back(mensagem("Nenhuma linha voltou. Textos entre aspas simples diferenciam maiúsculas: ", "No rows came back. Text in single quotes is case-sensitive: ")
-                    + std::string(*literal) + mensagem(" só encontra o valor escrito exatamente assim. Confira com SELECT DISTINCT na coluna.", " only matches a value written exactly that way. Check with SELECT DISTINCT on the column."));
-            }
-        }
-        if (tokens.front() == "SELECT" && r.colunas.size() < principal.esperado.colunas.size()) {
-            if (const auto par = apelidoSemVirgula(tokens)) {
-                auto [coluna, apelido] = *par;
-                for (auto* nome : {&coluna, &apelido}) {
-                    std::ranges::transform(*nome, nome->begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-                }
-                t.pendencias.push_back(mensagem("Faltou uma vírgula? Em \"", "Missing a comma? In \"") + coluna + ' ' + apelido
-                    + mensagem("\", o PostgreSQL entende ", "\", PostgreSQL reads ") + apelido
-                    + mensagem(" como um apelido para ", " as an alias for ") + coluna + ".");
-            }
-        }
+        palpitesDoResultado(t.pendencias, sql, tokens, r, principal.esperado);
     }
     // Só vale conferir os outros conjuntos quando o principal já bateu.
     for (auto conjunto = conjuntos_.begin() + 1; t.pendencias.empty() && conjunto != conjuntos_.end(); ++conjunto) {
