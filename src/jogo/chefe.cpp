@@ -1,4 +1,5 @@
 #include "jogo/sala_console.hpp"
+#include "campanha/arte.hpp"
 
 #include <iostream>
 #include <stdexcept>
@@ -19,10 +20,20 @@ Abrigo lerAbrigo(Laboratorio& lab) {
                                        "Could not record the shelter. Check shelter_control and use /check."));
 }
 
+std::string_view retrato(int indice) {
+    return semMargens(arteDoChefe(indice));
+}
+
 void encerrarConfronto(Partida& p, int indice, bool abriuFinal) {
+    if (p.terminal.animado() && p.terminal.colunas() >= 45) {
+        std::cout << '\n';
+        p.terminal.animar(dissolver(retrato(indice)), 80, "35");
+    }
     p.terminal.pulso(texto("Chefe vencido", "Boss defeated"));
     p.terminal.paragrafo(chefeDoDistrito(indice).vitoria);
     if (abriuFinal) {
+        std::cout << '\n';
+        p.terminal.animar(varreduraDoFarol(), 160, "93");
         epilogo(p);
         p.terminal.pulso(texto("Ovelhas Elétricas QUERIES liberado", "Electric Sheep QUERIES unlocked"));
         p.terminal.paragrafo(texto("Cobre encontra uma segunda fita do Farol. Digite queries no mapa para abrir o Arquivo de Ecos.",
@@ -79,6 +90,9 @@ Cena confronto(Partida& p) {
     auto& etapa = j.etapasVencidas.at(indice);
     const auto& chefe = chefeDoDistrito(indice);
     const bool jaTinhaFinal = j.concluiuVigilia();
+    if (p.terminal.colunas() >= 45) {
+        std::cout << '\n' << p.terminal.cor(retrato(indice), "35") << '\n';
+    }
     p.terminal.titulo(chefe.nome);
     p.terminal.paragrafo(chefe.entrada);
     p.terminal.paragrafo(texto("Cada objetivo concluído vira um checkpoint. Ao sair ou usar /reiniciar, você volta ao início do objetivo atual.",

@@ -19,7 +19,7 @@ const std::array<Distrito, totalDistritos> distritos = {{
     {"Oficina de Lã", "Estrutura e integridade", R"ART(
            _____   ___   _____
           |     |_|   |_|     |
-          |  [o]     [o]  [] |
+          |  [o]     [o]   [] |
        ___|_________//________|___
           /_/  /_/     \_\  \_\
 )ART", "Íris entrega o fio arrancado. No cobre, uma inscrição microscópica identifica a voz que ordenava o despertar. A voz é de Oito."},

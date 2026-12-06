@@ -75,7 +75,7 @@ void requisitos(const Missao& missao) {
     }
     std::cout << texto("  Técnicas exigidas nesta missão", "  Techniques required in this mission") << '\n';
     for (const auto termo : missao.termos) {
-        std::cout << "    " << termo << '\n';
+        std::cout << "    " << rotuloDoTermo(termo) << '\n';
     }
 }
 
