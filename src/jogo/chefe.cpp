@@ -1,6 +1,7 @@
 #include "jogo/sala_console.hpp"
 #include "campanha/arte.hpp"
 
+#include <algorithm>
 #include <iostream>
 #include <stdexcept>
 
@@ -27,7 +28,10 @@ std::string_view retrato(int indice) {
 void encerrarConfronto(Partida& p, int indice, bool abriuFinal) {
     if (p.terminal.animado() && p.terminal.colunas() >= 45) {
         std::cout << '\n';
-        p.terminal.animar(dissolver(retrato(indice)), 80, "35");
+        const auto arte = retrato(indice);
+        p.terminal.animar(dissolver(arte), 80, "35");
+        // O último quadro do dissolver é vazio: volta o cursor para não deixar um buraco na tela.
+        std::cout << "\033[" << std::ranges::count(arte, '\n') + 1 << "A\r\033[J" << std::flush;
     }
     p.terminal.pulso(texto("Chefe vencido", "Boss defeated"));
     p.terminal.paragrafo(chefeDoDistrito(indice).vitoria);
@@ -91,9 +95,12 @@ Cena confronto(Partida& p) {
     const auto& chefe = chefeDoDistrito(indice);
     const bool jaTinhaFinal = j.concluiuVigilia();
     if (p.terminal.colunas() >= 45) {
-        std::cout << '\n' << p.terminal.cor(retrato(indice), "35") << '\n';
+        std::cout << '\n';
+        p.terminal.animar(revelar(retrato(indice)), 45, "1;35");
     }
     p.terminal.titulo(chefe.nome);
+    std::cout << "  " << p.terminal.cor(mensagem("Chefe do distrito · ", "District boss · ") + std::string(distrito(indice).nome), "1;95")
+              << '\n';
     p.terminal.paragrafo(chefe.entrada);
     p.terminal.paragrafo(texto("Cada objetivo concluído vira um checkpoint. Ao sair ou usar /reiniciar, você volta ao início do objetivo atual.",
                               "Each cleared objective is a checkpoint. Leaving or using /reset restarts the current objective."));
