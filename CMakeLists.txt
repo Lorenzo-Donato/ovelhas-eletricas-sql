@@ -67,6 +67,11 @@ if(BUILD_TESTING)
     add_test(NAME campanha_postgres COMMAND teste_campanha)
     set_tests_properties(campanha_postgres PROPERTIES SKIP_RETURN_CODE 77)
 
+    add_executable(teste_pesadelo tests/pesadelo_postgres.cpp)
+    target_link_libraries(teste_pesadelo PRIVATE motor)
+    add_test(NAME pesadelo_postgres COMMAND teste_pesadelo)
+    set_tests_properties(pesadelo_postgres PROPERTIES SKIP_RETURN_CODE 77)
+
     if(UNIX)
         find_package(Python3 COMPONENTS Interpreter QUIET)
         if(Python3_Interpreter_FOUND)

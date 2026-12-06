@@ -8,27 +8,36 @@ namespace {
 constexpr std::string_view rebanho = R"SQL(
 TRUNCATE ovelhas, setores;
 INSERT INTO setores SELECT n, 'S-' || n FROM generate_series(1, 5) AS s(n);
-WITH sorteio AS (SELECT current_setting('ovelhas.semente')::integer AS valor)
+WITH sorteio AS (
+    SELECT current_setting('ovelhas.semente')::integer AS valor,
+           current_setting('ovelhas.versao') = '2' AS ajustada
+)
 INSERT INTO ovelhas
 SELECT valor+n, 'OV-' || (valor+n),
        CASE WHEN n%5<>0 THEN 1+(n+valor)%4 END,
-       CASE n WHEN 1 THEN 99 WHEN 2 THEN 94 WHEN 3 THEN 94 ELSE (n*31+valor)%141-30 END,
+       CASE n WHEN 1 THEN 99 WHEN 2 THEN 94 WHEN 3 THEN 94
+           ELSE (n*31+valor) % (CASE WHEN ajustada THEN 123 ELSE 141 END) - 30 END,
        CASE n%5 WHEN 0 THEN NULL WHEN 1 THEN '' WHEN 2 THEN '   ' ELSE 'R-' || n END,
        n%4<>0
 FROM sorteio CROSS JOIN LATERAL generate_series(1,
-    CASE WHEN valor%9=0 THEN 0 ELSE 8+valor%11 END) AS s(n)
+    CASE WHEN NOT ajustada AND valor%9=0 THEN 0 ELSE 8+valor%11 END) AS s(n)
 ORDER BY n DESC;
 )SQL";
 
 constexpr std::string_view enlaces = R"SQL(
 TRUNCATE enlaces;
-WITH sorteio AS (SELECT 4+current_setting('ovelhas.semente')::integer%5 AS tamanho)
+WITH sorteio AS (
+    SELECT 4+valor%5 AS tamanho, valor, current_setting('ovelhas.versao') = '2' AS ajustada
+    FROM (SELECT current_setting('ovelhas.semente')::integer AS valor) AS s
+)
 INSERT INTO enlaces
 SELECT 'farol','P-1'
 UNION ALL SELECT 'P-' || n, 'P-' || (n+1)
 FROM sorteio CROSS JOIN LATERAL generate_series(1, tamanho) AS s(n)
 UNION ALL SELECT 'P-2','P-' || tamanho FROM sorteio
 UNION ALL SELECT 'P-' || tamanho, 'P-1' FROM sorteio
+UNION ALL SELECT 'P-1', 'P-' || (3 + (valor/5)%(tamanho-1)) FROM sorteio WHERE ajustada
+UNION ALL SELECT 'P-' || (tamanho+1), 'P-2' FROM sorteio WHERE ajustada AND (valor/11)%2=0
 UNION ALL SELECT 'isolado','farol';
 )SQL";
 
@@ -117,16 +126,29 @@ FROM (SELECT current_setting('ovelhas.semente')::integer AS base) b
 CROSS JOIN generate_series(1, 6+base%7) AS s(n);
 )SQL"};
 
-std::string_view variacao(LicaoId id) {
+constexpr std::string_view horasAjustadas = R"SQL(
+TRUNCATE leituras;
+INSERT INTO leituras
+SELECT base+h.faixa*10+n,
+       date_trunc('hour', agora) - h.faixa*INTERVAL '1 hour' + (n-1)*INTERVAL '17 minutes'
+FROM plantao CROSS JOIN (SELECT current_setting('ovelhas.semente')::integer AS base) b
+CROSS JOIN (VALUES (0,1),(1,4),(2,16),(3,64),(4,256)) AS h(faixa, divisor)
+CROSS JOIN LATERAL generate_series(1, (base/h.divisor)%4) AS s(n);
+)SQL";
+
+std::string_view variacao(LicaoId id, VersaoProcedural versao) {
     if (!fazParteDeQueries(id.sala)) {
         return id.sala == totalSalas - 1 ? enlaces : rebanho;
     }
     const int indice = id.sala - totalSalas;
+    if (indice == totalQueriesOriginais + 2 && versao == VersaoProcedural::ajustada) {
+        return horasAjustadas;
+    }
     return indice < totalQueriesOriginais ? arquivo : bolso.at(indice - totalQueriesOriginais);
 }
 }
 
-std::string dadosProcedurais(LicaoId id, std::uint32_t semente) {
+std::string dadosProcedurais(LicaoId id, std::uint32_t semente, VersaoProcedural versao) {
     const auto& missao = licao(id);
     if (!missao.consulta) {
         return {};
@@ -135,7 +157,8 @@ std::string dadosProcedurais(LicaoId id, std::uint32_t semente) {
     // Cada sala e grau retira sua própria posição da sequência definida pela MT19937.
     sorteio.discard(id.sala * totalGraus + static_cast<int>(id.grau));
     const auto valor = 1000 + sorteio() % 1000000;
-    const auto sql = variacao(id);
+    const auto sql = variacao(id, versao);
     return missao.seed + "SET LOCAL ovelhas.semente TO " + std::to_string(valor) + ";"
+        + "SET LOCAL ovelhas.versao TO " + std::to_string(static_cast<int>(versao)) + ";"
         + (idiomaAtual() == Idioma::ingles ? sqlEmIngles(sql) : std::string(sql));
 }
