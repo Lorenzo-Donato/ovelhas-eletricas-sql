@@ -1,8 +1,47 @@
 #include "jogo/sala_console.hpp"
+#include "sql/tokenizacao.hpp"
 #include "terminal/resultado.hpp"
 
 #include <algorithm>
 #include <iostream>
+#include <utility>
+
+std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, bool completar, std::string_view estado) {
+    auto primeira = terminal.ler(std::string(estado) + "sql> ", Canal::sql, nullptr, completar);
+    if (!primeira) {
+        return primeira;
+    }
+    bool cancelado = false;
+    std::string sql = std::move(*primeira);
+    const auto terminou = [](std::string_view texto) {
+        const auto tokens = palavras(texto);
+        return !tokens.empty() && tokens.back() == ";" && !sqlIncompleto(texto);
+    };
+    const auto entrada = aparar(sql);
+    if (!entrada.empty() && !entrada.starts_with('/')
+        && (envio == EnvioSql::delimitado ? !terminou(sql) : sqlIncompleto(sql))) {
+        const auto prompt = std::string(largura(estado), ' ') + "...> ";
+        do {
+            const auto mais = terminal.ler(prompt, Canal::sql, &cancelado, completar);
+            if (cancelado) {
+                std::cout << mensagem("\n  Instrução descartada.\n", "\n  Statement discarded.\n");
+                return std::string{};
+            }
+            if (!mais || aparar(*mais).empty()) {
+                break;
+            }
+            sql += '\n' + *mais;
+        } while (!terminou(sql));
+    }
+    if (sql.find('\n') != sql.npos) {
+        auto historico = sql;
+        if (historico.find("--") == historico.npos) {
+            std::ranges::replace(historico, '\n', ' ');
+        }
+        terminal.lembrar(Canal::sql, historico);
+    }
+    return sql;
+}
 
 namespace {
 void ajudaNormal(const Missao& missao, bool breve) {

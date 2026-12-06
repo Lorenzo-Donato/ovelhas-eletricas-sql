@@ -1,11 +1,9 @@
-#include "jogo/sala_acoes.hpp"
+#include "jogo/sala_console.hpp"
 #include "i18n/idioma.hpp"
 
 #include "sql/tokenizacao.hpp"
 
-#include <algorithm>
 #include <iostream>
-#include <optional>
 #include <string>
 
 namespace {
@@ -29,6 +27,10 @@ void restaurar(Partida& p, BancadaSql& b, int antes) {
     p.salvar();
     p.terminal.pulso(mensagem("Sinal restaurado", "Signal restored"));
     p.terminal.paragrafo(b.missao().recompensa);
+    if (!j.dificil() && id == LicaoId{salasPorDistrito, Grau::vigilia} && j.stats(id).acertos == 1) {
+        p.terminal.paragrafo(texto("Abra guia no mapa para treinar UNION, INTERSECT e EXCEPT nas lições com prática do Caderno SQL.",
+                                  "Open guide on the map to practice UNION, INTERSECT and EXCEPT in the SQL Notebook exercises."));
+    }
     // Comparar com outra solução certa é parte do aprendizado: mostramos a referência
     // quando ela difere da do jogador (ignorando maiúsculas, espaços e o ';' final).
     if (!j.dificil() && b.missao().consulta && palavras(b.rascunho().ultimoEnvio) != palavras(b.missao().exemplo)
@@ -71,47 +73,6 @@ void restaurar(Partida& p, BancadaSql& b, int antes) {
     }
 }
 
-// Lê uma instrução que pode ocupar várias linhas, como no psql: enquanto ela estiver
-// claramente incompleta, o prompt vira "...>". Linha vazia envia; Ctrl-C descarta tudo.
-std::optional<std::string> lerInstrucao(Partida& p, BancadaSql& b) {
-    // A primeira linha se comporta como antes: Ctrl-C limpa e reabre o prompt.
-    const bool completar = !p.jornada.dificil();
-    auto primeira = p.terminal.ler(b.laboratorio().statusTransacao() + "sql> ", Canal::sql, nullptr, completar);
-    if (!primeira) {
-        return primeira;
-    }
-    bool cancelado = false;
-    std::string sql = std::move(*primeira);
-    // Uma vez em várias linhas, segue até o ';' final ou uma linha vazia, como no psql.
-    const auto terminou = [](std::string_view texto) {
-        const auto tokens = palavras(texto);
-        return !tokens.empty() && tokens.back() == ";" && !sqlIncompleto(texto);
-    };
-    if (!aparar(sql).starts_with('/') && sqlIncompleto(sql)) {
-        do {
-            const auto mais = p.terminal.ler(std::string(largura(b.laboratorio().statusTransacao()), ' ') + "...> ",
-                                             Canal::sql, &cancelado, completar);
-            if (cancelado) {
-                std::cout << mensagem("\n  Instrução descartada.\n", "\n  Statement discarded.\n");
-                return std::string{};
-            }
-            if (!mais || aparar(*mais).empty()) {
-                break;
-            }
-            sql += '\n' + *mais;
-        } while (!terminou(sql));
-    }
-    if (sql.find('\n') != sql.npos) {
-        // A primeira linha já entrou no histórico; guardamos também a instrução inteira.
-        auto historico = sql;
-        if (historico.find("--") == historico.npos) {
-            std::ranges::replace(historico, '\n', ' ');
-        }
-        p.terminal.lembrar(Canal::sql, historico);
-    }
-    return sql;
-}
-
 Cena interagir(Partida& p, BancadaSql& b) {
     if (!b.rascunho().vazio()) {
         std::cout << (p.jornada.dificil() ? texto("  Bancada retomada.\n", "  Console resumed.\n")
@@ -120,7 +81,8 @@ Cena interagir(Partida& p, BancadaSql& b) {
         p.terminal.lembrar(Canal::sql, b.rascunho().ultimoEnvio);
     }
     const int historia = p.jornada.historia();
-    while (const auto linha = lerInstrucao(p, b)) {
+    while (const auto linha = lerInstrucaoSql(p.terminal, EnvioSql::automatico, !p.jornada.dificil(),
+                                              b.laboratorio().statusTransacao())) {
         FluxoSala fluxo = FluxoSala::seguir;
         try {
             fluxo = acaoSala(p, b, aparar(*linha));

@@ -31,7 +31,7 @@ const DistritoIngles& oficinaEmIngles() {
          "Add a foreign key named notes_pen from notes(pen_code) to pens(code) with NOT VALID. Then validate it. Preserve the records.",
          "Use ADD CONSTRAINT ... FOREIGN KEY ... NOT VALID followed by VALIDATE CONSTRAINT.", {}, {}, "DDL / NOT VALID / VALIDATE CONSTRAINT"},
         {"The shift list", "“The spare battery arrived, the bell is ready, and that fake test is back on the list.”",
-         "DML changes rows. INSERT adds them, UPDATE changes them and DELETE removes them. A precise WHERE bounds an update or deletion.",
+         "DML changes rows. INSERT adds them, UPDATE changes them and DELETE removes them. A precise WHERE bounds an update or deletion. RETURNING shows rows affected by a statement. The example uses RETURNING to show the spare battery as soon as it enters the queue.",
          "In repairs, insert spare with status 'queued', change bell to 'ready', and remove simulation. Preserve lighthouse. Run /check.",
          "Use WHERE item = '...' in UPDATE and DELETE. The primary key is item.",
          "The spare battery powers the archive recorder. It holds a copy of the order that put the pasture to sleep."},

@@ -8,6 +8,7 @@
 #include <string>
 
 #include <iostream>
+#include <random>
 #include <sstream>
 #include <stdexcept>
 
@@ -296,9 +297,34 @@ void ajudasDeAprendizado() {
     conferir(ordem.find("Na posição 1 veio (Neve); o esperado era (Lã).") != ordem.npos, "Mostrar onde a ordem diverge.");
 }
 
+void exercitarTokenizador() {
+    conferir(sqlIncompleto("SELECT 1 /* fora /* dentro */")
+             && !sqlIncompleto("SELECT 1 /* fora /* dentro */ fim */;"),
+             "O prompt deve respeitar comentários de bloco aninhados.");
+    conferir(palavras("SELECT 1 /* fora /* dentro */ ; fim */;") == palavras("SELECT 1;")
+             && esqueleto("SELECT /* fora /* dentro */ fim */1;") == esqueleto("SELECT 1;"),
+             "O tokenizador deve ignorar todo o conteúdo dos comentários aninhados.");
+    constexpr std::array<std::string_view, 16> trechos{
+        "SELECT ", "FROM ", "/*", "*/", "--", "\n", "'", "''", "\"",
+        "E'", "\\", "$sinal$", "$$", "(", ";", "Íris 🐑"
+    };
+    std::mt19937 sorteio(1700);
+    for (int caso = 0; caso < 2000; ++caso) {
+        std::string entrada;
+        const auto quantidade = 1 + sorteio() % 64;
+        for (std::size_t i = 0; i < quantidade; ++i) {
+            entrada += trechos[sorteio() % trechos.size()];
+        }
+        conferir(palavras(entrada).size() <= entrada.size() && esqueleto(entrada).size() <= 5 * entrada.size(),
+                 "O tokenizador deve lidar com combinações de comentários, aspas e Unicode.");
+        (void)sqlIncompleto(entrada);
+    }
+}
+
 int main() {
     try {
         ajudasDeAprendizado();
+        exercitarTokenizador();
         esquemaEmIngles();
         migrarLegado();
         retomarJornada();
