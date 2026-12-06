@@ -9,6 +9,26 @@ bool caracterePalavra(char c) {
     return std::isalnum(u) || c == '_' || c == '$' || u >= 128;
 }
 
+std::size_t fimDoComentario(std::string_view sql, std::size_t inicio) {
+    auto i = inicio + 2;
+    int nivel = 1;
+    while (i < sql.size()) {
+        const auto trecho = sql.substr(i);
+        if (trecho.starts_with("/*")) {
+            ++nivel;
+            i += 2;
+        } else if (trecho.starts_with("*/")) {
+            i += 2;
+            if (--nivel == 0) {
+                return i;
+            }
+        } else {
+            ++i;
+        }
+    }
+    return sql.npos;
+}
+
 }
 
 std::vector<std::string> palavras(std::string_view sql) {
@@ -22,19 +42,7 @@ std::vector<std::string> palavras(std::string_view sql) {
             const auto fim = sql.find('\n', i + 2);
             i = fim == sql.npos ? sql.size() : fim + 1;
         } else if (atual.starts_with("/*")) {
-            i += 2;
-            int nivel = 1;
-            while (i < sql.size() && nivel > 0) {
-                if (sql.substr(i).starts_with("/*")) {
-                    ++nivel;
-                    i += 2;
-                } else if (sql.substr(i).starts_with("*/")) {
-                    --nivel;
-                    i += 2;
-                } else {
-                    ++i;
-                }
-            }
+            i = std::min(fimDoComentario(sql, i), sql.size());
         } else if (c == '\'' || c == '"') {
             const bool escape = c == '\'' && i > 0 && (sql[i-1] == 'E' || sql[i-1] == 'e')
                                 && (i < 2 || !caracterePalavra(sql[i-2]));
@@ -94,11 +102,11 @@ bool sqlIncompleto(std::string_view sql) {
             }
             i = fim + 1;
         } else if (atual.starts_with("/*")) {
-            const auto fim = sql.find("*/", i + 2);
+            const auto fim = fimDoComentario(sql, i);
             if (fim == sql.npos) {
                 return true;
             }
-            i = fim + 2;
+            i = fim;
         } else if (c == '\'' || c == '"') {
             const bool escape = c == '\'' && i > 0 && (sql[i - 1] == 'E' || sql[i - 1] == 'e')
                                 && (i < 2 || !caracterePalavra(sql[i - 2]));
@@ -185,6 +193,8 @@ std::string esqueleto(std::string_view sql) {
         if (atual.starts_with("--")) {
             const auto fim = sql.find('\n', i);
             i = fim == sql.npos ? sql.size() : fim;
+        } else if (atual.starts_with("/*")) {
+            i = std::min(fimDoComentario(sql, i), sql.size());
         } else if (c == '\'' || c == '"') {
             ++i;
             while (i < sql.size()) {

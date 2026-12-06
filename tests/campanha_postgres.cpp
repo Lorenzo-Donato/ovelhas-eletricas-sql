@@ -2,6 +2,7 @@
 #include "i18n/idioma.hpp"
 #include "motor/bancada.hpp"
 
+#include <array>
 #include <cstdlib>
 #include <iostream>
 
@@ -93,24 +94,59 @@ bool conferirCasosLimite(const char* conexao) {
 }
 
 bool conferirGuia(const char* conexao) {
-    const auto fichas = fichasSql();
-    for (const auto& ficha : fichas) {
+    const auto conferir = [&](const FichaSql& ficha, bool exercicio) {
         try {
-            Missao missao;
-            missao.exemplo = ficha.exemplo;
-            missao.consulta = true;
+            const auto missao = ficha.prepararMissao(exercicio);
             Laboratorio lab(conexao, missao);
-            const auto exemplo = lab.executar(ficha.exemplo);
+            const auto exemplo = lab.executar(missao.exemplo);
             if (exemplo.venceu && !exemplo.resultados.empty() && !exemplo.resultados.front().linhas.empty()) {
-                continue;
+                return true;
             }
         } catch (const std::exception& erro) {
             std::cerr << erro.what() << '\n';
         }
-        std::cerr << "Exemplo inválido no Caderno SQL: " << ficha.titulo << '\n';
+        std::cerr << "Atividade inválida no Caderno SQL: " << ficha.titulo << '\n';
         return false;
+    };
+    for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
+        mudarIdioma(idioma);
+        for (const auto& ficha : fichasSql()) {
+            if (!conferir(ficha, false)) {
+                return false;
+            }
+        }
+        for (const auto& ficha : fichasDePraticaSql()) {
+            if (!conferir(ficha, false) || !conferir(ficha, true)) {
+                return false;
+            }
+        }
     }
-    std::cout << fichas.size() << " valid SQL notebook examples.\n";
+    std::cout << fichasSql().size() + fichasDePraticaSql().size() << " valid SQL notebook examples and "
+              << fichasDePraticaSql().size() << " valid exercises in each language.\n";
+    return true;
+}
+
+bool conferirConjuntosDoGuia(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    constexpr auto uniao = "SELECT code FROM radio_a UNION SELECT code FROM radio_b ORDER BY code;";
+    constexpr auto uniaoComCopias = "SELECT code FROM radio_a UNION ALL SELECT code FROM radio_b ORDER BY code;";
+    constexpr std::array<std::string_view, 4> erros{
+        uniaoComCopias,
+        uniao,
+        "SELECT code FROM radio_a INTERSECT ALL SELECT code FROM radio_b ORDER BY code;",
+        "SELECT code FROM closed_signals EXCEPT SELECT code FROM radio_a ORDER BY code;",
+    };
+    const auto fichas = fichasDePraticaSql();
+    for (std::size_t i = 0; i < erros.size(); ++i) {
+        const auto missao = fichas[i].prepararMissao(true);
+        Laboratorio lab(conexao, missao);
+        const auto errado = lab.executar(erros[i]);
+        if (errado.venceu || errado.resultados.empty() || !errado.resultados.front().erro.empty()
+            || errado.pendencias.empty() || !lab.executar(missao.exemplo).venceu) {
+            std::cerr << "A lição deve detectar a operação ou multiplicidade errada: " << fichas[i].titulo << '\n';
+            return false;
+        }
+    }
     return true;
 }
 
@@ -203,6 +239,35 @@ bool conferirOrcamentoDeResultados(const char* conexao) {
         || lote.resultados[2].comando != "INSERT 0 1"
         || roteiro.amostra("volume").linhas.size() != 2) {
         std::cerr << "O teto de um roteiro vale para o envio inteiro e preserva a execução dos comandos.\n";
+        return false;
+    }
+    return true;
+}
+
+bool conferirProtecoesDoBanco(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    const auto conn = pg::conectar(conexao);
+    const auto protecoes = pg::exigir(conn.get(), R"SQL(
+        SELECT current_setting('temp_file_limit') = '64MB'
+            AND NOT has_parameter_privilege('temp_file_limit', 'SET')
+            AND NOT has_schema_privilege('public', 'CREATE')
+            AND NOT EXISTS (SELECT FROM pg_roles WHERE rolsuper AND pg_has_role(oid, 'SET'));
+    )SQL");
+    if (protecoes.linhas != std::vector<Linha>{{"t"}}) {
+        std::cerr << "O papel de jogo deve obedecer à cota de arquivos temporários e às permissões do banco.\n";
+        return false;
+    }
+    const auto duas = pg::consultar(conn.get(), "SELECT 1; SELECT 2;");
+    if (duas.codigo != "42601" || !duas.linhas.empty()) {
+        std::cerr << "A rotina de leitura da libpq deve aceitar apenas uma instrução.\n";
+        return false;
+    }
+    Missao missao;
+    missao.consulta = true;
+    missao.exemplo = "SELECT true;";
+    Laboratorio lab(conexao, missao);
+    if (!lab.executar("SELECT current_setting('transaction_read_only') = 'on';").venceu) {
+        std::cerr << "O jogador deve consultar os dados dentro de uma transação de leitura.\n";
         return false;
     }
     return true;
@@ -330,11 +395,13 @@ int main() {
     const bool resultadosCompletos = conferirResultadosCompletos(conexao);
     const bool equivalenciaNumerica = conferirEquivalenciaNumerica(conexao);
     const bool orcamentoDeResultados = conferirOrcamentoDeResultados(conexao);
+    const bool protecoesDoBanco = conferirProtecoesDoBanco(conexao);
     const bool sonhoProcedural = conferirSonhoProcedural(conexao);
     const bool bancada = conferirMedidorEBancada(conexao);
     const bool oficinaEmIngles = conferirInglesDaOficina(conexao);
     const bool guia = conferirGuia(conexao);
+    const bool conjuntos = conferirConjuntosDoGuia(conexao);
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
-        && sonhoProcedural && bancada && oficinaEmIngles && guia ? 0 : 1;
+        && protecoesDoBanco && sonhoProcedural && bancada && oficinaEmIngles && guia && conjuntos ? 0 : 1;
 }

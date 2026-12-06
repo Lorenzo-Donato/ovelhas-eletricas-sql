@@ -192,6 +192,7 @@ Conexao conectar(std::string_view dsn) {
     auto r = exigir(conn.get(), R"SQL(
         SELECT current_database() = 'sonhos_sql' AND current_user = 'pastor'
                AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole
+               AND NOT rolreplication AND NOT rolbypassrls
                AND EXISTS (SELECT FROM pg_roles WHERE rolname = 'vigia')
         FROM pg_roles WHERE rolname = current_user;
     )SQL");
