@@ -70,7 +70,7 @@ def testar_pesadelo_e_revisao(pasta):
     for retorno in ("[3] Nightmare", "Unavailable in Nightmare mode.", "Signal restored", "No reviews due today."):
         assert retorno in saida, saida
     linhas = save.read_text().splitlines()
-    assert linhas[0] == "ovelhas-6" and linhas[1].split()[-2] == "2"
+    assert linhas[0] == "ovelhas-7" and linhas[1].split()[5] == "2" and linhas[1].split()[7] == "2"
     estatistica = linhas[2].split()
     assert estatistica[1:4] == ["2", "1", "2"] and int(estatistica[6]) > 1
 
@@ -82,7 +82,7 @@ def testar_pesadelo_e_revisao(pasta):
     for retorno in ("[1] A · Vigil", "Signal restored", "No reviews due today."):
         assert retorno in saida, saida
     reaberto = save.read_text().splitlines()
-    assert reaberto[1].split()[-2:] == linhas[1].split()[-2:]
+    assert reaberto[1].split()[5:] == linhas[1].split()[5:]
     assert reaberto[2].split()[-1] == "1"
 
 

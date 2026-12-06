@@ -19,6 +19,7 @@ constexpr bool fazParteDeQueries(int sala) {
 }
 
 enum class Grau { vigilia, eco, aurora };
+enum class VersaoProcedural { inicial = 1, ajustada = 2 };
 
 struct LicaoId {
     int sala = 0;
@@ -27,7 +28,8 @@ struct LicaoId {
 };
 
 const Missao& licao(LicaoId id);
-std::string dadosProcedurais(LicaoId id, std::uint32_t semente);
+std::string dadosProcedurais(LicaoId id, std::uint32_t semente,
+                            VersaoProcedural versao = VersaoProcedural::ajustada);
 std::string_view nomeDoGrau(Grau grau);
 std::string_view conversa(int sala);
 std::string rotuloDaSala(int sala);
