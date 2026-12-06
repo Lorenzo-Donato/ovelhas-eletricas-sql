@@ -1,10 +1,11 @@
 #pragma once
 
-#include "campanha/catalogo.hpp"
+#include "campanha/chefes.hpp"
 #include "sql/limites.hpp"
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -45,6 +46,10 @@ class Jornada {
 public:
     LicaoId selecao{};
     bool dentroDeSala = false;
+    int dentroDeChefe = -1;
+    std::array<int, totalDistritos> etapasVencidas{};
+    int distritosLegados = 0;
+    Abrigo abrigoDoFarol = Abrigo::nenhum;
     bool viuPrefacio = false;
     Final final = Final::nenhum;
     Dificuldade dificuldade = Dificuldade::normal;
@@ -56,6 +61,11 @@ public:
     bool liberada(LicaoId id) const;
     bool resolveu(LicaoId id) const;
     int historia() const;
+    bool concluiuVigilia() const;
+    bool chefeLiberado(int distrito) const;
+    bool venceuChefe(int distrito) const;
+    int chefesVencidos() const;
+    std::optional<int> chefeQueBloqueia() const;
     int sinais() const;
     int consultasResolvidas() const;
     std::vector<LicaoId> revisoes() const;

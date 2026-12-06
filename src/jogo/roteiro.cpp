@@ -44,9 +44,9 @@ void conversarComPersonagem(const Partida& p) {
 void epilogo(Partida& p) {
     auto& j = p.jornada;
     auto& t = p.terminal;
-    if (j.historia() != totalSalas) {
-        std::cout << texto("  O rádio do epílogo abre com os 18 sinais da Vigília.\n",
-                           "  The epilogue radio opens after all 18 Vigil signals.\n");
+    if (!j.concluiuVigilia()) {
+        std::cout << texto("  O rádio do epílogo abre quando o chefe do Farol cair.\n",
+                           "  The epilogue radio opens after the Lighthouse boss falls.\n");
         return;
     }
     t.titulo(texto("O rádio às 05h01", "The radio at 05:01"));

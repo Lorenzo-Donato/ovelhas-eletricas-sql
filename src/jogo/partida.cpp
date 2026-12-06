@@ -22,7 +22,11 @@ void Partida::salvar(bool avisar) const {
     try {
         saves.atual().salvar(jornada);
         if (avisar) {
-            std::cout << mensagem("  Jornada salva. O mapa, os rascunhos e as tentativas ficam aqui para o próximo turno.\n", "  Journey saved. The map, drafts and attempts will be here for the next shift.\n");
+            std::cout << (jornada.dentroDeChefe >= 0
+                ? texto("  Jornada salva. A luta retoma no início do objetivo atual.\n",
+                        "  Journey saved. The fight resumes at the start of the current objective.\n")
+                : texto("  Jornada salva. O mapa, os rascunhos e as tentativas ficam aqui para o próximo turno.\n",
+                        "  Journey saved. The map, drafts and attempts will be here for the next shift.\n"));
         }
     } catch (const std::exception& erro) {
         std::cerr << mensagem("  Falha ao salvar. ", "  Could not save. ") << limpo(erro.what()) << '\n';
@@ -37,6 +41,7 @@ void jogar(Partida& partida) {
             case Cena::menu: cena = menu(partida); break;
             case Cena::mapa: cena = mapa(partida); break;
             case Cena::sala: cena = sala(partida); break;
+            case Cena::chefe: cena = confronto(partida); break;
             case Cena::sair: break;
         }
     }

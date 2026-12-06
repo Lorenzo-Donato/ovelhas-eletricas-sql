@@ -6,7 +6,7 @@
 
 #include <string>
 
-enum class Cena { menu, mapa, sala, sair };
+enum class Cena { menu, mapa, sala, chefe, sair };
 
 struct Partida {
     std::string conexao;
@@ -24,6 +24,8 @@ Cena mapa(Partida& partida);
 Cena mapaQueries(Partida& partida);
 bool abrirQueries(Partida& partida);
 Cena sala(Partida& partida);
+Cena confronto(Partida& partida);
+bool abrirChefe(Partida& partida, int distrito);
 
 std::string_view nomeDaDificuldade(Dificuldade dificuldade);
 void avisarSemAjuda(Dificuldade dificuldade);
