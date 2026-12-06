@@ -29,13 +29,13 @@ int main(int argc, char* argv[]) {
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
         if (arg == "--help" || arg == "-h") {
-            std::cout << mensagem("Ovelhas Elétricas Sonham com SQL?\n  --sem-animacao desliga as transições em ASCII.\n  OVE_DB configura o PostgreSQL; OVE_SAVE escolhe o arquivo de progresso.\n  OVE_MODO=vi inicia no modo vi. OVE_LANG=en inicia em inglês.\n", "Do Electric Sheep Dream in SQL?\n  --sem-animacao turns off ASCII transitions.\n  OVE_DB configures PostgreSQL. OVE_SAVE selects the save path.\n  OVE_MODO=vi enables vi line editing. OVE_LANG=en starts in English.\n");
+            std::cout << texto("Ovelhas Elétricas Sonham com SQL?\n  --sem-animacao desliga as transições em ASCII.\n  OVE_DB configura o PostgreSQL; OVE_SAVE escolhe o arquivo de progresso.\n  OVE_MODO=vi inicia no modo vi. OVE_LANG=en inicia em inglês.\n", "Do Electric Sheep Dream in SQL?\n  --sem-animacao turns off ASCII transitions.\n  OVE_DB configures PostgreSQL. OVE_SAVE selects the save path.\n  OVE_MODO=vi enables vi line editing. OVE_LANG=en starts in English.\n");
             return 0;
         }
         if (arg == "--sem-animacao") {
             animar = false;
         } else {
-            std::cerr << mensagem("Opção desconhecida. Use --help.\n", "Unknown option. Use --help.\n");
+            std::cerr << texto("Opção desconhecida. Use --help.\n", "Unknown option. Use --help.\n");
             return 2;
         }
     }
@@ -60,13 +60,13 @@ int main(int argc, char* argv[]) {
             if (escolha != "s" && escolha != "sim" && escolha != "y" && escolha != "yes") {
                 return 1;
             }
-            std::cout << mensagem("  O save foi guardado em ", "  The save was kept at ")
+            std::cout << texto("  O save foi guardado em ", "  The save was kept at ")
                       << saves.atual().isolar().string() << ".\n";
         }
         Partida partida{conexao, terminal, saves, preferencia, std::move(inicial)};
         jogar(partida);
     } catch (const std::exception& erro) {
-        std::cerr << mensagem("Não foi possível abrir a vigília. ", "Could not start the vigil. ") << limpo(erro.what()) << '\n';
+        std::cerr << texto("Não foi possível abrir a vigília. ", "Could not start the vigil. ") << limpo(erro.what()) << '\n';
         return 1;
     }
 }

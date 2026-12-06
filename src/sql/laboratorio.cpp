@@ -25,26 +25,15 @@ Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao, bool er
     PQsetNoticeReceiver(conn_.get(), receberAviso, this);
     try {
         criarEsquema(esquema_, missao_.seed);
-        if (missao_.consulta) {
-            alternativo_ = esquema_ + "_eco";
-            criarEsquema(alternativo_, missao_.seedAlternativo);
-        }
         exigir(conn_.get(), "SET search_path TO " + esquema_ + ", pg_catalog");
         if (missao_.consulta) {
-            esperado_ = consulta(missao_.exemplo, esquema_);
-            esperadoAlternativo_ = consulta(missao_.exemplo, alternativo_);
-            if (!esperado_.erro.empty() || !esperadoAlternativo_.erro.empty()) {
-                throw std::runtime_error(mensagem("Falha na consulta de referência: ", "Reference query failed: ")
-                  + esperado_.erro + esperadoAlternativo_.erro);
-            }
+            prepararConjunto(esquema_, {}, {});
+            prepararConjunto(esquema_ + "_eco", missao_.seedAlternativo,
+                             mensagem("Funcionou no mapa. O segundo conjunto usa outros valores; reveja a lógica.",
+                                      "It worked on the map, but the second dataset uses different values. Review the logic."));
             if (!dadosProcedurais.empty()) {
-                procedural_ = esquema_ + "_sonho";
-                criarEsquema(procedural_, dadosProcedurais);
-                esperadoProcedural_ = consulta(missao_.exemplo, procedural_);
-                if (!esperadoProcedural_.erro.empty()) {
-                    throw std::runtime_error(mensagem("Falha na referência do sonho procedural: ", "Procedural reference failed: ")
-                                             + esperadoProcedural_.erro);
-                }
+                prepararConjunto(esquema_ + "_sonho", dadosProcedurais,
+                                 mensagem("A lógica divergiu no conjunto procedural.", "The logic differed on the procedural dataset."));
             }
         }
         if (missao_.exemplo.starts_with("EXPLAIN ")) {
@@ -62,6 +51,20 @@ Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao, bool er
 
 Laboratorio::~Laboratorio() {
     limpar();
+}
+
+void Laboratorio::prepararConjunto(std::string esquema, std::string_view seed, std::string falha) {
+    // Registrado antes de criar o esquema, para que limpar() o remova se algo falhar no meio.
+    auto& conjunto = conjuntos_.emplace_back(Conjunto{std::move(esquema), {}, std::move(falha)});
+    // O esquema principal já existe; os demais nascem aqui com os próprios dados.
+    if (conjunto.esquema != esquema_) {
+        criarEsquema(conjunto.esquema, seed);
+    }
+    conjunto.esperado = consulta(missao_.exemplo, conjunto.esquema);
+    if (!conjunto.esperado.erro.empty()) {
+        throw std::runtime_error(mensagem("Falha na consulta de referência: ", "Reference query failed: ")
+                                 + conjunto.esperado.erro);
+    }
 }
 
 void Laboratorio::criarEsquema(const std::string& esquema, std::string_view seed) {
@@ -83,10 +86,13 @@ void Laboratorio::limpar() noexcept {
             fixo(conn_.get(), "ROLLBACK;");
         }
         fixo(conn_.get(), "RESET ROLE; RESET SESSION AUTHORIZATION; SET client_min_messages TO warning;");
-        for (const auto* esquema : {&procedural_, &alternativo_, &esquema_}) {
-            if (!esquema->empty()) {
-                fixo(conn_.get(), "DROP SCHEMA IF EXISTS " + *esquema + " CASCADE;");
+        for (const auto& conjunto : conjuntos_) {
+            if (conjunto.esquema != esquema_) {
+                fixo(conn_.get(), "DROP SCHEMA IF EXISTS " + conjunto.esquema + " CASCADE;");
             }
+        }
+        if (!esquema_.empty()) {
+            fixo(conn_.get(), "DROP SCHEMA IF EXISTS " + esquema_ + " CASCADE;");
         }
     } catch (...) {
         // O encerramento da conexão também desfaz qualquer transação ainda aberta.

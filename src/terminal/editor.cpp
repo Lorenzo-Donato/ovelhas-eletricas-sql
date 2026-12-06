@@ -8,7 +8,7 @@
 
 std::optional<EdicaoSql> editarEmLinhas(Terminal& terminal, std::string_view inicial) {
     std::string sql(inicial);
-    std::cout << mensagem("\n  /rodar executa · /guardar deixa no rascunho · /limpar esvazia · /cancelar descarta a edição\n", "\n  /run executes · /keep saves the draft · /clear empties it · /cancel discards edits\n");
+    std::cout << texto("\n  /rodar executa · /guardar deixa no rascunho · /limpar esvazia · /cancelar descarta a edição\n", "\n  /run executes · /keep saves the draft · /clear empties it · /cancel discards edits\n");
     if (!sql.empty()) {
         std::cout << sql << '\n';
     }
@@ -25,7 +25,7 @@ std::optional<EdicaoSql> editarEmLinhas(Terminal& terminal, std::string_view ini
             continue;
         }
         if (sql.size() + linha->size() + 1 > limiteSql) {
-            std::cout << mensagem("  O rascunho chegou ao limite de 64 KiB. Use /guardar, /limpar ou /cancelar.\n", "  The draft reached 64 KiB. Use /keep, /clear, or /cancel.\n");
+            std::cout << texto("  O rascunho chegou ao limite de 64 KiB. Use /guardar, /limpar ou /cancelar.\n", "  The draft reached 64 KiB. Use /keep, /clear, or /cancel.\n");
             continue;
         }
         if (!sql.empty() && sql.back() != '\n') {
@@ -49,7 +49,7 @@ std::optional<std::string> preencher(Terminal& terminal, const Preencher& modelo
             return std::nullopt;
         }
         if (aparar(*resposta).empty()) {
-            std::cout << mensagem("  O campo ficou vazio. Use /preencher para tentar novamente.\n", "  The field is empty. Use /fill to try again.\n");
+            std::cout << texto("  O campo ficou vazio. Use /preencher para tentar novamente.\n", "  The field is empty. Use /fill to try again.\n");
             return std::nullopt;
         }
         sql += std::string(modelo.partes[i]) + aparar(*resposta);

@@ -113,7 +113,7 @@ Cena confronto(Partida& p) {
             }
         }
     } catch (const std::exception& erro) {
-        std::cerr << mensagem("  O laboratório perdeu o sinal. ", "  The lab lost its signal. ") << limpo(erro.what()) << '\n';
+        std::cerr << texto("  O laboratório perdeu o sinal. ", "  The lab lost its signal. ") << limpo(erro.what()) << '\n';
         j.dentroDeChefe = -1;
         p.salvar();
         return Cena::mapa;

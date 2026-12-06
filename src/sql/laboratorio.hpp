@@ -36,10 +36,19 @@ private:
     void sugerir(Resultado& r);
     std::vector<Resultado> script(std::string_view sql);
 
+    // Um conjunto de dados onde a consulta do jogador é conferida contra a referência.
+    // O primeiro é o que o jogador vê; os outros pegam soluções presas a valores fixos.
+    struct Conjunto {
+        std::string esquema;
+        Resultado esperado;
+        std::string falha;
+    };
+    void prepararConjunto(std::string esquema, std::string_view seed, std::string falha);
+
     const Missao& missao_;
     pg::Conexao conn_;
-    std::string esquema_, alternativo_, procedural_;
-    Resultado esperado_, esperadoAlternativo_, esperadoProcedural_;
+    std::string esquema_;
+    std::vector<Conjunto> conjuntos_;
     std::string sqlPlano_;
     std::optional<Resultado> planoOriginal_;
     bool usarPainel_ = false;

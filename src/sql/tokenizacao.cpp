@@ -1,34 +1,17 @@
 #include "sql/tokenizacao.hpp"
+#include "sql/lexico.hpp"
 
 #include <algorithm>
 #include <cctype>
 
 namespace {
-bool caracterePalavra(char c) {
-    const auto u = static_cast<unsigned char>(c);
-    return std::isalnum(u) || c == '_' || c == '$' || u >= 128;
-}
+using namespace lexico;
 
-std::size_t fimDoComentario(std::string_view sql, std::size_t inicio) {
-    auto i = inicio + 2;
-    int nivel = 1;
-    while (i < sql.size()) {
-        const auto trecho = sql.substr(i);
-        if (trecho.starts_with("/*")) {
-            ++nivel;
-            i += 2;
-        } else if (trecho.starts_with("*/")) {
-            i += 2;
-            if (--nivel == 0) {
-                return i;
-            }
-        } else {
-            ++i;
-        }
-    }
-    return sql.npos;
+std::string maiusculas(std::string_view palavra) {
+    std::string saida(palavra);
+    std::ranges::transform(saida, saida.begin(), [](unsigned char v) { return static_cast<char>(std::toupper(v)); });
+    return saida;
 }
-
 }
 
 std::vector<std::string> palavras(std::string_view sql) {
@@ -44,44 +27,18 @@ std::vector<std::string> palavras(std::string_view sql) {
         } else if (atual.starts_with("/*")) {
             i = std::min(fimDoComentario(sql, i), sql.size());
         } else if (c == '\'' || c == '"') {
-            const bool escape = c == '\'' && i > 0 && (sql[i-1] == 'E' || sql[i-1] == 'e')
-                                && (i < 2 || !caracterePalavra(sql[i-2]));
             tokens.emplace_back(1, c);
-            ++i;
-            while (i < sql.size()) {
-                const char ler = sql[i++];
-                if (escape && ler == '\\' && i < sql.size()) {
-                    ++i;
-                } else if (ler == c) {
-                    if (i < sql.size() && sql[i] == c) {
-                        ++i;
-                    } else {
-                        break;
-                    }
-                }
-            }
+            i = std::min(fimDoTexto(sql, i), sql.size());
         } else if (c == '$') {
-            const auto fimTag = sql.find('$', i + 1);
-            const auto meio = fimTag == sql.npos ? std::string_view{} : sql.substr(i + 1, fimTag - i - 1);
-            if (fimTag != sql.npos && std::ranges::all_of(meio, caracterePalavra)
-                && (meio.empty() || !std::isdigit(static_cast<unsigned char>(meio.front())))) {
-                const auto marca = sql.substr(i, fimTag - i + 1);
-                const auto fim = sql.find(marca, fimTag + 1);
-                i = fim == sql.npos ? sql.size() : fim + marca.size();
-            } else {
-                ++i;
-            }
+            const auto marca = marcaDeCifrao(sql, i);
+            i = marca.empty() ? i + 1 : std::min(fimDoCifrao(sql, i, marca), sql.size());
             tokens.emplace_back("$");
         } else if (caracterePalavra(c)) {
             const auto comeco = i++;
             while (i < sql.size() && caracterePalavra(sql[i])) {
                 ++i;
             }
-            std::string token(sql.substr(comeco, i - comeco));
-            std::ranges::transform(token, token.begin(), [](unsigned char v) {
-                return static_cast<char>(std::toupper(v));
-            });
-            tokens.push_back(std::move(token));
+            tokens.push_back(maiusculas(sql.substr(comeco, i - comeco)));
         } else {
             tokens.emplace_back(1, c);
             ++i;
@@ -108,39 +65,16 @@ bool sqlIncompleto(std::string_view sql) {
             }
             i = fim;
         } else if (c == '\'' || c == '"') {
-            const bool escape = c == '\'' && i > 0 && (sql[i - 1] == 'E' || sql[i - 1] == 'e')
-                                && (i < 2 || !caracterePalavra(sql[i - 2]));
-            ++i;
-            bool fechou = false;
-            while (i < sql.size()) {
-                const char ler = sql[i++];
-                if (escape && ler == '\\' && i < sql.size()) {
-                    ++i;
-                } else if (ler == c) {
-                    if (i < sql.size() && sql[i] == c) {
-                        ++i;
-                    } else {
-                        fechou = true;
-                        break;
-                    }
-                }
-            }
-            if (!fechou) {
+            i = fimDoTexto(sql, i);
+            if (i == sql.npos) {
                 return true;
             }
         } else if (c == '$' && (i == 0 || !caracterePalavra(sql[i - 1]))) {
-            const auto fimTag = sql.find('$', i + 1);
-            const auto meio = fimTag == sql.npos ? std::string_view{} : sql.substr(i + 1, fimTag - i - 1);
-            if (fimTag != sql.npos && std::ranges::all_of(meio, caracterePalavra)
-                && (meio.empty() || !std::isdigit(static_cast<unsigned char>(meio.front())))) {
-                const auto marca = sql.substr(i, fimTag - i + 1);
-                const auto fim = sql.find(marca, fimTag + 1);
-                if (fim == sql.npos) {
-                    return true;
-                }
-                i = fim + marca.size();
-            } else {
+            const auto marca = marcaDeCifrao(sql, i);
+            if (marca.empty()) {
                 ++i;
+            } else if (i = fimDoCifrao(sql, i, marca); i == sql.npos) {
+                return true;
             }
         } else {
             parenteses += c == '(' ? 1 : c == ')' ? -1 : 0;
@@ -196,14 +130,7 @@ std::string esqueleto(std::string_view sql) {
         } else if (atual.starts_with("/*")) {
             i = std::min(fimDoComentario(sql, i), sql.size());
         } else if (c == '\'' || c == '"') {
-            ++i;
-            while (i < sql.size()) {
-                if (sql[i] == c && i + 1 < sql.size() && sql[i + 1] == c) {
-                    i += 2;
-                } else if (sql[i++] == c) {
-                    break;
-                }
-            }
+            i = std::min(fimDoTexto(sql, i), sql.size());
             saida += c == '\'' ? "'___'" : "___";
         } else if (std::isdigit(static_cast<unsigned char>(c)) && (i == 0 || !caracterePalavra(sql[i - 1]))) {
             while (i < sql.size() && (std::isalnum(static_cast<unsigned char>(sql[i])) || sql[i] == '.')) {
@@ -215,9 +142,7 @@ std::string esqueleto(std::string_view sql) {
                 ++i;
             }
             const auto palavra = sql.substr(comeco, i - comeco);
-            std::string maiuscula(palavra);
-            std::ranges::transform(maiuscula, maiuscula.begin(), [](unsigned char v) { return static_cast<char>(std::toupper(v)); });
-            const bool chave = std::ranges::find(mantidas, std::string_view(maiuscula)) != std::end(mantidas);
+            const bool chave = std::ranges::find(mantidas, std::string_view(maiusculas(palavra))) != std::end(mantidas);
             saida += chave ? std::string(palavra) : std::string("___");
         } else {
             saida += c;

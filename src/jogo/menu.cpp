@@ -1,4 +1,4 @@
-#include "jogo/partida.hpp"
+#include "jogo/comandos.hpp"
 #include "i18n/idioma.hpp"
 
 #include <charconv>
@@ -72,19 +72,19 @@ std::string_view comandoSelecionado(std::string_view entrada, const std::vector<
 
 void apagar(Partida& p) {
     if (!p.saves.atual().existe()) {
-        std::cout << mensagem("  Ainda não há um save ativo para apagar.\n", "  There is no active save to delete.\n");
+        std::cout << texto("  Ainda não há um save ativo para apagar.\n", "  There is no active save to delete.\n");
         return;
     }
-    std::cout << mensagem("  Isso apaga o progresso, os rascunhos e as estatísticas da jornada ", "  This deletes the progress, drafts and stats for journey ") << p.saves.numero() << ".\n";
+    std::cout << texto("  Isso apaga o progresso, os rascunhos e as estatísticas da jornada ", "  This deletes the progress, drafts and stats for journey ") << p.saves.numero() << ".\n";
     const auto resposta = p.terminal.ler(mensagem("  Digite APAGAR para confirmar > ", "  Type DELETE to confirm > "), Canal::campo);
     if (!resposta || aparar(*resposta) != texto("APAGAR", "DELETE")) {
-        std::cout << mensagem("  A jornada foi mantida.\n", "  The journey was kept.\n");
+        std::cout << texto("  A jornada foi mantida.\n", "  The journey was kept.\n");
         return;
     }
     p.saves.atual().apagar();
     p.jornada = {};
     p.terminal.esquecer();
-    std::cout << mensagem("  Jornada apagada.\n", "  Journey deleted.\n");
+    std::cout << texto("  Jornada apagada.\n", "  Journey deleted.\n");
 }
 
 Cena continuar(Partida& p) {
@@ -142,7 +142,7 @@ Cena novoJogo(Partida& p) {
     p.saves.criar(inicial);
     p.jornada = std::move(inicial);
     p.terminal.esquecer();
-    std::cout << mensagem("  Jornada ", "  Journey ") << p.saves.numero() << mensagem(" iniciada.\n", " started.\n");
+    std::cout << texto("  Jornada ", "  Journey ") << p.saves.numero() << texto(" iniciada.\n", " started.\n");
     prefacio(p.terminal);
     return Cena::mapa;
 }
@@ -150,14 +150,14 @@ Cena novoJogo(Partida& p) {
 Cena carregar(Partida& p) {
     const auto jornadas = p.saves.listar();
     if (jornadas.empty()) {
-        std::cout << mensagem("  Ainda não há jornadas salvas.\n", "  There are no saved journeys yet.\n");
+        std::cout << texto("  Ainda não há jornadas salvas.\n", "  There are no saved journeys yet.\n");
         return Cena::menu;
     }
-    p.terminal.titulo(mensagem("Jornadas salvas", "Saved journeys"));
+    p.terminal.titulo(texto("Jornadas salvas", "Saved journeys"));
     for (const int numero : jornadas) {
-        std::cout << "  [" << numero << mensagem("] Jornada ", "] Journey ") << numero;
+        std::cout << "  [" << numero << texto("] Jornada ", "] Journey ") << numero;
         if (p.saves.numero() == numero) {
-            std::cout << mensagem(" · ativa", " · active");
+            std::cout << texto(" · ativa", " · active");
         }
         std::cout << '\n';
     }
@@ -170,12 +170,12 @@ Cena carregar(Partida& p) {
     const auto fim = escolha.data() + escolha.size();
     const auto resultado = std::from_chars(escolha.data(), fim, numero);
     if (resultado.ec != std::errc{} || resultado.ptr != fim) {
-        std::cout << mensagem("  Digite o número de uma jornada salva.\n", "  Enter the number of a saved journey.\n");
+        std::cout << texto("  Digite o número de uma jornada salva.\n", "  Enter the number of a saved journey.\n");
         return Cena::menu;
     }
     p.jornada = p.saves.abrir(numero);
     p.terminal.esquecer();
-    std::cout << mensagem("  Jornada ", "  Journey ") << numero << mensagem(" carregada.\n", " loaded.\n");
+    std::cout << texto("  Jornada ", "  Journey ") << numero << texto(" carregada.\n", " loaded.\n");
     return continuar(p);
 }
 
@@ -202,44 +202,32 @@ void escolherIdioma(Partida& p) {
     }
 }
 
-Cena acaoMenu(Partida& p, std::string_view cmd) {
-    if (cmd == "guia" || cmd == "guide") {
-        guiaSql(p);
-        return Cena::menu;
-    }
-    if (cmd == "idioma" || cmd == "language") {
-        escolherIdioma(p);
-        return Cena::menu;
-    }
-    if (cmd == "queries") {
-        return abrirQueries(p) ? Cena::mapa : Cena::menu;
-    }
-    if (cmd == "revisao" || cmd == "revisão" || cmd == "review") {
-        return abrirRevisao(p) ? Cena::sala : Cena::menu;
-    }
-    if (cmd == "continuar" || cmd == "continue") {
+std::optional<Cena> naoSai(void (*acao)(Partida&), Partida& p) {
+    acao(p);
+    return std::nullopt;
+}
+
+constexpr ComandoDeCena comandosDoMenu[] = {
+    {"idioma|language", [](Partida& p) { return naoSai(escolherIdioma, p); }},
+    {"queries", [](Partida& p) -> std::optional<Cena> { return abrirQueries(p) ? Cena::mapa : Cena::menu; }},
+    {"continuar|continue", [](Partida& p) -> std::optional<Cena> {
         return p.saves.atual().existe() ? continuar(p) : novoJogo(p);
-    }
-    if (cmd == "novo jogo" || cmd == "new game" || cmd == "new" || cmd == "novo" || cmd == "nova" || cmd == "comecar") {
-        return novoJogo(p);
-    }
-    if (cmd == "carregar" || cmd == "jornadas" || cmd == "load") {
-        return carregar(p);
-    }
-    if (cmd == "sair" || cmd == "quit" || cmd == "q") {
-        return Cena::sair;
-    }
-    if (cmd == "estatisticas" || cmd == "stats") {
-        estatisticas(p);
-    } else if (cmd == "prefacio" || cmd == "prologue") {
+    }},
+    {"novo jogo|new game|new|novo|nova|comecar|começar", [](Partida& p) -> std::optional<Cena> { return novoJogo(p); }},
+    {"carregar|jornadas|load", [](Partida& p) -> std::optional<Cena> { return carregar(p); }},
+    {"sair|quit|q", [](Partida&) -> std::optional<Cena> { return Cena::sair; }},
+    {"prefacio|prefácio|prologue", [](Partida& p) -> std::optional<Cena> {
         prefacio(p.terminal);
-    } else if (cmd == "apagar" || cmd == "delete") {
-        apagar(p);
-    } else if (cmd == "modo vi" || cmd == "modo emacs" || cmd == "mode vi" || cmd == "mode emacs") {
-        p.terminal.modoVi(cmd.ends_with(" vi"));
-    } else {
-        std::cout << mensagem("  Escolha uma das opções do menu.\n", "  Choose one of the displayed menu options.\n");
+        return std::nullopt;
+    }},
+    {"apagar|delete", [](Partida& p) { return naoSai(apagar, p); }},
+};
+
+Cena acaoMenu(Partida& p, std::string_view cmd) {
+    if (const auto* comando = comandoDeCena(comandosDoMenu, cmd)) {
+        return comando->acao(p).value_or(Cena::menu);
     }
+    std::cout << texto("  Escolha uma das opções do menu.\n", "  Choose one of the displayed menu options.\n");
     return Cena::menu;
 }
 }
