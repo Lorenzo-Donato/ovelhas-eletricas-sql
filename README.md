@@ -44,7 +44,7 @@ Em **Novo jogo**, escolha **3. Pesadelo**. As missões de consulta, incluindo QU
 
 Concluir as 18 lições de **Vigília** abre o Arquivo de Ecos. Digite `queries` no mapa ou escolha **Ovelhas Elétricas QUERIES** no menu. Eco e Aurora continuam como desafios opcionais da campanha. Saves que já concluíram a Vigília recebem acesso direto à expansão.
 
-São oito casos baseados nos padrões de consulta do DISCO, com esquema e dados fictícios do Farol. Você monta um feed com visibilidade e paginação por cursor, agrega interações em lote, recomenda ovelhas por interesses, atravessa amizades de segundo grau, organiza revisões e mede cotas diárias. O caso final combina pré-agregação e `LEFT JOIN LATERAL` para reunir o painel em uma consulta. Esses casos vão de Q1 a Q8 e têm progresso próprio dentro da jornada.
+Os oito primeiros casos usam esquema e dados fictícios do Farol. Você monta um feed com visibilidade e paginação por cursor, agrega interações em lote, recomenda ovelhas por interesses, atravessa amizades de segundo grau, organiza revisões e mede cotas diárias. O caso final combina pré-agregação e `LEFT JOIN LATERAL` para reunir o painel em uma consulta. Esses casos vão de Q1 a Q8 e têm progresso próprio dentro da jornada.
 
 ### Bancada de Bolso
 
@@ -52,7 +52,13 @@ Ao concluir Q8, Íris abre uma gaveta com sete recados que o Farol não consegui
 
 ### Caderno SQL de Bolso
 
-Digite `guia` no menu ou no mapa, ou `/guia` em uma sala. As nove fichas explicam, entre outros temas, quando usar `WHERE` e `HAVING`, o que cada `COUNT` conta, e por que a posição de um filtro altera o resultado de um `LEFT JOIN`. Escolha uma ficha e pressione `r` para rodar o exemplo no PostgreSQL. Os exemplos usam seus próprios dados e não contam nas estatísticas da jornada.
+No modo Normal, digite `guia` no menu ou no mapa, ou `/guia` em uma sala. As 18 fichas trazem exemplos executáveis com `r`. Nas fichas 10–18, pressione `p` para resolver um exercício no PostgreSQL e ver o resultado da validação em dois conjuntos de dados. Use `/dados` para inspecionar as tabelas e `/dica` para uma pista. A prática fica disponível desde o menu inicial e roda separadamente das estatísticas da jornada.
+
+| Fichas | Prática |
+| --- | --- |
+| 10–13 | `UNION`, `UNION ALL`, `INTERSECT` e `EXCEPT`, com duplicatas e ordenação |
+| 14–15 | `DISTINCT` em várias colunas e padrões com `LIKE` e `ILIKE` |
+| 16–18 | Subconsulta escalar, `EXISTS` e `NOT EXISTS`, `FULL OUTER JOIN` |
 
 A Bancada e o Caderno foram inspirados por *SQL Pocket Guide*, de Alice Zhao (4ª edição, O’Reilly Media, 2021), em especial pelos capítulos sobre tipos, funções, funções de janela e casos de uso. As consultas, os dados e as cenas foram escritos para o jogo.
 
@@ -80,6 +86,14 @@ O medidor combina técnica, formato e resultado nas consultas. Nos desafios que 
 
 O laboratório recebe os resultados linha a linha. O orçamento de cada execução é de 25.000 linhas e 4 MiB estimados para seus valores e estruturas em memória. O jogo sinaliza o excesso e descarta o resultado parcial. A libpq ainda recebe uma linha inteira antes de o jogo conferir seu tamanho. Roteiros de alteração compartilham o orçamento entre os comandos do mesmo envio, que continuam sendo executados e salvos em ordem.
 
+## Proteções do laboratório local
+
+O jogo executa o SQL do jogador em um banco dedicado, com um papel sem privilégios administrativos. Missões de leitura aceitam uma instrução por envio, usam uma transação somente leitura e a encerram com `ROLLBACK`. A conexão começa com `statement_timeout` de 4 s, `lock_timeout` de 2 s e `work_mem` de 4 MiB.
+
+O bootstrap e a atualização de papéis do Compose configuram `temp_file_limit` de 64 MiB por processo do PostgreSQL para as sessões de jogo. O limite vale para arquivos de execução, como os usados em ordenações, e o PostgreSQL contabiliza tabelas temporárias à parte. O Compose limita o PostgreSQL a 1 CPU e 512 MiB e o jogo a 1 CPU e 256 MiB. O jogo e o serviço de atualização de papéis rodam com usuários sem root e sem capacidades extras.
+
+O laboratório foi projetado para execução local. Uma implantação para receber SQL de usuários não confiáveis precisa separar a preparação da execução e isolar cada ambiente de treino.
+
 ## Progresso e estatísticas
 
 A jornada é salva automaticamente. Ela guarda a sala e o grau selecionados, os rascunhos, o último envio e o histórico de comandos de cada bancada em andamento. Ao retomar uma bancada, o jogo recria os dados iniciais e reaplica a sequência SQL salva. Consultas contam uma tentativa por envio, e os exercícios de alteração contam uma por `/checar`. O menu de estatísticas detalha envios, erros do PostgreSQL, dicas e tentativas até o primeiro acerto.
@@ -98,7 +112,7 @@ Digite `revisao` no menu, no mapa ou em QUERIES. Quando uma tentativa falha, o d
 | --- | --- |
 | Pasto de Espera | Projeção, `CASE`, filtros, ordenação, empates, `NULL`, `COALESCE` e `NULLIF` |
 | Estação das Pontes | Joins, autojunção, junção externa, anti-join, agregações e `FILTER` |
-| Oficina de Lã | Chaves, `CHECK`, `DEFAULT`, colunas geradas, `CASCADE`, validação de constraints e DML |
+| Oficina de Lã | Chaves, `CHECK`, `DEFAULT`, colunas geradas, `CASCADE`, validação de constraints e DML com `RETURNING` |
 | Arquivo do Vigia | Upsert condicional, privilégios por coluna, views, transações e isolamento |
 | Subsolo da Hora | Savepoints, CTEs em etapas, classificação e janelas móveis |
 | Farol dos Sonhos | Índices compostos, de cobertura, parciais e por expressão, `EXPLAIN` e recursão com ciclos |

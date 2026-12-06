@@ -73,11 +73,11 @@ SELECT
     Missao {
         "A lista do turno", "DML / INSERT / UPDATE / DELETE", "Íris",
         "«A bateria reserva chegou, o sino está pronto e aquele teste falso voltou para a lista. Dá para limpar a troca de turno?»",
-        "DML é a linguagem de manipulação de dados. INSERT acrescenta registros, UPDATE altera colunas e DELETE remove registros. Um WHERE preciso delimita o que UPDATE e DELETE vão modificar.",
+        "DML é a linguagem de manipulação de dados. INSERT acrescenta registros, UPDATE altera colunas e DELETE remove registros. Um WHERE preciso delimita o que UPDATE e DELETE vão modificar. RETURNING exibe as linhas afetadas pelo comando. O modelo usa RETURNING para mostrar a reserva assim que ela entra na fila.",
         "Em reparos, adicione reserva com status 'fila', mude sino para 'pronto' e remova simulado. Preserve farol. Rode /checar.",
         "reparos(item, status)",
         "Em UPDATE e DELETE, use WHERE item = '...' para atingir uma linha. A chave primária é item.",
-        "INSERT INTO reparos(item,status) VALUES ('reserva','fila');\nUPDATE reparos SET status = 'pronto' WHERE item = 'sino';\nDELETE FROM reparos WHERE item = 'simulado';",
+        "INSERT INTO reparos(item,status) VALUES ('reserva','fila') RETURNING item, status;\nUPDATE reparos SET status = 'pronto' WHERE item = 'sino';\nDELETE FROM reparos WHERE item = 'simulado';",
         R"SQL(
 CREATE TABLE reparos(item text PRIMARY KEY, status text NOT NULL);
 INSERT INTO reparos VALUES ('sino','fila'),('simulado','fila'),('farol','lacrado');

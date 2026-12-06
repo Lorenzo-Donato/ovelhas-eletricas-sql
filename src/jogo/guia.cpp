@@ -1,16 +1,22 @@
 #include "campanha/guia.hpp"
 #include "jogo/partida.hpp"
+#include "jogo/sala_console.hpp"
 #include "sql/laboratorio.hpp"
+#include "sql/limites.hpp"
 #include "terminal/resultado.hpp"
 
 #include <charconv>
 #include <iostream>
 
 namespace {
-void listarFichas(Partida& p, std::span<const FichaSql> fichas) {
+void listarFichas(Partida& p, std::span<const FichaSql> fichas, std::span<const FichaSql> praticas) {
     p.terminal.titulo(texto("Caderno SQL de Bolso", "SQL Pocket Notebook"));
     for (std::size_t i = 0; i < fichas.size(); ++i) {
         std::cout << "  [" << i + 1 << "] " << fichas[i].titulo << '\n';
+    }
+    std::cout << '\n' << texto("  Lições com prática", "  Lessons with practice") << '\n';
+    for (std::size_t i = 0; i < praticas.size(); ++i) {
+        std::cout << "  [" << fichas.size() + i + 1 << "] " << praticas[i].titulo << '\n';
     }
     std::cout << texto("  Escolha uma ficha. Enter ou voltar fecha o caderno.\n",
                        "  Pick a card. Enter or back closes the notebook.\n");
@@ -18,9 +24,7 @@ void listarFichas(Partida& p, std::span<const FichaSql> fichas) {
 
 void demonstrar(Partida& p, const FichaSql& ficha) {
     try {
-        Missao demonstra;
-        demonstra.exemplo = ficha.exemplo;
-        demonstra.consulta = true;
+        const auto demonstra = ficha.prepararMissao();
         Laboratorio laboratorio(p.conexao, demonstra);
         const auto tentativa = laboratorio.executar(ficha.exemplo);
         for (const auto& resultado : tentativa.resultados) {
@@ -31,14 +35,62 @@ void demonstrar(Partida& p, const FichaSql& ficha) {
     }
 }
 
-const FichaSql* escolher(std::span<const FichaSql> fichas, std::string_view cmd) {
+void praticar(Partida& p, const FichaSql& ficha) {
+    try {
+        const auto missao = ficha.prepararMissao(true);
+        Laboratorio laboratorio(p.conexao, missao);
+        p.terminal.titulo(ficha.titulo);
+        p.terminal.paragrafo(ficha.objetivo);
+        std::cout << texto("  Envie SQL com ; no fim ou uma linha vazia. /dados inspeciona as tabelas.\n"
+                           "  /dica dá uma pista. /modelo mostra a solução. /voltar retorna ao caderno.\n",
+                           "  Finish SQL with ; or an empty line. /data inspects the tables.\n"
+                           "  /hint offers a clue. /solution shows a solution. /back returns to the notebook.\n");
+        while (const auto linha = lerInstrucaoSql(p.terminal, EnvioSql::delimitado)) {
+            const auto sql = aparar(*linha);
+            if (sql.empty()) {
+                continue;
+            }
+            const auto cmd = minusculas(sql);
+            if (cmd == "/voltar" || cmd == "/back") {
+                return;
+            }
+            if (cmd == "/dados" || cmd == "/data") {
+                for (const auto& nome : laboratorio.tabelas()) {
+                    std::cout << '\n' << nome << '\n';
+                    tabela(p.terminal, laboratorio.amostra(nome));
+                }
+            } else if (cmd == "/dica" || cmd == "/hint") {
+                p.terminal.paragrafo(ficha.dica);
+            } else if (cmd == "/modelo" || cmd == "/solution") {
+                std::cout << '\n' << missao.exemplo << '\n';
+            } else if (sql.starts_with('/')) {
+                std::cout << texto("  Use /dados, /dica, /modelo ou /voltar.\n",
+                                   "  Use /data, /hint, /solution or /back.\n");
+            } else if (sql.size() > limiteSql || sql.find('\0') != sql.npos) {
+                std::cout << texto("  Use até 64 KiB de texto SQL por envio.\n",
+                                   "  Submit at most 64 KiB of SQL text.\n");
+            } else {
+                const auto tentativa = laboratorio.executar(sql);
+                mostrarTentativa(p.terminal, tentativa);
+                if (tentativa.venceu) {
+                    std::cout << texto("  Exercício concluído.\n", "  Exercise complete.\n");
+                    return;
+                }
+            }
+        }
+    } catch (const std::exception& erro) {
+        std::cerr << texto("  Falha na prática: ", "  Exercise failed: ") << limpo(erro.what()) << '\n';
+    }
+}
+
+const FichaSql* escolher(std::span<const FichaSql> fichas, std::span<const FichaSql> praticas, std::string_view cmd) {
     std::size_t numero = 0;
     const auto fim = cmd.data() + cmd.size();
     const auto leitura = std::from_chars(cmd.data(), fim, numero);
-    if (leitura.ec != std::errc{} || leitura.ptr != fim || numero == 0 || numero > fichas.size()) {
+    if (leitura.ec != std::errc{} || leitura.ptr != fim || numero == 0 || numero > fichas.size() + praticas.size()) {
         return nullptr;
     }
-    return &fichas[numero - 1];
+    return numero <= fichas.size() ? &fichas[numero - 1] : &praticas[numero - fichas.size() - 1];
 }
 }
 
@@ -48,7 +100,8 @@ void guiaSql(Partida& p) {
         return;
     }
     const auto fichas = fichasSql();
-    listarFichas(p, fichas);
+    const auto praticas = fichasDePraticaSql();
+    listarFichas(p, fichas, praticas);
     const FichaSql* aberta = nullptr;
     while (const auto linha = p.terminal.ler(texto("guia> ", "guide> "))) {
         const auto cmd = minusculas(aparar(*linha));
@@ -56,16 +109,22 @@ void guiaSql(Partida& p) {
             return;
         }
         if (cmd == "m" || cmd == "lista" || cmd == "list") {
-            listarFichas(p, fichas);
+            listarFichas(p, fichas, praticas);
         } else if (aberta && (cmd == "r" || cmd == "rodar" || cmd == "run")) {
             demonstrar(p, *aberta);
-        } else if (const auto ficha = escolher(fichas, cmd)) {
+        } else if (aberta && aberta->pratica && (cmd == "p" || cmd == "praticar" || cmd == "practice")) {
+            praticar(p, *aberta);
+        } else if (const auto ficha = escolher(fichas, praticas, cmd)) {
             aberta = ficha;
             p.terminal.titulo(ficha->titulo);
             p.terminal.paragrafo(ficha->ideia);
             std::cout << '\n' << ficha->exemplo << "\n\n"
-                      << texto("  r roda o exemplo sem contar tentativa. m lista as fichas.\n",
-                               "  r runs the example without counting an attempt. m lists the cards.\n");
+                      << texto("  r roda o exemplo sem contar tentativa. m lista as fichas.",
+                               "  r runs the example without counting an attempt. m lists the cards.");
+            if (ficha->pratica) {
+                std::cout << texto(" p abre o exercício.", " p opens the exercise.");
+            }
+            std::cout << '\n';
         } else {
             std::cout << texto("  Digite o número de uma ficha ou m para listar.\n",
                                "  Enter a card number or m for the list.\n");

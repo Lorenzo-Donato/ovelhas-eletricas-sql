@@ -2,6 +2,8 @@ name: ovelhas-eletricas
 services:
   db:
     image: postgres:17
+    cpus: 1.0
+    mem_limit: 512m
     environment:
       POSTGRES_PASSWORD: 'farol-local'
       POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C'
@@ -16,6 +18,13 @@ services:
       retries: 20
   atualizar-roles:
     image: postgres:17
+    user: postgres
+    cpus: 0.5
+    mem_limit: 128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     entrypoint: ["psql", "-X", "-h", "db", "-U", "postgres", "-d", "sonhos_sql", "-f", "/guard.sql"]
     environment:
       PGPASSWORD: 'farol-local'
@@ -26,6 +35,12 @@ services:
         condition: service_healthy
   jogo:
     build: .
+    cpus: 1.0
+    mem_limit: 256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
       OVE_DB: 'host=db dbname=sonhos_sql user=pastor password=pasto-local'
       OVE_SAVE: '/save/progresso.txt'
