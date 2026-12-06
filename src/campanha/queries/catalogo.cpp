@@ -12,7 +12,7 @@ Missao desafio(Consulta c) {
 Missao desafio(Consulta c, std::string seed, std::string seedAlternativo) {
     return {c.titulo, c.tema, c.personagem, c.fala, c.explicacao, c.objetivo, c.dados, c.dica,
             c.solucao, std::move(seed), std::move(seedAlternativo), "",
-            "A consulta fecha uma página do caderno do Farol.", true, true, std::move(c.tecnicas)};
+            "", true, true, std::move(c.tecnicas)};
 }
 
 MissoesQueries missoesQueries() {

@@ -33,3 +33,7 @@ Missao consultaExtra(Missao base, const Variante& variante,
 Missao estadoExtra(Missao base, const Variante& variante, std::string_view verificacao,
                    std::vector<std::string_view> passos,
                    std::vector<std::string_view> termos = {});
+
+// O fecho próprio de um Eco, de uma Aurora ou de um caso de QUERIES. Vazio na Vigília,
+// que traz o seu na própria missão.
+std::string_view recompensaPropria(LicaoId id, bool ingles);

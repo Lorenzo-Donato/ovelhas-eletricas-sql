@@ -27,6 +27,11 @@ Campanha montar() {
     importar(catalogo, 3, arquivoBase(), arquivoExtras);
     importar(catalogo, 4, subsoloBase(), subsoloExtras);
     importar(catalogo, 5, farolBase(), farolExtras);
+    for (int sala = 0; sala < totalSalas; ++sala) {
+        for (int grau = 1; grau < totalGraus; ++grau) {
+            catalogo[sala][grau].recompensa = recompensaPropria({sala, static_cast<Grau>(grau)}, false);
+        }
+    }
     return catalogo;
 }
 
@@ -37,14 +42,19 @@ void adaptar(Missao& base, const Variante& v) {
     base.objetivo = v.objetivo;
     base.dica = v.dica;
     base.exemplo = v.exemplo;
-    base.recompensa = "Uma nova linha entra na fita do Farol. Oito marca o sinal no caderno.";
     base.preencher.reset();
 }
 }
 
 const Missao& licao(LicaoId id) {
     if (fazParteDeQueries(id.sala)) {
-        static const auto queries = missoesQueries();
+        static const auto queries = [] {
+            auto missoes = missoesQueries();
+            for (int i = 0; i < totalQueries; ++i) {
+                missoes[i].recompensa = recompensaPropria({totalSalas + i, Grau::vigilia}, false);
+            }
+            return missoes;
+        }();
         if (idiomaAtual() == Idioma::portugues) {
             return queries.at(id.sala - totalSalas);
         }
@@ -54,7 +64,8 @@ const Missao& licao(LicaoId id) {
             for (int i = 0; i < totalQueries; ++i) {
                 const auto& trecho = i < totalQueriesOriginais
                     ? traducoes[i] : bolsoEmIngles()[i - totalQueriesOriginais];
-                traduzirMissao(catalogo[i], trecho, true);
+                traduzirMissao(catalogo[i], trecho);
+                catalogo[i].recompensa = recompensaPropria({totalSalas + i, Grau::vigilia}, true);
             }
             return catalogo;
         }();
@@ -79,7 +90,10 @@ const Missao& licao(LicaoId id) {
             const auto& distritoEn = distritosEn[i / salasPorDistrito];
             for (int grau = 0; grau < totalGraus; ++grau) {
                 traduzirMissao(traducao[i][grau], distritoEn.textos[(i % salasPorDistrito) * totalGraus + grau],
-                               false, distritoEn.aliases);
+                               distritoEn.aliases);
+                if (const auto propria = recompensaPropria({i, static_cast<Grau>(grau)}, true); !propria.empty()) {
+                    traducao[i][grau].recompensa = propria;
+                }
             }
         }
         return traducao;
