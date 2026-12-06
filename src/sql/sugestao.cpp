@@ -80,11 +80,18 @@ std::string sugerirNome(std::string_view erro, std::string_view codigo,
             return "No modo português, " + minusculo + " se chama " + std::string(pt) + ".";
         }
     }
+    // Só um nome entre aspas chega ao erro com maiúsculas: sem aspas, o PostgreSQL já teria convertido.
+    const auto& candidatos = codigo == "42P01" ? tabelas : colunas;
+    if (nome != minusculo && std::ranges::find(candidatos, minusculo) != candidatos.end()) {
+        return mensagem("Entre aspas duplas, o PostgreSQL respeita maiúsculas e minúsculas: \"" + nome + "\" não é " + minusculo
+                            + ". Sem aspas, " + nome + " e " + minusculo + " são o mesmo nome. Tire as aspas ou escreva " + minusculo + ".",
+                        "Inside double quotes, PostgreSQL keeps upper and lower case: \"" + nome + "\" is not " + minusculo
+                            + ". Without quotes, " + nome + " and " + minusculo + " are the same name. Drop the quotes or write " + minusculo + ".");
+    }
     // O PostgreSQL já sugere colunas parecidas na linha HINT; não repetimos o palpite.
     if (erro.find("HINT:") != erro.npos) {
         return {};
     }
-    const auto& candidatos = codigo == "42P01" ? tabelas : colunas;
     const std::string* melhor = nullptr;
     std::size_t menor = 0;
     for (const auto& candidato : candidatos) {

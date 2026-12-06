@@ -67,6 +67,8 @@ void instrucoes(const Missao& missao) {
                 "  Submit one read-only query at a time. It is checked automatically.\n")
         : texto("  Execute o SQL e use /checar para validar.\n",
                 "  Run your SQL and use /check to validate.\n"));
+    std::cout << texto("  Para olhar os dados, use SELECT * FROM tabela; para ver as colunas, consulte information_schema.columns com WHERE table_schema = current_schema().\n",
+                       "  To look at the data, use SELECT * FROM table; to list columns, query information_schema.columns WHERE table_schema = current_schema().\n");
 }
 
 void requisitos(const Missao& missao) {
