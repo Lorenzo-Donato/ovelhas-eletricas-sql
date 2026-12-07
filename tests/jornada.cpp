@@ -1,4 +1,5 @@
 #include "motor/arquivo.hpp"
+#include "motor/conquistas.hpp"
 #include "campanha/catalogo.hpp"
 #include "campanha/arte.hpp"
 #include "i18n/identificadores.hpp"
@@ -73,7 +74,7 @@ void migrarVersaoTres() {
     std::stringstream regravado;
     escreverJornada(regravado, j);
     const auto reaberto = lerJornada(regravado);
-    conferir(regravado.str().starts_with("ovelhas-9\n") && reaberto.selecao == primeiraNova
+    conferir(regravado.str().starts_with("ovelhas-10\n") && reaberto.selecao == primeiraNova
                  && reaberto.consultasResolvidas() == 9,
              "O save atualizado deve manter sessões da Bancada de Bolso.");
 }
@@ -130,8 +131,11 @@ void gravarPesadeloERevisao() {
              && reaberta.versaoProcedural == VersaoProcedural::ajustada
              && reaberta.revisoes() == jornada.revisoes(), "O save deve preservar a semente e a fila de revisão.");
     const auto atual = arquivo.str();
-    // Saves anteriores ao v9 não têm a linha dos lobos nem as bandeiras do CTF (4 linhas cada, sem roteiro).
-    const auto fimLobos = atual.find('\n', atual.find('\n', atual.find('\n') + 1) + 1);
+    // Saves anteriores ao v9 não têm as linhas dos lobos e do coliseu nem as bandeiras do CTF (4 linhas cada, sem roteiro).
+    auto fimLobos = atual.find('\n');
+    for (int linha = 0; linha < 3; ++linha) {
+        fimLobos = atual.find('\n', fimLobos + 1);
+    }
     auto fimCampanha = atual.size();
     for (int linha = 0; linha <= 4 * totalCtf; ++linha) {
         fimCampanha = atual.rfind('\n', fimCampanha - 1);
@@ -499,6 +503,65 @@ void cacarLobosEAbrirCtf() {
     throw std::runtime_error("Um lobo ainda não liberado deve invalidar o save.");
 }
 
+Jornada vigiliaConcluida() {
+    Jornada j;
+    for (int sala = 0; sala < totalSalas; ++sala) {
+        j.stats({sala, Grau::vigilia}).conferir(true);
+    }
+    j.etapasVencidas = etapasPorChefe;
+    j.abrigoDoFarol = Abrigo::crista;
+    j.lobosLegados = totalLobos;
+    return j;
+}
+
+void abrirColiseuEConquistas() {
+    Jornada inicio;
+    conferir(!inicio.coliseuAberto() && !inicio.grauDoColiseuLiberado(0, 1), "O coliseu só abre depois da Vigília.");
+    conferir(conquistasObtidas(inicio) == 0, "Uma jornada nova não tem conquistas.");
+
+    auto j = vigiliaConcluida();
+    conferir(j.coliseuAberto() && j.grauDoColiseuLiberado(0, 1) && !j.grauDoColiseuLiberado(0, 2),
+             "Depois da Vigília, todo chefe abre no grau I, e o grau II espera a primeira vitória.");
+    j.coliseu[0] = 1;
+    conferir(!j.grauDoColiseuLiberado(0, 2), "O grau II pede os Ecos do distrito.");
+    for (int sala = 0; sala < salasPorDistrito; ++sala) {
+        j.stats({sala, Grau::eco}).conferir(true);
+    }
+    conferir(j.grauDoColiseuLiberado(0, 2) && !j.grauDoColiseuLiberado(1, 2), "Os Ecos do Pasto liberam só o grau II do Pasto.");
+    j.coliseu[0] = 2;
+    conferir(!j.grauDoColiseuLiberado(0, 3), "O grau III pede as Auroras do distrito.");
+    for (int sala = 0; sala < salasPorDistrito; ++sala) {
+        j.stats({sala, Grau::aurora}).conferir(true);
+    }
+    conferir(j.grauDoColiseuLiberado(0, 3) && !j.grauDoColiseuLiberado(0, 4), "As Auroras liberam o grau III, o último.");
+    j.coliseu[0] = 3;
+
+    const auto lista = conquistas(j);
+    const auto nome = [&](std::string_view procurado) {
+        return std::ranges::find(lista, procurado, &Conquista::nome)->obtida();
+    };
+    conferir(nome("Vigília inteira") && nome("Seis chefes") && nome("Distrito luminoso") && nome("Gladiador")
+                 && !nome("Campeão do coliseu") && !nome("Ressonância"),
+             "As conquistas devem refletir o progresso da jornada.");
+
+    std::stringstream arquivo;
+    escreverJornada(arquivo, j);
+    const auto recuperada = lerJornada(arquivo);
+    conferir(recuperada.coliseu == j.coliseu && conquistasObtidas(recuperada) == conquistasObtidas(j),
+             "O save deve manter os graus do coliseu, e as conquistas voltam com eles.");
+
+    Jornada cedo;
+    cedo.coliseu[2] = 1;
+    std::stringstream invalido;
+    escreverJornada(invalido, cedo);
+    try {
+        lerJornada(invalido);
+    } catch (const std::runtime_error&) {
+        return;
+    }
+    throw std::runtime_error("Uma vitória no coliseu antes da Vigília deve invalidar o save.");
+}
+
 int main() {
     try {
         fechosProprios();
@@ -517,6 +580,7 @@ int main() {
         bloquearChefeComLoboSolto();
         cacarLobosEAbrirCtf();
         temasProprios();
+        abrirColiseuEConquistas();
     } catch (const std::exception& erro) {
         std::cerr << erro.what() << '\n';
         return 1;

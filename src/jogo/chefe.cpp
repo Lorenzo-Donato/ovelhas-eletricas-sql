@@ -6,21 +6,6 @@
 #include <stdexcept>
 
 namespace {
-Abrigo lerAbrigo(Laboratorio& lab) {
-    const auto r = lab.amostra(std::string(nomeSqlChefe("shelter_control")));
-    if (r.linhas.size() == 1 && r.linhas.front().size() == 2) {
-        const auto& plano = r.linhas.front()[1];
-        if (plano == Celula{nomeSqlChefe("ridge")}) {
-            return Abrigo::crista;
-        }
-        if (plano == Celula{nomeSqlChefe("tunnel")}) {
-            return Abrigo::tunel;
-        }
-    }
-    throw std::runtime_error(mensagem("Não foi possível registrar o abrigo. Confira controle_abrigo e use /checar.",
-                                       "Could not record the shelter. Check shelter_control and use /check."));
-}
-
 std::string_view retrato(int indice) {
     return semMargens(arteDoChefe(indice));
 }
@@ -51,12 +36,30 @@ void encerrarConfronto(Partida& p, int indice, bool abriuFinal) {
         p.terminal.pulso(texto("Ovelhas Elétricas QUERIES liberado", "Electric Sheep QUERIES unlocked"));
         p.terminal.paragrafo(texto("Cobre encontra uma segunda fita do Farol. Digite queries no mapa para abrir o Arquivo de Ecos.",
                                   "Cobre finds a second Lighthouse tape. Type queries on the map to open the Echo Archive."));
+        p.terminal.pulso(texto("Coliseu dos sonhos liberado", "Dream colosseum unlocked"));
+        p.terminal.paragrafo(texto("Os chefes querem revanche. Digite coliseu no mapa. Os Ecos e as Auroras de cada distrito liberam os graus II e III.",
+                                  "The bosses want a rematch. Type colosseum on the map. Each district's Echoes and Dawns unlock grades II and III."));
     } else if (indice < totalDistritos - 1) {
         p.terminal.titulo(texto("Entre distritos", "Between districts"));
         p.terminal.paragrafo(distrito(indice).interludio);
     }
 }
 
+}
+
+Abrigo abrigoEscolhido(Laboratorio& lab) {
+    const auto r = lab.amostra(std::string(nomeSqlChefe("shelter_control")));
+    if (r.linhas.size() == 1 && r.linhas.front().size() == 2) {
+        const auto& plano = r.linhas.front()[1];
+        if (plano == Celula{nomeSqlChefe("ridge")}) {
+            return Abrigo::crista;
+        }
+        if (plano == Celula{nomeSqlChefe("tunnel")}) {
+            return Abrigo::tunel;
+        }
+    }
+    throw std::runtime_error(mensagem("Não foi possível registrar o abrigo. Confira controle_abrigo e use /checar.",
+                                       "Could not record the shelter. Check shelter_control and use /check."));
 }
 
 bool abrirChefe(Partida& p, int indice) {
@@ -109,7 +112,7 @@ Cena confronto(Partida& p) {
         [&](int e, BancadaSql& b) {
             // O primeiro objetivo do Farol escolhe o abrigo, que muda os objetivos seguintes.
             if (indice == totalDistritos - 1 && e == 0) {
-                j.abrigoDoFarol = lerAbrigo(b.laboratorio());
+                j.abrigoDoFarol = abrigoEscolhido(b.laboratorio());
             }
         },
     };

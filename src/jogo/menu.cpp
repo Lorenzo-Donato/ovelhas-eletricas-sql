@@ -93,7 +93,7 @@ void apagar(Partida& p) {
         return;
     }
     p.saves.atual().apagar();
-    p.jornada = {};
+    p.trocarJornada({});
     p.terminal.esquecer();
     std::cout << texto("  Jornada apagada.\n", "  Journey deleted.\n");
 }
@@ -154,7 +154,7 @@ Cena novoJogo(Partida& p) {
     }
     inicial.viuPrefacio = true;
     p.saves.criar(inicial);
-    p.jornada = std::move(inicial);
+    p.trocarJornada(std::move(inicial));
     p.terminal.esquecer();
     std::cout << texto("  Jornada ", "  Journey ") << p.saves.numero() << texto(" iniciada.\n", " started.\n");
     prefacio(p.terminal);
@@ -187,7 +187,7 @@ Cena carregar(Partida& p) {
         std::cout << texto("  Digite o número de uma jornada salva.\n", "  Enter the number of a saved journey.\n");
         return Cena::menu;
     }
-    p.jornada = p.saves.abrir(numero);
+    p.trocarJornada(p.saves.abrir(numero));
     p.terminal.esquecer();
     std::cout << texto("  Jornada ", "  Journey ") << numero << texto(" carregada.\n", " loaded.\n");
     return continuar(p);
@@ -254,7 +254,7 @@ Cena menu(Partida& p) {
         for (std::size_t i = 0; i < lista.size(); ++i) {
             std::cout << "  [" << i + 1 << "] " << lista[i].titulo << '\n';
         }
-        if (!p.jornada.dificil()) {
+        if (!p.semAjudas()) {
             std::cout << texto("  guia abre o Caderno SQL.\n", "  guide opens the SQL Notebook.\n");
         }
         if (p.saves.atual().existe()) {

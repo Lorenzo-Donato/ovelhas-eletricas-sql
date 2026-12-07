@@ -18,6 +18,7 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido, as alternati
 | [0012](0012-encontros-com-checkpoint.md) | Chefes e lobos compartilham um motor de encontros com checkpoint | aceito |
 | [0013](0013-ctf-em-bancos-descartaveis.md) | A expansão CTF roda só em bancos descartáveis e reaproveita a lista de QUERIES | aceito |
 | [0014](0014-pacotes-windows-linux.md) | Pacotes prontos para Windows e Linux, publicados por tag | aceito |
+| [0015](0015-conquistas-derivadas-e-coliseu.md) | Conquistas derivadas do save e coliseu com graus por chefe | aceito |
 
 ## Como propor um novo
 

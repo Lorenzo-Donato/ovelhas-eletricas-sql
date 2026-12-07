@@ -79,19 +79,21 @@ struct FormatoDoSave {
     bool chefes;
     bool lobos;
     int ctf;
+    bool coliseu;
 };
 
 constexpr FormatoDoSave formatos[] = {
-    {"ovelhas-2", 0, false, false, false, false, false, 0},
-    {"ovelhas-3", totalQueriesOriginais, false, false, false, false, false, 0},
-    {"ovelhas-4", totalQueries, false, false, false, false, false, 0},
-    {"ovelhas-5", totalQueries, true, false, false, false, false, 0},
-    {"ovelhas-6", totalQueries, true, true, false, false, false, 0},
-    {"ovelhas-7", totalQueries, true, true, true, false, false, 0},
-    {"ovelhas-8", totalQueries, true, true, true, true, false, 0},
-    {"ovelhas-9", totalQueries, true, true, true, true, true, totalCtf},
+    {"ovelhas-2", 0, false, false, false, false, false, 0, false},
+    {"ovelhas-3", totalQueriesOriginais, false, false, false, false, false, 0, false},
+    {"ovelhas-4", totalQueries, false, false, false, false, false, 0, false},
+    {"ovelhas-5", totalQueries, true, false, false, false, false, 0, false},
+    {"ovelhas-6", totalQueries, true, true, false, false, false, 0, false},
+    {"ovelhas-7", totalQueries, true, true, true, false, false, 0, false},
+    {"ovelhas-8", totalQueries, true, true, true, true, false, 0, false},
+    {"ovelhas-9", totalQueries, true, true, true, true, true, totalCtf, false},
+    {"ovelhas-10", totalQueries, true, true, true, true, true, totalCtf, true},
 };
-constexpr std::string_view versaoAtual = "ovelhas-9";
+constexpr std::string_view versaoAtual = "ovelhas-10";
 
 template <typename Enum>
 Enum lerEnum(std::istream& entrada, Enum minimo, Enum maximo) {
@@ -141,6 +143,12 @@ void lerLobos(std::istream& entrada, Jornada& j) {
     }
 }
 
+void lerColiseu(std::istream& entrada, Jornada& j) {
+    for (auto& grau : j.coliseu) {
+        exigir(static_cast<bool>(entrada >> grau) && grau >= 0 && grau <= grausDoColiseu);
+    }
+}
+
 // Um save editado à mão ou corrompido não pode abrir uma jornada impossível.
 void validarCampanha(const Jornada& j) {
     exigir(j.distritosLegados <= j.historia() / salasPorDistrito);
@@ -186,6 +194,9 @@ Jornada lerJornada(std::istream& entrada) {
     if (f.lobos) {
         lerLobos(entrada, jornada);
     }
+    if (f.coliseu) {
+        lerColiseu(entrada, jornada);
+    }
     for (int i = 0; i < totalSalas; ++i) {
         for (int g = 0; g < totalGraus; ++g) {
             const LicaoId id{i, static_cast<Grau>(g)};
@@ -210,6 +221,7 @@ Jornada lerJornada(std::istream& entrada) {
     lerExpansao(inicioCtf, f.ctf);
     exigir((!jornada.dentroDeSala && !fazParteDeExpansao(jornada.selecao.sala)) || jornada.liberada(jornada.selecao));
     exigir(jornada.final == Final::nenhum || jornada.concluiuVigilia());
+    exigir(jornada.coliseuAberto() || jornada.vitoriasNoColiseu(1) == 0);
     entrada >> std::ws;
     exigir(entrada.eof());
     return jornada;
@@ -227,6 +239,10 @@ void escreverJornada(std::ostream& saida, const Jornada& jornada) {
     saida << '\n' << jornada.dentroDeLobo << ' ' << jornada.lobosLegados;
     for (const int etapas : jornada.etapasDosLobos) {
         saida << ' ' << etapas;
+    }
+    saida << '\n';
+    for (std::size_t i = 0; i < jornada.coliseu.size(); ++i) {
+        saida << (i ? " " : "") << jornada.coliseu[i];
     }
     saida << '\n';
     for (int i = 0; i < totalSalas; ++i) {

@@ -55,6 +55,22 @@ O jogo salva a cada objetivo concluído. Entre objetivos, o rebanho reage ao que
 
 Os nomes das tabelas, as colunas e os valores dos chefes acompanham o idioma da jornada. No Pasto, por exemplo, `crachas(id, etiqueta, carga)` vira `badges(id, tag, charge)` em inglês. O objetivo lista as tabelas relevantes, e no modo Normal `/dados`, `/dica` e `/modelo` dão as mesmas ajudas das salas. O atlas mostra os objetivos concluídos por distrito. Jornadas anteriores conservam as passagens já abertas e podem enfrentar os chefes desses distritos pelo mapa.
 
+## Coliseu dos sonhos
+
+Ao vencer o sexto chefe, o mapa libera o coliseu. Digite `coliseu` (ou `colosseum`) no mapa para ver os seis chefes, o melhor grau vencido em cada um e o que falta para o próximo. Digite `N` ou `N G` para lutar, por exemplo `3 2` para o chefe da Estação no grau II.
+
+| Grau | Para liberar | Como muda a luta |
+| --- | --- | --- |
+| I | Sempre aberto | Mesma dificuldade da jornada, com dados sorteados a cada luta |
+| II | Grau I vencido e os 3 Ecos do distrito | Sem `/dica`, `/modelo` e `/preencher`, como no modo difícil |
+| III | Grau II vencido e as 3 Auroras do distrito | Regras do Pesadelo, sem checkpoint e com 3 vidas: cada `/checar` ou envio rejeitado custa uma |
+
+A luta não altera a campanha: o coliseu guarda só o maior grau vencido por chefe. Perder no grau III devolve você ao mapa, e a próxima tentativa começa do primeiro objetivo.
+
+## Conquistas
+
+As 16 conquistas são calculadas a partir das estatísticas e do progresso já gravados, então saves antigos ganham as que merecem ao abrir. O jogo anuncia cada nova conquista com `[ * ] Conquista` assim que ela é obtida. Elas premiam os graus acima da Vigília (Ressonância, Aurora boreal, Distrito luminoso), o estilo de jogo (De primeira, Sem muletas, Mão limpa, Memória longa, Sem rede) e as expansões (Arquivo de Ecos, Todas as bandeiras, Gladiador, Campeão do coliseu). Digite `conquistas` no mapa ou nas estatísticas para ver a lista com o progresso de cada uma.
+
 ## Lobos disfarçados de ovelha
 
 Depois da sexta sala, o rebanho cresce o bastante para um lobo se esconder. Ao concluir 8, 10, 12, 14, 16 e 18 salas da Vigília, o jogo avisa **Infiltração detectada** e o mapa mostra `[!] Lobo infiltrado · digite lobo`. Prenda o lobo para avançar na história ou enfrentar o próximo chefe. Eco, Aurora e revisões continuam disponíveis.
@@ -98,6 +114,7 @@ A Bancada e o Caderno foram inspirados por *SQL Pocket Guide*, de Alice Zhao (4�
 | Mapa | `1`, `2`, `3`, `ir A 2`, `atlas` | Escolhe Vigília, Eco ou Aurora, vai a um desafio liberado ou consulta o mapa das lições |
 | Mapa | `chefe` | Abre ou retoma o confronto do distrito selecionado |
 | Mapa | `lobo` | Caça o lobo solto ou retoma a caçada em andamento |
+| Mapa | `coliseu`, `conquistas` | Abre o coliseu dos sonhos, depois do sexto chefe, ou lista as conquistas |
 | Mapa, menu e listas | `queries`, `ctf` | Abre a lista de QUERIES ou o Quadro de Bandeiras, depois da Vigília |
 | Menu, mapa e QUERIES | `guia` | Abre o Caderno SQL de Bolso. Na sala, use `/guia` |
 | Mapa e QUERIES | `m` | Redesenha o mapa (ou a lista de QUERIES) quando ele sair da tela |
@@ -127,11 +144,11 @@ O laboratório foi projetado para execução local. Uma implantação para receb
 
 ## Progresso e estatísticas
 
-A jornada é salva automaticamente. Ela guarda a sala e o grau selecionados, os rascunhos, o último envio e o histórico de comandos de cada bancada em andamento. Ao retomar uma bancada, o jogo recria os dados iniciais e reaplica a sequência SQL salva. Consultas contam uma tentativa por envio, e os exercícios de alteração contam uma por `/checar`. O menu de estatísticas detalha envios, erros do PostgreSQL, dicas e tentativas até o primeiro acerto.
+A jornada é salva automaticamente. Ela guarda a sala e o grau selecionados, os rascunhos, o último envio e o histórico de comandos de cada bancada em andamento. Ao retomar uma bancada, o jogo recria os dados iniciais e reaplica a sequência SQL salva. Consultas contam uma tentativa por envio, e os exercícios de alteração contam uma por `/checar`. O caderno de estatísticas abre com os totais (envios, desafios resolvidos, acertos de primeira, erros do PostgreSQL e dicas), uma tabela por distrito com Vigília, Eco, Aurora, chefe e coliseu, e a contagem de conquistas. Digite `salas` para a tabela antiga sala por sala e `conquistas` para a lista completa.
 
 **Novo jogo** escolhe a dificuldade e começa uma jornada separada a partir do prefácio. Use **Carregar jornada** para voltar a uma partida anterior. **Continuar** retoma a última selecionada. **Apagar save** remove a jornada ativa após a confirmação com `APAGAR`.
 
-A primeira jornada fica em `.ovelhas-save`, e as adicionais ficam em `.ovelhas-save.jornadas/`. Defina `OVE_SAVE` para usar outro caminho base. Saves antigos mantêm as salas concluídas e o final escolhido. O caderno marca os primeiros acertos daquela versão como **legado**.
+A primeira jornada fica em `.ovelhas-save`, e as adicionais ficam em `.ovelhas-save.jornadas/`. Defina `OVE_SAVE` para usar outro caminho base. O formato atual é `ovelhas-10`, que acrescenta uma linha com o grau do coliseu de cada chefe. Saves antigos mantêm as salas concluídas e o final escolhido. O caderno marca os primeiros acertos daquela versão como **legado**.
 
 ### Revisão espaçada
 

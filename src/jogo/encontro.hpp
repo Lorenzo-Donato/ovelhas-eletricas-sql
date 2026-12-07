@@ -18,8 +18,15 @@ struct Encontro {
     std::function<std::string(int etapa)> procedural;
     // Chamado logo após validar um objetivo, com o laboratório ainda aberto.
     std::function<void(int etapa, BancadaSql&)> aoValidar = {};
+    // O coliseu usa dados novos em toda consulta, não só no Pesadelo.
+    bool sempreProcedural = false;
+    // Quando presente, cada tentativa recusada gasta uma vida; sem vidas, a luta acaba.
+    int* vidas = nullptr;
 };
 
 // Joga as etapas restantes. Devolve nullopt quando o último objetivo cai e a cena a
 // seguir quando o jogador sai antes disso (ou o laboratório perde o sinal).
 std::optional<Cena> percorrerEncontro(Partida& p, const Encontro& encontro);
+
+// Lê o abrigo gravado no primeiro objetivo do Farol, que decide o resto do confronto.
+Abrigo abrigoEscolhido(Laboratorio& lab);
