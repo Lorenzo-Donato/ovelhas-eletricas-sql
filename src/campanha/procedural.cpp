@@ -158,8 +158,8 @@ std::string dadosProcedurais(LicaoId id, std::uint32_t semente, VersaoProcedural
     // Cada sala e grau retira sua própria posição da sequência definida pela MT19937.
     sorteio.discard(id.sala * totalGraus + static_cast<int>(id.grau));
     const auto valor = 1000 + sorteio() % 1000000;
-    if (investigacao(id)) {
-        return dadosInvestigacao(valor);
+    if (missao.dadosProprios) {
+        return missao.dadosProprios(valor);
     }
     const auto sql = variacao(id, versao);
     return missao.seed + "SET LOCAL ovelhas.semente TO " + std::to_string(valor) + ";"

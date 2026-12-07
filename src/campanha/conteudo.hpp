@@ -1,6 +1,7 @@
 #pragma once
 
 #include "campanha/catalogo.hpp"
+#include "i18n/idioma.hpp"
 
 using DistritoBase = std::array<Missao, salasPorDistrito>;
 using DistritoExtras = std::array<Missao, salasPorDistrito * (totalGraus - 1)>;
@@ -20,10 +21,9 @@ DistritoExtras subsoloExtras(const DistritoBase& base);
 DistritoExtras farolExtras(const DistritoBase& base);
 
 // As Auroras de E, F, N e O são os casos do blecaute (investigacoes.cpp), bilíngues e
-// com dados próprios. licao() os entrega no lugar da vaga reservada no distrito.
-const Missao* investigacao(LicaoId id);
+// com dados próprios. O catálogo os instala na vaga reservada do distrito.
+const Missao* investigacao(int sala, Idioma idioma);
 inline Missao investigacaoReservada() { return {}; }
-std::string dadosInvestigacao(std::uint32_t perfil);
 
 struct Variante {
     std::string_view titulo;
