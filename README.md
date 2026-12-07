@@ -47,13 +47,13 @@ Em **Novo jogo**, escolha **3. Pesadelo**. As missões de consulta, incluindo ch
 
 O chefe de cada distrito aparece após a terceira sala de Vigília e abre a passagem para o próximo. Cada confronto tem de dois a cinco objetivos. Uma decisão validada altera o banco do próximo objetivo. Na Estação, por exemplo, as rotas que você confirma viram a tabela usada para localizar os setores expostos. No Farol, escolher a crista ou o túnel muda a investigação e o ponto de partida do sinal.
 
-O jogo salva a cada objetivo concluído. Você pode tentar quantas vezes quiser. `/reiniciar` restaura o início do objetivo atual. `/menu` seguido de **Continuar** retoma o confronto. Depois de `/voltar`, selecione o distrito e digite `chefe` (ou `boss`). Os desafios de Eco e Aurora continuam acessíveis durante a pausa.
+O jogo salva a cada objetivo concluído. Entre objetivos, o rebanho reage ao que acabou de acontecer. Você pode tentar quantas vezes quiser. `/reiniciar` restaura o início do objetivo atual. `/menu` seguido de **Continuar** retoma o confronto. Depois de `/voltar`, selecione o distrito e digite `chefe` (ou `boss`). Os desafios de Eco e Aurora continuam acessíveis durante a pausa.
 
 Os nomes das tabelas, as colunas e os valores dos chefes acompanham o idioma da jornada. No Pasto, por exemplo, `crachas(id, etiqueta, carga)` vira `badges(id, tag, charge)` em inglês. O objetivo lista as tabelas relevantes, e no modo Normal `/dados`, `/dica` e `/modelo` dão as mesmas ajudas das salas. O atlas mostra os objetivos concluídos por distrito. Jornadas anteriores conservam as passagens já abertas e podem enfrentar os chefes desses distritos pelo mapa.
 
 ## Lobos disfarçados de ovelha
 
-Depois da sexta sala, o rebanho cresce o bastante para um lobo se esconder. Ao concluir 8, 10, 12, 14, 16 e 18 salas da Vigília, o jogo avisa **Infiltração detectada** e o mapa mostra `[!] Lobo infiltrado · digite lobo`. A próxima sala da história espera até o lobo ser preso; Eco, Aurora, chefes e revisões continuam abertos.
+Depois da sexta sala, o rebanho cresce o bastante para um lobo se esconder. Ao concluir 8, 10, 12, 14, 16 e 18 salas da Vigília, o jogo avisa **Infiltração detectada** e o mapa mostra `[!] Lobo infiltrado · digite lobo`. Prenda o lobo para avançar na história ou enfrentar o próximo chefe. Eco, Aurora e revisões continuam disponíveis.
 
 Cada lobo é um encontro curto com checkpoint, como os chefes. Primeiro você descobre quem é só com consultas: quem não tem cadastro genético, quem usa um crachá clonado, quem tem a espécie em `NULL`, quem anda de madrugada, quem come demais ou quem falsificou a auditoria. Depois prende o lobo com uma correção no banco e `/checar`. O id do lobo muda em cada conjunto de dados, então a consulta precisa encontrá-lo, não adivinhá-lo. No fim, o tabuleiro das 24 fichas revela onde ele estava. As estatísticas mostram quantos lobos foram desmascarados. Jornadas anteriores aos lobos não são barradas pelos que já estariam soltos.
 
