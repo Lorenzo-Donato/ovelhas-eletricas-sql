@@ -2,8 +2,11 @@ cmake_minimum_required(VERSION 3.18)
 project(ovelhas_eletricas VERSION 2.3 LANGUAGES CXX)
 
 find_package(PostgreSQL REQUIRED)
-find_path(LibEdit_INCLUDE_DIR NAMES histedit.h REQUIRED)
-find_library(LibEdit_LIBRARY NAMES edit REQUIRED)
+# No Windows o console edita a linha (src/terminal/entrada_windows.cpp); a libedit é só POSIX.
+if(NOT WIN32)
+    find_path(LibEdit_INCLUDE_DIR NAMES histedit.h REQUIRED)
+    find_library(LibEdit_LIBRARY NAMES edit REQUIRED)
+endif()
 
 add_library(ovelhas_cpp INTERFACE)
 target_compile_features(ovelhas_cpp INTERFACE cxx_std_20)
@@ -47,10 +50,16 @@ add_library(motor STATIC
 target_link_libraries(motor PUBLIC campanha laboratorio_sql)
 
 add_library(terminal_sql STATIC
-    src/terminal/entrada.cpp src/terminal/saida.cpp src/terminal/resultado.cpp
+    src/terminal/saida.cpp src/terminal/resultado.cpp
     src/terminal/editor.cpp src/terminal/editor_externo.cpp)
-target_link_libraries(terminal_sql PUBLIC idioma PRIVATE "${LibEdit_LIBRARY}")
-target_include_directories(terminal_sql PRIVATE "${LibEdit_INCLUDE_DIR}")
+target_link_libraries(terminal_sql PUBLIC idioma)
+if(WIN32)
+    target_sources(terminal_sql PRIVATE src/terminal/entrada_windows.cpp)
+else()
+    target_sources(terminal_sql PRIVATE src/terminal/entrada.cpp)
+    target_link_libraries(terminal_sql PRIVATE "${LibEdit_LIBRARY}")
+    target_include_directories(terminal_sql PRIVATE "${LibEdit_INCLUDE_DIR}")
+endif()
 
 add_executable(ovelhas src/main.cpp
     src/jogo/partida.cpp src/jogo/comandos.cpp src/jogo/mapa.cpp src/jogo/mapa_expansao.cpp src/jogo/menu.cpp src/jogo/estatisticas.cpp
