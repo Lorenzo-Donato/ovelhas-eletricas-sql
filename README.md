@@ -69,7 +69,7 @@ Ao concluir Q8, Íris abre uma gaveta com sete recados que o Farol não consegui
 
 ## Ovelhas Elétricas CTF
 
-Concluir a Vigília também abre o Quadro de Bandeiras. Digite `ctf` no mapa, na lista de QUERIES ou escolha **Ovelhas Elétricas CTF** no menu. São nove desafios de segurança, em qualquer ordem. De C1 a C6, um lobo deixou uma `FLAG{...}` escondida entre flags falsas: você explora o esquema, explora uma função vulnerável a injeção de SQL, segue um crachá clonado, junta leituras órfãs e lê uma trilha de auditoria adulterada. De C7 a C9, na **Defesa do Rebanho**, você fecha a injeção, aplica privilégio mínimo e liga row level security.
+**Ovelhas Elétricas Security / CTF** aparece no menu desde o início. Complete as 18 salas da Vigília e vença o chefe do Farol para abrir o Quadro de Bandeiras. Depois, escolha a opção no menu ou digite `ctf` no mapa ou na lista de QUERIES. São nove desafios de segurança, em qualquer ordem. De C1 a C6, um lobo deixou uma `FLAG{...}` escondida entre flags falsas: você explora o esquema, explora uma função vulnerável a injeção de SQL, segue um crachá clonado, junta leituras órfãs e lê uma trilha de auditoria adulterada. De C7 a C9, na **Defesa do Rebanho**, você fecha a injeção, aplica privilégio mínimo e liga row level security.
 
 Todo desafio de CTF roda na bancada descartável, com papel de privilégio mínimo e transação desfeita ao sair. Nada do que você cria ali toca o banco do jogo.
 
