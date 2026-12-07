@@ -17,6 +17,20 @@ bool ehComando(std::string_view tag, std::string_view passo) {
     return tag == passo || (tag.starts_with(passo) && tag.size() > passo.size() && tag[passo.size()] == ' ');
 }
 
+bool alterouCatalogoNaTransacao(const std::vector<Resultado>& resultados) {
+    // Uma entrada pode encerrar uma transação e abrir outra. Só vale o DDL da transação atual.
+    for (auto r = resultados.rbegin(); r != resultados.rend(); ++r) {
+        const std::string_view tag = r->comando;
+        if (tag == "BEGIN" || tag == "COMMIT" || tag == "ROLLBACK") {
+            return false;
+        }
+        if (tag.starts_with("CREATE ") || tag.starts_with("ALTER ") || tag.starts_with("DROP ")) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::string listar(const std::vector<std::string_view>& termos, std::string_view separador) {
     std::string texto;
     for (const auto termo : termos) {
@@ -222,8 +236,14 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
 Tentativa Laboratorio::julgarScript(std::string_view sql, const std::vector<std::string>& tokens) {
     Tentativa t;
     t.resultados = script(sql);
-    if (const auto sumiram = conferirRebanho(); !sumiram.empty()) {
-        t.alertas.push_back(avisoDeRebanho(sumiram, PQtransactionStatus(conn_.get()) == PQTRANS_INTRANS));
+    const auto estado = PQtransactionStatus(conn_.get());
+    const bool emTransacao = estado == PQTRANS_INTRANS;
+    // A inspeção faz SELECT no catálogo. Logo após BEGIN, ocupar essa primeira leitura
+    // impediria o jogador de escolher o isolamento com SET TRANSACTION.
+    if (estado == PQTRANS_IDLE || (emTransacao && alterouCatalogoNaTransacao(t.resultados))) {
+        if (const auto sumiram = conferirRebanho(); !sumiram.empty()) {
+            t.alertas.push_back(avisoDeRebanho(sumiram, emTransacao));
+        }
     }
     const bool aceito = std::ranges::all_of(t.resultados, [](const auto& r) { return r.erro.empty(); });
     auto termosNaEntrada = ausentes(missao_.termos, [&](auto termo) { return temTermo(tokens, termo); });
