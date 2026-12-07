@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -30,6 +31,9 @@ struct Missao {
     std::vector<std::string_view> passos = {};
     std::optional<Preencher> preencher = std::nullopt;
     bool passosEmOrdem = false;
+    // Gerador próprio de dados procedurais, para missões que trocam o banco inteiro (os
+    // dossiês das investigações). Sem ele, o gerador comum acrescenta dados ao seed.
+    std::string (*dadosProprios)(std::uint32_t semente) = nullptr;
 };
 
 struct Distrito {

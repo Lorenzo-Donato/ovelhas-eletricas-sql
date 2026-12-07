@@ -284,6 +284,9 @@ struct CatalogoDeCasos {
             m.recompensa = caso.recompensa.em(idioma);
             m.seed = seed;
             m.seedAlternativo = alternativo;
+            m.dadosProprios = idioma == Idioma::portugues
+                ? +[](std::uint32_t perfil) { return prepararDossie(perfil, Idioma::portugues); }
+                : +[](std::uint32_t perfil) { return prepararDossie(perfil, Idioma::ingles); };
             m.consulta = true;
             for (const auto termo : caso.termos) {
                 if (!termo.empty()) {
@@ -303,23 +306,16 @@ struct CatalogoDeCasos {
 };
 }
 
-const Missao* investigacao(LicaoId id) {
-    if (id.grau != Grau::aurora) {
-        return nullptr;
-    }
-    const auto caso = std::ranges::find(casos, id.sala, &Caso::sala);
+const Missao* investigacao(int sala, Idioma idioma) {
+    const auto caso = std::ranges::find(casos, sala, &Caso::sala);
     if (caso == casos.end()) {
         return nullptr;
     }
     const auto i = static_cast<std::size_t>(caso - casos.begin());
-    if (idiomaAtual() == Idioma::portugues) {
+    if (idioma == Idioma::portugues) {
         static const CatalogoDeCasos catalogo(Idioma::portugues);
         return &catalogo.missoes[i];
     }
     static const CatalogoDeCasos catalogo(Idioma::ingles);
     return &catalogo.missoes[i];
-}
-
-std::string dadosInvestigacao(std::uint32_t perfil) {
-    return prepararDossie(perfil, idiomaAtual());
 }

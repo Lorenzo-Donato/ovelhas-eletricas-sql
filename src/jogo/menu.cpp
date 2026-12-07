@@ -45,19 +45,18 @@ std::vector<Opcao> opcoes(const Partida& p) {
     if (temJornadas) {
         lista.push_back({"carregar", mensagem("Carregar jornada", "Load journey")});
     }
+    // QUERIES e CTF abrem pela mesma regra (Jornada::concluiuVigilia); o rótulo só a nomeia.
+    const auto fechado = vigiliaConcluida ? std::string{}
+        : mensagem(" [fechado: ", " [locked: ") + std::to_string(totalSalas)
+            + mensagem(" salas da Vigília + chefe do Farol]", " Vigil rooms + Lighthouse boss]");
     if (ativa) {
         lista.push_back({"estatisticas", mensagem("Estatísticas", "Stats")});
         auto titulo = mensagem("Ovelhas Elétricas QUERIES", "Electric Sheep QUERIES");
-        if (!vigiliaConcluida) {
-            titulo += texto(" [fechado: conclua a Vigília]", " [locked: finish the Vigil]");
-        }
+        titulo += fechado;
         lista.push_back({"queries", std::move(titulo)});
     }
     auto ctf = mensagem("Ovelhas Elétricas Security / CTF", "Electric Sheep Security / CTF");
-    if (!vigiliaConcluida) {
-        ctf += mensagem(" [fechado: ", " [locked: ") + std::to_string(totalSalas)
-            + mensagem(" salas da Vigília + chefe do Farol]", " Vigil rooms + Lighthouse boss]");
-    }
+    ctf += fechado;
     lista.push_back({"ctf", std::move(ctf)});
     lista.push_back({"prefacio", mensagem("Prefácio", "Prologue")});
     if (ativa) {
