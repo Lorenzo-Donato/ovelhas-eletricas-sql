@@ -1,4 +1,5 @@
 #include "jogo/comandos.hpp"
+#include "campanha/genesis.hpp"
 #include "i18n/idioma.hpp"
 
 #include <iostream>
@@ -118,6 +119,8 @@ void desenhar(const Partida& p) {
     if (j.concluiuVigilia()) {
         std::cout << texto("  queries abre o Arquivo de Ecos · ctf abre o Quadro de Bandeiras · coliseu enfrenta os chefes de novo.\n",
                            "  queries opens the Echo Archive · ctf opens the Flag Board · colosseum fights the bosses again.\n");
+        std::cout << texto("  genesis abre o Jardim (", "  genesis opens the Garden (")
+                  << j.etapasDoJardim << '/' << etapasDoJardim << ").\n";
     }
     if (pontesLiberadas(j)) {
         std::cout << texto("  pontes enfrenta a Hidra Cartesiana.\n", "  bridges challenges the Cartesian Hydra.\n");
@@ -177,6 +180,7 @@ void ajuda(bool dificil) {
                        "  proxima segue a história: abre a próxima sala, o chefe ou o lobo da vez.\n"
                        "  chefe abre o confronto do distrito selecionado.\n"
                        "  pontes enfrenta a Hidra Cartesiana depois do chefe da Estação.\n"
+                       "  genesis abre o Jardim depois da Vigília.\n"
                        "  lobo caça o lobo disfarçado de ovelha, quando houver um solto.\n"
                        "  ir A 2 seleciona o Eco da sala A; e entra nele.\n"
                        "  m redesenha o mapa. atlas lista as salas. revisao abre as revisões.\n"
@@ -188,6 +192,7 @@ void ajuda(bool dificil) {
                        "  next follows the story: it opens the next room, boss or wolf.\n"
                        "  boss enters the selected district's encounter.\n"
                        "  bridges challenges the Cartesian Hydra after the Station boss.\n"
+                       "  genesis opens the Garden after the Vigil.\n"
                        "  wolf hunts the wolf disguised as a sheep, when one is loose.\n"
                        "  go A 2 selects Echo in room A; e enters it.\n"
                        "  m redraws the map. atlas lists rooms. review opens spaced reviews.\n"
@@ -266,6 +271,7 @@ constexpr ComandoDeCena comandosDoMapa[] = {
         return abrirCtf(p) ? std::optional{Cena::mapa} : std::nullopt;
     }},
     {"coliseu|colosseum|coliseum", [](Partida&) -> std::optional<Cena> { return Cena::coliseu; }},
+    {"genesis|gênesis", abrirGenesis},
     {"pontes|bridges", [](Partida& p) -> std::optional<Cena> {
         if (!pontesLiberadas(p.jornada)) {
             p.terminal.paragrafo(texto("Restaure a Estação das Pontes e vença seu chefe para enfrentar a Hidra Cartesiana.",

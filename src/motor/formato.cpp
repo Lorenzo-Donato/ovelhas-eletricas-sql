@@ -1,9 +1,11 @@
 #include "motor/arquivo.hpp"
+#include "campanha/genesis.hpp"
 #include "i18n/idioma.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <iomanip>
+#include <iterator>
 #include <stdexcept>
 
 namespace {
@@ -101,6 +103,7 @@ struct FormatoDoSave {
     bool lobos;
     int ctf;
     bool coliseu;
+    bool genesis = false;
 };
 
 constexpr FormatoDoSave formatos[] = {
@@ -113,8 +116,9 @@ constexpr FormatoDoSave formatos[] = {
     {"ovelhas-8", totalQueries, true, true, true, true, false, 0, false},
     {"ovelhas-9", totalQueries, true, true, true, true, true, totalCtf, false},
     {"ovelhas-10", totalQueries, true, true, true, true, true, totalCtf, true},
+    {"ovelhas-11", totalQueries, true, true, true, true, true, totalCtf, true, true},
 };
-constexpr std::string_view versaoAtual = "ovelhas-10";
+constexpr std::string_view versaoAtual = formatos[std::size(formatos) - 1].versao;
 
 template <typename Enum>
 Enum lerEnum(std::istream& entrada, Enum minimo, Enum maximo) {
@@ -170,6 +174,12 @@ void lerColiseu(std::istream& entrada, Jornada& j) {
     }
 }
 
+void lerGenesis(std::istream& entrada, Jornada& j) {
+    std::string id;
+    exigir(static_cast<bool>(entrada >> id >> j.etapasDoJardim) && id == "jardim"
+        && j.etapasDoJardim >= 0 && j.etapasDoJardim <= etapasDoJardim);
+}
+
 // Um save editado à mão ou corrompido não pode abrir uma jornada impossível.
 void validarCampanha(const Jornada& j) {
     exigir(j.distritosLegados <= j.historia() / salasPorDistrito);
@@ -218,6 +228,9 @@ Jornada lerJornada(std::istream& entrada) {
     if (f.coliseu) {
         lerColiseu(entrada, jornada);
     }
+    if (f.genesis) {
+        lerGenesis(entrada, jornada);
+    }
     for (int i = 0; i < totalSalas; ++i) {
         for (int g = 0; g < totalGraus; ++g) {
             const LicaoId id{i, static_cast<Grau>(g)};
@@ -243,6 +256,7 @@ Jornada lerJornada(std::istream& entrada) {
     exigir((!jornada.dentroDeSala && !fazParteDeExpansao(jornada.selecao.sala)) || jornada.liberada(jornada.selecao));
     exigir(jornada.final == Final::nenhum || jornada.concluiuVigilia());
     exigir(jornada.coliseuAberto() || jornada.vitoriasNoColiseu(1) == 0);
+    exigir(jornada.etapasDoJardim == 0 || jornada.concluiuVigilia());
     entrada >> std::ws;
     exigir(entrada.eof());
     return jornada;
@@ -265,7 +279,7 @@ void escreverJornada(std::ostream& saida, const Jornada& jornada) {
     for (std::size_t i = 0; i < jornada.coliseu.size(); ++i) {
         saida << (i ? " " : "") << jornada.coliseu[i];
     }
-    saida << '\n';
+    saida << "\njardim " << jornada.etapasDoJardim << '\n';
     for (int i = 0; i < totalSalas; ++i) {
         for (int j = 0; j < totalGraus; ++j) {
             const LicaoId id{i, static_cast<Grau>(j)};
