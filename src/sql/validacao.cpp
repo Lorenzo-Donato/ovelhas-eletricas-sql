@@ -142,6 +142,11 @@ void palpitesDoResultado(std::vector<std::string>& pendencias, std::string_view 
     }
 }
 
+bool alteraOBanco(std::string_view primeiro) {
+    constexpr std::string_view comandos[] = {"DROP", "TRUNCATE", "DELETE", "UPDATE", "INSERT", "ALTER", "CREATE", "MERGE"};
+    return std::ranges::find(comandos, primeiro) != std::end(comandos);
+}
+
 bool pareceConsulta(std::string_view primeiro) {
     return primeiro == "SELECT" || primeiro == "WITH" || primeiro == "TABLE"
         || primeiro == "VALUES" || primeiro == "(";
@@ -159,6 +164,10 @@ Tentativa Laboratorio::executar(std::string_view sql) {
 Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<std::string>& tokens) {
     Tentativa t;
     if (!pareceConsulta(tokens.front())) {
+        if (alteraOBanco(tokens.front())) {
+            t.alertas.emplace_back(mensagem("Nesta missão o pasto é só de leitura: nada foi apagado nem alterado. Responda com uma consulta.",
+                                            "This mission's pasture is read-only: nothing was dropped or changed. Answer with a query."));
+        }
         t.pendencias.emplace_back(mensagem("Esta missão pede uma consulta que devolva linhas. Comece por SELECT ou WITH.", "This mission needs a query that returns rows. Start with SELECT or WITH."));
         t.medidor = Medidor{0, mensagem("Formato da instrução", "Statement format")};
         return t;
@@ -214,7 +223,7 @@ Tentativa Laboratorio::julgarScript(std::string_view sql, const std::vector<std:
     Tentativa t;
     t.resultados = script(sql);
     if (const auto sumiram = conferirRebanho(); !sumiram.empty()) {
-        t.pendencias.push_back(avisoDeRebanho(sumiram));
+        t.alertas.push_back(avisoDeRebanho(sumiram, PQtransactionStatus(conn_.get()) == PQTRANS_INTRANS));
     }
     const bool aceito = std::ranges::all_of(t.resultados, [](const auto& r) { return r.erro.empty(); });
     auto termosNaEntrada = ausentes(missao_.termos, [&](auto termo) { return temTermo(tokens, termo); });
@@ -259,7 +268,7 @@ Tentativa Laboratorio::checar() {
     // Sem as tabelas do início o teste de estado só daria um erro de catálogo.
     conferirRebanho();
     if (!tabelasPerdidas_.empty()) {
-        t.pendencias.push_back(avisoDeRebanho(tabelasPerdidas_));
+        t.alertas.push_back(avisoDeRebanho(tabelasPerdidas_, false));
         t.medidor = Medidor{0, mensagem("Faltam tabelas do desafio", "Challenge tables are missing")};
         return t;
     }

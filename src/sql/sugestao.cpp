@@ -123,7 +123,7 @@ std::string sugerirNome(std::string_view erro, std::string_view codigo,
     return melhor ? mensagem("Você quis dizer ", "Did you mean ") + *melhor + "?" : std::string{};
 }
 
-std::string avisoDeRebanho(const std::vector<std::string>& tabelas) {
+std::string avisoDeRebanho(const std::vector<std::string>& tabelas, bool emTransacao) {
     std::string nomes;
     for (std::size_t i = 0; i < tabelas.size(); ++i) {
         if (i > 0) {
@@ -131,20 +131,22 @@ std::string avisoDeRebanho(const std::vector<std::string>& tabelas) {
         }
         nomes += tabelas[i];
     }
-    if (tabelas.size() > 1) {
-        return mensagem("O rebanho se dispersou: as tabelas " + nomes + " saíram do pasto, e o desafio precisa delas."
-                        " Use /reiniciar para trazê-las de volta (num chefe, você volta ao início do objetivo)."
-                        " Seu rascunho fica guardado.",
-                        "The flock scattered: tables " + nomes + " left the pasture, and the challenge needs them."
-                        " Use /reset to bring them back (in a boss fight, you return to the start of the objective)."
-                        " Your draft stays saved.");
+    const bool varias = tabelas.size() > 1;
+    std::string aviso = varias
+        ? mensagem("O rebanho se dispersou: as tabelas " + nomes + " saíram do pasto, e o desafio precisa delas. ",
+                   "The flock scattered: tables " + nomes + " left the pasture, and the challenge needs them. ")
+        : mensagem("O rebanho se dispersou: a tabela " + nomes + " saiu do pasto, e o desafio precisa dela. ",
+                   "The flock scattered: table " + nomes + " left the pasture, and the challenge needs it. ");
+    if (emTransacao) {
+        aviso += mensagem("A transação ainda está aberta: ROLLBACK desfaz a queda. Ou use",
+                          "The transaction is still open: ROLLBACK undoes the drop. Or use");
+    } else {
+        aviso += mensagem("Use", "Use");
     }
-    return mensagem("O rebanho se dispersou: a tabela " + nomes + " saiu do pasto, e o desafio precisa dela."
-                    " Use /reiniciar para trazê-la de volta (num chefe, você volta ao início do objetivo)."
-                    " Seu rascunho fica guardado.",
-                    "The flock scattered: table " + nomes + " left the pasture, and the challenge needs it."
-                    " Use /reset to bring it back (in a boss fight, you return to the start of the objective)."
-                    " Your draft stays saved.");
+    return aviso + mensagem(" /reiniciar para recomeçar com os dados iniciais (num chefe, o início do objetivo)."
+                            " Seu rascunho fica guardado.",
+                            " /reset to start over with the original data (in a boss fight, the start of the objective)."
+                            " Your draft stays saved.");
 }
 
 std::string tabelaPerdida(std::string_view erro, const std::vector<std::string>& perdidas) {

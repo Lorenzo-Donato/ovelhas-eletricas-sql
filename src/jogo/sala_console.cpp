@@ -111,6 +111,9 @@ void requisitos(const Missao& missao) {
 }
 
 FluxoSala aposTentativa(Partida& p, const Tentativa& tentativa) {
+    for (const auto& alerta : tentativa.alertas) {
+        p.terminal.paragrafo("! " + alerta, 2);
+    }
     if (tentativa.venceu) {
         return FluxoSala::venceu;
     }
