@@ -1,5 +1,10 @@
 # Changelog
 
+## Ciência dos Sonhos 3.0 · Pontes
+
+- As fichas 23–25 do Caderno praticam filtros de junção externa, semijunção e relações muitos para muitos em português e inglês. A validação em dois conjuntos distingue linhas perdidas, correspondências duplicadas e equipes distintas com o mesmo nome.
+- A Hidra Cartesiana abre após a Estação, pelo comando `pontes` ou `bridges`. São três objetivos sobre laudos, travessias sem aval e somas infladas. A luta segue a dificuldade da jornada e inclui um terceiro conjunto de dados no Pesadelo.
+
 ## Ciência dos Sonhos 3.0 — Operações Vigia e Terminal
 
 ### Vigia · separação de privilégios ([ADR 0018](docs/adr/0018-separacao-de-papeis-e-isolamento-de-bancadas.md))

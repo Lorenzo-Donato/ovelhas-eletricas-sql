@@ -95,11 +95,11 @@ De Q9 a Q15, você recupera etiquetas com expressões regulares, calcula taxas s
 
 **Ovelhas Elétricas Security / CTF** aparece no menu desde o início. Complete as 18 salas da Vigília e vença o chefe do Farol para abrir o Quadro de Bandeiras. Depois, escolha a opção no menu ou digite `ctf` no mapa ou na lista de QUERIES. São nove desafios de segurança, em qualquer ordem. De C1 a C6, um lobo deixou uma `FLAG{...}` escondida entre flags falsas: você explora o esquema, explora uma função vulnerável a injeção de SQL, segue um crachá clonado, junta leituras órfãs e lê uma trilha de auditoria adulterada. De C7 a C9, na **Defesa do Rebanho**, você fecha a injeção, aplica privilégio mínimo e liga row level security.
 
-Cada desafio de CTF cria um esquema de treino descartável. A bancada fecha a transação aberta e remove seus esquemas ao sair normalmente. As bancadas locais usam o mesmo papel de jogo e precisam de ambientes separados quando executadas para usuários diferentes. Uma queda da conexão pode deixar esquemas de treino para limpeza posterior.
+Cada desafio de CTF cria um esquema de treino descartável e reserva um papel executor para a bancada. Ao sair, o jogo fecha a transação aberta e remove os esquemas. Se uma interrupção deixar esquemas órfãos, a abertura de uma nova bancada aciona a limpeza.
 
 ### Caderno SQL de Bolso
 
-No modo Normal, digite `guia` no menu ou no mapa, ou `/guia` em uma sala. As 20 fichas trazem exemplos executáveis com `r`. Nas fichas 10–20, pressione `p` para resolver um exercício no PostgreSQL e ver o resultado da validação em dois conjuntos de dados. Use `/dados` para inspecionar as tabelas e `/dica` para uma pista. A prática fica disponível desde o menu inicial e roda separadamente das estatísticas da jornada.
+No modo Normal, digite `guia` no menu ou no mapa, ou `/guia` em uma sala. As 25 fichas trazem exemplos executáveis com `r`. Nas fichas 10–25, pressione `p` para resolver um exercício no PostgreSQL e ver o resultado da validação em dois conjuntos de dados. Use `/dados` para inspecionar as tabelas e `/dica` para uma pista. A prática fica disponível desde o menu inicial e roda separadamente das estatísticas da jornada.
 
 | Fichas | Prática |
 | --- | --- |
@@ -108,10 +108,16 @@ No modo Normal, digite `guia` no menu ou no mapa, ou `/guia` em uma sala. As 20 
 | 16–18 | Subconsulta escalar, `EXISTS` e `NOT EXISTS`, `FULL OUTER JOIN` |
 | 19 | `TIMESTAMP`, `TIMESTAMPTZ`, `AT TIME ZONE`, data local e o conceito de `Instant` |
 | 20 | CTE com `WITH`, etapas intermediárias, pré-agregação e estações sem leituras |
+| 21–22 | Contagens infladas por junções, pré-agregação e chaves compostas |
+| 23–25 | Filtros de `LEFT JOIN` em `ON`, semijunção com `EXISTS` e relações muitos para muitos |
 
 A Bancada e o Caderno foram inspirados por *SQL Pocket Guide*, de Alice Zhao (4ª edição, O’Reilly Media, 2021), em especial pelos capítulos sobre tipos, funções, funções de janela e casos de uso. As consultas, os dados e as cenas foram escritos para o jogo.
 
 Na sala N, Cobre usa `WITH` para separar a lista da patrulha do total por setor. A ficha 20 fica disponível desde a estação e permite conferir a primeira etapa antes de executar a consulta inteira.
+
+### Hidra Cartesiana
+
+Depois de restaurar a Estação das Pontes e derrotar seu chefe, digite `pontes` (`bridges` em inglês) no mapa da Vigília. A luta tem três objetivos de consulta sobre inspeções e travessias. Cada resposta é conferida em dois conjuntos de dados. No Pesadelo, um terceiro conjunto varia com a semente da jornada. A luta é opcional e começa do primeiro objetivo a cada entrada.
 
 ## Controles
 
@@ -121,6 +127,7 @@ Na sala N, Cobre usa `WITH` para separar a lista da patrulha do total por setor.
 | Mapa | `1`, `2`, `3`, `ir A 2`, `atlas` | Escolhe Vigília, Eco ou Aurora, vai a um desafio liberado ou consulta o mapa das lições |
 | Mapa | `chefe` | Abre ou retoma o confronto do distrito selecionado |
 | Mapa | `lobo` | Caça o lobo solto ou retoma a caçada em andamento |
+| Mapa | `pontes` | Enfrenta a Hidra Cartesiana após o chefe da Estação |
 | Mapa | `coliseu`, `conquistas` | Abre o coliseu dos sonhos, depois do sexto chefe, ou lista as conquistas |
 | Mapa, menu e listas | `queries`, `ctf` | Abre a lista de QUERIES ou o Quadro de Bandeiras, depois da Vigília |
 | Menu, mapa e QUERIES | `guia` | Abre o Caderno SQL de Bolso. Na sala, use `/guia` |
@@ -158,7 +165,7 @@ O bootstrap e a atualização de papéis do Compose configuram `temp_file_limit`
 
 Nas missões que alteram o banco, você pode experimentar à vontade, inclusive com `DROP TABLE ... CASCADE`. Se uma tabela do início do desafio sumir, o jogo avisa que o rebanho se dispersou e indica `/reiniciar`, que restaura os dados (num chefe, o início do objetivo atual). O `/checar` não roda o teste de estado enquanto faltar alguma dessas tabelas.
 
-O laboratório foi projetado para execução local. Uma implantação para receber SQL de usuários não confiáveis precisa separar a preparação da execução e isolar cada ambiente de treino. Veja o [modelo de ameaças](docs/seguranca.md) e o [plano de continuidade da versão 3.0](docs/roadmap-3.0.md).
+O laboratório local usa papéis e sessões separados para preparação, execução e validação em conjuntos reservados. Os requisitos para oferecer o jogo a vários usuários estão no [modelo de ameaças](docs/seguranca.md) e no [plano de continuidade da versão 3.0](docs/roadmap-3.0.md).
 
 ## Progresso e estatísticas
 

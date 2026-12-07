@@ -5,6 +5,15 @@ import sys
 import tempfile
 
 
+def executar(save, comandos):
+    resultado = subprocess.run(
+        [sys.argv[1]], input=comandos, text=True, capture_output=True, timeout=10,
+        env=dict(os.environ, OVE_DB=os.environ["OVE_TEST_DB"], OVE_SAVE=str(save), NO_COLOR="1", OVE_LANG="en"),
+    )
+    assert resultado.returncode == 0 and not resultado.stderr, (resultado.stderr, resultado.stdout[-3000:])
+    return resultado.stdout
+
+
 def jogar(pasta, salas_resolvidas, dentro_da_sala, comandos, eco_resolvido=None, dificuldade=1):
     save = Path(pasta) / "jornada"
     save.write_text(
@@ -15,12 +24,7 @@ def jogar(pasta, salas_resolvidas, dentro_da_sala, comandos, eco_resolvido=None,
         )
         + '0 0 0 0 0 0\n""\n""\n0\n' * 15
     )
-    resultado = subprocess.run(
-        [sys.argv[1]], input=comandos, text=True, capture_output=True, check=True, timeout=10,
-        env=dict(os.environ, OVE_DB=os.environ["OVE_TEST_DB"], OVE_SAVE=str(save), NO_COLOR="1", OVE_LANG="en"),
-    )
-    assert not resultado.stderr, resultado.stderr
-    return resultado.stdout
+    return executar(save, comandos)
 
 
 def testar_checagem(pasta):
@@ -137,6 +141,10 @@ def testar_console_expandido_e_paginacao(pasta):
         "SELECT sector_code, slot_no, r.capacity, COUNT(a.operator_name) "
         "FROM racks r LEFT JOIN assignments a USING (sector_code, slot_no) "
         "GROUP BY sector_code, slot_no, r.capacity ORDER BY sector_code, slot_no;\n"
+        "23\n"
+        "p\n"
+        "SELECT st.name, COUNT(sg.label) FROM stations st LEFT JOIN signals sg "
+        "ON sg.station_id = st.id AND sg.charge >= 40 GROUP BY st.id, st.name ORDER BY st.name;\n"
         "back\n"
         "/quit\n"
     ), dificuldade=0)
@@ -156,9 +164,45 @@ def testar_console_expandido_e_paginacao(pasta):
         "sheep.charge",
         "Granularity and fan-out",
         "Composite keys and USING",
+        "LEFT JOIN · filter matching rows in ON",
     ):
         assert trecho in saida, (trecho, saida[-2500:])
-    assert saida.count("Exercise complete.") == 2, saida
+    assert saida.count("Exercise complete.") == 3, saida
+
+
+def testar_hidra(pasta):
+    save = Path(pasta) / "hidra"
+
+    def na_estacao(objetivos_do_chefe, comandos):
+        # Seis salas da Vigília completas, com o chefe da Estação prestes a cair ou já vencido.
+        vazio = '0 0 0 0 0 0 0 0\n""\n""\n0\n'
+        resolvido = '1 1 1 1 0 0 0 0\n""\n""\n0\n'
+        save.write_text(
+            f"ovelhas-10\n5 0 0 1 0 2 42 2 -1 0 0 2 {objetivos_do_chefe} 0 0 0 0\n"
+            "-1 0 0 0 0 0 0 0\n0 0 0 0 0 0\n"
+            + (resolvido + vazio * 2) * 6 + vazio * 60
+        )
+        return executar(save, comandos)
+
+    bloqueada = na_estacao(2, "continue\nbridges\nquit\n")
+    assert "Restore Bridge Station and defeat its boss" in bloqueada, bloqueada
+    assert "Objective 1/3" not in bloqueada, bloqueada
+
+    primeira = ("SELECT b.name, COUNT(i.id) FROM bridges b LEFT JOIN inspections i "
+                "ON b.id = i.bridge_id AND i.passed GROUP BY b.id, b.name ORDER BY b.name;\n")
+    saida = na_estacao(3, (
+        "continue\nbridges\n/hint\n" + primeira + "/back\n"
+        "bridges\n" + primeira +
+        "SELECT b.name FROM bridges b WHERE EXISTS (SELECT 1 FROM crossings c WHERE c.bridge_id = b.id) "
+        "AND NOT EXISTS (SELECT 1 FROM inspections i WHERE i.bridge_id = b.id AND i.passed) ORDER BY b.name;\n"
+        "SELECT b.name, COALESCE((SELECT SUM(sheep_count) FROM crossings c WHERE c.bridge_id = b.id), 0), "
+        "(SELECT COUNT(*) FROM inspections i WHERE i.bridge_id = b.id AND i.passed) FROM bridges b ORDER BY b.name;\n"
+        "quit\n"
+    ))
+    for trecho in ("Unavailable in Nightmare mode.", "Objective 3/3", "Cartesian Hydra defeated", "6/18 story"):
+        assert trecho in saida, (trecho, saida[-3000:])
+    assert saida.count("Objective 1/3") == 2, saida
+    assert saida.count("Objective cleared") == 4, saida
 
 
 if __name__ == "__main__":
@@ -171,3 +215,4 @@ if __name__ == "__main__":
         testar_investigacao(temporario)
         testar_pesadelo_e_revisao(temporario)
         testar_console_expandido_e_paginacao(temporario)
+        testar_hidra(temporario)

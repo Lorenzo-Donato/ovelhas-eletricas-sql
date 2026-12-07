@@ -48,6 +48,7 @@ void avisarSemAjuda(const Partida& partida);
 void estatisticas(Partida& partida);
 void listarConquistas(const Partida& partida);
 Cena coliseu(Partida& partida);
+Cena enfrentarHidra(Partida& partida);
 bool abrirRevisao(Partida& partida);
 void guiaSql(Partida& partida);
 void logo(const Terminal& terminal);
