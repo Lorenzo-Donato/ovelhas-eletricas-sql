@@ -10,7 +10,7 @@ raiz="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 trabalho="$(mktemp -d)"
 pg="$destino/runtime/postgresql"
 
-dnf install -y -q --enablerepo=powertools libedit-devel ncurses-devel perl >/dev/null
+dnf install -y -q --enablerepo=powertools libedit-devel ncurses-devel perl bison flex >/dev/null
 
 # A versão 17.x mais nova publicada; o .sha256 do mesmo servidor confere o download.
 fonte="https://ftp.postgresql.org/pub/source"
