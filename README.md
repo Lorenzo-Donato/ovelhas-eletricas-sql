@@ -22,7 +22,7 @@ docker compose run --build --rm jogo
 
 O Docker Compose usa PostgreSQL 17, inclui Nano e Vim e salva a jornada no volume `progresso`. `docker compose down` para o banco sem remover o volume.
 
-Para compilar sem Docker, instale Bash, CMake 3.18+, um compilador C++20, os headers de libedit e libpq e os binários do PostgreSQL 17+. Rode `./jogar.sh` como usuário comum. Se necessário, aponte `OVE_PG_BIN` para a pasta com `initdb`, `pg_ctl` e `psql`.
+Para compilar sem Docker, instale Bash, CMake 3.18+, um compilador C++20, os headers de libedit e libpq e os binários do PostgreSQL 17+. Rode `./jogar.sh` como usuário comum. Se necessário, aponte `OVE_PG_BIN` para a pasta com `initdb`, `pg_ctl` e `psql`. Num clone ou ZIP do repositório, o `jogar.sh` sempre recompila a partir do código atual, então um `git pull` basta para jogar a versão nova, mesmo que exista um `runtime/` antigo na pasta. `OVE_USAR_PACOTE=1` força o uso do `runtime/`.
 
 ## Idioma
 
