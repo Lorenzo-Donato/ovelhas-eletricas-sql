@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.18)
 project(ovelhas_eletricas VERSION 2.3 LANGUAGES CXX)
 
 find_package(PostgreSQL REQUIRED)
-# No Windows o console edita a linha (src/terminal/entrada_windows.cpp); a libedit é só POSIX.
+# No Windows não há libedit: src/terminal/entrada_windows.cpp edita a linha pela API do console.
 if(NOT WIN32)
     find_path(LibEdit_INCLUDE_DIR NAMES histedit.h REQUIRED)
     find_library(LibEdit_LIBRARY NAMES edit REQUIRED)
@@ -50,7 +50,7 @@ add_library(motor STATIC
 target_link_libraries(motor PUBLIC campanha laboratorio_sql)
 
 add_library(terminal_sql STATIC
-    src/terminal/saida.cpp src/terminal/resultado.cpp
+    src/terminal/completar.cpp src/terminal/saida.cpp src/terminal/resultado.cpp
     src/terminal/editor.cpp src/terminal/editor_externo.cpp)
 target_link_libraries(terminal_sql PUBLIC idioma)
 if(WIN32)
@@ -67,6 +67,11 @@ add_executable(ovelhas src/main.cpp
     src/jogo/revisao.cpp src/jogo/chefe.cpp
     src/jogo/encontro.cpp src/jogo/lobo.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
+if(WIN32)
+    # O pacote do Windows sobe o PostgreSQL de runtime\postgresql para a sessão.
+    target_sources(ovelhas PRIVATE src/servidor_embutido.cpp)
+    target_link_libraries(ovelhas PRIVATE ws2_32)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)

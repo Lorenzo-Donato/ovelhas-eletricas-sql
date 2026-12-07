@@ -8,6 +8,12 @@
 #include <string_view>
 #include <utility>
 
+#ifdef _WIN32
+#include "servidor_embutido.hpp"
+
+#include <windows.h>
+#endif
+
 namespace {
 std::string ambiente(const char* nome, std::string_view padrao) {
     if (const auto* v = std::getenv(nome); v && *v) {
@@ -15,6 +21,19 @@ std::string ambiente(const char* nome, std::string_view padrao) {
     }
     return std::string(padrao);
 }
+
+#ifdef _WIN32
+// Com dois cliques, a janela fecharia antes de o jogador ler o erro.
+void esperarAntesDeFechar() {
+    if (executavelEmPacote()) {
+        std::cerr << texto("\n  Pressione Enter para fechar.", "\n  Press Enter to close.") << std::flush;
+        std::string resposta;
+        std::getline(std::cin, resposta);
+    }
+}
+#else
+void esperarAntesDeFechar() {}
+#endif
 }
 
 int main(int argc, char* argv[]) {
@@ -22,7 +41,18 @@ int main(int argc, char* argv[]) {
     if (MB_CUR_MAX == 1) {
         std::setlocale(LC_CTYPE, "C.UTF-8");
     }
-    const auto caminhoSave = ambiente("OVE_SAVE", ".ovelhas-save");
+    std::string savePadrao = ".ovelhas-save";
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+    // No pacote, o progresso fica na pasta do usuário e sobrevive à troca de versão.
+    if (executavelEmPacote()) {
+        std::error_code erro;
+        std::filesystem::create_directories(pastaDoUsuario(), erro);
+        savePadrao = (pastaDoUsuario() / ".ovelhas-save").string();
+    }
+#endif
+    const auto caminhoSave = ambiente("OVE_SAVE", savePadrao);
     const PreferenciaIdioma preferencia(caminhoSave);
     mudarIdioma(interpretarIdioma(ambiente("OVE_LANG", "")).value_or(preferencia.carregar()));
     bool animar = ambiente("OVE_ANIMACAO", "1") != "0";
@@ -40,8 +70,19 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    const auto conexao = ambiente("OVE_DB", "dbname=sonhos_sql user=pastor");
+    auto conexao = ambiente("OVE_DB", "");
+#ifdef _WIN32
+    std::unique_ptr<ServidorEmbutido> servidor;
+#endif
     try {
+#ifdef _WIN32
+        if (conexao.empty() && (servidor = ServidorEmbutido::iniciarSePossivel())) {
+            conexao = servidor->conexao();
+        }
+#endif
+        if (conexao.empty()) {
+            conexao = "dbname=sonhos_sql user=pastor";
+        }
         verificarConexao(conexao);
         Terminal terminal(animar);
         Jornadas saves(caminhoSave);
@@ -58,6 +99,7 @@ int main(int argc, char* argv[]) {
                 "  Keep the file under another name and start from the menu? [y/N] > "), Canal::campo);
             const auto escolha = resposta ? minusculas(aparar(*resposta)) : std::string{};
             if (escolha != "s" && escolha != "sim" && escolha != "y" && escolha != "yes") {
+                esperarAntesDeFechar();
                 return 1;
             }
             std::cout << texto("  O save foi guardado em ", "  The save was kept at ")
@@ -67,6 +109,8 @@ int main(int argc, char* argv[]) {
         jogar(partida);
     } catch (const std::exception& erro) {
         std::cerr << texto("Não foi possível abrir a vigília. ", "Could not start the vigil. ") << limpo(erro.what()) << '\n';
+        esperarAntesDeFechar();
         return 1;
+
     }
 }
