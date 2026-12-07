@@ -243,7 +243,7 @@ def jogar(programa, pasta, conexao):
         console.enviar("/conversar")
         console.esperar("Todo mundo dormiu na mesma hora")
         console.esperar("sql> ")
-        for comando in ("/hint", "/modelo", "/guide", "/data all", "/fill",
+        for comando in ("/hint", "/modelo", "/guide", "/data all", "/schema sheep", "/relations", "/fill",
                         "/plan", "/edit", "/editor", "/draft", "/run"):
             console.enviar(comando)
             console.esperar("Indisponível no modo difícil")
@@ -300,6 +300,78 @@ def jogar(programa, pasta, conexao):
     assert "1/18 história · 1/54 desafios" in reaberto.stdout
     assert save.exists()
     assert not (Path(pasta) / "jornada.jornadas" / "2.save").exists()
+
+
+def jogar_eco_a(programa, pasta, conexao):
+    save = Path(pasta) / "jornada"
+    ambiente = dict(os.environ, OVE_DB=conexao, OVE_SAVE=str(save), TERM="xterm",
+                    OVE_ANIMACAO="0", NO_COLOR="1", OVE_MODO="emacs", OVE_LANG="pt")
+    console = Console(programa, ambiente)
+    try:
+        console.esperar("estação> ")
+        console.enviar("novo jogo")
+        console.esperar("Enter para Normal ou voltar > ")
+        console.enviar("")
+        console.esperar("pasto> ")
+        console.enviar("e")
+        console.esperar("sql> ")
+        console.enviar("SELECT nome, carga FROM ovelhas;")
+        console.esperar("Eco liberado nesta sala")
+        console.esperar("pasto> ")
+        console.enviar("ir A 2")
+        console.esperar("pasto> ")
+        console.enviar("e")
+        console.esperar("Uma view é uma consulta guardada com um nome.")
+        console.esperar("sql> ")
+        console.enviar("/dados")
+        console.esperar("Relações disponíveis")
+        console.esperar("[VIEW] agenda_revisoes")
+        console.esperar("agenda_revisoes (até oito linhas)")
+        console.esperar("sql> ")
+        console.enviar("/dados ag\t")
+        console.esperar("[VIEW] agenda_revisoes")
+        console.esperar("Nulabilidade")
+        console.esperar("dia_revisao")
+        console.esperar("date")
+        console.esperar("sql> ")
+        console.enviar("SELECT nome, carga + 5, dia_revisao + 7 FROM ovelhas;")
+        console.esperar('column "dia_revisao" does not exist')
+        console.esperar("tem a coluna dia_revisao")
+        console.esperar("sql> ")
+        console.enviar("/dica")
+        console.esperar("retorno = 2142-05-21")
+        console.esperar("sql> ")
+        console.enviar("/dica")
+        console.esperar("Um cálculo produz 22")
+        console.esperar("sql> ")
+        console.enviar("/dica")
+        console.esperar("Comece pelo nome da view em FROM")
+        console.esperar("sql> ")
+        console.enviar("/dica")
+        console.esperar("Formato da solução")
+        console.esperar("sql> ")
+        console.enviar("/dica")
+        console.esperar("FROM escolhe a agenda")
+        console.esperar("sql> ")
+        console.enviar("SELECT 20 + 2 AS teste, DATE '2142-05-18' + 3 AS retorno;")
+        console.esperar("2142-05-21")
+        console.esperar("sql> ")
+        console.enviar("SELECT ag.nome, ag.carga + 5, ag.dia_revisao + 7 FROM agenda_revisoes ag ORDER BY ag.dia_r\t;")
+        console.esperar("Sinal restaurado")
+        console.esperar("pasto> ")
+        console.enviar("sair")
+        console.esperar("próxima vigília")
+    finally:
+        console.fechar()
+
+    ingles = subprocess.run(
+        [programa], input=("continue\ngo A 2\ne\n/relations\n/schema review_schedule\n"
+                           "/data review_schedule\nSELECT review_date FROM sheep;\n/explanation\n/quit\n"),
+        env=dict(ambiente, OVE_LANG="en"), text=True, capture_output=True, timeout=10, check=True,
+    ).stdout
+    for trecho in ("[VIEW] review_schedule", "Nullability", "review_date", "review_schedule (up to eight rows)",
+                   "has the column review_date", "Objective review", "Reference model"):
+        assert trecho in ingles, (trecho, ingles)
 
 
 def jogar_transacao(programa, pasta, conexao):
@@ -501,6 +573,9 @@ if __name__ == "__main__":
 
     with tempfile.TemporaryDirectory(prefix="ovelhas-transacao-") as temporario:
         jogar_transacao(sys.argv[1], temporario, banco)
+
+    with tempfile.TemporaryDirectory(prefix="ovelhas-eco-a-") as temporario:
+        jogar_eco_a(sys.argv[1], temporario, banco)
 
     with tempfile.TemporaryDirectory(prefix="ovelhas-isolamento-") as temporario:
         jogar_isolamento_com_painel(sys.argv[1], temporario, banco)

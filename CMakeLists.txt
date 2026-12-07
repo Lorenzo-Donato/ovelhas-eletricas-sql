@@ -23,7 +23,8 @@ target_link_libraries(idioma PUBLIC ovelhas_cpp)
 
 add_library(campanha STATIC
     src/campanha/catalogo.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp src/campanha/guia.cpp
-    src/campanha/procedural.cpp src/campanha/guia_pratica.cpp src/campanha/pontes.cpp src/campanha/genesis.cpp
+    src/campanha/procedural.cpp src/campanha/guia_pratica.cpp src/campanha/pontes.cpp
+    src/campanha/genesis.cpp src/campanha/genesis_capitulos.cpp src/campanha/leviata.cpp src/campanha/apoteose.cpp
     src/campanha/arte.cpp src/campanha/recompensas.cpp src/campanha/temas.cpp
     src/campanha/lobos.cpp src/campanha/ctf.cpp src/campanha/chefes.cpp src/campanha/investigacoes.cpp
     src/campanha/pasto.cpp src/campanha/pasto_ecos.cpp
@@ -41,7 +42,7 @@ add_library(campanha STATIC
 target_link_libraries(campanha PUBLIC idioma)
 
 add_library(laboratorio_sql STATIC
-    src/sql/conexao.cpp src/sql/laboratorio.cpp src/sql/validacao.cpp
+    src/sql/conexao.cpp src/sql/laboratorio.cpp src/sql/validacao.cpp src/sql/cronos.cpp
     src/sql/linhas.cpp src/sql/tokenizacao.cpp src/sql/sugestao.cpp)
 target_link_libraries(laboratorio_sql PUBLIC idioma PostgreSQL::PostgreSQL)
 if(WIN32)
@@ -50,7 +51,7 @@ endif()
 
 add_library(motor STATIC
     src/motor/jornada.cpp src/motor/jornadas.cpp src/motor/arquivo.cpp src/motor/trava_arquivo.cpp
-    src/motor/formato.cpp src/motor/bancada.cpp src/motor/conquistas.cpp)
+    src/motor/formato.cpp src/motor/bancada.cpp src/motor/conquistas.cpp src/motor/horizonte.cpp)
 target_link_libraries(motor PUBLIC campanha laboratorio_sql)
 
 add_library(terminal_sql STATIC
@@ -69,7 +70,8 @@ add_executable(ovelhas src/main.cpp
     src/jogo/partida.cpp src/jogo/comandos.cpp src/jogo/mapa.cpp src/jogo/mapa_expansao.cpp src/jogo/menu.cpp src/jogo/estatisticas.cpp
     src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/sala_console.cpp src/jogo/painel.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp
     src/jogo/revisao.cpp src/jogo/chefe.cpp
-    src/jogo/encontro.cpp src/jogo/lobo.cpp src/jogo/coliseu.cpp src/jogo/pontes.cpp src/jogo/genesis.cpp)
+    src/jogo/encontro.cpp src/jogo/lobo.cpp src/jogo/coliseu.cpp src/jogo/pontes.cpp src/jogo/genesis.cpp src/jogo/cronos.cpp
+    src/jogo/leviata.cpp src/jogo/horizonte.cpp src/jogo/apoteose.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
 if(WIN32)
     # O pacote do Windows sobe o PostgreSQL de runtime\postgresql para a sessão.

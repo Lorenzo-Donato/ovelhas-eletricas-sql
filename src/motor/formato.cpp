@@ -1,6 +1,10 @@
 #include "motor/arquivo.hpp"
+#include "campanha/apoteose.hpp"
 #include "campanha/genesis.hpp"
+#include "campanha/leviata.hpp"
 #include "i18n/idioma.hpp"
+#include "motor/horizonte.hpp"
+#include "sql/cronos.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -103,7 +107,7 @@ struct FormatoDoSave {
     bool lobos;
     int ctf;
     bool coliseu;
-    bool genesis = false;
+    enum class Genesis { ausente, jardim, marcos } genesis = Genesis::ausente;
 };
 
 constexpr FormatoDoSave formatos[] = {
@@ -116,7 +120,8 @@ constexpr FormatoDoSave formatos[] = {
     {"ovelhas-8", totalQueries, true, true, true, true, false, 0, false},
     {"ovelhas-9", totalQueries, true, true, true, true, true, totalCtf, false},
     {"ovelhas-10", totalQueries, true, true, true, true, true, totalCtf, true},
-    {"ovelhas-11", totalQueries, true, true, true, true, true, totalCtf, true, true},
+    {"ovelhas-11", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::jardim},
+    {"ovelhas-12", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos},
 };
 constexpr std::string_view versaoAtual = formatos[std::size(formatos) - 1].versao;
 
@@ -174,10 +179,30 @@ void lerColiseu(std::istream& entrada, Jornada& j) {
     }
 }
 
-void lerGenesis(std::istream& entrada, Jornada& j) {
+void lerGenesis(std::istream& entrada, Jornada& j, FormatoDoSave::Genesis formato) {
     std::string id;
-    exigir(static_cast<bool>(entrada >> id >> j.etapasDoJardim) && id == "jardim"
-        && j.etapasDoJardim >= 0 && j.etapasDoJardim <= etapasDoJardim);
+    if (formato == FormatoDoSave::Genesis::jardim) {
+        exigir(static_cast<bool>(entrada >> id >> j.etapasDeGenesisVencidas) && id == "jardim"
+            && j.etapasDeGenesisVencidas >= 0 && j.etapasDeGenesisVencidas <= etapasDoJardim);
+    } else if (formato == FormatoDoSave::Genesis::marcos) {
+        std::string marco;
+        exigir(static_cast<bool>(entrada >> id >> marco) && id == "genesis");
+        const auto encontrado = std::ranges::find(marcosDeGenesis, marco);
+        exigir(encontrado != marcosDeGenesis.end());
+        j.etapasDeGenesisVencidas = static_cast<int>(encontrado - marcosDeGenesis.begin());
+        exigir(static_cast<bool>(entrada >> id >> j.etapasDeCronosVencidas) && id == "cronos"
+            && j.etapasDeCronosVencidas >= 0 && j.etapasDeCronosVencidas <= etapasDeCronos
+            && (j.etapasDeCronosVencidas == 0 || j.etapasDeGenesisVencidas == etapasDeGenesis));
+        exigir(static_cast<bool>(entrada >> id >> j.etapasDeLeviataVencidas) && id == "leviata"
+            && j.etapasDeLeviataVencidas >= 0 && j.etapasDeLeviataVencidas <= etapasDeLeviata
+            && (j.etapasDeLeviataVencidas == 0 || j.etapasDeCronosVencidas == etapasDeCronos));
+        exigir(static_cast<bool>(entrada >> id >> j.etapasDeHorizonteVencidas) && id == "horizonte"
+            && j.etapasDeHorizonteVencidas >= 0 && j.etapasDeHorizonteVencidas <= etapasDeHorizonte
+            && (j.etapasDeHorizonteVencidas == 0 || j.etapasDeLeviataVencidas == etapasDeLeviata));
+        exigir(static_cast<bool>(entrada >> id >> j.etapasDaApoteoseVencidas) && id == "apoteose"
+            && j.etapasDaApoteoseVencidas >= 0 && j.etapasDaApoteoseVencidas <= etapasDaApoteose
+            && (j.etapasDaApoteoseVencidas == 0 || j.etapasDeHorizonteVencidas == etapasDeHorizonte));
+    }
 }
 
 // Um save editado à mão ou corrompido não pode abrir uma jornada impossível.
@@ -228,9 +253,7 @@ Jornada lerJornada(std::istream& entrada) {
     if (f.coliseu) {
         lerColiseu(entrada, jornada);
     }
-    if (f.genesis) {
-        lerGenesis(entrada, jornada);
-    }
+    lerGenesis(entrada, jornada, f.genesis);
     for (int i = 0; i < totalSalas; ++i) {
         for (int g = 0; g < totalGraus; ++g) {
             const LicaoId id{i, static_cast<Grau>(g)};
@@ -256,7 +279,7 @@ Jornada lerJornada(std::istream& entrada) {
     exigir((!jornada.dentroDeSala && !fazParteDeExpansao(jornada.selecao.sala)) || jornada.liberada(jornada.selecao));
     exigir(jornada.final == Final::nenhum || jornada.concluiuVigilia());
     exigir(jornada.coliseuAberto() || jornada.vitoriasNoColiseu(1) == 0);
-    exigir(jornada.etapasDoJardim == 0 || jornada.concluiuVigilia());
+    exigir(jornada.etapasDeGenesisVencidas == 0 || jornada.concluiuVigilia());
     entrada >> std::ws;
     exigir(entrada.eof());
     return jornada;
@@ -279,7 +302,9 @@ void escreverJornada(std::ostream& saida, const Jornada& jornada) {
     for (std::size_t i = 0; i < jornada.coliseu.size(); ++i) {
         saida << (i ? " " : "") << jornada.coliseu[i];
     }
-    saida << "\njardim " << jornada.etapasDoJardim << '\n';
+    saida << "\ngenesis " << marcosDeGenesis.at(jornada.etapasDeGenesisVencidas)
+          << " cronos " << jornada.etapasDeCronosVencidas << " leviata " << jornada.etapasDeLeviataVencidas
+          << " horizonte " << jornada.etapasDeHorizonteVencidas << " apoteose " << jornada.etapasDaApoteoseVencidas << '\n';
     for (int i = 0; i < totalSalas; ++i) {
         for (int j = 0; j < totalGraus; ++j) {
             const LicaoId id{i, static_cast<Grau>(j)};

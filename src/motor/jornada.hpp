@@ -64,7 +64,11 @@ public:
     int lobosLegados = 0;
     // Maior grau do coliseu vencido contra cada chefe (0 = nenhum).
     std::array<int, totalDistritos> coliseu{};
-    int etapasDoJardim = 0;
+    int etapasDeGenesisVencidas = 0;
+    int etapasDeCronosVencidas = 0;
+    int etapasDeLeviataVencidas = 0;
+    int etapasDeHorizonteVencidas = 0;
+    int etapasDaApoteoseVencidas = 0;
     bool viuPrefacio = false;
     Final final = Final::nenhum;
     Dificuldade dificuldade = Dificuldade::normal;

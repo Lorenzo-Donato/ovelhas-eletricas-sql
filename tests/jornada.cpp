@@ -110,7 +110,7 @@ void migrarVersaoTres() {
     std::stringstream regravado;
     escreverJornada(regravado, j);
     const auto reaberto = lerJornada(regravado);
-    conferir(regravado.str().starts_with("ovelhas-11\n") && reaberto.selecao == primeiraNova
+    conferir(regravado.str().starts_with("ovelhas-12\n") && reaberto.selecao == primeiraNova
                  && reaberto.consultasResolvidas() == 9,
              "O save atualizado deve manter sessões da Bancada de Bolso.");
 }
@@ -672,12 +672,14 @@ void conferirTerminalEAutocompletar() {
     conferir(complemento("SELECT 'SEL", Canal::sql, catalogo).empty()
                  && complemento("SELECT 1 -- SEL", Canal::sql, catalogo).empty(),
              "Não deve completar palavras-chave dentro de literais abertos ou comentários.");
-    conferir(complemento("/exp") == "andir " && complemento("/ma") == "is "
+    conferir(complemento("/expa") == "ndir " && complemento("/expl") == "icacao "
+                 && complemento("/ma") == "is "
                  && complemento("/gu", Canal::editor) == "ardar "
                  && complemento("/modo v") == "i " && complemento("/entrada ps") == "ql ",
              "Atalhos da sala, do editor e argumentos de modo/entrada devem completar em português.");
     mudarIdioma(Idioma::ingles);
-    conferir(complemento("/exp") == "and " && complemento("/mor") == "e "
+    conferir(complemento("/expa") == "nd " && complemento("/expl") == "anation "
+                 && complemento("/mor") == "e "
                  && complemento("/ke", Canal::editor) == "ep " && complemento("/data a") == "ll ",
              "Atalhos da sala e do editor devem completar em inglês.");
     mudarIdioma(Idioma::portugues);

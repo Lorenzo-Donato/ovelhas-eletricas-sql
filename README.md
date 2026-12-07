@@ -119,9 +119,15 @@ Na sala N, Cobre usa `WITH` para separar a lista da patrulha do total por setor.
 
 Depois de restaurar a Estação das Pontes e derrotar seu chefe, digite `pontes` (`bridges` em inglês) no mapa da Vigília. A luta tem três objetivos de consulta sobre inspeções e travessias. Cada resposta é conferida em dois conjuntos de dados. No Pesadelo, um terceiro conjunto varia com a semente da jornada. A luta é opcional e começa do primeiro objetivo a cada entrada.
 
-### Gênesis · Jardim
+### Gênesis e Cronos
 
-Ao concluir a Vigília e derrotar o chefe do Farol, digite `genesis` no mapa da Vigília. No Jardim, Íris pede que você separe o livro de entrada em setores, baias e ovelhas. Use `/checar` para conferir a estrutura, as chaves e os registros migrados. Ao voltar ao Jardim, a jornada retoma o primeiro objetivo que falta com os dados iniciais da bancada.
+Ao concluir a Vigília e derrotar o chefe do Farol, digite `genesis` no mapa da Vigília. Passe pelo Jardim, pela Cidade, pelo Pântano e pela Catedral até enfrentar o Deus da Redundância. Você vai decompor registros, descobrir chaves e testar se uma junção recupera os dados originais. Nos objetivos de modelagem, use `/checar` para conferir a estrutura e os registros migrados. A jornada guarda cada objetivo vencido.
+
+Depois de Gênesis, digite `cronos`. Preveja o que aconteceria durante um rollback, entre duas leituras da mesma transação ou quando duas sessões disputam uma linha. O jogo executa as operações em duas sessões reais de uma bancada descartável e mostra o resultado do PostgreSQL.
+
+Depois de Cronos, `leviata` abre dois exercícios de B-tree. Use `/plano` para comparar a mesma busca antes e depois de criar um índice composto ou um índice de cobertura com `INCLUDE`.
+
+Em `horizonte`, uma simulação local mostra como quórum, atraso de réplica e mudança de partições afetam o que é possível ler. Depois, `apoteose` usa consultas PostgreSQL para reconstruir as leituras confirmadas da Cidade dos Sonhos e reaplicar o pacote de recuperação com segurança. Restaurar a cidade libera a conquista Pastor da Eternidade.
 
 ## Controles
 
@@ -132,7 +138,7 @@ Ao concluir a Vigília e derrotar o chefe do Farol, digite `genesis` no mapa da 
 | Mapa | `chefe` | Abre ou retoma o confronto do distrito selecionado |
 | Mapa | `lobo` | Caça o lobo solto ou retoma a caçada em andamento |
 | Mapa | `pontes` | Enfrenta a Hidra Cartesiana após o chefe da Estação |
-| Mapa | `genesis` | Abre ou retoma o Jardim após o chefe do Farol |
+| Mapa | `genesis`, `cronos`, `leviata`, `horizonte`, `apoteose` | Abre os capítulos da 3.0 em sequência após o chefe do Farol |
 | Mapa | `coliseu`, `conquistas` | Abre o coliseu dos sonhos, depois do sexto chefe, ou lista as conquistas |
 | Mapa, menu e listas | `queries`, `ctf` | Abre a lista de QUERIES ou o Quadro de Bandeiras, depois da Vigília |
 | Menu, mapa e QUERIES | `guia` | Abre o Caderno SQL de Bolso. Na sala, use `/guia` |
@@ -143,8 +149,10 @@ Ao concluir a Vigília e derrotar o chefe do Farol, digite `genesis` no mapa da 
 | SQL em execução | **Ctrl-C** | Interrompe o envio. Reabra a bancada pelo mapa para retomar o último estado registrado |
 | Sala | `/editar`, `/editar nvim`, `/editar nano` | Abre um rascunho no editor externo. Ao salvar e sair do editor, use `/rodar` para executá-lo |
 | Sala | `/editor`, `/guardar`, `/rodar`, `/limpar` | Abre o editor SQL interno. Em `rascunho>`, cole um roteiro com pontos e vírgulas. `/limpar` esvazia o conteúdo do editor antes de colar uma versão nova |
-| Sala | `/dados`, `/dados tudo`, `/conversar`, `/dica`, `/modelo` | Inspeciona as tabelas da missão (ou todas), ouve o personagem ou consulta uma pista ou solução |
-| Sala | `/dica` de novo | As quatro pistas passam pelo conceito, estratégia, tabelas e técnicas, e formato da solução. Quando há uma ficha relacionada, a primeira indica seu número no Caderno SQL |
+| Sala | `/relacoes`, `/esquema nome`, `/dados nome` | Lista as relações da bancada, inspeciona suas colunas e chaves ou acrescenta uma amostra de até oito linhas |
+| Sala | `/dados`, `/dados tudo`, `/conversar`, `/dica`, `/modelo` | Mostra os dados da missão ou de todas as relações, ouve o personagem ou consulta uma pista ou solução |
+| Sala vencida | `/explicacao` | Revisa como o jogo conferiu o resultado e mostra o modelo quando a dificuldade permite |
+| Sala | `/dica` de novo | No Normal, cinco pistas avançam do conceito ao modelo explicado. Quando há material relacionado, a primeira indica as fichas do Caderno |
 | Sala | `/painel` (`/board` em inglês) | Exibe as cargas no Arquivo L e Subsolo M ou o rebanho na Tesoura de Íris, no modo Normal |
 | Sala | SQL em várias linhas | Uma instrução em aberto (`SELECT nome,`) continua no prompt `...>`. Termine com `;`, linha vazia ou `/rodar`. Ctrl-C descarta a instrução |
 | Sala | `/preencher`, `/checar`, `/plano` | Usa campos guiados nas primeiras lições, verifica alterações no banco ou compara planos de índices |
@@ -178,7 +186,7 @@ A jornada é salva automaticamente. Ela guarda a sala e o grau selecionados, os 
 
 **Novo jogo** escolhe a dificuldade e começa uma jornada separada a partir do prefácio. Use **Carregar jornada** para voltar a uma partida anterior. **Continuar** retoma a última selecionada. **Apagar save** remove a jornada ativa após a confirmação com `APAGAR`.
 
-A primeira jornada fica em `.ovelhas-save`, e as adicionais ficam em `.ovelhas-save.jornadas/`. Defina `OVE_SAVE` para usar outro caminho base. O formato `ovelhas-11` guarda os objetivos concluídos do Jardim. Saves antigos mantêm as salas concluídas e o final escolhido. O caderno marca os primeiros acertos daquela versão como **legado**.
+A primeira jornada fica em `.ovelhas-save`, e as adicionais ficam em `.ovelhas-save.jornadas/`. Defina `OVE_SAVE` para usar outro caminho base. O formato `ovelhas-12` guarda o progresso de Gênesis até Apoteose. Saves antigos mantêm as salas concluídas, o final escolhido e os objetivos do Jardim. O caderno marca os primeiros acertos daquela versão como **legado**.
 
 ### Revisão espaçada
 

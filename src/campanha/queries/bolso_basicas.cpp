@@ -6,7 +6,8 @@ Missao etiquetas() {
     return desafio({
         "A etiqueta sob a fuligem", "BTRIM / UPPER / regexp_matches", "Íris",
         "Íris sopra a fuligem de um cabo. «A etiqueta tem duas letras e três números. O resto parece poeira do scanner.»",
-        "Limpe o texto antes de validar seu formato. As âncoras ^ e $ exigem uma correspondência inteira. Os parênteses capturam partes do texto para você reutilizá-las.",
+        "Limpe e normalize o texto antes do teste. As âncoras ^ e $ delimitam a string inteira. Parênteses capturam partes que regexp_matches devolve em um array. Sem correspondência, a função devolve zero linhas, então CROSS JOIN LATERAL descarta essa entrada.\n\n"
+        "Execute SELECT parts[1], parts[2]::integer FROM regexp_matches('T-07', '^([A-Z])-([0-9]+)$') AS m(parts); O resultado é T e 7. A contagem de posições do array começa em 1.",
         "Mostre id, prefixo em maiúsculas e número inteiro das etiquetas válidas. Ignore espaços nas pontas. Depois de normalizar a caixa, aceite exatamente duas letras de A a Z, um hífen e três dígitos. Descarte NULL e formatos inválidos. Ordene pelo id.",
         "leituras(id, leitura_bruta). Exemplo de placa válida: 'rx-007'.",
         "Faça CROSS JOIN LATERAL com regexp_matches em UPPER(BTRIM(...)). As capturas chegam como um array: [1] é o prefixo e [2] é o número.",
@@ -49,7 +50,8 @@ CREATE TABLE leituras (id integer PRIMARY KEY, emitido_em timestamp NOT NULL);
     return desafio({
         "A hora que ninguém ouviu", "DATE_TRUNC / INTERVAL / generate_series", "Cobre",
         "Cobre deixa três espaços na fita de marcação. «Se uma hora passou sem sinal, preciso enxergar o zero.»",
-        "DATE_TRUNC encontra o começo da hora. Use um intervalo fechado no início e aberto no fim para que uma leitura na fronteira conte em uma única hora. Gere os horários primeiro para preservar os vazios.",
+        "DATE_TRUNC encontra o começo da hora. GENERATE_SERIES(início, fim, passo) devolve as marcas alcançadas em sequência. Execute SELECT * FROM GENERATE_SERIES(2, 6, 2); para ver 2, 4 e 6. Com horários, o passo pode ser INTERVAL '1 hour'.\n\n"
+        "Use as marcas como lado preservado de LEFT JOIN. Cada leitura conta só na faixa cuja marca é menor ou igual à hora da leitura e cujo fim é maior. Conte a coluna id da leitura para devolver zero na faixa sem par.",
         "Mostre início da hora e número de leituras para as três horas completas anteriores a plantao.agora. Exclua a hora em andamento. Inclua horas vazias e ordene da mais antiga à mais recente.",
         "plantao(agora), leituras(id, emitido_em).",
         "Trunque agora à hora. Gere três marcas e use LEFT JOIN em emitido_em >= marca AND emitido_em < marca + INTERVAL '1 hour'. Conte a coluna id.",

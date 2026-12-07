@@ -10,6 +10,7 @@ using Linha = std::vector<Celula>;
 struct TabelaCatalogo {
     std::string nome;
     std::vector<std::string> colunas;
+    char tipo = 'r'; // pg_class.relkind
 };
 
 struct Resultado {

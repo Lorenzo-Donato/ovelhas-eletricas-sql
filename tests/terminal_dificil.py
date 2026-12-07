@@ -98,10 +98,10 @@ def testar_pesadelo_e_revisao(pasta):
     for retorno in ("[3] Nightmare", "Unavailable in Nightmare mode.", "Signal restored", "No reviews due today."):
         assert retorno in saida, saida
     linhas = save.read_text().splitlines()
-    assert linhas[0] == "ovelhas-11" and linhas[1].split()[5] == "2" and linhas[1].split()[7] == "2"
-    # Depois dos lobos, do coliseu e do Jardim vêm as estatísticas das salas.
+    assert linhas[0] == "ovelhas-12" and linhas[1].split()[5] == "2" and linhas[1].split()[7] == "2"
+    # Depois dos lobos, do coliseu e de Gênesis vêm as estatísticas das salas.
     assert linhas[3].split() == ["0"] * 6
-    assert linhas[4] == "jardim 0"
+    assert linhas[4] == "genesis inicio cronos 0 leviata 0 horizonte 0 apoteose 0"
     estatistica = linhas[5].split()
     assert estatistica[1:4] == ["2", "1", "2"] and int(estatistica[6]) > 1
 
@@ -223,17 +223,70 @@ def testar_jardim(pasta):
         "/check\n/quit\n"
     ))
     assert "Objective 1/2" in primeira and "Objective 2/2" in primeira, primeira
-    assert save.read_text().splitlines()[4] == "jardim 1"
+    linhas = save.read_text().splitlines()
+    assert linhas[4].startswith("genesis jardim-livro ")
+    linhas[0] = "ovelhas-11"
+    linhas[4] = "jardim 1"
+    save.write_text("\n".join(linhas) + "\n")
     segunda = executar(save, (
         "continue\ngenesis\n"
         "CREATE TABLE sheep(id integer PRIMARY KEY, name text NOT NULL, sector_code text NOT NULL, pen_no integer NOT NULL, "
         "FOREIGN KEY (sector_code, pen_no) REFERENCES pens(sector_code, pen_no));\n"
         "INSERT INTO sheep SELECT sheep_id, sheep_name, sector_code, pen_no FROM intake;\n"
-        "/check\ngenesis\nquit\n"
+        "/check\ngenesis\n/back\nquit\n"
     ))
     assert "Objective 1/2" not in segunda and "Objective 2/2" in segunda, segunda
-    assert "Garden restored" in segunda and "The Garden has been restored in this journey." in segunda, segunda
-    assert save.read_text().splitlines()[4] == "jardim 2"
+    assert "Garden restored" in segunda and "Genesis · City" in segunda, segunda
+    assert save.read_text().splitlines()[4].startswith("genesis jardim-ovelhas cronos 0 ")
+
+    restante = executar(save, (
+        "continue\ncronos\ngenesis\n"
+        "WITH RECURSIVE c(attr) AS (SELECT attr FROM start_attributes UNION "
+        "SELECT d.target FROM dependencies d JOIN c ON c.attr=d.source) SELECT attr FROM c ORDER BY attr;\n"
+        "ALTER TABLE registry ADD UNIQUE (notebook), ADD UNIQUE (district, badge);\n/check\ngenesis\n"
+        "CREATE TABLE radio_channels(radio_id integer REFERENCES radios(id), channel text, PRIMARY KEY(radio_id,channel));\n"
+        "INSERT INTO radio_channels SELECT DISTINCT id, unnest(channels) FROM radios;\n/check\ngenesis\n"
+        "CREATE TABLE posts(code text PRIMARY KEY, district text NOT NULL);\n"
+        "CREATE TABLE post_shifts(id integer PRIMARY KEY, inspector text NOT NULL, post_code text NOT NULL REFERENCES posts(code));\n"
+        "INSERT INTO posts SELECT DISTINCT post_code, district FROM legacy_shifts;\n"
+        "INSERT INTO post_shifts SELECT id, inspector, post_code FROM legacy_shifts;\n/check\ngenesis\n"
+        "SELECT DISTINCT b.flock FROM dispatches b JOIN dispatches w ON b.flock=w.flock "
+        "WHERE NOT EXISTS (SELECT 1 FROM dispatches d WHERE d.flock=b.flock AND d.beacon=b.beacon AND d.watch=w.watch) "
+        "ORDER BY b.flock;\n"
+        "cronos\n1\n2\n\nquit\n"
+    ))
+    assert "Complete Genesis to unlock Cronos." in restante and "Genesis complete" in restante, restante
+    assert "Use what you observed in the two sessions and try again." in restante, restante
+    assert save.read_text().splitlines()[4].startswith("genesis deus-relatorio cronos 1 leviata 0 ")
+
+    cronos = executar(save, "continue\ncronos\n1\n3\n2\nquit\n")
+    for trecho in ("The shepherd of two realities", "55P03", "40P01", "Cronos complete"):
+        assert trecho in cronos, (trecho, cronos[-3800:])
+    assert save.read_text().splitlines()[4].startswith("genesis deus-relatorio cronos 4 leviata 0 ")
+
+    leviata = executar(save, (
+        "continue\nleviata\nCREATE INDEX wrong_order ON readings(recorded_at, station);\n/check\n"
+        "CREATE INDEX right_order ON readings(station, recorded_at);\n/plan\n/check\n"
+        "CREATE INDEX cover ON readings(station, recorded_at) INCLUDE (charge);\n/plan\n/check\nquit\n"
+    ))
+    for trecho in ("Use a B-tree with station followed by recorded_at", "Original plan", "Current plan", "Leviathan's archive restored"):
+        assert trecho in leviata, (trecho, leviata[-5000:])
+    assert save.read_text().splitlines()[4].startswith("genesis deus-relatorio cronos 4 leviata 2 ")
+
+    final = executar(save, (
+        "continue\napotheosis\nhorizon\n2\n1\n3\napotheosis\n"
+        "WITH confirmed AS (SELECT station, version, charge FROM votes GROUP BY station, version, charge "
+        "HAVING COUNT(DISTINCT replica) >= 2) SELECT s.id, v.version, v.charge FROM stations s "
+        "LEFT JOIN LATERAL (SELECT version, charge FROM confirmed WHERE station=s.id ORDER BY version DESC LIMIT 1) v ON true "
+        "ORDER BY s.id;\n"
+        "INSERT INTO ledger SELECT * FROM recovered ON CONFLICT (station) DO UPDATE SET "
+        "version=EXCLUDED.version, charge=EXCLUDED.charge WHERE EXCLUDED.version>ledger.version;\n"
+        "/check\nquit\n"
+    ))
+    for trecho in ("Complete Horizon to unlock Apotheosis.", "Local simulation with three replicas", "Horizon complete",
+                   "City of Dreams restored", "Shepherd of Eternity"):
+        assert trecho in final, (trecho, final[-5000:])
+    assert save.read_text().splitlines()[4] == "genesis deus-relatorio cronos 4 leviata 2 horizonte 3 apoteose 2"
 
 
 if __name__ == "__main__":

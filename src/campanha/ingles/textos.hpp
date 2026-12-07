@@ -12,6 +12,8 @@ struct TextoIngles {
     std::string_view recompensa = {};
     std::string_view dados = {};
     std::string_view tema = {};
+    std::string_view exemploDidatico = {};
+    std::string_view explicacaoDoModelo = {};
 };
 
 using DistritoIngles = std::array<TextoIngles, salasPorDistrito * totalGraus>;
