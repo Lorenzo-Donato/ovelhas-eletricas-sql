@@ -13,8 +13,9 @@ using encontro::Frase;
 constexpr AliasSql aliases[] = {
     {"autorizacoes", "authorizations"}, {"aprovada", "approved"}, {"confirmada", "confirmed"},
     {"credenciais", "credentials"}, {"credencial_id", "credential_id"}, {"depoimentos", "statements"},
-    {"entrada", "is_entry"}, {"fim", "ends_at"}, {"horario", "recorded_at"}, {"inicio", "starts_at"},
-    {"ocorrencia_id", "incident_id"}, {"passagens", "passages"}, {"retratado", "retracted"},
+    {"entrada", "is_entry"}, {"entradas", "entries"}, {"fim", "ends_at"}, {"horario", "recorded_at"}, {"inicio", "starts_at"},
+    {"ocorrencia_id", "incident_id"}, {"ordem", "position"}, {"passagens", "passages"}, {"relatos", "ranked"},
+    {"retratado", "retracted"}, {"testemunha", "witness"},
     {"valida_ate", "valid_until"}, {"valida_desde", "valid_from"}
 };
 
@@ -117,37 +118,43 @@ struct Caso {
     Frase recompensa;
     std::array<std::string_view, 4> tabelas;
     std::string_view exemplo;
+    std::array<std::string_view, 3> termos;
 };
 
+// As quatro Auroras investigam o mesmo blecaute, em ordem: a credencial que entrou sem
+// autorização (Estação E), as vozes independentes (Estação F), quem esteve mesmo no setor
+// (Subsolo N) e o último relato (Subsolo O). Cada caso cobra a técnica da sua sala.
 constexpr std::array casos{
-    Caso{'E' - 'A', {"Crachás no blecaute", "Badges in the blackout"}, {"Duna", "Duna"},
-        {"Duna abre o registro do blecaute. «Quero saber quem cruzou o portão. Tem saída marcada como passagem e tem crachá vencido na lista.»",
-         "Duna opens the blackout log. “I want to know who came through the gate. The log includes exits and expired badges.”"},
-        {"JOIN / janelas de tempo", "JOIN / time windows"},
-        {"Cada JOIN acrescenta uma evidência. A ocorrência define lugar e horário, a passagem aponta para a credencial e a credencial para a ovelha. "
-         "Use >= no início e < no fim. DISTINCT pode reunir passagens repetidas quando a saída pede uma linha por par.",
-         "Each JOIN adds a piece of evidence. The incident gives the place and time, the passage points to a credential, and the credential points "
-         "to a sheep. Use >= at the start and < at the end. DISTINCT can combine repeated passages when the result needs one row per pair."},
-        {"Para cada ocorrência confirmada, retorne o código da ocorrência e o nome de quem entrou no mesmo setor durante o incidente "
-         "com uma credencial válida naquele momento. Tanto a janela da ocorrência quanto a validade da credencial incluem o início "
-         "e excluem o fim. Retorne cada par uma vez.",
-         "For each confirmed incident, return its code and the name of each sheep that entered the same sector during the incident "
-         "with a credential valid at the time. Both the incident window and credential validity include the start and exclude the end. "
-         "Return each pair once."},
-        {"Ligue ocorrencias a passagens por setor_id e pelos limites de horário. Depois siga credencial_id e ovelha_id. "
-         "Compare horario também com valida_desde e valida_ate.",
-         "Match incidents to passages by sector_id and the time boundaries. Then follow credential_id and sheep_id. "
-         "Compare recorded_at with valid_from and valid_until as well."},
-        {"Duna passa a lista pelo rádio. «Essas são as ovelhas que vale a pena chamar pra conversar.»",
-         "Duna reads the list over the radio. “These are the sheep we should talk to.”"},
-        {dadosOcorrencias, dadosPassagens, dadosCredenciais, "ovelhas(id, nome, setor_id)"}, R"SQL(
-SELECT DISTINCT i.codigo, o.nome
+    Caso{'E' - 'A', {"Passagem sem autorização", "Passage without clearance"}, {"Duna", "Duna"},
+        {"Duna espalha as permissões do blecaute no chão da plataforma. «Ter um crachá que abre o portão não é a mesma coisa que ter autorização pra entrar.»",
+         "Duna spreads the blackout permits across the platform. “Having a badge that opens the gate isn't the same thing as having clearance to enter.”"},
+        {"LEFT JOIN / anti-join com janelas de tempo", "LEFT JOIN / anti-join with time windows"},
+        {"LEFT JOIN conserva uma entrada mesmo quando não encontra autorização. Coloque aprovação, setor e vigência no ON, para que uma autorização vencida "
+         "também conte como ausência. Depois, IS NULL na chave da autorização encontra as entradas sem par. Use >= no início e < no fim de cada janela.",
+         "LEFT JOIN keeps an entry even when there is no authorization. Put approval, sector and validity in ON so an expired authorization also counts "
+         "as missing. Then IS NULL on the authorization key finds unmatched entries. Use >= at the start and < at the end of each window."},
+        {"Para cada ocorrência confirmada, liste o código da ocorrência e o código da credencial que registrou pelo menos uma entrada no setor "
+         "sem autorização aprovada e vigente para aquela credencial e setor. Considere só entradas durante a ocorrência com credencial válida "
+         "naquele instante. Todos os intervalos incluem o início e excluem o fim. Retorne cada par uma vez.",
+         "For each confirmed incident, return the incident code and credential code for each badge that recorded at least one entry to the sector "
+         "without approved clearance in force for that badge and sector. Consider only entries during the incident made with a credential valid "
+         "at the time. Every interval includes its start and excludes its end. Return each pair once."},
+        {"Ligue ocorrencias a passagens por setor_id e pelos limites de horário, e passagens a credenciais pela validade. Acrescente autorizacoes "
+         "com LEFT JOIN e todas as condições de vigência no ON. Por fim, mantenha só as linhas em que a.id IS NULL.",
+         "Join incidents to passages by sector_id and the time boundaries, and passages to credentials by validity. Add authorizations with LEFT JOIN "
+         "and every validity condition in ON. Then keep the rows where a.id IS NULL."},
+        {"Duna circula as entradas sem autorização. «A Faísca vai querer ouvir quem estava por perto nessas horas.»",
+         "Duna circles the entries without clearance. “Spark will want to hear who was nearby at those times.”"},
+        {dadosOcorrencias, dadosPassagens, dadosCredenciais,
+         "autorizacoes(id, credencial_id, setor_id, inicio, fim, aprovada)"}, R"SQL(
+SELECT DISTINCT i.codigo, c.codigo
 FROM ocorrencias i
 JOIN passagens p ON p.setor_id=i.setor_id AND p.horario>=i.inicio AND p.horario<i.fim
 JOIN credenciais c ON c.id=p.credencial_id AND p.horario>=c.valida_desde AND p.horario<c.valida_ate
-JOIN ovelhas o ON o.id=c.ovelha_id
-WHERE i.confirmada AND p.entrada;
-)SQL"},
+LEFT JOIN autorizacoes a ON a.credencial_id=c.id AND a.setor_id=i.setor_id AND a.aprovada
+    AND p.horario>=a.inicio AND p.horario<a.fim
+WHERE i.confirmada AND p.entrada AND a.id IS NULL;
+)SQL", {"LEFT"}},
     Caso{'F' - 'A', {"Vozes independentes", "Independent voices"}, {"Faísca", "Spark"},
         {"Faísca baixa o volume do rádio. «A mesma voz voltou três vezes. Quero saber onde mais de uma ovelha ouviu alguma coisa.»",
          "Spark turns down the radio. “The same voice came back three times. I want to know where more than one sheep heard something.”"},
@@ -174,45 +181,50 @@ JOIN ocorrencias i ON i.setor_id=s.id AND i.confirmada
 JOIN depoimentos d ON d.ocorrencia_id=i.id AND NOT d.retratado
 GROUP BY s.id, s.nome
 HAVING COUNT(DISTINCT d.ovelha_id)>=2;
-)SQL"},
-    Caso{'N' - 'A', {"Passagem sem autorização", "Passage without clearance"}, {"Cobre", "Cobre"},
-        {"Cobre espalha as permissões no chão. «Ter um crachá que abre a porta não é a mesma coisa que ter autorização pra entrar.»",
-         "Cobre spreads the permits on the floor. “Having a badge that opens the door isn't the same thing as having clearance to enter.”"},
-        {"LEFT JOIN / ausência de autorização", "LEFT JOIN / missing clearance"},
-        {"LEFT JOIN conserva uma entrada mesmo quando não encontra autorização. Coloque aprovação, setor e vigência no ON, para que uma autorização vencida "
-         "também conte como ausência. Depois, IS NULL na chave da autorização encontra as entradas sem par.",
-         "LEFT JOIN keeps an entry even when there is no authorization. Put approval, sector and validity in ON so an expired authorization also counts "
-         "as missing. Then IS NULL on the authorization key finds unmatched entries."},
-        {"Para cada ocorrência confirmada, liste o código da ocorrência e o código da credencial que registrou pelo menos uma entrada no setor "
-         "sem autorização aprovada e vigente para aquela credencial e setor. Considere só entradas durante a ocorrência com credencial válida "
-         "naquele instante. Todos os intervalos incluem o início e excluem o fim. Retorne cada par uma vez.",
-         "For each confirmed incident, return the incident code and credential code for each badge that recorded at least one entry to the sector "
-         "without approved clearance in force for that badge and sector. Consider only entries during the incident made with a credential valid "
-         "at the time. Every interval includes its start and excludes its end. Return each pair once."},
-        {"Monte primeiro as entradas com credencial válida. Acrescente autorizacoes com LEFT JOIN e todas as condições de vigência. "
-         "Por fim, mantenha só as linhas em que a.id IS NULL.",
-         "Build the set of entries with a valid credential first. Add authorizations with LEFT JOIN and all validity conditions. "
-         "Then keep the rows where a.id IS NULL."},
-        {"Cobre circula as entradas sem autorização. «Agora temos horários pra confrontar com os relatos.»",
-         "Cobre circles the entries without clearance. “Now we have times to compare with the statements.”"},
-        {dadosOcorrencias, dadosPassagens, dadosCredenciais,
-         "autorizacoes(id, credencial_id, setor_id, inicio, fim, aprovada)"}, R"SQL(
-SELECT DISTINCT i.codigo, c.codigo
+)SQL", {"COUNT", "DISTINCT", "HAVING"}},
+    Caso{'N' - 'A', {"Quem estava no setor", "Who was in the sector"}, {"Cobre", "Cobre"},
+        {"Cobre desce com o registro do portão. «Tem saída marcada como passagem e tem crachá vencido na lista. Vamos escavar uma camada de cada vez.»",
+         "Cobre comes down with the gate log. “The log includes exits and expired badges. Let's dig one layer at a time.”"},
+        {"CTE / camadas de evidência", "CTE / layers of evidence"},
+        {"Uma CTE dá nome a uma camada da consulta. Na primeira camada, guarde só as entradas feitas com credencial válida naquele instante. "
+         "A consulta principal cruza essa camada com as ocorrências pelo setor e pela janela de tempo. Use >= no início e < no fim. "
+         "DISTINCT reúne passagens repetidas quando a saída pede uma linha por par.",
+         "A CTE names one layer of the query. In the first layer, keep only entries made with a credential valid at that moment. "
+         "The main query matches that layer to the incidents by sector and time window. Use >= at the start and < at the end. "
+         "DISTINCT combines repeated passages when the result needs one row per pair."},
+        {"Para cada ocorrência confirmada, retorne o código da ocorrência e o nome de quem entrou no mesmo setor durante o incidente "
+         "com uma credencial válida naquele momento. Tanto a janela da ocorrência quanto a validade da credencial incluem o início "
+         "e excluem o fim. Monte as entradas válidas numa CTE e retorne cada par uma vez.",
+         "For each confirmed incident, return its code and the name of each sheep that entered the same sector during the incident "
+         "with a credential valid at the time. Both the incident window and credential validity include the start and exclude the end. "
+         "Build the valid entries in a CTE and return each pair once."},
+        {"Em WITH entradas AS (...), junte passagens a credenciais pela validade e mantenha p.entrada, com setor_id, horario e ovelha_id. "
+         "Depois ligue ocorrencias a entradas pelo setor e pelos limites de horário, e entradas a ovelhas.",
+         "In WITH entries AS (...), join passages to credentials by validity and keep p.is_entry, with sector_id, recorded_at and sheep_id. "
+         "Then match incidents to entries by sector and time boundaries, and entries to sheep."},
+        {"Cobre cola a lista na parede do Subsolo. «Agora temos nomes pra confrontar com os relatos.»",
+         "Cobre pins the list to the Basement wall. “Now we have names to compare with the statements.”"},
+        {dadosOcorrencias, dadosPassagens, dadosCredenciais, "ovelhas(id, nome, setor_id)"}, R"SQL(
+WITH entradas AS (
+    SELECT p.setor_id, p.horario, c.ovelha_id
+    FROM passagens p
+    JOIN credenciais c ON c.id=p.credencial_id AND p.horario>=c.valida_desde AND p.horario<c.valida_ate
+    WHERE p.entrada
+)
+SELECT DISTINCT i.codigo, o.nome
 FROM ocorrencias i
-JOIN passagens p ON p.setor_id=i.setor_id AND p.horario>=i.inicio AND p.horario<i.fim
-JOIN credenciais c ON c.id=p.credencial_id AND p.horario>=c.valida_desde AND p.horario<c.valida_ate
-LEFT JOIN autorizacoes a ON a.credencial_id=c.id AND a.setor_id=i.setor_id AND a.aprovada
-    AND p.horario>=a.inicio AND p.horario<a.fim
-WHERE i.confirmada AND p.entrada AND a.id IS NULL;
-)SQL"},
+JOIN entradas e ON e.setor_id=i.setor_id AND e.horario>=i.inicio AND e.horario<i.fim
+JOIN ovelhas o ON o.id=e.ovelha_id
+WHERE i.confirmada;
+)SQL", {"WITH"}},
     Caso{'O' - 'A', {"O último relato", "The last statement"}, {"Nuvem", "Nuvem"},
         {"Nuvem volta com fitas de três relógios. «Um deles já marcou a meia-noite. Quero saber qual relato chegou por último de verdade.»",
          "Nuvem returns with tapes from three clocks. “One of them already crossed midnight. I want to know which statement actually came in last.”"},
-        {"TIMESTAMP / TIMESTAMPTZ / desempate", "TIMESTAMP / TIMESTAMPTZ / tie-breaking"},
-        {"AT TIME ZONE dá um fuso ao TIMESTAMP do relógio local e produz um TIMESTAMPTZ. Compare os instantes e só então escolha o último relato por ocorrência. "
-         "DISTINCT ON fica com a primeira linha de cada grupo segundo o ORDER BY.",
-         "AT TIME ZONE interprets the wall-clock TIMESTAMP in a zone and produces a TIMESTAMPTZ. Compare instants before choosing the last statement "
-         "for each incident. DISTINCT ON keeps the first row in each group according to ORDER BY."},
+        {"ROW_NUMBER / TIMESTAMPTZ / desempate", "ROW_NUMBER / TIMESTAMPTZ / tie-breaking"},
+        {"AT TIME ZONE dá um fuso ao TIMESTAMP do relógio local e produz um TIMESTAMPTZ. Compare os instantes e só então numere os relatos de cada "
+         "ocorrência com ROW_NUMBER() OVER (PARTITION BY ... ORDER BY ...). O número 1 é o primeiro da ordem que você escolher.",
+         "AT TIME ZONE interprets the wall-clock TIMESTAMP in a zone and produces a TIMESTAMPTZ. Compare instants first, then number each incident's "
+         "statements with ROW_NUMBER() OVER (PARTITION BY ... ORDER BY ...). Number 1 is the first row in the order you choose."},
         {"Para cada ocorrência confirmada, retorne seu código, o nome da testemunha e o nome do setor dela no depoimento elegível mais recente. "
          "O relato não pode estar retratado e a testemunha precisa ter setor cadastrado. O fim da ocorrência é um TIMESTAMP no relógio de "
          "America/Sao_Paulo. Compare o instante do depoimento (TIMESTAMPTZ) com esse fim, inclusive, e o limite de dez minutos depois, exclusive. "
@@ -221,23 +233,27 @@ WHERE i.confirmada AND p.entrada AND a.id IS NULL;
          "retracted statements and witnesses without a registered sector. The incident end is a TIMESTAMP on the America/Sao_Paulo clock. Compare "
          "the statement instant (TIMESTAMPTZ) against that end, inclusive, and the ten-minute mark, exclusive. Break ties by lowest statement ID. "
          "Omit incidents with no eligible statement."},
-        {"Converta i.fim com AT TIME ZONE 'America/Sao_Paulo' e compare d.horario com esse instante e com ele mais INTERVAL '10 minutes'. "
-         "Ao escolher o relato, ordene por ocorrência, horário decrescente e ID crescente.",
-         "Convert i.ends_at with AT TIME ZONE 'America/Sao_Paulo', then compare d.recorded_at with that instant and with it plus INTERVAL '10 minutes'. "
-         "When picking the statement, sort by incident, descending time and ascending ID."},
+        {"Numa subconsulta, filtre com i.fim AT TIME ZONE 'America/Sao_Paulo' e INTERVAL '10 minutes' e calcule ROW_NUMBER() OVER "
+         "(PARTITION BY i.id ORDER BY d.horario DESC, d.id). Fora dela, fique com a linha número 1.",
+         "In a subquery, filter with i.ends_at AT TIME ZONE 'America/Sao_Paulo' and INTERVAL '10 minutes' and compute ROW_NUMBER() OVER "
+         "(PARTITION BY i.id ORDER BY d.recorded_at DESC, d.id). Outside it, keep row number 1."},
         {"Nuvem escreve o nome de cada testemunha na caixa da fita. «Se alguém precisar ouvir de novo, vai saber onde procurar.»",
          "Nuvem writes each witness's name on the tape box. “If anyone needs to hear it again, they'll know where to look.”"},
         {dadosOcorrencias, dadosDepoimentos, "ovelhas(id, nome, setor_id)", "setores(id, nome)"}, R"SQL(
-SELECT DISTINCT ON (i.id) i.codigo, o.nome, s.nome
-FROM ocorrencias i
-JOIN depoimentos d ON d.ocorrencia_id=i.id
-JOIN ovelhas o ON o.id=d.ovelha_id
-JOIN setores s ON s.id=o.setor_id
-WHERE i.confirmada AND NOT d.retratado
-  AND d.horario >= (i.fim AT TIME ZONE 'America/Sao_Paulo')
-  AND d.horario < (i.fim AT TIME ZONE 'America/Sao_Paulo') + INTERVAL '10 minutes'
-ORDER BY i.id, d.horario DESC, d.id;
-)SQL"}
+SELECT codigo, testemunha, setor
+FROM (
+    SELECT i.codigo, o.nome AS testemunha, s.nome AS setor,
+           ROW_NUMBER() OVER (PARTITION BY i.id ORDER BY d.horario DESC, d.id) AS ordem
+    FROM ocorrencias i
+    JOIN depoimentos d ON d.ocorrencia_id=i.id
+    JOIN ovelhas o ON o.id=d.ovelha_id
+    JOIN setores s ON s.id=o.setor_id
+    WHERE i.confirmada AND NOT d.retratado
+      AND d.horario >= (i.fim AT TIME ZONE 'America/Sao_Paulo')
+      AND d.horario < (i.fim AT TIME ZONE 'America/Sao_Paulo') + INTERVAL '10 minutes'
+) AS relatos
+WHERE ordem = 1;
+)SQL", {"ROW_NUMBER", "OVER"}}
 };
 
 std::string prepararDossie(std::uint32_t perfil, Idioma idioma) {
@@ -269,6 +285,11 @@ struct CatalogoDeCasos {
             m.seed = seed;
             m.seedAlternativo = alternativo;
             m.consulta = true;
+            for (const auto termo : caso.termos) {
+                if (!termo.empty()) {
+                    m.termos.push_back(termo);
+                }
+            }
             m.exemplo = idioma == Idioma::portugues ? caso.exemplo : textos.emplace_back(sqlEmIngles(caso.exemplo, aliases));
             std::string tabelas;
             for (const auto tabela : caso.tabelas) {

@@ -77,9 +77,9 @@ void testarInvestigacoes(std::string_view conexao) {
     constexpr std::uint32_t semente = 73;
     constexpr std::array salas{'E', 'F', 'N', 'O'};
     const std::array<std::vector<Linha>, salas.size()> linhasEsperadas{{
-        {{"OC-101", "Oito"}, {"OC-102", "Pixel"}, {"OC-104", "Pixel"}},
-        {{"Antena", "4"}},
         {{"OC-102", "CR-103"}, {"OC-104", "CR-103"}},
+        {{"Antena", "4"}},
+        {{"OC-101", "Oito"}, {"OC-102", "Pixel"}, {"OC-104", "Pixel"}},
         {{"OC-101", "Oito", "Antena"}, {"OC-102", "Pixel", "Antena"}, {"OC-104", "Oito", "Antena"}}
     }};
     for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
@@ -135,7 +135,7 @@ void testarRelogios(std::string_view conexao) {
             j.semente = semente;
             BancadaSql calendario(conexao, j, agenda);
             exigir(calendario.enviar(std::string(calendario.missao().exemplo)).venceu,
-                   "o filtro com DATE deve funcionar em todos os conjuntos", agenda, semente);
+                   "a soma com DATE deve funcionar em todos os conjuntos", agenda, semente);
 
             BancadaSql prazos(conexao, j, patrulha);
             std::string semLimite(prazos.missao().exemplo);
@@ -203,13 +203,14 @@ void medir(PGconn* conexao, const std::string& esquema, LicaoId id, std::uint32_
     exigir(esperado.erro.empty(), esperado.erro, id, semente);
     medida.registrar(esperado);
     if (versao == VersaoProcedural::ajustada) {
-        if (id.sala == 0 && id.grau != Grau::eco) {
+        if (id.sala == 0) {
             exigir(esperado.linhas.size() >= 8 && esperado.linhas.size() <= 18,
                    "as lições de projeção precisam de um rebanho de 8 a 18 ovelhas", id, semente);
         }
         if (id == LicaoId{0, Grau::eco}) {
-            exigir(!esperado.linhas.empty() && esperado.linhas.size() <= 6,
-                   "o calendário deve ter uma parte do rebanho marcada para o dia pedido", id, semente);
+            const auto semData = std::ranges::count_if(esperado.linhas, [](const Linha& l) { return !l[2]; });
+            exigir(semData > 0 && semData < static_cast<long>(esperado.linhas.size()),
+                   "a agenda deve misturar revisões marcadas e linhas sem data", id, semente);
         }
         if (id == LicaoId{1, Grau::vigilia}) {
             exigir(esperado.linhas.size() == 2 && esperado.linhas[1][1] == Celula{"94"},

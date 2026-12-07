@@ -26,10 +26,7 @@ const DistritoIngles& subsoloEmIngles() {
          "Separate CTEs with commas. A later CTE can read earlier ones.",
          "Use two CTEs. First select awake sheep with a sector, then total their charge by sector. Show name and total charge for sectors with at least 100.",
          "Make a patrol CTE and a totals CTE, then filter the calculated total in WHERE."},
-        {"Above the patrol average", "“How much charge does a typical sector have? I need to know which ones can spare a battery.”",
-         "Use separate CTEs to compute group totals and a benchmark based on those totals.",
-         "Sum the charge of awake sheep by known sector. Show name and total only for sectors strictly above the average of the totals. Ignore sectors with no awake sheep.",
-         "Calculate AVG(total) over the totals CTE and compare against it in the outer SELECT."},
+        {}, // Aurora: caso do blecaute em investigacoes.cpp
         {"A queue beneath one moon", "“Each sector wants its own charging line. Can we number the tags and keep one row for each sheep?”",
          "Window functions return a value for every row. PARTITION BY divides the rows into separate queues, and ORDER BY within OVER orders each queue.",
          "For each sheep with a sector, show sector, sheep name and its ROW_NUMBER. Use decreasing charge in each sector, breaking ties by name ascending. The outer row order is free.",
@@ -39,10 +36,7 @@ const DistritoIngles& subsoloEmIngles() {
          "DENSE_RANK gives tied rows the same rank and leaves no gaps. ORDER BY inside OVER determines the ties.",
          "Show sector, sheep name and rank by descending charge within that sector. Equal charges share rank. Exclude sheep without a sector.",
          "Use DENSE_RANK and only charge in the window order. Adding the name would break the tie."},
-        {"The running charge", "“By the time I reach the socket, how much charge has gone through it?”",
-         "ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW makes the window span the first row of the partition through the current row.",
-         "For each sheep with a sector, show sector, name and cumulative charge by sector. Sort highest charge first in each window and break ties by name ascending.",
-         "Use sheep AS sh and calculate SUM(sh.charge) OVER (...), with the ROWS frame after the window ORDER BY."}
+        {}  // Aurora: caso do blecaute em investigacoes.cpp
     }};
     return distrito;
 }

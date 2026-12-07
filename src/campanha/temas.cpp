@@ -10,18 +10,19 @@ struct Tema {
     std::string_view en;
 };
 
+// As Auroras de E, F, N e O trazem o tema no próprio caso (investigacoes.cpp).
+constexpr Tema investigacao{};
+
 // Por sala: Eco e Aurora.
 constexpr std::array<std::array<Tema, totalGraus - 1>, totalSalas> temas{{
-    {{{"DATE / filtro de calendário", "DATE / calendar filter"}, {"SELECT / CASE", "SELECT / CASE"}}},
+    {{{"SELECT / aritmética com DATE", "SELECT / DATE arithmetic"}, {"SELECT / CASE", "SELECT / CASE"}}},
     {{{"WHERE / BETWEEN / AND", "WHERE / BETWEEN / AND"},
       {"ORDER BY / FETCH FIRST WITH TIES", "ORDER BY / FETCH FIRST WITH TIES"}}},
     {{{"IS NULL como coluna / COALESCE", "IS NULL as a column / COALESCE"},
       {"BTRIM / NULLIF / COALESCE", "BTRIM / NULLIF / COALESCE"}}},
     {{{"NOW() / prazo de retorno", "NOW() / return deadline"}, {"JOIN / autojunção", "JOIN / self join"}}},
-    {{{"LEFT JOIN / lado preservado", "LEFT JOIN / preserved side"},
-      {"LEFT JOIN / condição no ON / IS NULL", "LEFT JOIN / condition in ON / IS NULL"}}},
-    {{{"GROUP BY / COUNT / FILTER", "GROUP BY / COUNT / FILTER"},
-      {"GROUP BY / SUM / AVG / HAVING", "GROUP BY / SUM / AVG / HAVING"}}},
+    {{{"LEFT JOIN / condição no ON / IS NULL", "LEFT JOIN / condition in ON / IS NULL"}, investigacao}},
+    {{{"GROUP BY / SUM / AVG / HAVING", "GROUP BY / SUM / AVG / HAVING"}, investigacao}},
     {{{"DDL / IDENTITY / DEFAULT", "DDL / IDENTITY / DEFAULT"},
       {"DDL / IDENTITY / colunas geradas", "DDL / IDENTITY / generated columns"}}},
     {{{"DDL / UNIQUE composto / ON DELETE CASCADE", "DDL / composite UNIQUE / ON DELETE CASCADE"},
@@ -35,9 +36,8 @@ constexpr std::array<std::array<Tema, totalGraus - 1>, totalSalas> temas{{
     {{{"TCL / ROLLBACK de vários comandos", "TCL / multi-statement ROLLBACK"},
       {"TCL / nível de isolamento", "TCL / transaction isolation"}}},
     {{{"TCL / vários SAVEPOINTs", "TCL / multiple SAVEPOINTs"}, {"TCL / RELEASE SAVEPOINT", "TCL / RELEASE SAVEPOINT"}}},
-    {{{"CTE / várias etapas", "CTE / chained steps"}, {"CTE / comparação com a média", "CTE / comparing to the average"}}},
-    {{{"Funções de janela / DENSE_RANK", "Window functions / DENSE_RANK"},
-      {"Funções de janela / SUM acumulada / frames", "Window functions / running SUM / frames"}}},
+    {{{"CTE / várias etapas", "CTE / chained steps"}, investigacao}},
+    {{{"Funções de janela / DENSE_RANK", "Window functions / DENSE_RANK"}, investigacao}},
     {{{"Índice composto / direções mistas", "Composite indexes / mixed sort directions"},
       {"Índice de cobertura / INCLUDE", "Covering index / INCLUDE"}}},
     {{{"Índice parcial por expressão / upper", "Partial expression index / upper"},

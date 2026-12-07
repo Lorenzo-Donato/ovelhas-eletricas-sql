@@ -8,10 +8,13 @@ struct Recompensa {
     std::string_view en;
 };
 
+// As Auroras de E, F, N e O trazem o fecho no próprio caso (investigacoes.cpp).
+constexpr Recompensa investigacao{};
+
 // O fecho de cada Eco e Aurora, na ordem das salas: {Eco, Aurora}.
 constexpr std::array<std::array<Recompensa, 2>, totalSalas> extras{{
-    {{{"Oito entrega as pilhas do dia. «As revisões de amanhã ficam na próxima página.»",
-       "Oito hands out today's batteries. “Tomorrow's reviews stay on the next page.”"},
+    {{{"Oito anota cada data ao lado da pilha. «Daqui a uma semana, a gente confere de novo.»",
+       "Oito writes each date next to its battery. “A week from now, we check again.”"},
       {"Duna cola a última etiqueta. A fila prioritária se forma sem empurrões.",
        "Duna sticks on the last label. The priority line forms without any shoving."}}},
     {{{"Três ovelhas do meio sobem no trem. As de bateria cheia acenam da janela.",
@@ -26,14 +29,12 @@ constexpr std::array<std::array<Recompensa, 2>, totalSalas> extras{{
        "Spark calls the patrol over the radio. One voice answers right at roll call."},
       {"Os pares atravessam a galeria lado a lado. Ninguém aparece duas vezes na lista.",
        "The pairs cross the gallery side by side. Nobody appears on the list twice."}}},
-    {{{"A plataforma vazia volta ao painel de embarque. Duna pendura uma lanterna nela, só por garantia.",
-       "The empty platform returns to the boarding board. Duna hangs a lantern there, just in case."},
-      {"Duna marca os setores mudos no mapa. «É ali que o primeiro aviso precisa chegar.»",
-       "Duna marks the silent sectors on the map. “That's where the first warning has to go.”"}}},
-    {{{"Faísca põe as duas contagens lado a lado. Os zeros dos setores vazios também entram no caderno.",
-       "Faísca sets the two counts side by side. The empty sectors' zeros go into the notebook too."},
-      {"Faísca reparte as baterias entre os setores mais fortes. O sino ganha fôlego para mais uma batida.",
-       "Faísca shares the batteries among the strongest sectors. The bell gets breath for one more strike."}}},
+    {{{"Duna marca os setores mudos no mapa. «É ali que o primeiro aviso precisa chegar.»",
+       "Duna marks the silent sectors on the map. “That's where the first warning has to go.”"},
+      investigacao}},
+    {{{"Faísca reparte as baterias entre os setores mais fortes. O sino ganha fôlego para mais uma batida.",
+       "Faísca shares the batteries among the strongest sectors. The bell gets breath for one more strike."},
+      investigacao}},
     {{{"Íris larga o lápis. As baias novas já nascem abertas, sem ninguém precisar lembrar.",
        "Íris puts down her pencil. New pens start open without anyone having to remember."},
       {"A placa de vagas muda sozinha quando uma ovelha entra. Íris finge que não está orgulhosa.",
@@ -64,12 +65,10 @@ constexpr std::array<std::array<Recompensa, 2>, totalSalas> extras{{
        "Only the outer mark is left on the floor. The bridge lights up at 50, and the rest goes back to how it was."}}},
     {{{"As duas caixas de triagem se esvaziam na mesa. Cobre só precisou olhar a segunda.",
        "Both sorting trays empty onto the desk. Cobre only had to look at the second one."},
-      {"Cobre manda o aviso para os setores acima da média. As baterias começam a trocar de mão.",
-       "Cobre sends the notice to the sectors above average. Batteries start changing hands."}}},
+      investigacao}},
     {{{"Nuvem e a outra ovelha dividem o mesmo número na chamada. Nenhuma das duas reclama.",
        "Nuvem and the other sheep share the same number at roll call. Neither one complains."},
-      {"A tomada mostra quanto já passou por ela. Cada ovelha sabe quanta energia encontrou ao chegar.",
-       "The socket shows how much has already flowed through it. Each sheep knows how much charge was there when she arrived."}}},
+      investigacao}},
     {{{"Íris compara os dois planos e anota as duas direções do índice no caderno.",
        "Íris compares the two plans and writes both index directions in her notebook."},
       {"Íris risca uma viagem do roteiro. O índice já traz o id que a consulta pedia.",
