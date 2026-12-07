@@ -16,7 +16,7 @@ const DistritoIngles& subsoloEmIngles() {
          "RELEASE SAVEPOINT forgets a mark without committing. ROLLBACK TO an earlier mark can still undo changes made after that earlier point.",
          "In one transaction mark milestone, set bell to 35, mark inner_mark and test 99 on bridge. Release inner_mark, roll back to milestone, set only bridge to 50, then commit. bell returns to 10.",
          "Use RELEASE SAVEPOINT inner_mark before ROLLBACK TO milestone.", {},
-         "panel(circuit, charge). The bell starts at 10 and the bridge starts at 20.", "TCL / RELEASE SAVEPOINT"},
+         "panel(circuit, charge). The bell starts at 10 and the bridge starts at 20."},
         {"The patrol in two steps", "“Pick out the sheep who are awake. Then tell me which sectors are in the patrol and how much charge they have.”",
          "A CTE is a named expression introduced by WITH. It lasts for a single statement and can feed the next step of the query.",
          "Use a CTE to select awake sheep. In the outer query, show sector name and total charge for sectors with at least one awake sheep. Ignore sheep without a sector.",
@@ -38,11 +38,11 @@ const DistritoIngles& subsoloEmIngles() {
         {"A shared place in line", "Nuvem has the same charge as another sheep. “We should share the same place when they call the roll.”",
          "DENSE_RANK gives tied rows the same rank and leaves no gaps. ORDER BY inside OVER determines the ties.",
          "Show sector, sheep name and rank by descending charge within that sector. Equal charges share rank. Exclude sheep without a sector.",
-         "Use DENSE_RANK and only charge in the window order. Adding the name would break the tie.", {}, {}, "Window functions / DENSE_RANK"},
+         "Use DENSE_RANK and only charge in the window order. Adding the name would break the tie."},
         {"The running charge", "“By the time I reach the socket, how much charge has gone through it?”",
          "ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW makes the window span the first row of the partition through the current row.",
          "For each sheep with a sector, show sector, name and cumulative charge by sector. Sort highest charge first in each window and break ties by name ascending.",
-         "Use sheep AS sh and calculate SUM(sh.charge) OVER (...), with the ROWS frame after the window ORDER BY.", {}, {}, "Window functions / running SUM / frames"}
+         "Use sheep AS sh and calculate SUM(sh.charge) OVER (...), with the ROWS frame after the window ORDER BY."}
     }};
     return distrito;
 }

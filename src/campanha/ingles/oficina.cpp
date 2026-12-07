@@ -23,7 +23,7 @@ const DistritoIngles& oficinaEmIngles() {
          "A STORED generated column is computed from other columns in its row. PostgreSQL updates it when those values change.",
          "Create pens with id bigint GENERATED ALWAYS AS IDENTITY as primary key, required unique code text, and required integers capacity and occupied. Require positive capacity and occupancy from zero through capacity. Make vacancies a stored generated column equal to capacity minus occupied.",
          "Use GENERATED ALWAYS AS (capacity - occupied) STORED. A CHECK can refer to both columns. The id follows the previous room's pattern.", {},
-         "The workshop starts empty.", "DDL / IDENTITY / generated columns"},
+         "The workshop starts empty."},
         {"A note with a sender", "“One note was in two drawers. Another was signed by a pen that doesn't exist.”",
          "ALTER TABLE changes a structure. A foreign key requires a match in another table. UNIQUE prevents duplicate values.",
          "In notes, make signature unique and have pen_code reference pens(code). Preserve both tables and their rows. Run /check.",
@@ -32,11 +32,11 @@ const DistritoIngles& oficinaEmIngles() {
         {"Notes tied to the pen", "Íris says that when a pen is dismantled, the notes attached to it should go too.",
          "ON DELETE CASCADE propagates a referenced row's deletion. A composite UNIQUE applies to a combination of columns.",
          "In notes, make the pair signature, pen_code unique and reference pens(code) from pen_code with ON DELETE CASCADE. Preserve the records.",
-         "Use two ADD clauses. Put ON DELETE CASCADE after REFERENCES.", {}, {}, "DDL / composite UNIQUE / ON DELETE CASCADE"},
+         "Use two ADD clauses. Put ON DELETE CASCADE after REFERENCES."},
         {"Check the old cards later", "“We can enforce the new rule on incoming cards while we review the old ones.”",
          "NOT VALID adds a foreign key without scanning existing rows. VALIDATE CONSTRAINT checks those existing rows afterward.",
          "Add a foreign key named notes_pen from notes(pen_code) to pens(code) with NOT VALID. Then validate it. Preserve the records.",
-         "Use ADD CONSTRAINT ... FOREIGN KEY ... NOT VALID followed by VALIDATE CONSTRAINT.", {}, {}, "DDL / NOT VALID / VALIDATE CONSTRAINT"},
+         "Use ADD CONSTRAINT ... FOREIGN KEY ... NOT VALID followed by VALIDATE CONSTRAINT."},
         {"The shift list", "“The spare battery arrived, the bell is ready, and that fake test is back on the list.”",
          "DML, the data manipulation language, changes the rows of a table that already exists. There are three commands, each with its own shape. "
          "INSERT INTO table (column1, column2) VALUES (value1, value2) adds a row. INTO names the table it goes into, the list in parentheses names the columns you will fill, and VALUES gives the values in the same order: the first value goes into the first column, and so on. A column left out of the list gets its DEFAULT or NULL. To insert several rows at once, separate the groups with commas: VALUES (...), (...). "
@@ -49,11 +49,11 @@ const DistritoIngles& oficinaEmIngles() {
         {"Only copy readings that match", "The terminal gets readings out of order. Íris wants to apply only those that correspond to a known repair.",
          "UPDATE ... FROM takes new values from another table. A join condition identifies the rows to change.",
          "Copy status from readings to matching rows already in repairs by using UPDATE ... FROM. Keep every repair item.",
-         "Match repairs.item to readings.item. spare is not in repairs yet.", {}, "repairs(item, status) and readings(item, status)", "DML / UPDATE ... FROM"},
+         "Match repairs.item to readings.item. spare is not in repairs yet.", {}, "repairs(item, status) and readings(item, status)"},
         {"Closing the inventory", "“The external list knows what arrived. Bring the inventory up to date and preserve the Lighthouse.”",
          "INSERT ... SELECT copies query results. NOT EXISTS helps identify keys that are missing from the destination.",
          "Update bell from the readings, insert items missing from repairs with INSERT ... SELECT, remove simulation and preserve lighthouse.",
-         "Reuse the joined update, then insert SELECT results from readings filtered through NOT EXISTS.", {}, "repairs(item, status) and readings(item, status)", "DML / INSERT ... SELECT / NOT EXISTS"}
+         "Reuse the joined update, then insert SELECT results from readings filtered through NOT EXISTS.", {}, "repairs(item, status) and readings(item, status)"}
     }};
     return distrito;
 }
