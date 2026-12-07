@@ -94,7 +94,7 @@ Pontos de atenção: `IS DISTINCT FROM` e `UPDATE … FROM` não têm sala próp
 
 ## 7. Prioridades
 
-1. Temas próprios para cada extra (PT e EN), com teste. Corrige texto errado na tela.
+1. ~~Temas próprios para cada extra (PT e EN), com teste.~~ Feito: `src/campanha/temas.cpp` guarda o tema de cada Eco e Aurora nas duas línguas, e `temasProprios` em `tests/jornada.cpp` falha se algum repetir o tema da Vigília.
 2. Dicas de chefe que apontam a ficha do Caderno.
 3. Inverter Eco e Aurora da Estação F (E2).
 4. `DISTINCT` e `LIKE` como Ecos do Pasto.

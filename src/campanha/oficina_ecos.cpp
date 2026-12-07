@@ -1,11 +1,6 @@
 #include "campanha/conteudo.hpp"
 
 namespace {
-Missao comTema(Missao m, std::string_view tema) {
-    m.tema = tema;
-    return m;
-}
-
 constexpr auto conjuntoReparos = R"SQL(
 SELECT
     ARRAY(SELECT item || '/' || status FROM reparos ORDER BY item)
@@ -21,7 +16,7 @@ INSERT INTO leituras VALUES ('sino','pronto'),('reserva','fila');
 )SQL";
     leituras.dados = "reparos(item, status) e leituras(item, status)";
     return {
-        comTema(estadoExtra(base[0], {
+        estadoExtra(base[0], {
             "Baias com estado inicial", "Íris pede que toda baia nova comece aberta, salvo quando a ficha disser o contrário, e que o número de cada baia saia do próprio banco.",
             "DEFAULT aplica um valor quando a coluna fica de fora do INSERT. NOT NULL resolve outra questão: se a coluna pode armazenar NULL. "
             "Para o id, a prática recomendada no PostgreSQL é id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY. bigint guarda inteiros de 8 bytes, até cerca de 9,2 quintilhões; integer para em uns 2,1 bilhões, um limite que uma tabela movimentada pode alcançar. "
@@ -51,9 +46,9 @@ SELECT
          WHERE a.attrelid=to_regclass('baias') AND a.attname='abertura' AND a.attnotnull
          AND a.atttypid='text'::regtype AND pg_get_expr(d.adbin,d.adrelid)='''aberta''::text')
  AS "Use abertura text NOT NULL DEFAULT aberta";
-)SQL", {"CREATE TABLE"}, {"IDENTITY", "DEFAULT"}), "DDL / IDENTITY / DEFAULT"),
+)SQL", {"CREATE TABLE"}, {"IDENTITY", "DEFAULT"}),
 
-        comTema(estadoExtra(base[0], {
+        estadoExtra(base[0], {
             "A placa que se recalcula", "«A placa de vagas ficou errada toda vez que alguém esqueceu de trocar o número à mão.»",
             "Uma coluna gerada STORED é calculada a partir das demais colunas da linha e atualizada quando elas mudam.",
             "Crie baias com id bigint GENERATED ALWAYS AS IDENTITY como chave primária, codigo text obrigatório e único e os inteiros obrigatórios capacidade e ocupadas. Garanta capacidade positiva e ocupadas entre zero e capacidade. Crie vagas como capacidade menos ocupadas, gerada e armazenada.",
@@ -91,7 +86,7 @@ SELECT
  EXISTS (SELECT FROM pg_attribute a JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
          WHERE a.attrelid=to_regclass('baias') AND a.attname='vagas' AND a.attgenerated='s'
          AND pg_get_expr(d.adbin,d.adrelid)='(capacidade - ocupadas)') AS "Gere vagas a partir da ocupação";
-)SQL", {"CREATE TABLE"}, {"GENERATED ALWAYS"}), "DDL / IDENTITY / colunas geradas"),
+)SQL", {"CREATE TABLE"}, {"GENERATED ALWAYS"}),
         estadoExtra(base[1], {
             "Bilhetes presos à baia", "Íris avisa que, quando uma baia for desmontada, seus bilhetes devem sair junto.",
             "Uma chave estrangeira com ON DELETE CASCADE propaga exclusões. Um UNIQUE composto torna única a combinação das colunas.",
