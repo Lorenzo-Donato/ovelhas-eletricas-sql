@@ -168,7 +168,7 @@ std::uint32_t argumento(std::string_view texto) {
 
 bool recriaEsquema(LicaoId id) {
     const bool usaIdentidade = id.sala >= totalSalas && id.sala < totalSalas + totalQueriesOriginais;
-    return usaIdentidade || investigacao(id);
+    return usaIdentidade || licao(id).dadosProprios != nullptr;
 }
 
 auto prepararEsquemas(PGconn* conexao, const std::string& prefixo, const std::vector<LicaoId>& consultas) {
