@@ -57,6 +57,10 @@ jobs:
           pg_ctl -D "$RUNNER_TEMP/pg" -m fast -w stop
           if grep -q "Not Run\|Skipped" ctest.log; then echo "::error::Algum teste foi pulado."; exit 1; fi
 
+      - name: Mostra o log do PostgreSQL
+        if: failure()
+        run: cat "$RUNNER_TEMP/pg.log" || true
+
       - name: Empacota
         run: empacotar/windows.sh build ovelhas-eletricas-windows
 
