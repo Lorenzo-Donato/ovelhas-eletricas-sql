@@ -13,3 +13,10 @@ std::string sugerirNome(std::string_view erro, std::string_view codigo,
 
 // O nome entre aspas (ou após "column") que o PostgreSQL diz não existir.
 std::string nomeDesconhecido(std::string_view erro);
+
+// Quando o jogador derruba (ou renomeia) uma tabela do início do desafio, o rebanho se
+// dispersa: o aviso diz o que sumiu e como recomeçar, sem impedir o experimento.
+std::string avisoDeRebanho(const std::vector<std::string>& tabelas);
+
+// Para um 42P01 sobre uma tabela que o jogador derrubou nesta bancada, lembra o /reiniciar.
+std::string tabelaPerdida(std::string_view erro, const std::vector<std::string>& perdidas);
