@@ -11,7 +11,7 @@ Baixe o pacote do seu sistema na [página de releases](https://github.com/Lorenz
 - **Windows 10 e 11:** extraia `ovelhas-eletricas-windows-x64.zip` e dê dois cliques em `jogar.cmd`.
 - **Linux x86-64 e WSL:** extraia `ovelhas-eletricas-linux-x86_64.tar.gz` e rode `./jogar.sh` na pasta. Requer glibc 2.28 ou superior (Debian 10, Ubuntu 18.10, Fedora 29 e posteriores).
 
-O launcher cria um banco temporário só para a sessão e o apaga ao sair. O progresso fica em `.ovelhas-save`, na pasta do jogo. Use `--sem-animacao` (ou `OVE_ANIMACAO=0`) para desligar as animações. Os pacotes incluem as licenças do PostgreSQL e das bibliotecas que acompanham o jogo.
+O jogo cria um banco temporário só para a sessão, acessível apenas pelo próprio computador, e o apaga ao sair, mesmo se a janela for fechada no X. No Linux, o progresso fica em `.ovelhas-save`, na pasta do jogo. No Windows, fica em `%LOCALAPPDATA%\OvelhasEletricas`, então uma versão nova extraída em outra pasta continua a mesma jornada. No console do Windows, as setas editam a linha, ↑ e ↓ percorrem o histórico, Tab completa atalhos e palavras-chave SQL, Esc limpa a linha e Ctrl-C a descarta. Use `--sem-animacao` (ou `OVE_ANIMACAO=0`) para desligar as animações. Os pacotes incluem as licenças do PostgreSQL e das bibliotecas que acompanham o jogo.
 
 Cada tag `v*` publica uma release nova pelo workflow `.github/workflows/release.yml`, que monta e testa os dois pacotes.
 

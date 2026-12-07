@@ -1,119 +1,303 @@
-// Entrada do terminal no Windows. A versão POSIX (entrada.cpp) usa a libedit, que não
-// existe no Windows; aqui o próprio console edita a linha (setas, ↑/↓ e F7 para o
-// histórico) e a leitura usa ReadConsoleW, para que acentos cheguem certos em UTF-8.
 #include "terminal/terminal.hpp"
+#include "terminal/completar.hpp"
 #include "i18n/idioma.hpp"
 
-#include <atomic>
-#include <cstdio>
-#include <cstdlib>
-#include <iostream>
-
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <io.h>
 #include <windows.h>
 
-namespace {
-std::atomic<bool> ctrlC{false};
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <iostream>
+#include <vector>
 
-BOOL WINAPI aoCtrlC(DWORD evento) {
-    // Como no psql, Ctrl-C descarta a linha em vez de encerrar o jogo.
-    if (evento == CTRL_C_EVENT) {
-        ctrlC = true;
-        return TRUE;
-    }
-    return FALSE;
+// Versão Windows da entrada. Não há libedit no Windows: um editor de linha pequeno, sobre a
+// API do console, oferece o essencial do jogo (setas, histórico por canal, Tab, Ctrl-C).
+namespace {
+constexpr std::size_t tamanhoHistorico = 160;
+
+bool console(DWORD qual) {
+    DWORD modo = 0;
+    return GetConsoleMode(GetStdHandle(qual), &modo) != 0;
 }
 
-std::string paraUtf8(std::wstring_view texto) {
+std::wstring largo(std::string_view texto) {
     if (texto.empty()) {
         return {};
     }
-    const int tamanho = WideCharToMultiByte(CP_UTF8, 0, texto.data(), static_cast<int>(texto.size()),
-                                            nullptr, 0, nullptr, nullptr);
-    std::string saida(static_cast<std::size_t>(tamanho), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, texto.data(), static_cast<int>(texto.size()), saida.data(), tamanho,
-                        nullptr, nullptr);
-    return saida;
+    const int n = MultiByteToWideChar(CP_UTF8, 0, texto.data(), static_cast<int>(texto.size()), nullptr, 0);
+    std::wstring resultado(static_cast<std::size_t>(n), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, texto.data(), static_cast<int>(texto.size()), resultado.data(), n);
+    return resultado;
 }
 
-// Liga as sequências ANSI (cores e movimento de cursor) no console do Windows 10 e 11.
-bool ligarSequenciasAnsi() {
-    const HANDLE saida = GetStdHandle(STD_OUTPUT_HANDLE);
-    DWORD modo = 0;
-    return GetConsoleMode(saida, &modo)
-        && SetConsoleMode(saida, modo | ENABLE_VIRTUAL_TERMINAL_PROCESSING | ENABLE_PROCESSED_OUTPUT);
+std::string estreito(std::wstring_view texto) {
+    if (texto.empty()) {
+        return {};
+    }
+    const int n = WideCharToMultiByte(CP_UTF8, 0, texto.data(), static_cast<int>(texto.size()), nullptr, 0, nullptr, nullptr);
+    std::string resultado(static_cast<std::size_t>(n), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, texto.data(), static_cast<int>(texto.size()), resultado.data(), n, nullptr, nullptr);
+    return resultado;
 }
+
+// Uma instrução de várias linhas volta do histórico numa linha só.
+std::wstring doHistorico(std::string_view texto) {
+    auto resultado = largo(texto);
+    std::ranges::replace(resultado, L'\n', L' ');
+    std::ranges::replace(resultado, L'\r', L' ');
+    while (!resultado.empty() && resultado.back() == L' ') {
+        resultado.pop_back();
+    }
+    return resultado;
+}
+
+// Uma célula por unidade UTF-16, exceto a segunda metade de um par substituto.
+long celulas(std::wstring_view texto) {
+    return static_cast<long>(std::ranges::count_if(texto, [](wchar_t c) { return c < 0xDC00 || c > 0xDFFF; }));
+}
+
+BOOL WINAPI ignorarCtrlC(DWORD evento) {
+    // Como no Linux, Ctrl-C fora do prompt não encerra o jogo: o statement_timeout já corta
+    // consultas longas. Fechar a janela continua encerrando normalmente.
+    return evento == CTRL_C_EVENT || evento == CTRL_BREAK_EVENT;
+}
+
+enum class Fim { linha, cancelada, entrada };
 }
 
 struct Terminal::Edicao {
     HANDLE entrada = GetStdHandle(STD_INPUT_HANDLE);
+    HANDLE saida = GetStdHandle(STD_OUTPUT_HANDLE);
+    std::array<std::vector<std::string>, 4> historicos;
 
-    // nullopt no fim da entrada; 'cancelou' indica Ctrl-C no meio da linha.
-    std::optional<std::string> lerLinha(bool& cancelou, bool& vazia) {
-        std::wstring linha;
-        wchar_t bloco[512];
-        cancelou = false;
-        ctrlC = false;
-        while (true) {
-            DWORD lidos = 0;
-            const BOOL ok = ReadConsoleW(entrada, bloco, static_cast<DWORD>(std::size(bloco)), &lidos, nullptr);
-            if (ctrlC || (!ok && GetLastError() == ERROR_OPERATION_ABORTED)) {
-                cancelou = true;
-                vazia = linha.empty();
-                std::fputs("^C\n", stdout);
-                return std::string{};
-            }
-            if (!ok || lidos == 0) {
-                return std::nullopt;
-            }
-            linha.append(bloco, lidos);
-            if (const auto fim = linha.find(L'\n'); fim != linha.npos) {
-                linha.erase(fim);
-                if (!linha.empty() && linha.back() == L'\r') {
-                    linha.pop_back();
-                }
-                // Ctrl-Z seguido de Enter é o fim de entrada no console do Windows.
-                if (linha == L"\x1a") {
-                    return std::nullopt;
-                }
-                return paraUtf8(linha);
-            }
+    std::vector<std::string>& historico(Canal canal) {
+        return historicos.at(static_cast<std::size_t>(canal));
+    }
+
+    void escrever(std::wstring_view texto) const {
+        DWORD escritos = 0;
+        WriteConsoleW(saida, texto.data(), static_cast<DWORD>(texto.size()), &escritos, nullptr);
+    }
+
+    int largura() const {
+        CONSOLE_SCREEN_BUFFER_INFO info{};
+        if (!GetConsoleScreenBufferInfo(saida, &info) || info.dwSize.X < 2) {
+            return 80;
         }
+        return info.dwSize.X;
+    }
+
+    int coluna() const {
+        CONSOLE_SCREEN_BUFFER_INFO info{};
+        return GetConsoleScreenBufferInfo(saida, &info) ? info.dwCursorPosition.X : 0;
+    }
+
+    // Lê uma linha já com o prompt na tela. Redesenha com sequências VT relativas, que
+    // continuam certas quando a linha quebra ou a tela rola.
+    Fim ler(std::wstring& buffer, std::vector<std::string>& lista, bool podeCompletar) {
+        DWORD modoOriginal = 0;
+        GetConsoleMode(entrada, &modoOriginal);
+        SetConsoleMode(entrada, (modoOriginal | ENABLE_EXTENDED_FLAGS) &
+                                    ~(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT | ENABLE_VIRTUAL_TERMINAL_INPUT));
+        const long inicio = coluna();
+        std::size_t cursor = 0;
+        long linhaDoCursor = 0;
+        std::size_t posicaoHistorico = lista.size();
+        std::wstring rascunho;
+
+        const auto desenhar = [&] {
+            const long w = largura();
+            std::wstring saidaVt;
+            if (linhaDoCursor > 0) {
+                saidaVt += L"\x1b[" + std::to_wstring(linhaDoCursor) + L"A";
+            }
+            saidaVt += L"\r";
+            if (inicio > 0) {
+                saidaVt += L"\x1b[" + std::to_wstring(inicio) + L"C";
+            }
+            saidaVt += buffer;
+            saidaVt += L"\x1b[J";
+            const long fim = inicio + celulas(buffer);
+            if (fim > 0 && fim % w == 0) {
+                saidaVt += L"\r\n"; // sai da quebra pendente na última coluna
+            }
+            const long alvo = inicio + celulas(std::wstring_view(buffer).substr(0, cursor));
+            const long linhaFim = fim / w;
+            linhaDoCursor = alvo / w;
+            if (linhaFim > linhaDoCursor) {
+                saidaVt += L"\x1b[" + std::to_wstring(linhaFim - linhaDoCursor) + L"A";
+            }
+            saidaVt += L"\r";
+            if (alvo % w > 0) {
+                saidaVt += L"\x1b[" + std::to_wstring(alvo % w) + L"C";
+            }
+            escrever(saidaVt);
+        };
+
+        Fim fim = Fim::entrada;
+        bool sujo = false;
+        while (true) {
+            // Numa colagem chegam muitas teclas de uma vez: redesenha só quando a fila esvazia.
+            DWORD pendentes = 0;
+            if (sujo && (!GetNumberOfConsoleInputEvents(entrada, &pendentes) || pendentes == 0)) {
+                desenhar();
+                sujo = false;
+            }
+            INPUT_RECORD registro{};
+            DWORD lidos = 0;
+            if (!ReadConsoleInputW(entrada, &registro, 1, &lidos) || lidos == 0) {
+                fim = Fim::entrada;
+                break;
+            }
+            if (registro.EventType != KEY_EVENT || !registro.Event.KeyEvent.bKeyDown) {
+                continue;
+            }
+            const auto& tecla = registro.Event.KeyEvent;
+            const wchar_t c = tecla.uChar.UnicodeChar;
+            const bool ctrl = (tecla.dwControlKeyState & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) != 0;
+            const int repeticoes = std::max<int>(1, tecla.wRepeatCount);
+            if (tecla.wVirtualKeyCode == VK_RETURN || c == L'\r' || c == L'\n') {
+                cursor = buffer.size();
+                desenhar();
+                escrever(L"\r\n");
+                fim = Fim::linha;
+                break;
+            }
+            if (c == 3) { // Ctrl-C
+                cursor = buffer.size();
+                desenhar();
+                escrever(L"^C\r\n");
+                fim = Fim::cancelada;
+                break;
+            }
+            if ((c == 4 || c == 26) && buffer.empty()) { // Ctrl-D ou Ctrl-Z numa linha vazia
+                escrever(L"\r\n");
+                fim = Fim::entrada;
+                break;
+            }
+            for (int r = 0; r < repeticoes; ++r) {
+                switch (tecla.wVirtualKeyCode) {
+                case VK_LEFT:
+                    if (cursor > 0) {
+                        --cursor;
+                        if (cursor > 0 && buffer[cursor] >= 0xDC00 && buffer[cursor] <= 0xDFFF) {
+                            --cursor;
+                        }
+                    }
+                    break;
+                case VK_RIGHT:
+                    if (cursor < buffer.size()) {
+                        ++cursor;
+                        if (cursor < buffer.size() && buffer[cursor] >= 0xDC00 && buffer[cursor] <= 0xDFFF) {
+                            ++cursor;
+                        }
+                    }
+                    break;
+                case VK_HOME: cursor = 0; break;
+                case VK_END: cursor = buffer.size(); break;
+                case VK_BACK:
+                    if (cursor > 0) {
+                        std::size_t de = cursor - 1;
+                        if (de > 0 && buffer[de] >= 0xDC00 && buffer[de] <= 0xDFFF) {
+                            --de;
+                        }
+                        buffer.erase(de, cursor - de);
+                        cursor = de;
+                    }
+                    break;
+                case VK_DELETE:
+                    if (cursor < buffer.size()) {
+                        std::size_t ate = cursor + 1;
+                        if (ate < buffer.size() && buffer[ate] >= 0xDC00 && buffer[ate] <= 0xDFFF) {
+                            ++ate;
+                        }
+                        buffer.erase(cursor, ate - cursor);
+                    }
+                    break;
+                case VK_ESCAPE:
+                    buffer.clear();
+                    cursor = 0;
+                    break;
+                case VK_UP:
+                    if (posicaoHistorico > 0) {
+                        if (posicaoHistorico == lista.size()) {
+                            rascunho = buffer;
+                        }
+                        --posicaoHistorico;
+                        buffer = doHistorico(lista[posicaoHistorico]);
+                        cursor = buffer.size();
+                    }
+                    break;
+                case VK_DOWN:
+                    if (posicaoHistorico < lista.size()) {
+                        ++posicaoHistorico;
+                        buffer = posicaoHistorico == lista.size() ? rascunho : doHistorico(lista[posicaoHistorico]);
+                        cursor = buffer.size();
+                    }
+                    break;
+                case VK_TAB:
+                    if (podeCompletar) {
+                        const auto resto = complemento(estreito(std::wstring_view(buffer).substr(0, cursor)));
+                        if (resto.empty()) {
+                            escrever(L"");
+                        } else {
+                            const auto inserido = largo(resto);
+                            buffer.insert(cursor, inserido);
+                            cursor += inserido.size();
+                        }
+                    }
+                    break;
+                default:
+                    if (ctrl && (c == 1 || c == 5)) { // Ctrl-A / Ctrl-E, como no terminal
+                        cursor = c == 1 ? 0 : buffer.size();
+                    } else if (ctrl && c == 21) { // Ctrl-U apaga até o começo
+                        buffer.erase(0, cursor);
+                        cursor = 0;
+                    } else if (c >= 32 || c == L'\t') {
+                        buffer.insert(cursor, 1, c);
+                        ++cursor;
+                    }
+                    break;
+                }
+            }
+            sujo = true;
+        }
+        SetConsoleMode(entrada, modoOriginal);
+        return fim;
     }
 };
 
-Terminal::Terminal(bool animar)
-    : interativo_(_isatty(_fileno(stdin)) && _isatty(_fileno(stdout))),
-      cores_(interativo_ && !std::getenv("NO_COLOR")), animar_(interativo_ && animar) {
-    SetConsoleOutputCP(CP_UTF8);
-    SetConsoleCP(CP_UTF8);
+Terminal::Terminal(bool animar) : interativo_(console(STD_INPUT_HANDLE) && console(STD_OUTPUT_HANDLE)), cores_(false), animar_(false) {
     if (interativo_) {
-        if (!ligarSequenciasAnsi()) {
-            // Consoles antigos mostrariam os códigos ANSI como texto.
-            cores_ = false;
-            animar_ = false;
+        SetConsoleOutputCP(CP_UTF8);
+        SetConsoleCP(CP_UTF8);
+        const HANDLE saida = GetStdHandle(STD_OUTPUT_HANDLE);
+        DWORD modo = 0;
+        GetConsoleMode(saida, &modo);
+        // Sem VT (Windows 10 anterior à versão 1607), o jogo segue sem cores nem animação.
+        const bool vt = SetConsoleMode(saida, modo | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0;
+        cores_ = vt && !std::getenv("NO_COLOR");
+        animar_ = vt && animar;
+        if (vt) {
+            edicao_ = std::make_unique<Edicao>();
+            SetConsoleCtrlHandler(ignorarCtrlC, TRUE);
         }
-        edicao_ = std::make_unique<Edicao>();
-        SetConsoleCtrlHandler(aoCtrlC, TRUE);
     }
 }
 
 Terminal::~Terminal() = default;
 
-// O console do Windows não tem modo vi; a edição de linha é a do próprio console.
-void Terminal::modoVi(bool) {}
+void Terminal::modoVi(bool) {
+    // O editor de linha do Windows tem um só modo de edição.
+}
 
-std::optional<std::string> Terminal::ler(std::string_view prompt, Canal, bool* cancelado, bool) {
+std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, bool* cancelado, bool completar) {
     if (cancelado) {
         *cancelado = false;
     }
-    std::cout << prompt << std::flush;
     if (!edicao_) {
         std::string linha;
-        if (!std::getline(std::cin, linha)) {
+        if (!(std::cout << prompt && std::getline(std::cin, linha))) {
             return std::nullopt;
         }
         if (!linha.empty() && linha.back() == '\r') {
@@ -121,26 +305,52 @@ std::optional<std::string> Terminal::ler(std::string_view prompt, Canal, bool* c
         }
         return linha;
     }
+    auto& lista = edicao_->historico(canal);
+    const bool podeCompletar = completar && (canal == Canal::sql || canal == Canal::editor);
     while (true) {
-        bool cancelou = false;
-        bool vazia = false;
-        auto linha = edicao_->lerLinha(cancelou, vazia);
-        if (!cancelou) {
-            return linha;
-        }
-        if (cancelado) {
-            *cancelado = true;
-            return std::string{};
-        }
-        if (vazia) {
-            std::cout << texto("  (Ctrl-C limpa a linha. Para encerrar o jogo, use sair ou /sair.)\n",
-                               "  (Ctrl-C clears the line. To exit the game, use quit or /quit.)\n");
-        }
         std::cout << prompt << std::flush;
+        std::wstring buffer;
+        const auto fim = edicao_->ler(buffer, lista, podeCompletar);
+        if (fim == Fim::entrada) {
+            return std::nullopt;
+        }
+        if (fim == Fim::cancelada) {
+            if (cancelado) {
+                *cancelado = true;
+                return std::string{};
+            }
+            if (buffer.empty()) {
+                std::cout << texto("  (Ctrl-C limpa a linha. Para encerrar o jogo, use sair ou /sair.)\n",
+                                   "  (Ctrl-C clears the line. To exit the game, use quit or /quit.)\n") << std::flush;
+            }
+            continue;
+        }
+        auto linha = estreito(buffer);
+        if (!cancelado) {
+            lembrar(canal, linha); // com 'cancelado', quem chama guarda a instrução inteira
+        }
+        return linha;
     }
 }
 
-// O histórico de ↑/↓ é o do próprio console.
-void Terminal::lembrar(Canal, std::string_view) {}
+void Terminal::lembrar(Canal canal, std::string_view linha) {
+    if (!edicao_ || aparar(linha).empty()) {
+        return;
+    }
+    auto& lista = edicao_->historico(canal);
+    if (!lista.empty() && lista.back() == linha) {
+        return;
+    }
+    lista.emplace_back(linha);
+    if (lista.size() > tamanhoHistorico) {
+        lista.erase(lista.begin());
+    }
+}
 
-void Terminal::esquecer() {}
+void Terminal::esquecer() {
+    if (edicao_) {
+        for (auto& lista : edicao_->historicos) {
+            lista.clear();
+        }
+    }
+}
