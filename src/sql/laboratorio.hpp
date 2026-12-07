@@ -27,7 +27,7 @@ public:
 private:
     Tentativa julgarConsulta(std::string_view sql, const std::vector<std::string>& tokens);
     Tentativa julgarScript(std::string_view sql, const std::vector<std::string>& tokens);
-    std::size_t conferirPassos(Tentativa& t) const;
+    std::vector<std::string_view> passosRestantes() const;
     void criarEsquema(const std::string& esquema, std::string_view seed);
     void limpar() noexcept;
     static void receberAviso(void* contexto, const PGresult* aviso) noexcept;

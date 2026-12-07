@@ -82,10 +82,10 @@ A Bancada e o Caderno foram inspirados por *SQL Pocket Guide*, de Alice Zhao (4�
 | Console SQL | **↑/↓**, **Tab**, `/modo vi` | Revê o histórico, completa prefixos de comandos ou usa as teclas de edição do vi |
 | Qualquer prompt | **Ctrl-C** | Descarta a linha, como no psql. Para encerrar, use `sair` no mapa ou `/sair` na sala |
 | Sala | `/editar`, `/editar nvim`, `/editar nano` | Abre um rascunho no editor externo. Ao salvar e sair do editor, use `/rodar` para executá-lo |
-| Sala | `/editor`, `/guardar`, `/rodar` | Edita em várias linhas dentro do jogo, guarda ou envia o rascunho |
+| Sala | `/editor`, `/guardar`, `/rodar` | Abre o editor de rascunho SQL. Em `rascunho>`, cole um roteiro separado por ponto e vírgula e guarde ou execute |
 | Sala | `/dados`, `/dados tudo`, `/conversar`, `/dica`, `/modelo` | Inspeciona as tabelas da missão (ou todas), ouve o personagem ou consulta uma pista ou solução |
 | Sala | `/dica` de novo | A segunda pista mostra o formato da solução (`SELECT ___, ___ FROM ___;`) sem entregar os nomes |
-| Sala | SQL em várias linhas | Uma instrução em aberto (`SELECT nome,`) continua no prompt `...>` até o `;` ou uma linha vazia; Ctrl-C descarta tudo |
+| Sala | SQL em várias linhas | Uma instrução em aberto (`SELECT nome,`) continua no prompt `...>`. Termine com `;`, linha vazia ou `/rodar`. Ctrl-C descarta a instrução |
 | Sala | `/preencher`, `/checar`, `/plano` | Usa campos guiados nas primeiras lições, verifica alterações no banco ou compara planos de índices |
 | Jornada | `/salvar`, `/sair`, `continuar`, `estatisticas` | Grava ou retoma a jornada e abre o caderno de tentativas |
 

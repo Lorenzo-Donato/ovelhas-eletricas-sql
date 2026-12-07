@@ -8,11 +8,15 @@
 
 std::optional<EdicaoSql> editarEmLinhas(Terminal& terminal, std::string_view inicial) {
     std::string sql(inicial);
-    std::cout << texto("\n  /rodar executa · /guardar deixa no rascunho · /limpar esvazia · /cancelar descarta a edição\n", "\n  /run executes · /keep saves the draft · /clear empties it · /cancel discards edits\n");
+    terminal.titulo(texto("Editor de rascunho SQL", "Built-in SQL Editor"));
+    std::cout << texto("  Escreva ou cole o roteiro. Separe as instruções com ponto e vírgula.\n"
+                       "  /rodar executa · /guardar salva o rascunho · /limpar esvazia · /cancelar descarta a edição\n",
+                       "  Type or paste your script. Separate statements with semicolons.\n"
+                       "  /run runs the script · /keep saves the draft · /clear empties it · /cancel discards edits\n");
     if (!sql.empty()) {
         std::cout << sql << '\n';
     }
-    while (const auto linha = terminal.ler("  ... ", Canal::editor)) {
+    while (const auto linha = terminal.ler(texto("rascunho> ", "draft> "), Canal::editor)) {
         const auto comando = minusculas(aparar(*linha));
         if (comando == "/rodar" || comando == "/guardar" || comando == "/run" || comando == "/keep") {
             return EdicaoSql{std::move(sql), comando == "/rodar" || comando == "/run"};

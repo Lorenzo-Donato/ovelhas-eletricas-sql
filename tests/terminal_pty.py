@@ -251,6 +251,80 @@ def jogar(programa, pasta, conexao):
     assert not (Path(pasta) / "jornada.jornadas" / "2.save").exists()
 
 
+def jogar_transacao(programa, pasta, conexao):
+    save = Path(pasta) / "jornada"
+    save.write_text("ovelhas-1\n11\n-\n")
+    ambiente = dict(os.environ, OVE_DB=conexao, OVE_SAVE=str(save), TERM="xterm",
+                    NO_COLOR="1", OVE_MODO="emacs", OVE_LANG="en")
+    console = Console(programa, ambiente)
+    roteiro = (
+        "BEGIN;",
+        "UPDATE panel SET charge = 99 WHERE circuit = 'bell';",
+        "ROLLBACK;",
+        "BEGIN;",
+        "UPDATE panel SET charge = 35 WHERE circuit = 'bell';",
+        "UPDATE panel SET charge = 45 WHERE circuit = 'bridge';",
+        "COMMIT;",
+    )
+    try:
+        console.esperar("station> ")
+        console.enviar("continue")
+        console.esperar("pasture> ")
+        console.enviar("e")
+        console.esperar("sql> ")
+        console.enviar(roteiro[1])
+        console.esperar("Next step in the script: BEGIN")
+        console.esperar("sql> ")
+        console.enviar("/reset")
+        console.esperar("Initial data restored")
+        console.esperar("sql> ")
+        console.enviar("BEGIN;")
+        console.esperar("[open transaction] sql> ")
+        console.enviar("UPDATE panel SET")
+        console.esperar("...> ")
+        console.enviar("/check")
+        console.esperar("SQL is still pending")
+        console.esperar("...> ")
+        console.enviar("charge = 99 WHERE circuit = 'bell'")
+        console.esperar("...> ")
+        console.enviar("/run")
+        console.esperar("Next step in the script: ROLLBACK")
+        console.esperar("[open transaction] sql> ")
+        console.enviar("UPDATE panel SET")
+        console.esperar("...> ")
+        console.enviar("/reset")
+        console.esperar("Statement discarded")
+        console.esperar("Initial data restored")
+        console.esperar("sql> ")
+        console.enviar("SELECT CASE WHEN $$primeira")
+        console.esperar("...> ")
+        console.enviar("/run")
+        console.esperar("...> ")
+        console.enviar("")
+        console.esperar("...> ")
+        console.enviar("/check")
+        console.esperar("...> ")
+        console.enviar("ultima$$ = E'primeira\\n/run\\n\\n/check\\nultima' "
+                       "THEN 42 ELSE 0 END AS literal;")
+        console.esperar("| literal")
+        console.esperar("| 42")
+        console.esperar("sql> ")
+        console.enviar("/editor")
+        console.esperar("Built-in SQL Editor")
+        console.esperar("draft> ")
+        console.enviar("\r".join(roteiro + ("/keep",)))
+        console.esperar("Draft saved.")
+        console.esperar("sql> ")
+        console.enviar("/run")
+        console.esperar("Steps run so far")
+        console.esperar("sql> ")
+        console.enviar("/check")
+        console.esperar("Signal restored")
+        assert b"syntax error" not in console.saida
+    finally:
+        console.fechar()
+
+
 if __name__ == "__main__":
     banco = os.environ.get("OVE_TEST_DB")
     if not banco:
@@ -258,6 +332,9 @@ if __name__ == "__main__":
         sys.exit(77)
     with tempfile.TemporaryDirectory(prefix="ovelhas-pty-") as temporario:
         jogar(sys.argv[1], temporario, banco)
+
+    with tempfile.TemporaryDirectory(prefix="ovelhas-transacao-") as temporario:
+        jogar_transacao(sys.argv[1], temporario, banco)
 
     with tempfile.TemporaryDirectory(prefix="ovelhas-chefe-") as temporario:
         save = Path(temporario) / "jornada"
