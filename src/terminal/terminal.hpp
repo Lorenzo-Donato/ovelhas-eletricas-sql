@@ -17,6 +17,8 @@ public:
     // simplesmente reabrir o prompt.
     std::optional<std::string> ler(std::string_view prompt, Canal canal = Canal::mapa,
                                   bool* cancelado = nullptr, bool completar = true);
+    // Verdadeiro quando já há teclas esperando leitura, como no meio de uma colagem.
+    bool entradaPendente() const;
     void lembrar(Canal canal, std::string_view linha);
     void esquecer();
     void modoVi(bool ativo);

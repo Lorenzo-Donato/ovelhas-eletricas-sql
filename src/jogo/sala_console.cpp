@@ -17,9 +17,15 @@ std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, b
         const auto tokens = palavras(texto);
         return !tokens.empty() && tokens.back() == ";" && !sqlIncompleto(texto);
     };
+    // No envio automático, uma linha completa sem ';' já vai ao banco. Numa colagem de várias
+    // linhas (como a do /modelo), as seguintes já estão esperando: a instrução continua até o
+    // ';', uma linha vazia ou /rodar, como uma instrução em aberto.
+    const auto continuar = [&] {
+        return sqlIncompleto(sql) || (!terminou(sql) && terminal.entradaPendente());
+    };
     const auto entrada = aparar(sql);
     if (!entrada.empty() && !entrada.starts_with('/')
-        && (envio == EnvioSql::delimitado ? !terminou(sql) : sqlIncompleto(sql))) {
+        && (envio == EnvioSql::delimitado ? !terminou(sql) : continuar())) {
         const auto prompt = std::string(largura(estado), ' ') + "...> ";
         do {
             const auto mais = terminal.ler(prompt, Canal::sql, &cancelado, completar);

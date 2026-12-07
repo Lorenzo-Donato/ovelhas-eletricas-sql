@@ -291,6 +291,21 @@ void Terminal::modoVi(bool) {
     // O editor de linha do Windows tem um só modo de edição.
 }
 
+bool Terminal::entradaPendente() const {
+    if (!interativo_) {
+        return false;
+    }
+    // Só conta tecla pressionada com caractere: o soltar do Enter que acabou de chegar não vale.
+    std::array<INPUT_RECORD, 64> registros{};
+    DWORD lidos = 0;
+    if (!PeekConsoleInputW(GetStdHandle(STD_INPUT_HANDLE), registros.data(), static_cast<DWORD>(registros.size()), &lidos)) {
+        return false;
+    }
+    return std::any_of(registros.begin(), registros.begin() + lidos, [](const INPUT_RECORD& r) {
+        return r.EventType == KEY_EVENT && r.Event.KeyEvent.bKeyDown && r.Event.KeyEvent.uChar.UnicodeChar != 0;
+    });
+}
+
 std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, bool* cancelado, bool completar) {
     if (cancelado) {
         *cancelado = false;
