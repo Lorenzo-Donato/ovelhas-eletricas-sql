@@ -18,7 +18,7 @@ void atlas(const Partida& p) {
         }
         const auto& missao = licao({i, Grau::vigilia});
         std::cout << "] " << missao.titulo;
-        if (!p.jornada.dificil()) {
+        if (!p.semAjudas()) {
             std::cout << " · " << missao.tema;
         }
         std::cout << '\n';
@@ -109,8 +109,8 @@ void desenhar(const Partida& p) {
         std::cout << '\n';
     }
     if (j.concluiuVigilia()) {
-        std::cout << texto("  queries abre o Arquivo de Ecos · ctf abre o Quadro de Bandeiras.\n",
-                           "  queries opens the Echo Archive · ctf opens the Flag Board.\n");
+        std::cout << texto("  queries abre o Arquivo de Ecos · ctf abre o Quadro de Bandeiras · coliseu enfrenta os chefes de novo.\n",
+                           "  queries opens the Echo Archive · ctf opens the Flag Board · colosseum fights the bosses again.\n");
     }
 }
 
@@ -240,6 +240,11 @@ constexpr ComandoDeCena comandosDoMapa[] = {
     {"ctf", [](Partida& p) -> std::optional<Cena> {
         return abrirCtf(p) ? std::optional{Cena::mapa} : std::nullopt;
     }},
+    {"coliseu|colosseum|coliseum", [](Partida&) -> std::optional<Cena> { return Cena::coliseu; }},
+    {"conquistas|achievements", [](Partida& p) -> std::optional<Cena> {
+        listarConquistas(p);
+        return std::nullopt;
+    }},
     {"lobo|wolf", [](Partida& p) -> std::optional<Cena> {
         return abrirLobo(p) ? std::optional{Cena::lobo} : std::nullopt;
     }},
@@ -260,7 +265,7 @@ constexpr ComandoDeCena comandosDoMapa[] = {
         return std::nullopt;
     }},
     {"ajuda|help|?", [](Partida& p) -> std::optional<Cena> {
-        ajuda(p.jornada.dificil());
+        ajuda(p.semAjudas());
         return std::nullopt;
     }},
     {"salvar|save", [](Partida& p) -> std::optional<Cena> {

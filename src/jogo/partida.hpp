@@ -4,9 +4,11 @@
 #include "i18n/idioma.hpp"
 #include "terminal/terminal.hpp"
 
+#include <cstdint>
+#include <optional>
 #include <string>
 
-enum class Cena { menu, mapa, sala, chefe, lobo, sair };
+enum class Cena { menu, mapa, sala, chefe, lobo, coliseu, sair };
 
 struct Partida {
     std::string conexao;
@@ -14,7 +16,14 @@ struct Partida {
     Jornadas& saves;
     const PreferenciaIdioma& preferenciaIdioma;
     Jornada jornada;
+    // Nível de ajuda do desafio em curso, quando não é o da jornada (um grau do coliseu).
+    std::optional<Dificuldade> dificuldadeDoDesafio = std::nullopt;
+    // Conquistas já mostradas nesta sessão: salvar() anuncia só as novas.
+    mutable std::uint64_t conquistasAnunciadas = 0;
 
+    Dificuldade dificuldade() const { return dificuldadeDoDesafio.value_or(jornada.dificuldade); }
+    bool semAjudas() const { return dificuldade() != Dificuldade::normal; }
+    void trocarJornada(Jornada nova);
     void salvar(bool avisar = false) const;
 };
 
@@ -32,8 +41,10 @@ bool abrirLobo(Partida& partida);
 void anunciarLobo(const Partida& partida);
 
 std::string_view nomeDaDificuldade(Dificuldade dificuldade);
-void avisarSemAjuda(Dificuldade dificuldade);
+void avisarSemAjuda(const Partida& partida);
 void estatisticas(Partida& partida);
+void listarConquistas(const Partida& partida);
+Cena coliseu(Partida& partida);
 bool abrirRevisao(Partida& partida);
 void guiaSql(Partida& partida);
 void logo(const Terminal& terminal);

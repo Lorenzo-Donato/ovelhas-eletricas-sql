@@ -17,6 +17,12 @@ enum class Dificuldade { normal, dificil, pesadelo };
 
 enum class Final { nenhum, acordar, escutar };
 
+// Depois da Vigília, o coliseu repete cada chefe em três graus: Revanche (dados novos,
+// sem checkpoint), Sem rede (sem ajudas) e Três vidas (sem ajudas, três erros encerram a
+// luta). O grau II pede os Ecos do distrito e o III, as Auroras.
+inline constexpr int grausDoColiseu = 3;
+inline constexpr int vidasNoColiseu = 3;
+
 using DiaDeRevisao = std::int64_t;
 inline constexpr std::array diasEntreRevisoes{1, 3, 7, 14, 30};
 DiaDeRevisao diaAtual();
@@ -56,6 +62,8 @@ public:
     // Lobos que já estariam soltos quando um save anterior ao v9 foi aberto: eles não
     // aparecem, assim como distritosLegados dispensa chefes de saves antigos.
     int lobosLegados = 0;
+    // Maior grau do coliseu vencido contra cada chefe (0 = nenhum).
+    std::array<int, totalDistritos> coliseu{};
     bool viuPrefacio = false;
     Final final = Final::nenhum;
     Dificuldade dificuldade = Dificuldade::normal;
@@ -79,6 +87,10 @@ public:
     bool loboBloqueiaChefe(int distrito) const;
     void dispensarLobosSoltos();
     int sinais() const;
+    int resolvidosNoDistrito(int distrito, Grau grau) const;
+    bool coliseuAberto() const;
+    bool grauDoColiseuLiberado(int distrito, int grau) const;
+    int vitoriasNoColiseu(int grau) const;
     int consultasResolvidas() const;
     int bandeirasResolvidas() const;
     std::vector<LicaoId> revisoes() const;
