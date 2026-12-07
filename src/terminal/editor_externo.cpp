@@ -2,8 +2,6 @@
 #include "i18n/idioma.hpp"
 #include "sql/limites.hpp"
 
-#include <histedit.h>
-
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -12,6 +10,8 @@
 #include <vector>
 
 #ifndef _WIN32
+#include <histedit.h>
+
 #include <cerrno>
 #include <spawn.h>
 #include <sys/wait.h>
