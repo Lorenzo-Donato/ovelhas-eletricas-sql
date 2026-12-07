@@ -11,6 +11,18 @@ struct Preencher {
     std::vector<std::string_view> campos;
 };
 
+enum class PainelPedagogico { nenhum, circuitos, baias };
+
+enum class PerfilLaboratorio {
+    consulta,
+    manipulacao,
+    modelagem,
+    transacoes,
+    seguranca,
+    desempenho,
+    ctf
+};
+
 struct Missao {
     std::string_view titulo;
     std::string_view tema;
@@ -34,6 +46,8 @@ struct Missao {
     // Gerador próprio de dados procedurais, para missões que trocam o banco inteiro (os
     // dossiês das investigações). Sem ele, o gerador comum acrescenta dados ao seed.
     std::string (*dadosProprios)(std::uint32_t semente) = nullptr;
+    PainelPedagogico painel = PainelPedagogico::nenhum;
+    std::optional<PerfilLaboratorio> perfil = std::nullopt;
 };
 
 struct Distrito {

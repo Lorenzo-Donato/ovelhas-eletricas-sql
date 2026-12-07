@@ -1,4 +1,5 @@
 #include "jogo/sala_console.hpp"
+#include "jogo/painel.hpp"
 #include "sql/tokenizacao.hpp"
 #include "terminal/resultado.hpp"
 
@@ -25,7 +26,7 @@ std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, b
     };
     const auto entrada = aparar(sql);
     if (!entrada.empty() && !entrada.starts_with('/')
-        && (envio == EnvioSql::delimitado ? !terminou(sql) : continuar())) {
+        && (envio != EnvioSql::automatico ? !terminou(sql) : continuar())) {
         const auto prompt = std::string(largura(estado), ' ') + "...> ";
         do {
             const auto mais = terminal.ler(prompt, Canal::sql, &cancelado, completar);
@@ -34,33 +35,47 @@ std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, b
                 return std::string{};
             }
             if (!mais) {
-                break;
+                return std::nullopt;
             }
             const auto linha = aparar(*mais);
             if ((linha.empty() || linha.starts_with('/')) && estadoSql(sql) != EstadoSql::textoAberto) {
                 const auto comando = minusculas(linha);
                 if (comando.empty() || comando == "/rodar" || comando == "/run") {
-                    break;
+                    if (envio != EnvioSql::delimitado) {
+                        break;
+                    }
+                    if (!comando.empty()) {
+                        std::cout << texto("  Termine com ; para enviar ou use Ctrl-C para descartar.\n",
+                                           "  Finish with ; to submit or press Ctrl-C to discard.\n");
+                        continue;
+                    }
                 }
                 if (comando == "/checar" || comando == "/check") {
-                    std::cout << texto("  Ainda há SQL em edição. Use /rodar para enviar ou Ctrl-C para descartar antes de checar.\n",
-                                       "  SQL is still pending. Use /run to submit it or Ctrl-C to discard it before checking.\n");
+                    std::cout << (envio == EnvioSql::delimitado
+                        ? texto("  Ainda há SQL em edição. Termine com ; ou use Ctrl-C antes de checar.\n",
+                                "  SQL is still pending. Finish with ; or press Ctrl-C before checking.\n")
+                        : texto("  Ainda há SQL em edição. Use /rodar para enviar ou Ctrl-C para descartar antes de checar.\n",
+                                "  SQL is still pending. Use /run to submit it or Ctrl-C to discard it before checking.\n"));
                     continue;
                 }
                 if (comando == "/reiniciar" || comando == "/reset" || comando == "/cancelar" || comando == "/cancel") {
                     std::cout << texto("  Instrução descartada.\n", "  Statement discarded.\n");
                     return comando == "/reiniciar" || comando == "/reset" ? comando : std::string{};
                 }
+                if (reconheceComandoDaSala(comando)) {
+                    std::cout << (envio == EnvioSql::delimitado
+                        ? texto("  Termine o SQL pendente com ; ou use Ctrl-C antes de usar esse comando.\n",
+                                "  Finish the pending SQL with ; or press Ctrl-C before using that command.\n")
+                        : texto("  Use /rodar para enviar o SQL pendente ou Ctrl-C para descartá-lo antes de usar esse comando.\n",
+                                "  Use /run to submit the pending SQL or Ctrl-C to discard it before using that command.\n"));
+                    continue;
+                }
             }
             sql += '\n' + *mais;
         } while (!terminou(sql));
     }
     if (sql.find('\n') != sql.npos) {
-        auto historico = sql;
-        if (historico.find("--") == historico.npos) {
-            std::ranges::replace(historico, '\n', ' ');
-        }
-        terminal.lembrar(Canal::sql, historico);
+        terminal.lembrar(Canal::sql, sql);
     }
     return sql;
 }
@@ -75,6 +90,9 @@ void ajudaNormal(const Missao& missao, bool breve) {
     if (missao.exemplo.starts_with("EXPLAIN ")) {
         std::cout << texto(" · /plano", " · /plan");
     }
+    if (missao.painel != PainelPedagogico::nenhum) {
+        std::cout << texto(" · /painel", " · /board");
+    }
     std::cout << texto(" · /guia", " · /guide") << '\n';
     if (breve) {
         std::cout << texto("  /comandos abre a lista da sala.\n", "  /help lists the room commands.\n");
@@ -82,6 +100,7 @@ void ajudaNormal(const Missao& missao, bool breve) {
     }
     std::cout << texto("  /licao repete o objetivo; /conversar dá uma pista; /modelo mostra a solução.\n"
                       "  /dados mostra as tabelas da missão; /dados tudo mostra todas. Ctrl-C limpa a linha.\n"
+                      "  /mais pagina resultados com mais de 12 linhas; /expandir (/x) alterna grade e visão vertical.\n"
                       "  /editor abre o editor de rascunho SQL. /editar [vim|nvim|vi|nano|pico] abre o editor externo.\n"
                       "  Em rascunho>, /rodar envia o roteiro. No sql>, /rascunho mostra e /rodar envia o rascunho salvo.\n"
                       "  Em ...>, /rodar envia a instrução pendente. Use Ctrl-C para descartá-la.\n"
@@ -89,6 +108,7 @@ void ajudaNormal(const Missao& missao, bool breve) {
                       "  /reiniciar restaura os dados; /salvar guarda a sessão; /menu volta à estação.\n",
                       "  /lesson repeats the goal, /talk offers a clue, and /solution shows the reference query.\n"
                       "  /data shows the mission's tables, and /data all shows every table. Ctrl-C clears the line.\n"
+                      "  /more pages through results past 12 rows; /expand (/x) toggles grid and vertical record views.\n"
                       "  /editor opens the built-in SQL editor. /edit [vim|nvim|vi|nano|pico] opens an external editor.\n"
                       "  At draft>, /run submits the script. At sql>, /draft shows and /run submits the saved draft.\n"
                       "  At ...>, /run submits the pending statement. Press Ctrl-C to discard it.\n"
@@ -118,7 +138,7 @@ void requisitos(const Missao& missao) {
 
 FluxoSala aposTentativa(Partida& p, const Tentativa& tentativa) {
     for (const auto& alerta : tentativa.alertas) {
-        p.terminal.paragrafo("! " + alerta, 2);
+        p.terminal.paragrafo("! " + limpo(alerta), 2);
     }
     if (tentativa.venceu) {
         return FluxoSala::venceu;
@@ -135,6 +155,11 @@ void naoValidou() {
 }
 
 void ajudaDaSala(const Partida& p, const Missao& missao, bool breve) {
+    std::cout << (p.envioSql == EnvioSql::delimitado
+        ? texto("  Entrada psql · ; envia · /entrada auto troca o modo\n",
+                "  psql input · ; submits · /input auto switches mode\n")
+        : texto("  Entrada automática · uma linha completa pode executar ao pressionar Enter · /entrada psql espera ;\n",
+                "  Automatic input · Enter can submit a complete line · /input psql waits for ;\n"));
     if (!p.semAjudas()) {
         ajudaNormal(missao, breve);
         return;
@@ -146,16 +171,18 @@ void ajudaDaSala(const Partida& p, const Missao& missao, bool breve) {
         return;
     }
     std::cout << texto("  /conversar repete a fala. /licao repete o objetivo.\n"
+                       "  /mais pagina resultados longos. /expandir (/x) alterna grade e visão vertical.\n"
                        "  /reiniciar restaura o banco da sala.\n"
                        "  /salvar grava a sessão. /voltar retorna ao mapa. /menu volta à estação. /sair encerra.\n"
                        "  ↑↓ percorre o histórico. Ctrl-C limpa a linha. /modo vi ou /modo emacs muda a edição.\n",
                        "  /talk repeats the dialogue. /lesson repeats the objective.\n"
+                       "  /more pages through long results. /expand (/x) toggles grid and vertical views.\n"
                        "  /reset restores the room database.\n"
                        "  /save records the session. /back returns to the map. /menu returns to the station. /quit exits.\n"
                        "  ↑↓ recalls history. Ctrl-C clears the line. /mode vi or /mode emacs changes line editing.\n");
 }
 
-void apresentarSala(const Partida& p, const BancadaSql& b, std::string_view titulo) {
+void apresentarSala(const Partida& p, BancadaSql& b, std::string_view titulo) {
     auto& t = p.terminal;
     const auto id = p.jornada.selecao;
     const auto& m = b.missao();
@@ -179,19 +206,32 @@ void apresentarSala(const Partida& p, const BancadaSql& b, std::string_view titu
     if (p.semAjudas()) {
         requisitos(m);
     }
+    mostrarPainelDaBancada(p, b);
     ajudaDaSala(p, m, true);
 }
 
-FluxoSala mostrarEnvio(Partida& p, const Missao& missao, const Tentativa& tentativa) {
+FluxoSala mostrarEnvio(Partida& p, BancadaSql& b, const Tentativa& tentativa) {
+    for (auto it = tentativa.resultados.rbegin(); it != tentativa.resultados.rend(); ++it) {
+        if (it->erro.empty() && !it->colunas.empty()
+            && !(it->colunas.size() == 1 && it->colunas[0] == "QUERY PLAN")) {
+            b.guardarResultadoPaginado(*it, 12);
+            break;
+        }
+    }
+    OpcoesGrade opcoes;
+    opcoes.explicar = !p.semAjudas();
+    opcoes.expandido = p.modoExpandido;
+    opcoes.sugerirMais = true;
     if (!p.semAjudas()) {
-        mostrarTentativa(p.terminal, tentativa);
+        mostrarTentativa(p.terminal, tentativa, opcoes);
+        mostrarPainelDaBancada(p, b, &tentativa);
     } else {
         for (const auto& resultado : tentativa.resultados) {
-            tabela(p.terminal, resultado, false);
+            tabela(p.terminal, resultado, opcoes);
         }
         if (tentativa.resultados.empty() && !tentativa.pendencias.empty()) {
             std::cout << texto("  Nenhuma instrução executada.\n", "  No statement executed.\n");
-        } else if (missao.consulta && !tentativa.venceu && !tentativa.resultados.empty()
+        } else if (b.missao().consulta && !tentativa.venceu && !tentativa.resultados.empty()
                    && std::ranges::none_of(tentativa.resultados, [](const auto& r) { return !r.erro.empty(); })) {
             naoValidou();
         }

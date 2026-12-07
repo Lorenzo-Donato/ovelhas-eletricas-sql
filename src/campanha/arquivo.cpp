@@ -51,7 +51,7 @@ SELECT has_table_privilege('vigia','ocorrencias','SELECT') AS "Conceda SELECT a 
     Missao {
         "Dois testes para um sino", "TCL / BEGIN / COMMIT / ROLLBACK", "Cobre",
         "«O último teste queimou uma bobina. Quero tentar noventa e nove no simulador, desfazer o teste e gravar as cargas reais juntas.»",
-        "TCL controla transações. BEGIN abre um bloco. COMMIT confirma todas as mudanças do bloco. ROLLBACK descarta todas elas. O teste e a operação final podem ficar em transações distintas.",
+        "Fora de BEGIN, cada comando bem-sucedido é confirmado automaticamente. Dentro do bloco, COMMIT confirma todas as mudanças juntas e ROLLBACK descarta todas. Um erro de SQL pode abortar o bloco; use ROLLBACK antes de começar outro. O painel distingue cargas pendentes das confirmadas.",
         "Em painel, dentro de uma transação, teste 99 no sino e desfaça com ROLLBACK. Em outra, grave 35 no sino e 45 na ponte e confirme com COMMIT. Rode /checar.",
         "painel(circuito, carga)\nO sino começa em 10 e a ponte em 20.",
         "Abra e encerre cada transação explicitamente. Para enviar o roteiro inteiro, abra /editor, cole o SQL e digite /rodar no prompt rascunho>. Depois use /checar.",
@@ -62,7 +62,8 @@ SELECT EXISTS (SELECT FROM painel WHERE circuito='sino' AND carga=35) AS "Confir
        (SELECT count(*) FROM painel) = 2 AS "Preserve os dois circuitos";
 )SQL",
         "O sino toca tão baixo que as ovelhas adormecidas mexem apenas as orelhas.",
-        false, false, {}, {"BEGIN", "sino=99", "ROLLBACK", "BEGIN", "UPDATE", "COMMIT"}, std::nullopt, true
+        false, false, {}, {"BEGIN", "sino=99", "ROLLBACK", "BEGIN", "UPDATE", "COMMIT"}, std::nullopt, true,
+        nullptr, PainelPedagogico::circuitos
     }
     };
 }

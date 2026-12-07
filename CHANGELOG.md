@@ -1,0 +1,88 @@
+# Changelog
+
+## Ciência dos Sonhos 3.0 — Operações Vigia e Terminal
+
+### Vigia · separação de privilégios ([ADR 0018](docs/adr/0018-separacao-de-papeis-e-isolamento-de-bancadas.md))
+
+- O SQL do jogador deixou de rodar como `pastor`. Cada bancada reserva (por advisory lock) um papel executor próprio (`ovelhas_exec_1..16`; `ovelhas_sec_1..4` nas missões de DCL/RLS), e a validação nos datasets `_eco` e `_sonho` usa uma conexão separada (`ovelhas_val_1..16`) com acesso concedido e revogado a cada checagem. O `pastor` só prepara, restaura e limpa.
+- O `/checar` abre uma conexão limpa com o papel executor (sem `pg_temp` nem `SET ROLE` herdados), e o `search_path` deixou de preceder `pg_catalog`, o que impedia sombrear funções e operadores internos.
+- Consultas de catálogo usam parâmetros e `PQescapeIdentifier`. Bancadas têm perfil (`PerfilLaboratorio`), limite de 64 objetos e coleta de esquemas órfãos de sessões mortas, preservando as de sessões vivas.
+- Correção de teste: `tests/campanha_postgres.cpp` não executava os 9 desafios de CTF apesar de imprimir 78/78.
+- Novos testes: isolamento entre bancadas, negação de acesso a `_eco`/`_sonho`, defesa do validador contra funções falsas e tabelas temporárias, objetos do jogador sem privilégio de `pastor`, cota de objetos e limpeza de órfãos.
+
+### Terminal
+
+- Autocompletar contextual (tabelas, colunas, `apelido.coluna` e CTEs da bancada atual), desativado no Difícil e no Pesadelo e sem expor outros esquemas. Atalhos novos e do editor completam em PT/EN.
+- Resultados: `""` distinto de `<NULL>`, duração por instrução, `/expandir` (`/expand`, `/x`) para registros verticais e `/mais` (`/more`) para paginar além das 12 linhas. Erros mostram a linha do SQL com `^` na posição reportada e novas explicações por SQLSTATE (divisão por zero, overflow, datas, serialização, deadlock, lock timeout, recursos, `DISTINCT`/`ORDER BY`, tipo indeterminado).
+- Largura real de emojis no alinhamento, Unicode Tag neutralizado, operadores binários e casts no fim da linha mantêm a instrução aberta.
+
+### Caderno SQL
+
+- Fichas 21 (granularidade e fan-out) e 22 (chaves compostas e `USING`), com exemplos executáveis e exercícios em dois datasets; sondas negativas provam que soma inflada e `JOIN` por chave parcial são rejeitados.
+
+### Verificação
+
+- PostgreSQL 18.7 descartável, build nativo Windows (GCC, `-Wall -Wextra -Wpedantic`): `teste_jornada`, `teste_campanha`, `teste_chefes`, `teste_pesadelo` e `terminal_dificil.py`. `terminal_pty.py` depende de `pty` e não roda no Windows nativo; ficou para o CI Linux.
+- `handoff-antigravity/` está no `.gitignore`.
+
+## Ciência dos Sonhos 3.0 — prazo e cancelamento de SQL
+
+- Um prazo monotônico de 12 segundos cobre o envio e a leitura da resposta de cada operação da libpq. Um roteiro compartilha esse prazo do começo ao fim, além do `statement_timeout` por comando do PostgreSQL.
+- Ctrl+C durante SQL interrompe a execução e volta ao mapa. A libpq 17+ permite enviar o pedido de cancelamento sem bloquear. A bancada tenta limpar os esquemas quando a sessão responde e fecha a conexão quando não consegue recuperá-la.
+- Envios interrompidos ficam fora do histórico, das tentativas e das vidas. Ao reabrir a bancada, o jogo recompõe os dados a partir dos envios registrados. A regressão cobre um roteiro que chegou a executar `COMMIT` antes de ser interrompido.
+- Seis suítes CTest passaram no PostgreSQL 17.12 em Linux via WSL. No console nativo do Windows com PostgreSQL 18.7, Ctrl+C interrompeu um roteiro e a bancada voltou com o valor que estava salvo antes dele. O teste foi realizado com o servidor em um processo separado do console do jogo.
+- A [ADR 0017](docs/adr/0017-prazo-e-cancelamento-da-bancada.md) registra o transporte, a compatibilidade com clientes mais antigos e a recuperação da bancada. O [plano 3.0](docs/roadmap-3.0.md) acompanha a separação de credenciais, o isolamento de datasets e a limpeza após perda total da conexão.
+
+## Ciência dos Sonhos 3.0 — primeira etapa em desenvolvimento
+
+- A sala N explica a finalidade de uma CTE e como conferir um resultado intermediário. A ficha 20 do Caderno SQL oferece um exemplo e uma prática com dois conjuntos de dados.
+- `/entrada psql` e `/input psql` esperam um `;` fora de strings e comentários. `/entrada auto` e `/input auto` voltam ao envio automático. O histórico do Windows mantém as quebras de linha do SQL.
+- A inicialização valida as associações de papéis do laboratório. O Compose limita processos por serviço, e a sessão encerra transações ociosas após cinco minutos na configuração inicial.
+- A interface sanitiza conteúdo não confiável antes de exibi-lo. A bancada limita avisos por envio e abrevia diagnósticos extensos. A leitura do save limita cada campo SQL antes de carregar o conteúdo completo, preservando `ovelhas-10`.
+- A suíte passou na linha de base. Adicionar a ficha 20 revelou um teste que dependia da última posição do Caderno para identificar a ficha de fusos. A regressão passa a selecionar a ficha pela técnica.
+- A versão desta etapa passou nas seis suítes do PostgreSQL 17.12, em duas Vigílias automatizadas pelo terminal e em testes dirigidos do executável nativo Windows com PostgreSQL 18. O Compose descartável confirmou o teto de processos e a ausência de portas publicadas no banco.
+- O [modelo de ameaças](docs/seguranca.md) delimita a execução local. A [matriz 3.0](docs/roadmap-3.0.md) registra os marcos, os critérios de aceite, os testes e a dependência de isolamento antes das novas campanhas.
+
+| Área | Arquivos desta etapa |
+| --- | --- |
+| Raiz e documentação | `README.md`, `CHANGELOG.md`, `compose.yaml`, `docs/seguranca.md`, `docs/roadmap-3.0.md`, `docs/progressao-dificuldade.md`, `docs/adr/README.md` e ADRs 0004 e 0016 |
+| `src/campanha/` | `guia_pratica.cpp`, `subsolo.cpp`, `ingles/subsolo.cpp` |
+| `src/jogo/` e entrada do jogo | `encontro.cpp`, `guia.cpp`, `partida.hpp`, `sala.cpp`, `sala_acoes.cpp`, `sala_console.cpp`, `sala_console.hpp`, `src/main.cpp` |
+| `src/motor/` e `src/sql/` | `formato.cpp`, `conexao.cpp`, `laboratorio.cpp`, `laboratorio.hpp`, `limites.hpp` |
+| `src/terminal/` | `editor.cpp`, `entrada.cpp`, `entrada_windows.cpp`, `resultado.cpp`, `saida.cpp`, `terminal.hpp` |
+| `tests/` | `campanha_postgres.cpp`, `jornada.cpp`, `pesadelo_postgres.cpp`, `terminal_pty.py` |
+
+## Operação Aurora 2.4 — alterações em desenvolvimento
+
+### Campanha e ensino
+
+- **Sem rede** é concedida após as 18 salas e a vitória no Farol em Difícil ou Pesadelo. As conquistas continuam derivadas do progresso salvo.
+- As pistas do modo Normal avançam por conceito, estratégia, dados e formato. Chefes e salas receberam explicações em português e inglês sobre ausência em junções, subconsultas, mudanças no banco e recursão. O Q8 agora orienta o jogador a testar cada parte do painel antes de combinar os resultados.
+- Os Casos do Farol (Q1–Q8) e a Bancada de Bolso (Q9–Q15) abrem juntas e avançam em sequência dentro de cada trilha. A numeração e o progresso de saves anteriores são preservados.
+- A Tesoura de Íris mostra a ocupação real das baias. As salas L e M exibem as cargas pendentes ou confirmadas. Os painéis funcionam em saídas sem cor e podem usar marcadores ASCII.
+
+### Entrada e retomada
+
+- Os comandos da interface ficam fora de uma instrução pendente ou do editor SQL, salvo quando fazem parte de texto SQL entre aspas ou de um comentário. Ctrl+C cancela a edição interna e mantém o rascunho salvo. O histórico mantém as quebras das instruções multilinha.
+- Rascunhos idênticos já enviados em missões de alteração pedem uma repetição explícita com `/rodar de novo` ou `/run again`.
+- A perda da conexão interrompe a bancada. Ao reabrir, o jogo recompõe o estado pelo histórico salvo. Um envio interrompido fica fora da contagem de tentativas e do replay. A leitura rejeita saves truncados, texto excedente em saves legados e bytes nulos no SQL persistido. O formato continua em `ovelhas-10`.
+
+### Verificação e trabalho restante
+
+- A linha de base e as regressões passaram nas seis suítes CTest com PostgreSQL 17.12 descartável. As regressões cobrem o requisito do Farol, perda de conexão e replay transacional, editor e `ROLLBACK`, isolamento na Aurora de L, movimentação das baias e as duas trilhas de QUERIES.
+- Duas partidas automatizadas pelo terminal completaram a Vigília, cada uma com 18 salas, seis lobos e seis chefes. A partida Normal em inglês introduziu erros de sintaxe, `NULL`, agregação e direção da junção antes de corrigir as consultas. A partida Pesadelo em português passou pelo túnel, escolheu Acordar e concluiu também os quatro dossiês e os 15 desafios de QUERIES. A partida Normal seguiu pela crista e escolheu Escutar.
+- A auditoria confirmou que os limites de resultados, o modo de leitura, os timeouts e os limites de CPU, memória e arquivos de execução já estavam na base. O motor cria esquemas com um papel compartilhado para treino local. O isolamento entre jogadores, a limpeza de esquemas após interrupção e os testes de restrição nos ambientes empacotados continuam pendentes.
+- A revisão manual da curva das 54 missões, as visualizações de outras técnicas, o painel de evidências do blecaute e as melhorias restantes dos seis chefes e lobos ficaram em aberto. Também seguem pendentes as explicações após o CTF, as estatísticas do Coliseu, o perfil técnico, a revisão espaçada, a expansão do Caderno e a validação nativa em Windows.
+
+### Arquivos alterados
+
+| Diretório | Arquivos |
+| --- | --- |
+| Raiz e `docs/` | `CMakeLists.txt`, `README.md`, `CHANGELOG.md`, `docs/progressao-dificuldade.md` |
+| `src/campanha/` | `arquivo.cpp`, `chefes.cpp`, `estacao.cpp`, `farol.cpp`, `modelo.hpp`, `oficina.cpp`, `pasto.cpp`, `subsolo.cpp`, `queries/revisao.cpp` |
+| `src/campanha/ingles/` | `arquivo.cpp`, `estacao.cpp`, `farol.cpp`, `oficina.cpp`, `pasto.cpp`, `queries.cpp` |
+| `src/jogo/` | `encontro.cpp`, `mapa_expansao.cpp`, `painel.cpp`, `painel.hpp`, `sala.cpp`, `sala_acoes.cpp`, `sala_acoes.hpp`, `sala_console.cpp`, `sala_console.hpp` |
+| `src/motor/` | `bancada.cpp`, `bancada.hpp`, `conquistas.cpp`, `formato.cpp`, `jornada.cpp` |
+| `src/sql/` | `laboratorio.cpp`, `laboratorio.hpp`, `lexico.hpp`, `tokenizacao.cpp` |
+| `src/terminal/` | `editor.cpp`, `editor.hpp`, `entrada_windows.cpp` |
+| `tests/` | `campanha_postgres.cpp`, `jornada.cpp`, `terminal_dificil.py`, `terminal_pty.py` |

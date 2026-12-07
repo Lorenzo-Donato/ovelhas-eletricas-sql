@@ -4,9 +4,13 @@
 #include "sql/conexao.hpp"
 
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 void verificarConexao(std::string_view conexao);
+PerfilLaboratorio perfilDaMissao(const Missao& missao);
 
 class Laboratorio {
 public:
@@ -19,20 +23,46 @@ public:
     Tentativa executar(std::string_view sql);
     Tentativa checar();
     std::vector<std::string> tabelas();
+    std::vector<TabelaCatalogo> catalogo();
     Resultado amostra(const std::string& tabela);
     std::optional<std::pair<Resultado, Tentativa>> plano();
     std::string_view sqlDoPlano() const { return sqlPlano_; }
+    PerfilLaboratorio perfil() const { return perfil_; }
+    std::string_view esquemaPrincipal() const { return esquema_; }
+    std::string_view papelExecutor() const { return papelExecutor_; }
+    bool conectado() const;
+    PGTransactionStatusType estadoDaTransacao() const;
     std::string statusTransacao() const;
 
 private:
+    class JanelaSeguranca {
+    public:
+        explicit JanelaSeguranca(Laboratorio& lab);
+        ~JanelaSeguranca();
+        JanelaSeguranca(const JanelaSeguranca&) = delete;
+        JanelaSeguranca& operator=(const JanelaSeguranca&) = delete;
+
+    private:
+        Laboratorio& lab_;
+        bool ativa_ = false;
+    };
+
     Tentativa julgarConsulta(std::string_view sql, const std::vector<std::string>& tokens);
     Tentativa julgarScript(std::string_view sql, const std::vector<std::string>& tokens);
     std::vector<std::string_view> passosRestantes() const;
-    void criarEsquema(const std::string& esquema, std::string_view seed);
+    void reservarSlot();
+    void recolherEsquemasOrfaos() noexcept;
+    void criarEsquemaPrincipal(std::string_view seed);
+    void criarEsquemaValidacao(const std::string& esquema, std::string_view seed);
     void limpar() noexcept;
     static void receberAviso(void* contexto, const PGresult* aviso) noexcept;
-    Resultado consulta(std::string_view sql, const std::string& esquema);
+    Resultado consultaReferencia(std::string_view sql, const std::string& esquema);
+    Resultado consultaExecutor(std::string_view sql);
+    Resultado consultaValidacao(std::string_view sql, const std::string& esquema);
+    pg::Conexao& conexaoValidacao();
+    pg::Conexao abrirConexaoChecagem() const;
     std::pair<std::vector<std::string>, std::vector<std::string>> nomesDoEsquema();
+    std::size_t contarObjetosNoEsquema();
     void sugerir(Resultado& r);
     std::vector<Resultado> script(std::string_view sql);
     // Tabelas do início que o jogador derrubou ou renomeou; devolve só as que sumiram agora.
@@ -47,16 +77,30 @@ private:
     };
     void prepararConjunto(std::string esquema, std::string_view seed, std::string falha);
 
+    std::string dsn_;
     const Missao& missao_;
-    pg::Conexao conn_;
+    PerfilLaboratorio perfil_;
+    bool errosDetalhados_ = true;
+    pg::Conexao prepConn_;
+    pg::Conexao execConn_;
+    pg::Conexao valConn_;
+    int slot_ = 0;
+    int prepPid_ = 0;
+    int execPid_ = 0;
+    int valPid_ = 0;
+    std::string papelExecutor_;
+    std::string papelValidador_;
     std::string esquema_;
     std::vector<Conjunto> conjuntos_;
     std::string sqlPlano_;
     std::optional<Resultado> planoOriginal_;
     bool usarPainel_ = false;
+    std::size_t avisosRecebidos_ = 0;
+    std::size_t eventosDoPainelRecebidos_ = 0;
     std::vector<std::string> comandos_, avisosDoPainel_, avisos_;
     std::vector<std::string_view> termosVistos_;
     // Tabelas e colunas do início, para sugerir nomes quando a transação está abortada.
     std::pair<std::vector<std::string>, std::vector<std::string>> nomesIniciais_;
+    std::vector<TabelaCatalogo> catalogoInicial_;
     std::vector<std::string> tabelasPerdidas_;
 };

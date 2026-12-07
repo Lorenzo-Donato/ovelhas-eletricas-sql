@@ -1,4 +1,6 @@
 #include "terminal/terminal.hpp"
+#include "sql/interrupcao.hpp"
+#include "sql/limites.hpp"
 #include "terminal/completar.hpp"
 #include "i18n/idioma.hpp"
 
@@ -40,26 +42,22 @@ std::string estreito(std::wstring_view texto) {
     return resultado;
 }
 
-// Uma instrução de várias linhas volta do histórico numa linha só.
-std::wstring doHistorico(std::string_view texto) {
-    auto resultado = largo(texto);
-    std::ranges::replace(resultado, L'\n', L' ');
-    std::ranges::replace(resultado, L'\r', L' ');
-    while (!resultado.empty() && resultado.back() == L' ') {
-        resultado.pop_back();
-    }
-    return resultado;
+std::wstring paraExibicao(std::wstring texto) {
+    std::ranges::replace(texto, L'\n', L'\u21B5');
+    std::ranges::replace(texto, L'\r', L'\u21B5');
+    return largo(limpo(estreito(texto)));
 }
 
-// Uma célula por unidade UTF-16, exceto a segunda metade de um par substituto.
 long celulas(std::wstring_view texto) {
-    return static_cast<long>(std::ranges::count_if(texto, [](wchar_t c) { return c < 0xDC00 || c > 0xDFFF; }));
+    return static_cast<long>(largura(estreito(texto)));
 }
 
-BOOL WINAPI ignorarCtrlC(DWORD evento) {
-    // Como no Linux, Ctrl-C fora do prompt não encerra o jogo: o statement_timeout já corta
-    // consultas longas. Fechar a janela continua encerrando normalmente.
-    return evento == CTRL_C_EVENT || evento == CTRL_BREAK_EVENT;
+BOOL WINAPI sinalizarCtrlC(DWORD evento) {
+    if (evento == CTRL_C_EVENT || evento == CTRL_BREAK_EVENT) {
+        pg::pedirInterrupcao();
+        return TRUE;
+    }
+    return FALSE;
 }
 
 enum class Fim { linha, cancelada, entrada };
@@ -69,6 +67,7 @@ struct Terminal::Edicao {
     HANDLE entrada = GetStdHandle(STD_INPUT_HANDLE);
     HANDLE saida = GetStdHandle(STD_OUTPUT_HANDLE);
     std::array<std::vector<std::string>, 4> historicos;
+    ProvedorCatalogo catalogo;
 
     std::vector<std::string>& historico(Canal canal) {
         return historicos.at(static_cast<std::size_t>(canal));
@@ -94,7 +93,7 @@ struct Terminal::Edicao {
 
     // Lê uma linha já com o prompt na tela. Redesenha com sequências VT relativas, que
     // continuam certas quando a linha quebra ou a tela rola.
-    Fim ler(std::wstring& buffer, std::vector<std::string>& lista, bool podeCompletar) {
+    Fim ler(std::wstring& buffer, std::vector<std::string>& lista, Canal canal, bool podeCompletar) {
         DWORD modoOriginal = 0;
         GetConsoleMode(entrada, &modoOriginal);
         SetConsoleMode(entrada, (modoOriginal | ENABLE_EXTENDED_FLAGS) &
@@ -115,13 +114,14 @@ struct Terminal::Edicao {
             if (inicio > 0) {
                 saidaVt += L"\x1b[" + std::to_wstring(inicio) + L"C";
             }
-            saidaVt += buffer;
+            const auto visivel = paraExibicao(buffer);
+            saidaVt += visivel;
             saidaVt += L"\x1b[J";
-            const long fim = inicio + celulas(buffer);
+            const long fim = inicio + celulas(visivel);
             if (fim > 0 && fim % w == 0) {
                 saidaVt += L"\r\n"; // sai da quebra pendente na última coluna
             }
-            const long alvo = inicio + celulas(std::wstring_view(buffer).substr(0, cursor));
+            const long alvo = inicio + celulas(paraExibicao(buffer.substr(0, cursor)));
             const long linhaFim = fim / w;
             linhaDoCursor = alvo / w;
             if (linhaFim > linhaDoCursor) {
@@ -224,20 +224,21 @@ struct Terminal::Edicao {
                             rascunho = buffer;
                         }
                         --posicaoHistorico;
-                        buffer = doHistorico(lista[posicaoHistorico]);
+                        buffer = largo(lista[posicaoHistorico]);
                         cursor = buffer.size();
                     }
                     break;
                 case VK_DOWN:
                     if (posicaoHistorico < lista.size()) {
                         ++posicaoHistorico;
-                        buffer = posicaoHistorico == lista.size() ? rascunho : doHistorico(lista[posicaoHistorico]);
+                        buffer = posicaoHistorico == lista.size() ? rascunho : largo(lista[posicaoHistorico]);
                         cursor = buffer.size();
                     }
                     break;
                 case VK_TAB:
                     if (podeCompletar) {
-                        const auto resto = complemento(estreito(std::wstring_view(buffer).substr(0, cursor)));
+                        const auto atual = catalogo ? catalogo() : std::vector<TabelaCatalogo>{};
+                        const auto resto = complemento(estreito(std::wstring_view(buffer).substr(0, cursor)), canal, atual);
                         if (resto.empty()) {
                             escrever(L"");
                         } else {
@@ -280,15 +281,25 @@ Terminal::Terminal(bool animar) : interativo_(console(STD_INPUT_HANDLE) && conso
         animar_ = vt && animar;
         if (vt) {
             edicao_ = std::make_unique<Edicao>();
-            SetConsoleCtrlHandler(ignorarCtrlC, TRUE);
+            SetConsoleCtrlHandler(sinalizarCtrlC, TRUE);
         }
     }
 }
 
-Terminal::~Terminal() = default;
+Terminal::~Terminal() {
+    if (edicao_) {
+        SetConsoleCtrlHandler(sinalizarCtrlC, FALSE);
+    }
+}
 
 void Terminal::modoVi(bool) {
     // O editor de linha do Windows tem um só modo de edição.
+}
+
+void Terminal::definirCatalogo(ProvedorCatalogo catalogo) {
+    if (edicao_) {
+        edicao_->catalogo = std::move(catalogo);
+    }
 }
 
 bool Terminal::entradaPendente() const {
@@ -307,6 +318,7 @@ bool Terminal::entradaPendente() const {
 }
 
 std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, bool* cancelado, bool completar) {
+    pg::consumirInterrupcao();
     if (cancelado) {
         *cancelado = false;
     }
@@ -325,7 +337,7 @@ std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, b
     while (true) {
         std::cout << prompt << std::flush;
         std::wstring buffer;
-        const auto fim = edicao_->ler(buffer, lista, podeCompletar);
+        const auto fim = edicao_->ler(buffer, lista, canal, podeCompletar);
         if (fim == Fim::entrada) {
             return std::nullopt;
         }
@@ -349,7 +361,7 @@ std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, b
 }
 
 void Terminal::lembrar(Canal canal, std::string_view linha) {
-    if (!edicao_ || aparar(linha).empty()) {
+    if (!edicao_ || linha.size() > limiteSql || aparar(linha).empty() || limpo(linha, true) != linha) {
         return;
     }
     auto& lista = edicao_->historico(canal);

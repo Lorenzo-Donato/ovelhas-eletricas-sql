@@ -1,4 +1,6 @@
 #include "terminal/terminal.hpp"
+#include "sql/interrupcao.hpp"
+#include "sql/limites.hpp"
 #include "terminal/completar.hpp"
 #include "i18n/idioma.hpp"
 
@@ -21,10 +23,11 @@ bool tty() {
     return isatty(STDIN_FILENO) && isatty(STDOUT_FILENO);
 }
 
-unsigned char completar(EditLine* el, int) {
+unsigned char completar(EditLine* el, Canal canal, const ProvedorCatalogo& provedor) {
     const auto* linha = el_line(el);
     const std::string_view prefixo(linha->buffer, static_cast<std::size_t>(linha->cursor - linha->buffer));
-    const auto resto = complemento(prefixo);
+    const auto catalogo = provedor ? provedor() : std::vector<TabelaCatalogo>{};
+    const auto resto = complemento(prefixo, canal, catalogo);
     if (resto.empty()) {
         return CC_REFRESH_BEEP;
     }
@@ -40,6 +43,8 @@ struct Terminal::Edicao {
     }};
     std::unique_ptr<EditLine, decltype(&el_end)> editor{el_init("ovelhas", stdin, stdout, stderr), el_end};
     std::string prompt;
+    Canal canalAtual = Canal::mapa;
+    ProvedorCatalogo catalogo;
     bool cancelado = false;
     bool canceladoVazio = false;
     bool podeCompletar = true;
@@ -62,10 +67,11 @@ struct Terminal::Edicao {
         });
         el_set(editor.get(), EL_SIGNAL, 1);
         el_set(editor.get(), EL_ADDFN, "completar-sql", texto("Completar SQL ou comando da sala", "Complete SQL or a room command").data(),
-               +[](EditLine* el, int tecla) -> unsigned char {
+               +[](EditLine* el, int) -> unsigned char {
                    void* eu = nullptr;
                    el_get(el, EL_CLIENTDATA, &eu);
-                   return static_cast<Edicao*>(eu)->podeCompletar ? completar(el, tecla) : CC_NORM;
+                   auto& ed = *static_cast<Edicao*>(eu);
+                   return ed.podeCompletar ? completar(el, ed.canalAtual, ed.catalogo) : CC_NORM;
                });
         // Como no psql, Ctrl-C descarta a linha em vez de encerrar o jogo. Durante a edição
         // o terminal não gera SIGINT; a tecla chega como caractere e cai nesta função.
@@ -98,10 +104,9 @@ Terminal::Terminal(bool animar)
         }
     }
     if (edicao_) {
-        // Fora do prompt (enquanto o PostgreSQL responde), Ctrl-C é ignorado: o statement_timeout
-        // de 4 s já encerra consultas longas, e o jogo não perde a sessão.
+        // Fora da edição, Ctrl-C sinaliza o laço da libpq sem tocar na conexão daqui.
         struct sigaction acao{};
-        acao.sa_handler = +[](int) {};
+        acao.sa_handler = +[](int) { pg::pedirInterrupcao(); };
         sigemptyset(&acao.sa_mask);
         acao.sa_flags = SA_RESTART;
         sigaction(SIGINT, &acao, nullptr);
@@ -125,6 +130,12 @@ void Terminal::modoVi(bool ativo) {
     el_set(el, EL_BIND, "-a", "^C", "cancelar-linha", nullptr);
 }
 
+void Terminal::definirCatalogo(ProvedorCatalogo catalogo) {
+    if (edicao_) {
+        edicao_->catalogo = std::move(catalogo);
+    }
+}
+
 bool Terminal::entradaPendente() const {
     if (!interativo_) {
         return false;
@@ -134,6 +145,7 @@ bool Terminal::entradaPendente() const {
 }
 
 std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, bool* cancelado, bool completar) {
+    pg::consumirInterrupcao();
     std::string linha;
     if (cancelado) {
         *cancelado = false;
@@ -141,6 +153,7 @@ std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, b
     if (edicao_) {
         std::cout.flush();
         edicao_->prompt = prompt;
+        edicao_->canalAtual = canal;
         edicao_->podeCompletar = completar && (canal == Canal::sql || canal == Canal::editor);
         auto* el = edicao_->editor.get();
         el_set(el, EL_HIST, history, edicao_->historico(canal));
@@ -179,7 +192,7 @@ std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, b
 }
 
 void Terminal::lembrar(Canal canal, std::string_view linha) {
-    if (edicao_ && !aparar(linha).empty()) {
+    if (edicao_ && linha.size() <= limiteSql && !aparar(linha).empty() && limpo(linha, true) == linha) {
         const auto historico = std::string(linha) + '\n';
         HistEvent evento{};
         history(edicao_->historico(canal), &evento, H_ENTER, historico.c_str());

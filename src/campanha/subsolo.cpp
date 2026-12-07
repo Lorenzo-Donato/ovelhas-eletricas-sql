@@ -19,12 +19,13 @@ SELECT EXISTS (SELECT FROM painel WHERE circuito='sino' AND carga=35) AS "Manten
        (SELECT count(*) FROM painel) = 2 AS "Preserve os dois circuitos";
 )SQL",
         "Oito risca o degrau com giz. O caminho agora fica legível até de olhos fechados.",
-        false, false, {"SAVEPOINT", "ROLLBACK TO"}, {"BEGIN", "sino=35", "SAVEPOINT", "ponte=99", "ROLLBACK", "COMMIT"}, std::nullopt, true
+        false, false, {"SAVEPOINT", "ROLLBACK TO"}, {"BEGIN", "sino=35", "SAVEPOINT", "ponte=99", "ROLLBACK", "COMMIT"}, std::nullopt, true,
+        nullptr, PainelPedagogico::circuitos
     },
     Missao {
         "A patrulha em duas etapas", "CTE / WITH", "Cobre",
         "«Separe quem está acordada. Depois me dê só os setores dessa patrulha e a soma das baterias.»",
-        "Uma CTE (Common Table Expression) é uma expressão nomeada com WITH. Ela existe durante uma instrução e pode servir como entrada para a próxima etapa da consulta.",
+        "CTE significa Common Table Expression, ou expressão de tabela comum. WITH nome AS (...) dá um nome a um resultado intermediário. O SELECT seguinte pode ler esse resultado em FROM, como se fosse uma tabela disponível só nesta instrução. Aqui, a primeira etapa monta a lista da patrulha; a segunda usa essa lista para somar a carga por setor. Dar um nome a cada etapa deixa explícito o que cada linha representa e permite conferir a patrulha antes de conferir a soma. A ficha 20 do Caderno SQL tem um exemplo executável.",
         "Use uma CTE para selecionar as ovelhas acordadas. Na consulta principal, mostre o nome dos setores que têm pelo menos uma delas e a soma de sua carga. Ignore ovelhas sem setor.",
         "ovelhas(id, nome, setor_id, carga, sonho, acordada)\nsetores(id, nome)",
         "Na CTE, selecione setor_id e carga com WHERE acordada. Na consulta principal, use JOIN e SUM(carga).",

@@ -4,6 +4,7 @@
 #include "jogo/sala_console.hpp"
 #include "sql/laboratorio.hpp"
 #include "sql/limites.hpp"
+#include "terminal/completar.hpp"
 #include "terminal/resultado.hpp"
 
 #include <charconv>
@@ -44,16 +45,22 @@ bool comandoDaPratica(Partida& p, const FichaSql& ficha, const Missao& missao, L
     }
     if (atende("/dados|/data", cmd)) {
         for (const auto& nome : laboratorio.tabelas()) {
-            std::cout << '\n' << nome << '\n';
+            std::cout << '\n' << limpo(nome) << '\n';
             tabela(p.terminal, laboratorio.amostra(nome));
         }
     } else if (atende("/dica|/hint", cmd)) {
         p.terminal.paragrafo(ficha.dica);
     } else if (atende("/modelo|/solution", cmd)) {
         std::cout << '\n' << missao.exemplo << '\n';
+    } else if (atende("/expandir|/expand|/x", cmd)) {
+        p.modoExpandido = !p.modoExpandido;
+        std::cout << (p.modoExpandido
+            ? texto("  Exibição vertical ativada (/expandir volta à grade).\n",
+                    "  Expanded vertical view enabled (/expand switches back to grid).\n")
+            : texto("  Exibição em grade ativada.\n", "  Grid view enabled.\n"));
     } else {
-        std::cout << texto("  Use /dados, /dica, /modelo ou /voltar.\n",
-                           "  Use /data, /hint, /solution or /back.\n");
+        std::cout << texto("  Use /dados, /dica, /modelo, /expandir ou /voltar.\n",
+                           "  Use /data, /hint, /solution, /expand or /back.\n");
     }
     return true;
 }
@@ -62,13 +69,14 @@ void praticar(Partida& p, const FichaSql& ficha) {
     try {
         const auto missao = ficha.prepararMissao(true);
         Laboratorio laboratorio(p.conexao, missao);
+        EscopoCatalogo escopoCatalogo(p.terminal, [&] { return laboratorio.catalogo(); });
         p.terminal.titulo(ficha.titulo);
         p.terminal.paragrafo(ficha.objetivo);
         std::cout << texto("  Envie SQL com ; no fim ou uma linha vazia. /dados inspeciona as tabelas.\n"
                            "  /dica dá uma pista. /modelo mostra a solução. /voltar retorna ao caderno.\n",
                            "  Finish SQL with ; or an empty line. /data inspects the tables.\n"
                            "  /hint offers a clue. /solution shows a solution. /back returns to the notebook.\n");
-        while (const auto linha = lerInstrucaoSql(p.terminal, EnvioSql::delimitado)) {
+        while (const auto linha = lerInstrucaoSql(p.terminal, EnvioSql::pratica)) {
             const auto sql = aparar(*linha);
             if (sql.empty()) {
                 continue;
@@ -82,7 +90,9 @@ void praticar(Partida& p, const FichaSql& ficha) {
                                    "  Submit at most 64 KiB of SQL text.\n");
             } else {
                 const auto tentativa = laboratorio.executar(sql);
-                mostrarTentativa(p.terminal, tentativa);
+                OpcoesGrade opcoes;
+                opcoes.expandido = p.modoExpandido;
+                mostrarTentativa(p.terminal, tentativa, opcoes);
                 if (tentativa.venceu) {
                     std::cout << texto("  Exercício concluído.\n", "  Exercise complete.\n");
                     return;

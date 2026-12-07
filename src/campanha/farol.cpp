@@ -50,7 +50,7 @@ SELECT EXISTS (
     Missao {
         "O que o Farol sonha", "WITH RECURSIVE / UNION / ciclos", "Oito",
         "No pé da torre, Oito se deita no cabo quente. «O Farol repete o próprio sinal. Siga os cabos. Só assim a gente sabe quem ainda está ouvindo.»",
-        "Uma CTE recursiva tem uma âncora e um passo que usa as linhas já descobertas. UNION elimina duplicatas. Se a CTE carrega somente o nó visitado, a deduplicação evita revisitas em um ciclo. Incluir profundidade na linha mudaria a condição de duplicata.",
+        "A âncora planta o primeiro ponto. Num exemplo A → B → C → A, o passo acha B a partir de A, depois C a partir de B. Com UNION, a nova linha A já existe e a recursão acaba. UNION ALL manteria a revisita. Se a linha também guardar profundidade, (A, 0) e (A, 3) são diferentes e o ciclo exige outro controle.",
         "Partindo de 'farol', siga os enlaces na direção origem → destino. Use WITH RECURSIVE para listar em uma coluna cada ponto alcançável uma vez, incluindo farol. Ignore pontos desconectados ou com caminho apenas de volta.",
         "enlaces(origem, destino)\nOs enlaces são direcionados. Há ciclos e mais de um caminho para o mesmo ponto.",
         "A âncora pode ser VALUES ('farol'::text). No passo recursivo, ligue a origem do enlace ao ponto da CTE e retorne o destino. Use UNION sem ALL.",

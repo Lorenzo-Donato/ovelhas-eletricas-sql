@@ -41,6 +41,7 @@ int melhorDistrito(const Jornada& j) {
 
 std::vector<Conquista> conquistas(const Jornada& j) {
     const int historia = j.historia();
+    const int vigiliaComFarol = historia + j.concluiuVigilia();
     return {
         {texto("Primeiro sinal", "First signal"),
          texto("Conclua a primeira sala da Vigília.", "Clear the first Vigil room."), std::min(historia, 1), 1},
@@ -70,8 +71,9 @@ std::vector<Conquista> conquistas(const Jornada& j) {
          texto("Leve 5 desafios ao terceiro intervalo da revisão espaçada.", "Take 5 challenges to the third spaced-review interval."),
          contarDesafios(j, [](const Estatistica& s) { return s.etapaRevisao >= 2; }), 5},
         {texto("Sem rede", "No safety net"),
-         texto("Conclua a Vigília no Difícil ou no Pesadelo.", "Finish the Vigil on Hard or Nightmare."),
-         j.dificil() ? historia : 0, totalSalas},
+         texto("Conclua a Vigília no Difícil ou no Pesadelo, incluindo o chefe do Farol.",
+               "Finish the Vigil on Hard or Nightmare, including the Lighthouse boss."),
+         j.dificil() ? vigiliaComFarol : 0, totalSalas + 1},
         {texto("Arquivo de Ecos", "Echo Archive"),
          texto("Resolva os 15 casos de QUERIES.", "Solve all 15 QUERIES cases."), j.consultasResolvidas(), totalQueries},
         {texto("Todas as bandeiras", "Every flag"),
@@ -84,7 +86,7 @@ std::vector<Conquista> conquistas(const Jornada& j) {
         {texto("Sonho lúcido", "Lucid dream"),
          texto("Conclua a Vigília no Pesadelo, incluindo o chefe do Farol.",
                "Finish the Vigil on Nightmare, including the Lighthouse boss."),
-         j.dificuldade == Dificuldade::pesadelo ? historia + j.concluiuVigilia() : 0, totalSalas + 1},
+         j.dificuldade == Dificuldade::pesadelo ? vigiliaComFarol : 0, totalSalas + 1},
         {texto("Sem rede no coliseu", "No safety net in the colosseum"),
          texto("Vença os seis chefes no grau II ou superior do coliseu.",
                "Defeat all six bosses at colosseum grade II or higher."),

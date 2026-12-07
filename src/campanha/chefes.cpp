@@ -56,7 +56,7 @@ Chefe estacao(Idioma idioma) {
     const Roteiro r{idioma, {"O Pastor de Três Cabeças", "The Three-Headed Shepherd"},
         {"Três vozes emitem ordens diferentes no mesmo alto-falante. Duna passa uma lista de setores.",
          "Three voices give different orders through the same speaker. Duna hands you a list of sectors."}};
-    return r.confronto({"A cabeça que dominava a estação perde o canal. As outras duas finalmente deixam Duna falar.",
+    auto pastor = r.confronto({"A cabeça que dominava a estação perde o canal. As outras duas finalmente deixam Duna falar.",
                         "The head controlling the Station loses its channel. The other two finally let Duna speak."}, R"SQL(
 CREATE TABLE sectors (id integer PRIMARY KEY, head_id integer NOT NULL);
 CREATE TABLE route_cards (sector_id integer REFERENCES sectors, status text NOT NULL);
@@ -103,6 +103,12 @@ INSERT INTO route_cards VALUES
             "SELECT sec.head_id FROM sectors sec LEFT JOIN exposed_sectors ex ON ex.sector_id=sec.id GROUP BY sec.head_id HAVING COUNT(ex.sector_id)=0;",
             {"Duna muda os canais com o rebanho em segurança.", "Duna switches channels with the flock safely out."}))
     });
+    pastor.etapas[1].missao.licao = Frase{
+        "Imagine três setores A, B e C, com rota apenas em A. Procure a ausência partindo da lista dos três setores. Se você partir da lista de rotas, B e C nunca chegam ao resultado. Depois da junção, a chave da rota fica NULL para os setores sem par.",
+        "Imagine three sectors A, B and C, with an open route only in A. Look for missing routes starting from the list of all three sectors. If you start with the routes, B and C never reach the result. After the join, the route key is NULL for unmatched sectors."
+    }.em(idioma);
+    pastor.etapas[1].missao.tema = Frase{"LEFT JOIN / ausência de correspondência", "LEFT JOIN / missing matches"}.em(idioma);
+    return pastor;
 }
 
 Chefe oficina(Idioma idioma) {
@@ -117,7 +123,7 @@ Chefe oficina(Idioma idioma) {
                                            "INSERT INTO pens SELECT code, slots FROM pen_plans WHERE approved;";
     constexpr std::string_view mover = "ALTER TABLE flock ADD FOREIGN KEY (pen_code) REFERENCES pens(code);\n"
                                        "UPDATE flock AS fl SET pen_code=mv.code FROM moves AS mv WHERE mv.tag=fl.tag;";
-    return r.confronto({"A última ovelha sai da área de corte. Íris desliga a tesoura pelo outro lado.",
+    auto tesoura = r.confronto({"A última ovelha sai da área de corte. Íris desliga a tesoura pelo outro lado.",
                         "The last sheep leaves the cutting area. Íris shuts down the shears from the other side."}, R"SQL(
 CREATE TABLE pen_plans(code text PRIMARY KEY, slots integer NOT NULL, approved boolean NOT NULL);
 CREATE TABLE flock(tag text PRIMARY KEY, pen_code text);
@@ -182,6 +188,10 @@ INSERT INTO moves VALUES ('copper','north'), ('dune','south'), ('cloud','south')
             "SELECT pn.code,pn.slots-COUNT(fl.tag) FROM pens pn LEFT JOIN flock fl ON fl.pen_code=pn.code GROUP BY pn.code,pn.slots HAVING COUNT(fl.tag)<pn.slots;",
             {"Faísca deixa o portão sabendo onde há espaço.", "Spark leaves the gate knowing where there's room."}))
     });
+    for (auto& etapa : tesoura.etapas) {
+        etapa.missao.painel = PainelPedagogico::baias;
+    }
+    return tesoura;
 }
 
 Chefe arquivo(Idioma idioma) {
@@ -363,6 +373,11 @@ Chefe farol(Idioma idioma) {
          "Duna escuta o chiado e sussurra: «Dessa vez eu ouvi alguém respirar do outro lado.»",
          "The visor cable joined the radio network. Use the ports in signal_ports as your starting points. "
          "Duna listens to the static and whispers, “This time I heard someone breathing on the other end.”"}), "signal_ports");
+    portas.missao.licao = Frase{
+        "CROSS JOIN produz todas as combinações. Dois circuitos e um lado produzem duas linhas. Se houvesse três lados, seriam seis. A tabela de abrigo tem uma linha porque sua escolha já foi registrada.",
+        "CROSS JOIN produces every combination. Two circuits and one side produce two rows. Three sides would produce six rows. The shelter table has one row because your choice has already been recorded."
+    }.em(idioma);
+    portas.missao.tema = "CROSS JOIN";
     portas.efeito += R"SQL(
 CREATE TABLE links AS
  SELECT * FROM common_links

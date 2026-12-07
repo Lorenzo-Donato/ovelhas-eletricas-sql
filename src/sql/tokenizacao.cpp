@@ -49,40 +49,11 @@ std::vector<std::string> palavras(std::string_view sql) {
 }
 
 EstadoSql estadoSql(std::string_view sql) {
-    int parenteses = 0;
-    for (std::size_t i = 0; i < sql.size();) {
-        const auto atual = sql.substr(i);
-        const char c = sql[i];
-        if (atual.starts_with("--")) {
-            const auto fim = sql.find('\n', i);
-            if (fim == sql.npos) {
-                break; // um comentário de linha termina com a linha
-            }
-            i = fim + 1;
-        } else if (atual.starts_with("/*")) {
-            const auto fim = fimDoComentario(sql, i);
-            if (fim == sql.npos) {
-                return EstadoSql::textoAberto;
-            }
-            i = fim;
-        } else if (c == '\'' || c == '"') {
-            i = fimDoTexto(sql, i);
-            if (i == sql.npos) {
-                return EstadoSql::textoAberto;
-            }
-        } else if (c == '$' && (i == 0 || !caracterePalavra(sql[i - 1]))) {
-            const auto marca = marcaDeCifrao(sql, i);
-            if (marca.empty()) {
-                ++i;
-            } else if (i = fimDoCifrao(sql, i, marca); i == sql.npos) {
-                return EstadoSql::textoAberto;
-            }
-        } else {
-            parenteses += c == '(' ? 1 : c == ')' ? -1 : 0;
-            ++i;
-        }
+    const auto parenteses = saldoDeParenteses(sql);
+    if (!parenteses) {
+        return EstadoSql::textoAberto;
     }
-    if (parenteses > 0) {
+    if (*parenteses > 0) {
         return EstadoSql::incompleto;
     }
     const auto tokens = palavras(sql);
@@ -90,7 +61,7 @@ EstadoSql estadoSql(std::string_view sql) {
         return EstadoSql::completo;
     }
     static constexpr std::string_view continuam[] = {
-        ",", "(", "=", "<", ">", "+", "-", "/", "||", "SELECT", "FROM", "WHERE", "AND", "OR", "NOT",
+        ",", "(", "=", "<", ">", "+", "-", "*", "/", ":", "||", "SELECT", "FROM", "WHERE", "AND", "OR", "NOT",
         "JOIN", "ON", "BY", "HAVING", "WITH", "RECURSIVE", "AS", "SET", "VALUES", "INTO", "UNION",
         "INTERSECT", "EXCEPT", "CASE", "WHEN", "THEN", "ELSE", "LEFT", "RIGHT", "INNER", "FULL",
         "CROSS", "OUTER", "LATERAL", "ORDER", "GROUP", "PARTITION", "IN", "IS", "BETWEEN", "LIKE",
@@ -98,9 +69,13 @@ EstadoSql estadoSql(std::string_view sql) {
         "INSERT", "CREATE", "ALTER", "DROP", "GRANT", "REVOKE", "EXPLAIN", "RETURNING", "FILTER",
         "WINDOW", "FETCH", "REFERENCES", "CHECK", "INDEX", "VIEW", "TO", "ADD", "INCLUDE",
     };
-    // "||" chega como dois tokens "|"; basta olhar o último.
-    const auto& ultimo = tokens.back() == "|" ? std::string("||") : tokens.back();
-    return std::ranges::find(continuam, std::string_view(ultimo)) != std::end(continuam)
+    // "||" chega como dois tokens "|"; evitamos alocação temporária usando string_view.
+    const std::string_view ultimo = tokens.back() == "|" ? std::string_view("||") : std::string_view(tokens.back());
+    // "SELECT *" é completo, mas "SELECT 2 *" ou "WHERE carga *" continua na próxima linha.
+    if (ultimo == "*" && tokens.size() >= 2 && (tokens[tokens.size() - 2] == "SELECT" || tokens[tokens.size() - 2] == ".")) {
+        return EstadoSql::completo;
+    }
+    return std::ranges::find(continuam, ultimo) != std::end(continuam)
         ? EstadoSql::incompleto : EstadoSql::completo;
 }
 

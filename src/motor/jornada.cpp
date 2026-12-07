@@ -53,7 +53,8 @@ bool Jornada::liberada(LicaoId id) const {
     }
     if (fazParteDeQueries(id.sala)) {
         return id.grau == Grau::vigilia && concluiuVigilia()
-            && (id.sala == totalSalas || resolveu({id.sala - 1, Grau::vigilia}));
+            && (id.sala == totalSalas || id.sala == totalSalas + totalQueriesOriginais
+                || resolveu({id.sala - 1, Grau::vigilia}));
     }
     if (id.grau == Grau::vigilia) {
         if (id.sala == 0) {

@@ -9,6 +9,7 @@
 #include <string>
 
 enum class Cena { menu, mapa, sala, chefe, lobo, coliseu, sair };
+enum class EnvioSql { automatico, delimitado, pratica };
 
 struct Partida {
     std::string conexao;
@@ -20,6 +21,8 @@ struct Partida {
     std::optional<Dificuldade> dificuldadeDoDesafio = std::nullopt;
     // Conquistas já mostradas nesta sessão: salvar() anuncia só as novas.
     mutable std::uint64_t conquistasAnunciadas = 0;
+    EnvioSql envioSql = EnvioSql::automatico;
+    bool modoExpandido = false;
 
     Dificuldade dificuldade() const { return dificuldadeDoDesafio.value_or(jornada.dificuldade); }
     bool semAjudas() const { return dificuldade() != Dificuldade::normal; }

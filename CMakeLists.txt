@@ -43,6 +43,9 @@ add_library(laboratorio_sql STATIC
     src/sql/conexao.cpp src/sql/laboratorio.cpp src/sql/validacao.cpp
     src/sql/linhas.cpp src/sql/tokenizacao.cpp src/sql/sugestao.cpp)
 target_link_libraries(laboratorio_sql PUBLIC idioma PostgreSQL::PostgreSQL)
+if(WIN32)
+    target_link_libraries(laboratorio_sql PRIVATE ws2_32)
+endif()
 
 add_library(motor STATIC
     src/motor/jornada.cpp src/motor/jornadas.cpp src/motor/arquivo.cpp src/motor/trava_arquivo.cpp
@@ -63,7 +66,7 @@ endif()
 
 add_executable(ovelhas src/main.cpp
     src/jogo/partida.cpp src/jogo/comandos.cpp src/jogo/mapa.cpp src/jogo/mapa_expansao.cpp src/jogo/menu.cpp src/jogo/estatisticas.cpp
-    src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/sala_console.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp
+    src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/sala_console.cpp src/jogo/painel.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp
     src/jogo/revisao.cpp src/jogo/chefe.cpp
     src/jogo/encontro.cpp src/jogo/lobo.cpp src/jogo/coliseu.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
@@ -76,7 +79,7 @@ endif()
 include(CTest)
 if(BUILD_TESTING)
     add_executable(teste_jornada tests/jornada.cpp)
-    target_link_libraries(teste_jornada PRIVATE motor)
+    target_link_libraries(teste_jornada PRIVATE motor terminal_sql)
     add_test(NAME jornada COMMAND teste_jornada)
 
     add_executable(teste_campanha tests/campanha_postgres.cpp)

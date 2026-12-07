@@ -1,6 +1,6 @@
 # Progressão de dificuldade e coerência temática
 
-Revisão feita sobre a `main` em `175f421`. O documento descreve a curva atual, aponta onde ela tropeça e propõe correções em ordem de prioridade. Nada aqui altera o jogo; as correções viram trabalho separado.
+As seções 1–8 registram a revisão iniciada na `main` em `175f421`. A seção 9 acompanha as mudanças da Operação Aurora 2.4 sobre `49303f7`.
 
 ## 1. A curva da Vigília
 
@@ -125,9 +125,44 @@ Antes, a Oficina não pedia DDL, o Arquivo não pedia `ON CONFLICT` e o Farol n�
 ## 8. Prioridades
 
 1. ~~Temas próprios para cada extra (PT e EN), com teste.~~ Feito: `src/campanha/temas.cpp` guarda o tema de cada Eco e Aurora nas duas línguas, e `temasProprios` em `tests/jornada.cpp` falha se algum repetir o tema da Vigília.
-2. Dicas de chefe que apontam a ficha do Caderno.
+2. ~~Dicas de chefe que apontam a ficha do Caderno.~~ Ver seção 9.
 3. ~~Inverter Eco e Aurora da Estação F (E2).~~ Feito na seção 7.
 4. `DISTINCT` e `LIKE` como Ecos do Pasto.
 5. ~~Reescrever o Eco da Estação E (E1)~~ (feito na seção 7) e o Eco do Pasto C (E3).
 6. ~~Narrativa do CTE no Subsolo.~~ A investigação de N trata cada CTE como uma camada de evidência.
-7. Reposicionar o Bolso de QUERIES.
+7. ~~Reposicionar o Bolso de QUERIES.~~ As duas trilhas abrem juntas.
+
+## 9. Operação Aurora 2.4
+
+A matriz distingue a primeira introdução no percurso de um requisito de solução. A coluna de exercício indica onde a técnica é pedida explicitamente ou onde começa a prática opcional quando a campanha aceita caminhos alternativos. As fichas podem ser abertas desde o menu no Normal.
+
+| Técnica | Primeira apresentação | Primeiro exercício | Primeiro chefe | Prática posterior | Caderno |
+|---|---|---|---|---|---|
+| `DISTINCT` | D, linhas repetidas após `JOIN` | Ficha 14. A Estação exige uma linha por setor | Pastor, rotas autorizadas | E/F Aurora, Q15 | 14 |
+| `LIKE` / `ILIKE` | B, prefixos de nomes | Ficha 15, opcional | — | Q9 trabalha padrões com regex | 15 |
+| `IN` / `NOT IN` | E, presença em uma lista e `NULL` | Primeiro lobo, quarentena, na solução de referência | — | Oficina I Aurora, conjuntos da Ficha 17 | 17 |
+| Subconsultas | B Aurora usa uma tabela derivada. F introduz a escalar | B Aurora, limite antes do desempate. Ficha 16, escalar | Farol, alternativas para encontrar fraquezas | Q8, subconsulta lateral | 16 |
+| `EXISTS` / `NOT EXISTS` | E, existência e anti-join | Oficina I Aurora pede `NOT EXISTS` | Pastor, alternativa no objetivo de setores expostos | Primeiro lobo e Q5 | 17 |
+| `CASE` | A Aurora, rótulo de prioridade | A Aurora, opcional | Farol, contagem condicional, com alternativas | Agregações condicionais | — |
+| `FILTER` | Q3, contagens separadas | Q3 | Farol, alternativa ao `CASE` | Métricas por condição | 1 e 2 dão a base de agregação |
+| `UNION` / `UNION ALL` | Fichas 10–11. R usa `UNION` contra revisitas | R pede recursão. Q2 pede `UNION ALL` | Farol, eco da viseira | R Eco/Aurora e QUERIES Q5 | 7, 10–11 |
+| `CROSS JOIN` | Farol, porta de transmissão | Farol, referência para combinar dois conjuntos; outras formas são aceitas | Farol | Q1–Q2 e Q9 | — |
+| `LATERAL` | Q8, uma busca por coleção | Q8 pede `LEFT JOIN LATERAL`. Q9 apresenta uma aplicação independente | — | Q9, grupos de uma expressão regular | — |
+| `INSERT … SELECT` | I, copiar linhas de uma consulta | Tesoura, cadastro das baias com um filtro | Tesoura | I Aurora, inventário | — |
+| `UPDATE … FROM` | I, atualizar pela chave da origem | I Eco. A Tesoura pede aplicar os bilhetes | Tesoura | Falsificador | — |
+| `IS DISTINCT FROM` | Lobo Invisível, comparação que trata `NULL` | Lobo Invisível, aceita alternativa explícita com `IS NULL` | — | — | 2 dá a base sobre `NULL` |
+| `NULLIF` | C, vazio convertido em `NULL` | C Aurora, opcional | — | Q10, divisor zero | 5 |
+| `EXCLUDED` | J, a linha proposta pelo `INSERT` | J trabalha `ON CONFLICT DO UPDATE` | Arquivo, diário | J Eco/Aurora | — |
+| `AT TIME ZONE` | Ficha 19. O Aurora ensina a comparar instantes no contexto do dossiê | O Aurora, relato elegível | — | Ficha 19, data e fuso locais | 19 |
+
+Em **Setores expostos**, o objetivo devolve `sector_id` e `head_id` dos setores sem rota. Se a consulta começa em `open_routes`, os setores que ficaram de fora já foram excluídos da entrada. Começar em `sectors` conserva o conjunto de candidatos. Testar a chave da rota com `IS NULL` identifica as linhas sem par. No resultado, o `head_id` vem do setor preservado. A definição de `LEFT JOIN` e a diferença entre `ON` e `WHERE` estão na [documentação do PostgreSQL](https://www.postgresql.org/docs/17/queries-table-expressions.html).
+
+Em **Dois testes para um sino** e **Marca na escada**, o painel apresenta os valores reais, separando alterações pendentes de estado confirmado. Nenhuma leitura automática ocupa o intervalo entre `BEGIN` e `SET TRANSACTION`. Para ver por que a ordem importa, consulte [SET TRANSACTION no PostgreSQL](https://www.postgresql.org/docs/17/sql-set-transaction.html).
+
+As próximas revisões pedagógicas incluem exercícios próprios de `DISTINCT` e padrões no Pasto, substituição ou ajuste do Eco de C, prática obrigatória de semijunção na Estação, explicações adicionais em outros chefes, e a auditoria manual de dificuldade e narrativa das 54 missões.
+
+## 10. Da patrulha à recursão
+
+A sala N apresenta `WITH` como uma forma de nomear o resultado intermediário que o próximo `SELECT` vai ler. O jogador pode inspecionar a lista da patrulha antes de somar por setor. A ficha 20 abre desde a estação e exercita outro uso da mesma ideia. Primeiro contar leituras por estação em uma CTE e depois ligar o total à lista completa com `LEFT JOIN`, mantendo as estações sem leitura. O Q8 aplica a pré-agregação a vários relacionamentos independentes.
+
+Na sala R, `WITH RECURSIVE` introduz a âncora e o passo que lê a etapa atual. A expressão recursiva tem uma função diferente da divisão de uma consulta em etapas nomeadas. Os dois usos estão na [documentação do PostgreSQL](https://www.postgresql.org/docs/17/queries-with.html).
