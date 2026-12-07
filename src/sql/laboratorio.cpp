@@ -398,6 +398,12 @@ Conexao Laboratorio::abrirConexaoChecagem() const {
     return conn;
 }
 
+Conexao Laboratorio::abrirSessaoDaBancada() const {
+    auto conn = abrirConexaoChecagem();
+    exigir(conn, "SET search_path TO " + identificadorSql(conn, esquema_) + ", pg_temp;");
+    return conn;
+}
+
 Resultado Laboratorio::consultaValidacao(std::string_view sql, const std::string& esquema) {
     auto& val = conexaoValidacao();
     const auto esquemaPrepId = identificadorSql(prepConn_, esquema);

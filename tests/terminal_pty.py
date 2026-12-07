@@ -341,6 +341,18 @@ def jogar_eco_a(programa, pasta, conexao):
         console.enviar("/dica")
         console.esperar("retorno = 2142-05-21")
         console.esperar("sql> ")
+        console.enviar("/dica")
+        console.esperar("Um cálculo produz 22")
+        console.esperar("sql> ")
+        console.enviar("/dica")
+        console.esperar("Comece pelo nome da view em FROM")
+        console.esperar("sql> ")
+        console.enviar("/dica")
+        console.esperar("Formato da solução")
+        console.esperar("sql> ")
+        console.enviar("/dica")
+        console.esperar("FROM escolhe a agenda")
+        console.esperar("sql> ")
         console.enviar("SELECT 20 + 2 AS teste, DATE '2142-05-18' + 3 AS retorno;")
         console.esperar("2142-05-21")
         console.esperar("sql> ")
@@ -354,11 +366,11 @@ def jogar_eco_a(programa, pasta, conexao):
 
     ingles = subprocess.run(
         [programa], input=("continue\ngo A 2\ne\n/relations\n/schema review_schedule\n"
-                           "/data review_schedule\nSELECT review_date FROM sheep;\n/quit\n"),
+                           "/data review_schedule\nSELECT review_date FROM sheep;\n/explanation\n/quit\n"),
         env=dict(ambiente, OVE_LANG="en"), text=True, capture_output=True, timeout=10, check=True,
     ).stdout
     for trecho in ("[VIEW] review_schedule", "Nullability", "review_date", "review_schedule (up to eight rows)",
-                   "has the column review_date"):
+                   "has the column review_date", "Objective review", "Reference model"):
         assert trecho in ingles, (trecho, ingles)
 
 

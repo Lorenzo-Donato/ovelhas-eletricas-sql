@@ -1,4 +1,5 @@
 #include "motor/conquistas.hpp"
+#include "campanha/apoteose.hpp"
 #include "i18n/idioma.hpp"
 
 #include <algorithm>
@@ -91,6 +92,9 @@ std::vector<Conquista> conquistas(const Jornada& j) {
          texto("Vença os seis chefes no grau II ou superior do coliseu.",
                "Defeat all six bosses at colosseum grade II or higher."),
          j.vitoriasNoColiseu(2), totalDistritos},
+        {texto("Pastor da Eternidade", "Shepherd of Eternity"),
+         texto("Restaure a Cidade dos Sonhos em Apoteose.", "Restore the City of Dreams in Apotheosis."),
+         j.etapasDaApoteoseVencidas, etapasDaApoteose},
     };
 }
 

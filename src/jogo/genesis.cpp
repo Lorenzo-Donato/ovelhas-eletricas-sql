@@ -1,25 +1,47 @@
 #include "campanha/genesis.hpp"
 #include "jogo/encontro.hpp"
 
+#include <algorithm>
+#include <array>
+
+namespace {
+struct Capitulo {
+    int fim;
+    std::string_view tituloPt;
+    std::string_view tituloEn;
+    std::string_view conclusaoPt;
+    std::string_view conclusaoEn;
+};
+
+constexpr std::array capitulos{
+    Capitulo{etapasDoJardim, "Gênesis · Jardim", "Genesis · Garden", "Jardim restaurado", "Garden restored"},
+    Capitulo{4, "Gênesis · Cidade", "Genesis · City", "Cidade registrada", "City registered"},
+    Capitulo{5, "Gênesis · Pântano", "Genesis · Swamp", "Rádios do Pântano ligados", "Swamp radios restored"},
+    Capitulo{6, "Gênesis · Catedral", "Genesis · Cathedral", "Catedral restaurada", "Cathedral restored"},
+    Capitulo{etapasDeGenesis, "Gênesis · Deus da Redundância", "Genesis · God of Redundancy", "Gênesis concluído", "Genesis complete"},
+};
+}
+
 std::optional<Cena> abrirGenesis(Partida& p) {
-    auto& etapas = p.jornada.etapasDoJardim;
+    auto& etapas = p.jornada.etapasDeGenesisVencidas;
     if (!p.jornada.concluiuVigilia()) {
         p.terminal.paragrafo(texto("Conclua a Vigília e vença o chefe do Farol para abrir Gênesis.",
                                   "Complete the Vigil and defeat the Lighthouse boss to unlock Genesis."));
         return std::nullopt;
     }
-    p.terminal.titulo(texto("Gênesis · Jardim", "Genesis · Garden"));
-    if (etapas == etapasDoJardim) {
-        p.terminal.paragrafo(texto("O Jardim já foi restaurado nesta jornada.", "The Garden has been restored in this journey."));
+    const auto capitulo = std::ranges::find_if(capitulos, [&](const auto& cap) { return etapas < cap.fim; });
+    if (capitulo == capitulos.end()) {
+        p.terminal.paragrafo(texto("Gênesis já foi concluído nesta jornada.", "Genesis has been completed in this journey."));
         return std::nullopt;
     }
-    p.terminal.paragrafo(texto("Íris recuperou o livro de entrada do Jardim. Separe os registros de setores, baias e ovelhas para reabrir o primeiro viveiro. A jornada guarda cada objetivo concluído.",
-                              "Iris recovered the Garden's intake ledger. Separate the sector, pen and sheep records to reopen the first nursery. The journey saves each cleared objective."));
+    p.terminal.titulo(texto(capitulo->tituloPt, capitulo->tituloEn));
     int dentro = 0;
-    const Encontro encontro{etapas, etapasDoJardim, dentro, prepararEtapaJardim, {}};
+    const Encontro encontro{
+        etapas, capitulo->fim, dentro, prepararEtapaGenesis, [](int) { return std::string{}; },
+    };
     if (const auto saida = percorrerEncontro(p, encontro)) {
         return *saida;
     }
-    p.terminal.pulso(texto("Jardim restaurado", "Garden restored"));
+    p.terminal.pulso(texto(capitulo->conclusaoPt, capitulo->conclusaoEn));
     return Cena::mapa;
 }

@@ -12,11 +12,13 @@ constexpr std::array atalhosPt{
     "/editor", "/editar", "/rodar", "/rascunho", "/dados", "/esquema", "/relacoes", "/dica", "/licao", "/conversar", "/modelo",
     "/preencher", "/checar", "/plano", "/painel", "/entrada", "/modo", "/expandir", "/mais",
     "/reiniciar", "/voltar", "/menu", "/salvar", "/comandos", "/sair", "/guia",
+    "/explicacao",
 };
 constexpr std::array atalhosEn{
     "/editor", "/edit", "/run", "/draft", "/data", "/schema", "/relations", "/hint", "/lesson", "/talk", "/solution",
     "/fill", "/check", "/plan", "/board", "/input", "/mode", "/expand", "/more",
     "/reset", "/back", "/menu", "/save", "/help", "/quit", "/guide",
+    "/explanation",
 };
 constexpr std::array atalhosEditorPt{
     "/rodar", "/guardar", "/limpar", "/cancelar",

@@ -36,7 +36,10 @@ const DistritoIngles& farolEmIngles() {
          "Repeat both conditions in the lookup and order by tick descending.", {},
          "pulses(id, sector, tick, origin, state). Only a small fraction of pulses are pending."},
         {"What the Lighthouse dreams", "Oito stretches out on the warm cable. “The signal repeats. Follow the cables to learn who's still listening.”",
-         "The anchor plants the first point. In A → B → C → A, the recursive step finds B from A, then C from B. With UNION, the next A already exists and recursion stops. UNION ALL keeps the revisit. If rows also hold depth, (A, 0) and (A, 3) are different, so you need another cycle check.",
+         "A recursive CTE begins with an anchor. Each step reads the rows from the previous round. Run this four-row sequence.\n"
+         "WITH RECURSIVE steps(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM steps WHERE n < 4) SELECT n FROM steps ORDER BY n;\n"
+         "VALUES starts at 1. The step produces 2, 3 and 4 in successive rounds. The condition n < 4 leaves the final round empty.\n\n"
+         "In A → B → C → A, each step follows an edge from the previous point. Use UNION to discard already seen rows. If rows also hold depth, (A, 0) and (A, 3) differ and the cycle needs another check.",
          "Starting at 'lighthouse', follow directed edges origin → destination. Use WITH RECURSIVE to list each reachable node once in one column, including lighthouse. Exclude disconnected and incoming-only nodes.",
          "Anchor with VALUES ('lighthouse'::text). Join the recursive point to the next edge's origin and return its destination. Use UNION without ALL.",
          "The radio clicks. Different voices come from the reachable points. Oito turns the bell down to the volume of a conversation.",
