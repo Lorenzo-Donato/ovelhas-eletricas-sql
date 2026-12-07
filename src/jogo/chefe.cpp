@@ -25,6 +25,15 @@ std::string_view retrato(int indice) {
     return semMargens(arteDoChefe(indice));
 }
 
+bool avisarLoboAntesDoChefe(const Partida& p, int indice) {
+    if (!p.jornada.loboBloqueiaChefe(indice)) {
+        return false;
+    }
+    p.terminal.paragrafo(texto("Oito fecha a passagem. «Não vamos deixar o rebanho sozinho com um lobo.» Digite lobo no mapa antes de enfrentar o chefe.",
+                              "Oito closes the gate. “We can't leave the flock alone with a wolf.” Type wolf on the map before facing the boss."));
+    return true;
+}
+
 void encerrarConfronto(Partida& p, int indice, bool abriuFinal) {
     if (p.terminal.animado() && p.terminal.colunas() >= 45) {
         std::cout << '\n';
@@ -61,6 +70,9 @@ bool abrirChefe(Partida& p, int indice) {
         p.terminal.paragrafo(texto("Você já venceu o chefe deste distrito.", "You have already defeated this district's boss."));
         return false;
     }
+    if (avisarLoboAntesDoChefe(p, indice)) {
+        return false;
+    }
     j.dentroDeSala = false;
     j.dentroDeChefe = indice;
     j.selecao = {(indice + 1) * salasPorDistrito - 1, Grau::vigilia};
@@ -71,6 +83,11 @@ bool abrirChefe(Partida& p, int indice) {
 Cena confronto(Partida& p) {
     auto& j = p.jornada;
     const int indice = j.dentroDeChefe;
+    if (avisarLoboAntesDoChefe(p, indice)) {
+        j.dentroDeChefe = -1;
+        p.salvar();
+        return Cena::mapa;
+    }
     auto& etapa = j.etapasVencidas.at(indice);
     const auto& chefe = chefeDoDistrito(indice);
     const bool jaTinhaFinal = j.concluiuVigilia();

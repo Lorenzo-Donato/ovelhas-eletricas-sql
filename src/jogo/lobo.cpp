@@ -6,8 +6,7 @@
 
 // Depois da sexta sala, a cada duas salas da Vigília um lobo se disfarça de ovelha.
 // Ele é encontrado só com consultas e preso com uma correção no banco, num encontro
-// curto com checkpoint, como os chefes. Enquanto houver um lobo solto, a próxima sala
-// da história espera.
+// curto com checkpoint, como os chefes.
 namespace {
 void desmascarado(Partida& p, int lobo) {
     if (p.terminal.colunas() >= 45) {
@@ -24,8 +23,8 @@ void desmascarado(Partida& p, int lobo) {
 
 void anunciarLobo(const Partida& p) {
     p.terminal.pulso(texto("Infiltração detectada", "Infiltration detected"));
-    p.terminal.paragrafo(texto("O contador do portão não fecha com o rebanho. Uma das ovelhas não é ovelha. Digite lobo no mapa para investigar com consultas; a próxima sala da história espera até ele ser preso.",
-                              "The gate counter doesn't match the flock. One of the sheep is not a sheep. Type wolf on the map to investigate with queries; the next story room waits until it is caught."));
+    p.terminal.paragrafo(texto("O contador do portão não fecha com o rebanho. Uma das ovelhas não é ovelha. Digite lobo no mapa. A próxima sala da história e o próximo chefe esperam até o lobo ser preso.",
+                              "The gate counter doesn't match the flock. One of the sheep is not a sheep. Type wolf on the map. The next story room and the next boss wait until the wolf is caught."));
 }
 
 bool abrirLobo(Partida& p) {
@@ -72,6 +71,9 @@ Cena cacada(Partida& p) {
     desmascarado(p, lobo);
     if (j.loboSolto()) {
         anunciarLobo(p);
+    } else if (j.chefeQueBloqueia()) {
+        p.terminal.paragrafo(texto("Oito ergue a tranca. «O rebanho está seguro. Agora podemos seguir.» Use proxima para voltar ao caminho do chefe.",
+                                  "Oito lifts the latch. “The flock is safe. We can go on now.” Use next to get back on the path to the boss."));
     }
     return Cena::mapa;
 }
