@@ -1,0 +1,136 @@
+name: release
+
+# Uma tag v* publica a release com os pacotes para Windows e Linux. Em pull requests que
+# mexem no empacotamento, os mesmos pacotes são montados e testados, sem publicar nada.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'empacotar/**'
+      - 'jogar.cmd'
+      - 'jogar.sh'
+      - 'CMakeLists.txt'
+      - 'src/terminal/**'
+      - 'src/motor/trava_arquivo.cpp'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-postgresql
+
+      - name: Compila
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
+            -DCMAKE_EXE_LINKER_FLAGS='-static-libgcc -static-libstdc++'
+          cmake --build build 2>&1 | tee build.log
+          if grep -q "warning:" build.log; then echo "::error::A compilação gerou warnings."; exit 1; fi
+
+      # O servidor do pacote é o PostgreSQL oficial que já vem na imagem do runner (o da EDB);
+      # o postgres do MSYS2 cai em alguns erros de sintaxe e fica só com a libpq.
+      - name: Localiza o PostgreSQL oficial
+        run: |
+          oficial="$(cygpath -u "$PGROOT")"
+          "$oficial/bin/postgres" --version
+          versao="$("$oficial/bin/postgres" --version | sed -E 's/.* ([0-9]+)\..*/\1/')"
+          if [ "$versao" -lt 17 ]; then echo "::error::O runner traz o PostgreSQL $versao; o jogo pede 17+."; exit 1; fi
+          echo "PG_OFICIAL=$oficial" >> "$GITHUB_ENV"
+
+      - name: Testa com um PostgreSQL local
+        run: |
+          "$PG_OFICIAL/bin/initdb" -D "$RUNNER_TEMP/pg" -U postgres --no-locale --encoding=UTF8 --auth=trust >/dev/null
+          "$PG_OFICIAL/bin/pg_ctl" -D "$RUNNER_TEMP/pg" -o "-p 5544 -c listen_addresses=127.0.0.1" -l "$RUNNER_TEMP/pg.log" -w start
+          "$PG_OFICIAL/bin/psql" -X -q -h 127.0.0.1 -p 5544 -U postgres -d postgres -f bootstrap.sql
+          cd build
+          OVE_TEST_DB="host=127.0.0.1 port=5544 dbname=sonhos_sql user=pastor" \
+            ctest --output-on-failure --no-tests=error 2>&1 | tee ctest.log
+          "$PG_OFICIAL/bin/pg_ctl" -D "$RUNNER_TEMP/pg" -m fast -w stop
+          if grep -q "Not Run\|Skipped" ctest.log; then echo "::error::Algum teste foi pulado."; exit 1; fi
+
+      - name: Mostra o log do PostgreSQL
+        if: failure()
+        run: cat "$RUNNER_TEMP/pg.log" || true
+
+      - name: Empacota
+        run: empacotar/windows.sh build ovelhas-eletricas-windows "$PG_OFICIAL"
+
+      - name: Joga pelo jogar.cmd do pacote
+        shell: cmd
+        run: |
+          cd ovelhas-eletricas-windows
+          echo sair| jogar.cmd > saida.txt 2>&1
+          type saida.txt
+          findstr /c:"Novo jogo" /c:"New game" saida.txt >nul || (type "%LOCALAPPDATA%\OvelhasEletricas\servidor.log" & exit /b 1)
+          if exist .ovelhas-save del .ovelhas-save
+          del saida.txt
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ovelhas-eletricas-windows
+          path: ovelhas-eletricas-windows
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container: quay.io/pypa/manylinux_2_28_x86_64
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Empacota
+        run: empacotar/linux.sh ovelhas-eletricas-linux
+
+      - name: Joga pelo jogar.sh do pacote
+        run: |
+          useradd -m jogador
+          cp -r ovelhas-eletricas-linux /home/jogador/pacote
+          chown -R jogador /home/jogador/pacote
+          su jogador -c "cd /home/jogador/pacote && echo sair | ./jogar.sh" | tee saida.txt
+          grep -Eq "Novo jogo|New game" saida.txt
+
+      - name: Compacta
+        run: tar -czf ovelhas-eletricas-linux-x86_64.tar.gz ovelhas-eletricas-linux
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ovelhas-eletricas-linux
+          path: ovelhas-eletricas-linux-x86_64.tar.gz
+
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+
+      - name: Compacta o pacote Windows
+        run: zip -qr ovelhas-eletricas-windows-x64.zip ovelhas-eletricas-windows
+
+      - name: Publica a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes \
+            ovelhas-eletricas-windows-x64.zip \
+            ovelhas-eletricas-linux/ovelhas-eletricas-linux-x86_64.tar.gz

@@ -1,4 +1,5 @@
 #include "terminal/terminal.hpp"
+#include "terminal/completar.hpp"
 #include "i18n/idioma.hpp"
 
 #include <histedit.h>
@@ -9,71 +10,24 @@
 #include <cstdlib>
 #include <iostream>
 
-#ifdef _WIN32
-#include <io.h>
-#else
 #include <csignal>
 #include <signal.h>
 #include <unistd.h>
-#endif
 
+// Versão POSIX, com libedit. No Windows, entrada_windows.cpp implementa a mesma interface.
 namespace {
 bool tty() {
-#ifdef _WIN32
-    return _isatty(_fileno(stdin)) && _isatty(_fileno(stdout));
-#else
     return isatty(STDIN_FILENO) && isatty(STDOUT_FILENO);
-#endif
 }
-
-constexpr std::array atalhosPt{
-    "/editor", "/editar", "/rodar", "/rascunho", "/dados", "/dica", "/licao", "/conversar", "/modelo",
-    "/preencher", "/checar", "/plano", "/reiniciar", "/voltar", "/salvar", "/comandos", "/sair", "/guia",
-};
-constexpr std::array atalhosEn{
-    "/editor", "/edit", "/run", "/draft", "/data", "/hint", "/lesson", "/talk", "/solution",
-    "/fill", "/check", "/plan", "/reset", "/back", "/save", "/help", "/quit", "/guide",
-};
-constexpr std::array termosSql{
-    "SELECT", "FROM", "WHERE", "JOIN", "ORDER BY", "GROUP BY", "HAVING", "LIMIT", "WITH",
-    "CREATE", "ALTER", "INSERT", "UPDATE", "DELETE", "EXPLAIN", "BEGIN", "COMMIT", "ROLLBACK"
-};
 
 unsigned char completar(EditLine* el, int) {
     const auto* linha = el_line(el);
     const std::string_view prefixo(linha->buffer, static_cast<std::size_t>(linha->cursor - linha->buffer));
-    const auto espaco = prefixo.find_last_of(" \t\n");
-    const auto palavra = prefixo.substr(espaco == prefixo.npos ? 0 : espaco + 1);
-    if (palavra.empty()) {
+    const auto resto = complemento(prefixo);
+    if (resto.empty()) {
         return CC_REFRESH_BEEP;
     }
-    const auto chave = minusculas(std::string(palavra));
-    std::string complemento;
-    unsigned int coincidencias = 0;
-    const auto comparar = [&](std::string_view candidato) {
-        if (!minusculas(std::string(candidato)).starts_with(chave)) {
-            return;
-        }
-        const auto sufixo = candidato.substr(palavra.size());
-        if (coincidencias++ == 0) {
-            complemento = sufixo;
-        } else {
-            const auto fim = std::mismatch(complemento.begin(), complemento.end(), sufixo.begin(), sufixo.end());
-            complemento.erase(fim.first, complemento.end());
-        }
-    };
-    if (palavra.starts_with('/')) {
-        std::ranges::for_each(idiomaAtual() == Idioma::ingles ? atalhosEn : atalhosPt, comparar);
-    } else {
-        std::ranges::for_each(termosSql, comparar);
-    }
-    if (coincidencias == 1) {
-        complemento += ' ';
-    }
-    if (complemento.empty()) {
-        return CC_REFRESH_BEEP;
-    }
-    return el_insertstr(el, complemento.c_str()) == 0 ? CC_REFRESH : CC_ERROR;
+    return el_insertstr(el, resto.c_str()) == 0 ? CC_REFRESH : CC_ERROR;
 }
 }
 
@@ -142,7 +96,6 @@ Terminal::Terminal(bool animar)
             edicao_.reset();
         }
     }
-#ifndef _WIN32
     if (edicao_) {
         // Fora do prompt (enquanto o PostgreSQL responde), Ctrl-C é ignorado: o statement_timeout
         // de 4 s já encerra consultas longas, e o jogo não perde a sessão.
@@ -152,7 +105,6 @@ Terminal::Terminal(bool animar)
         acao.sa_flags = SA_RESTART;
         sigaction(SIGINT, &acao, nullptr);
     }
-#endif
     const char* modo = std::getenv("OVE_MODO");
     modoVi(modo && std::string_view(modo) == "vi");
 }

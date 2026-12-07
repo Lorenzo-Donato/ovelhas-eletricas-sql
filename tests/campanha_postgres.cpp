@@ -259,7 +259,7 @@ bool conferirProtecoesDoBanco(const char* conexao) {
     }
     const auto duas = pg::consultar(conn.get(), "SELECT 1; SELECT 2;");
     if (duas.codigo != "42601" || !duas.linhas.empty()) {
-        std::cerr << "A rotina de leitura da libpq deve aceitar apenas uma instrução.\n";
+        std::cerr << "A rotina de leitura da libpq deve aceitar apenas uma instrução (" << duas.codigo << ": " << duas.erro << ").\n";
         return false;
     }
     Missao missao;
