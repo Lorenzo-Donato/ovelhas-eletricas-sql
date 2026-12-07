@@ -25,7 +25,7 @@ void avancarCursor(Jornada& j, LicaoId id) {
 // Comparar com outra solução certa é parte do aprendizado: mostramos a referência
 // quando ela difere da do jogador (ignorando maiúsculas, espaços e o ';' final).
 void outraForma(const Partida& p, const Missao& m, const Rascunho& r) {
-    if (p.jornada.dificil() || !m.consulta || palavras(r.ultimoEnvio) == palavras(m.exemplo)
+    if (p.semAjudas() || !m.consulta || palavras(r.ultimoEnvio) == palavras(m.exemplo)
         || palavras(r.ultimoEnvio + ";") == palavras(m.exemplo)) {
         return;
     }
@@ -121,13 +121,13 @@ void restaurar(Partida& p, BancadaSql& b) {
 
 Cena interagir(Partida& p, BancadaSql& b) {
     if (!b.rascunho().vazio()) {
-        std::cout << (p.jornada.dificil() ? texto("  Bancada retomada.\n", "  Console resumed.\n")
+        std::cout << (p.semAjudas() ? texto("  Bancada retomada.\n", "  Console resumed.\n")
             : texto("  Bancada retomada. As setas recuperam o último envio, e /rascunho mostra a edição guardada.\n",
                     "  Console resumed. The arrow keys recall your last submission, and /draft shows your saved edit.\n"));
         p.terminal.lembrar(Canal::sql, b.rascunho().ultimoEnvio);
     }
     const int historia = p.jornada.historia();
-    while (const auto linha = lerInstrucaoSql(p.terminal, EnvioSql::automatico, !p.jornada.dificil(),
+    while (const auto linha = lerInstrucaoSql(p.terminal, EnvioSql::automatico, !p.semAjudas(),
                                               b.laboratorio().statusTransacao())) {
         FluxoSala fluxo = FluxoSala::seguir;
         try {

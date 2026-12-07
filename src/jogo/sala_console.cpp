@@ -126,7 +126,7 @@ void naoValidou() {
 }
 
 void ajudaDaSala(const Partida& p, const Missao& missao, bool breve) {
-    if (!p.jornada.dificil()) {
+    if (!p.semAjudas()) {
         ajudaNormal(missao, breve);
         return;
     }
@@ -158,7 +158,7 @@ void apresentarSala(const Partida& p, const BancadaSql& b, std::string_view titu
     }
     std::cout << t.cor(m.personagem, "1;93") << '\n';
     t.paragrafo(m.fala);
-    if (!p.jornada.dificil() && !m.tema.empty()) {
+    if (!p.semAjudas() && !m.tema.empty()) {
         t.titulo(m.tema);
         t.paragrafo(m.licao);
     }
@@ -167,14 +167,14 @@ void apresentarSala(const Partida& p, const BancadaSql& b, std::string_view titu
     if (!titulo.empty()) {
         std::cout << '\n' << m.dados << '\n';
     }
-    if (p.jornada.dificil()) {
+    if (p.semAjudas()) {
         requisitos(m);
     }
     ajudaDaSala(p, m, true);
 }
 
 FluxoSala mostrarEnvio(Partida& p, const Missao& missao, const Tentativa& tentativa) {
-    if (!p.jornada.dificil()) {
+    if (!p.semAjudas()) {
         mostrarTentativa(p.terminal, tentativa);
     } else {
         for (const auto& resultado : tentativa.resultados) {
@@ -191,7 +191,7 @@ FluxoSala mostrarEnvio(Partida& p, const Missao& missao, const Tentativa& tentat
 }
 
 FluxoSala mostrarChecagem(Partida& p, const Missao& missao, const Tentativa& tentativa) {
-    if (!p.jornada.dificil()) {
+    if (!p.semAjudas()) {
         mostrarTentativa(p.terminal, tentativa);
     } else if (missao.consulta) {
         instrucoes(missao);

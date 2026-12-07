@@ -105,7 +105,8 @@ int main(int argc, char* argv[]) {
             std::cout << texto("  O save foi guardado em ", "  The save was kept at ")
                       << saves.atual().isolar().string() << ".\n";
         }
-        Partida partida{conexao, terminal, saves, preferencia, std::move(inicial)};
+        Partida partida{conexao, terminal, saves, preferencia, {}};
+        partida.trocarJornada(std::move(inicial));
         jogar(partida);
     } catch (const std::exception& erro) {
         std::cerr << texto("Não foi possível abrir a vigília. ", "Could not start the vigil. ") << limpo(erro.what()) << '\n';

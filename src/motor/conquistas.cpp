@@ -1,0 +1,96 @@
+#include "motor/conquistas.hpp"
+#include "i18n/idioma.hpp"
+
+#include <algorithm>
+
+namespace {
+constexpr int metaDeHabito = 12;
+
+// Conta os desafios da campanha (Vigília, Eco e Aurora) que satisfazem a condição.
+template <typename Condicao>
+int contarDesafios(const Jornada& j, Condicao condicao) {
+    int total = 0;
+    for (int sala = 0; sala < totalSalas; ++sala) {
+        for (int grau = 0; grau < totalGraus; ++grau) {
+            total += condicao(j.stats({sala, static_cast<Grau>(grau)}));
+        }
+    }
+    return total;
+}
+
+int resolvidosNoGrau(const Jornada& j, Grau grau) {
+    int total = 0;
+    for (int distrito = 0; distrito < totalDistritos; ++distrito) {
+        total += j.resolvidosNoDistrito(distrito, grau);
+    }
+    return total;
+}
+
+int melhorDistrito(const Jornada& j) {
+    int melhor = 0;
+    for (int distrito = 0; distrito < totalDistritos; ++distrito) {
+        int feitos = 0;
+        for (int grau = 0; grau < totalGraus; ++grau) {
+            feitos += j.resolvidosNoDistrito(distrito, static_cast<Grau>(grau));
+        }
+        melhor = std::max(melhor, feitos);
+    }
+    return melhor;
+}
+}
+
+std::vector<Conquista> conquistas(const Jornada& j) {
+    const int historia = j.historia();
+    return {
+        {texto("Primeiro sinal", "First signal"),
+         texto("Conclua a primeira sala da Vigília.", "Clear the first Vigil room."), std::min(historia, 1), 1},
+        {texto("Vigília inteira", "The whole Vigil"),
+         texto("Conclua as 18 salas da Vigília.", "Clear all 18 Vigil rooms."), historia, totalSalas},
+        {texto("Ressonância", "Resonance"),
+         texto("Conclua os 18 Ecos.", "Clear all 18 Echoes."), resolvidosNoGrau(j, Grau::eco), totalSalas},
+        {texto("Aurora boreal", "Northern lights"),
+         texto("Conclua as 18 Auroras.", "Clear all 18 Dawns."), resolvidosNoGrau(j, Grau::aurora), totalSalas},
+        {texto("Distrito luminoso", "Lit district"),
+         texto("Conclua os nove desafios de um distrito.", "Clear all nine challenges in one district."),
+         melhorDistrito(j), salasPorDistrito * totalGraus},
+        {texto("Seis chefes", "Six bosses"),
+         texto("Vença os seis chefes de distrito.", "Defeat all six district bosses."), j.chefesVencidos(), totalDistritos},
+        {texto("Matilha desfeita", "Pack broken"),
+         texto("Desmascare os seis lobos.", "Unmask all six wolves."), j.lobosPegos(), totalLobos},
+        {texto("De primeira", "First try"),
+         texto("Resolva 10 desafios da campanha na primeira tentativa.", "Clear 10 campaign challenges on the first attempt."),
+         contarDesafios(j, [](const Estatistica& s) { return s.primeiroAcerto == 1; }), 10},
+        {texto("Sem muletas", "No crutches"),
+         texto("Conclua 12 desafios da campanha sem pedir dica.", "Clear 12 campaign challenges without asking for a hint."),
+         contarDesafios(j, [](const Estatistica& s) { return s.acertos > 0 && s.dicas == 0; }), metaDeHabito},
+        {texto("Mão limpa", "Clean hands"),
+         texto("Conclua 12 desafios da campanha sem nenhum erro de SQL.", "Clear 12 campaign challenges without a single SQL error."),
+         contarDesafios(j, [](const Estatistica& s) { return s.acertos > 0 && s.errosSql == 0; }), metaDeHabito},
+        {texto("Memória longa", "Long memory"),
+         texto("Leve 5 desafios ao terceiro intervalo da revisão espaçada.", "Take 5 challenges to the third spaced-review interval."),
+         contarDesafios(j, [](const Estatistica& s) { return s.etapaRevisao >= 2; }), 5},
+        {texto("Sem rede", "No safety net"),
+         texto("Conclua a Vigília no Difícil ou no Pesadelo.", "Finish the Vigil on Hard or Nightmare."),
+         j.dificil() ? historia : 0, totalSalas},
+        {texto("Arquivo de Ecos", "Echo Archive"),
+         texto("Resolva os 15 casos de QUERIES.", "Solve all 15 QUERIES cases."), j.consultasResolvidas(), totalQueries},
+        {texto("Todas as bandeiras", "Every flag"),
+         texto("Capture as 9 bandeiras do CTF.", "Capture all 9 CTF flags."), j.bandeirasResolvidas(), totalCtf},
+        {texto("Gladiador", "Gladiator"),
+         texto("Vença um chefe no coliseu.", "Defeat a boss in the colosseum."), std::min(j.vitoriasNoColiseu(1), 1), 1},
+        {texto("Campeão do coliseu", "Colosseum champion"),
+         texto("Vença os seis chefes no grau III do coliseu.", "Defeat all six bosses at colosseum grade III."),
+         j.vitoriasNoColiseu(grausDoColiseu), totalDistritos},
+    };
+}
+
+std::uint64_t conquistasObtidas(const Jornada& j) {
+    std::uint64_t bits = 0;
+    const auto lista = conquistas(j);
+    for (std::size_t i = 0; i < lista.size(); ++i) {
+        if (lista[i].obtida()) {
+            bits |= std::uint64_t{1} << i;
+        }
+    }
+    return bits;
+}
