@@ -20,6 +20,14 @@ void importar(Campanha& catalogo, int distrito, DistritoBase base,
     }
 }
 
+void instalarInvestigacoes(Campanha& catalogo, Idioma idioma) {
+    for (int sala = 0; sala < totalSalas; ++sala) {
+        if (const auto* caso = investigacao(sala, idioma)) {
+            catalogo[sala][static_cast<int>(Grau::aurora)] = *caso;
+        }
+    }
+}
+
 Campanha montar() {
     Campanha catalogo{};
     importar(catalogo, 0, pastoBase(), pastoExtras);
@@ -34,6 +42,7 @@ Campanha montar() {
             catalogo[sala][grau].tema = temaProprio({sala, static_cast<Grau>(grau)}, false);
         }
     }
+    instalarInvestigacoes(catalogo, Idioma::portugues);
     return catalogo;
 }
 
@@ -49,9 +58,6 @@ void adaptar(Missao& base, const Variante& v) {
 }
 
 const Missao& licao(LicaoId id) {
-    if (const auto* caso = investigacao(id)) {
-        return *caso;
-    }
     if (fazParteDoCtf(id.sala)) {
         return missaoCtf(id.sala - inicioCtf);
     }
@@ -107,6 +113,7 @@ const Missao& licao(LicaoId id) {
                 }
             }
         }
+        instalarInvestigacoes(traducao, Idioma::ingles);
         return traducao;
     }();
     return ingles.at(id.sala).at(static_cast<int>(id.grau));
