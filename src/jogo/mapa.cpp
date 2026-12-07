@@ -5,6 +5,11 @@
 #include <sstream>
 
 namespace {
+bool pontesLiberadas(const Jornada& j) {
+    // A sala G abre quando a Estação das Pontes é restaurada, inclusive em jornadas legadas.
+    return j.liberada({2 * salasPorDistrito, Grau::vigilia});
+}
+
 void atlas(const Partida& p) {
     p.terminal.titulo(texto("Atlas do Farol", "Lighthouse Atlas"));
     for (int i = 0; i < totalSalas; ++i) {
@@ -114,6 +119,9 @@ void desenhar(const Partida& p) {
         std::cout << texto("  queries abre o Arquivo de Ecos · ctf abre o Quadro de Bandeiras · coliseu enfrenta os chefes de novo.\n",
                            "  queries opens the Echo Archive · ctf opens the Flag Board · colosseum fights the bosses again.\n");
     }
+    if (pontesLiberadas(j)) {
+        std::cout << texto("  pontes enfrenta a Hidra Cartesiana.\n", "  bridges challenges the Cartesian Hydra.\n");
+    }
 }
 
 int passo(int pos, std::string_view cmd) {
@@ -168,6 +176,7 @@ void ajuda(bool dificil) {
                        "  1 Vigília · 2 Eco · 3 Aurora. Cada acerto abre o grau seguinte.\n"
                        "  proxima segue a história: abre a próxima sala, o chefe ou o lobo da vez.\n"
                        "  chefe abre o confronto do distrito selecionado.\n"
+                       "  pontes enfrenta a Hidra Cartesiana depois do chefe da Estação.\n"
                        "  lobo caça o lobo disfarçado de ovelha, quando houver um solto.\n"
                        "  ir A 2 seleciona o Eco da sala A; e entra nele.\n"
                        "  m redesenha o mapa. atlas lista as salas. revisao abre as revisões.\n"
@@ -178,6 +187,7 @@ void ajuda(bool dificil) {
                        "  1 Vigil · 2 Echo · 3 Dawn. A clear unlocks the next tier.\n"
                        "  next follows the story: it opens the next room, boss or wolf.\n"
                        "  boss enters the selected district's encounter.\n"
+                       "  bridges challenges the Cartesian Hydra after the Station boss.\n"
                        "  wolf hunts the wolf disguised as a sheep, when one is loose.\n"
                        "  go A 2 selects Echo in room A; e enters it.\n"
                        "  m redraws the map. atlas lists rooms. review opens spaced reviews.\n"
@@ -256,6 +266,14 @@ constexpr ComandoDeCena comandosDoMapa[] = {
         return abrirCtf(p) ? std::optional{Cena::mapa} : std::nullopt;
     }},
     {"coliseu|colosseum|coliseum", [](Partida&) -> std::optional<Cena> { return Cena::coliseu; }},
+    {"pontes|bridges", [](Partida& p) -> std::optional<Cena> {
+        if (!pontesLiberadas(p.jornada)) {
+            p.terminal.paragrafo(texto("Restaure a Estação das Pontes e vença seu chefe para enfrentar a Hidra Cartesiana.",
+                                      "Restore Bridge Station and defeat its boss to face the Cartesian Hydra."));
+            return std::nullopt;
+        }
+        return enfrentarHidra(p);
+    }},
     {"conquistas|achievements", [](Partida& p) -> std::optional<Cena> {
         listarConquistas(p);
         return std::nullopt;

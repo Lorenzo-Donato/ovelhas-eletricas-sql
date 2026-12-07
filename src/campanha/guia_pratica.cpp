@@ -96,6 +96,27 @@ INSERT INTO racks VALUES ('E',1,50), ('E',2,70), ('S',1,15), ('S',2,85);
 INSERT INTO assignments VALUES ('E',1,'Nuvem'), ('S',2,'Nuvem'), ('S',2,'Oito');
 )SQL"};
 
+constexpr DadosPraticaSql equipes{
+    R"SQL(
+CREATE TABLE bridges(id integer PRIMARY KEY, name text NOT NULL);
+CREATE TABLE crews(id integer PRIMARY KEY, name text NOT NULL);
+CREATE TABLE bridge_crews(
+    bridge_id integer REFERENCES bridges(id),
+    crew_id integer REFERENCES crews(id),
+    PRIMARY KEY (bridge_id, crew_id)
+);
+)SQL",
+    R"SQL(
+INSERT INTO bridges VALUES (1,'North'), (2,'South'), (3,'Pier');
+INSERT INTO crews VALUES (10,'Copper'), (20,'Iris'), (30,'Dune');
+INSERT INTO bridge_crews VALUES (1,10), (1,20), (2,10);
+)SQL",
+    R"SQL(
+INSERT INTO bridges VALUES (10,'West'), (20,'Harbor'), (30,'Spur'), (40,'Hill');
+INSERT INTO crews VALUES (1,'Cloud'), (2,'Eight'), (3,'Cloud'), (4,'Echo');
+INSERT INTO bridge_crews VALUES (10,1), (10,2), (10,3), (20,1), (30,2);
+)SQL"};
+
 constexpr PraticaSql uniao{
     radios,
     "SELECT sector FROM radio_a\nUNION\nSELECT sector FROM radio_b\nORDER BY sector NULLS LAST;",
@@ -202,6 +223,37 @@ constexpr PraticaSql chavesCompostas{
     "ORDER BY sector_code, slot_no;",
     "USING"};
 
+constexpr PraticaSql filtroNaJuncao{
+    estacoes,
+    "SELECT st.name, sg.label\n"
+    "FROM stations AS st LEFT JOIN signals AS sg ON sg.station_id = st.id AND sg.charge >= 60\n"
+    "ORDER BY st.name, sg.label;",
+    "SELECT st.name, COUNT(sg.label) AS readings\n"
+    "FROM stations AS st LEFT JOIN signals AS sg ON sg.station_id = st.id AND sg.charge >= 40\n"
+    "GROUP BY st.id, st.name ORDER BY st.name;",
+    "LEFT"};
+
+constexpr PraticaSql semijuncao{
+    estacoes,
+    "SELECT st.name FROM stations AS st\n"
+    "WHERE EXISTS (SELECT 1 FROM signals AS sg WHERE sg.station_id = st.id AND sg.charge >= 90)\n"
+    "ORDER BY st.name;",
+    "SELECT st.name FROM stations AS st\n"
+    "WHERE EXISTS (SELECT 1 FROM signals AS sg WHERE sg.station_id = st.id AND sg.charge >= 40)\n"
+    "ORDER BY st.name;",
+    "EXISTS"};
+
+constexpr PraticaSql muitosParaMuitos{
+    equipes,
+    "SELECT b.name AS bridge, c.name AS crew\n"
+    "FROM bridge_crews AS bc JOIN bridges AS b ON b.id = bc.bridge_id\n"
+    "JOIN crews AS c ON c.id = bc.crew_id ORDER BY b.name, bc.crew_id;",
+    "SELECT b.name AS bridge, COUNT(c.id) AS crew_count\n"
+    "FROM bridges AS b LEFT JOIN bridge_crews AS bc ON bc.bridge_id = b.id\n"
+    "LEFT JOIN crews AS c ON c.id = bc.crew_id\n"
+    "GROUP BY b.id, b.name ORDER BY b.name;",
+    "JOIN"};
+
 constexpr FichaSql ficha(const PraticaSql& pratica, std::string_view titulo, std::string_view ideia,
                         std::string_view objetivo, std::string_view dica) {
     return {titulo, ideia, pratica.exemplo, &pratica, objetivo, dica};
@@ -261,7 +313,19 @@ std::span<const FichaSql> fichasDePraticaSql() {
         ficha(chavesCompostas, "Chaves compostas e USING · identidade em várias colunas",
               "Nem toda entidade usa um id isolado: em racks, a chave primária é o par (sector_code, slot_no), porque o slot 1 existe tanto no setor N quanto no setor S. A tabela associativa assignments referencia as duas colunas na chave estrangeira. Juntar apenas por slot_no misturaria setores distintos! A cláusula USING (sector_code, slot_no) exige igualdade no par completo e expõe cada coluna da chave uma única vez no resultado.",
               "Para cada bancada em racks, mostre sector_code, slot_no, capacity e quantos operadores estão alocados nela em assignments (0 quando não houver nenhum). Use LEFT JOIN ... USING (sector_code, slot_no) e ordene por sector_code e slot_no.",
-              "Faça LEFT JOIN assignments AS a USING (sector_code, slot_no) a partir de racks AS r, agrupe por sector_code, slot_no e r.capacity, e conte a.operator_name (que vale 0 nas bancadas sem operador).")
+              "Faça LEFT JOIN assignments AS a USING (sector_code, slot_no) a partir de racks AS r, agrupe por sector_code, slot_no e r.capacity, e conte a.operator_name (que vale 0 nas bancadas sem operador)."),
+        ficha(filtroNaJuncao, "LEFT JOIN · filtrar as correspondências em ON",
+              "O LEFT JOIN inclui todas as estações. O filtro em ON decide quais sinais correspondem. Uma estação que só tem sinais fracos aparece com NULL nas colunas do sinal. COUNT(label) conta os sinais encontrados e devolve zero nessa estação. Um filtro em WHERE aplicado à carga depois da junção elimina essa linha.",
+              "Mostre name e a quantidade de sinais com charge de pelo menos 40 para cada estação, inclusive com zero. Use LEFT JOIN e ordene por name.",
+              "Inclua sg.charge >= 40 na condição ON, agrupe por estação e conte sg.label."),
+        ficha(semijuncao, "Semijunção com EXISTS · basta uma correspondência",
+              "Use EXISTS quando só precisa saber se há algum registro correspondente. A subconsulta decide se cada estação entra no resultado. Dez sinais fortes da mesma estação produzem a mesma resposta verdadeira e a estação aparece uma vez. Veja a ficha 17 para o teste de ausência com NOT EXISTS.",
+              "Liste name de cada estação que tenha pelo menos um sinal com charge de pelo menos 40. Use EXISTS, devolva cada estação uma vez e ordene por name.",
+              "Use a mesma correlação por station_id do exemplo e aplique o novo limite de carga dentro da subconsulta."),
+        ficha(muitosParaMuitos, "Muitos para muitos · ler a tabela de vínculos",
+              "Uma ponte pode ter várias equipes, e uma equipe pode cuidar de várias pontes. Bridge_crews guarda uma linha por par de IDs. O exemplo atravessa essa tabela para mostrar os nomes. Duas equipes podem ter o mesmo nome e ainda ser entidades diferentes.",
+              "Mostre o nome de cada ponte e a quantidade de equipes alocadas a ela, inclusive com zero. Use JOIN para percorrer os vínculos em bridge_crews e ordene pelo nome da ponte.",
+              "Comece em bridges, preserve suas linhas com LEFT JOIN e use COUNT numa coluna do vínculo que fica NULL quando a ponte não tem equipe.")
     };
     static constexpr std::array en{
         ficha(uniao, "UNION · one catalog without duplicates",
@@ -315,7 +379,19 @@ std::span<const FichaSql> fichasDePraticaSql() {
         ficha(chavesCompostas, "Composite keys and USING · multi-column identity",
               "Not every table uses a single surrogate ID: in racks, the primary key is the pair (sector_code, slot_no), because slot 1 exists in sector N and in sector S. The associative table assignments references both columns in its foreign key. Joining on slot_no alone would cross-match different sectors! USING (sector_code, slot_no) matches the full composite key and outputs each key column once.",
               "For every rack in racks, show sector_code, slot_no, capacity, and how many operators are assigned to it in assignments (0 when there are none). Use LEFT JOIN ... USING (sector_code, slot_no) and sort by sector_code and slot_no.",
-              "LEFT JOIN assignments AS a USING (sector_code, slot_no) onto racks AS r, group by sector_code, slot_no, and r.capacity, and count a.operator_name (which yields 0 for unassigned racks).")
+              "LEFT JOIN assignments AS a USING (sector_code, slot_no) onto racks AS r, group by sector_code, slot_no, and r.capacity, and count a.operator_name (which yields 0 for unassigned racks)."),
+        ficha(filtroNaJuncao, "LEFT JOIN · filter matching rows in ON",
+              "A LEFT JOIN includes every station. The ON filter decides which signals match. A station with only weak signals gets NULL in the signal columns. COUNT(label) counts the matching signals and returns zero for that station. A WHERE filter on charge after the join removes that row.",
+              "Show name and the number of signals with charge of at least 40 for every station, including stations with zero. Use LEFT JOIN and sort by name.",
+              "Put sg.charge >= 40 in the ON condition, group by station, and count sg.label."),
+        ficha(semijuncao, "Semijoin with EXISTS · one match is enough",
+              "Use EXISTS when you only need to know whether a matching row exists. The subquery decides whether each station belongs in the result. Ten strong signals from one station give the same true answer and the station appears once. See card 17 for testing absence with NOT EXISTS.",
+              "List name for each station with at least one signal whose charge is at least 40. Use EXISTS, return each station once, and sort by name.",
+              "Keep the example's correlation on station_id and apply the new charge threshold inside the subquery."),
+        ficha(muitosParaMuitos, "Many to many · read the junction table",
+              "A bridge may have several crews, and a crew may work on several bridges. Bridge_crews stores one row per pair of IDs. The example goes through that table to display the names. Distinct crews may share the same name.",
+              "Show each bridge's name and number of assigned crews, including bridges with zero. Use JOIN to follow the links in bridge_crews and sort by bridge name.",
+              "Start from bridges, keep its rows with LEFT JOIN, and use COUNT on a link column that is NULL for a bridge with no crews.")
     };
     return idiomaAtual() == Idioma::portugues ? std::span<const FichaSql>(pt) : std::span<const FichaSql>(en);
 }
