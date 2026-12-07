@@ -33,7 +33,7 @@ void prefacio(const Terminal& t) {
 
 void conversarComPersonagem(const Partida& p) {
     const auto id = p.jornada.selecao;
-    p.terminal.paragrafo(p.jornada.dificil() ? licao(id).fala : conversa(id.sala));
+    p.terminal.paragrafo(p.jornada.dificil() || id.grau != Grau::vigilia ? licao(id).fala : conversa(id.sala));
 }
 
 void epilogo(Partida& p) {

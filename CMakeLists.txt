@@ -24,7 +24,7 @@ target_link_libraries(idioma PUBLIC ovelhas_cpp)
 add_library(campanha STATIC
     src/campanha/catalogo.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp src/campanha/guia.cpp
     src/campanha/procedural.cpp src/campanha/guia_pratica.cpp src/campanha/arte.cpp src/campanha/recompensas.cpp src/campanha/temas.cpp
-    src/campanha/lobos.cpp src/campanha/ctf.cpp src/campanha/chefes.cpp
+    src/campanha/lobos.cpp src/campanha/ctf.cpp src/campanha/chefes.cpp src/campanha/investigacoes.cpp
     src/campanha/pasto.cpp src/campanha/pasto_ecos.cpp
     src/campanha/estacao.cpp src/campanha/estacao_ecos.cpp
     src/campanha/oficina.cpp src/campanha/oficina_ecos.cpp

@@ -5,12 +5,12 @@ import sys
 import tempfile
 
 
-def jogar(pasta, salas_resolvidas, dentro_da_sala, comandos):
+def jogar(pasta, salas_resolvidas, dentro_da_sala, comandos, eco_resolvido=None, dificuldade=1):
     save = Path(pasta) / "jornada"
     save.write_text(
-        f"ovelhas-5\n{min(salas_resolvidas, 17)} 0 {int(dentro_da_sala)} 1 0 1\n"
+        f"ovelhas-5\n{min(salas_resolvidas, 17)} 0 {int(dentro_da_sala)} 1 0 {dificuldade}\n"
         + "".join(
-            f'0 0 {int(sala < salas_resolvidas and grau == 0)} 0 0 0\n""\n""\n0\n'
+            f'0 0 {int((sala < salas_resolvidas and grau == 0) or (sala == eco_resolvido and grau == 1))} 0 0 0\n""\n""\n0\n'
             for sala in range(18) for grau in range(3)
         )
         + '0 0 0 0 0 0\n""\n""\n0\n' * 15
@@ -55,6 +55,28 @@ def testar_queries(pasta):
         assert ajuda not in saida, saida
 
 
+def testar_investigacao(pasta):
+    abertura = "continue\ngo E 3\ntalk\ne\n"
+    consulta = (
+        "SELECT DISTINCT i.code, sh.name FROM incidents i "
+        "JOIN passages p ON p.sector_id=i.sector_id AND p.recorded_at>=i.starts_at AND p.recorded_at<i.ends_at "
+        "JOIN credentials c ON c.id=p.credential_id AND p.recorded_at>=c.valid_from AND p.recorded_at<c.valid_until "
+        "JOIN sheep sh ON sh.id=c.sheep_id WHERE i.confirmed AND p.is_entry;\n"
+    )
+    dificil = jogar(pasta, 5, False, abertura + "SELECT 1;\n" + consulta + "quit\n", eco_resolvido=4)
+    normal = jogar(pasta, 5, False, abertura + "/data\n/hint\n" + consulta + "quit\n",
+                   eco_resolvido=4, dificuldade=0)
+    for saida in (normal, dificil):
+        for trecho in ("E / Dawn", "Badges in the blackout", "Duna opens the blackout log.", "Signal restored", "OC-101"):
+            assert trecho in saida, saida
+    assert "Objective not yet met." in dificil, dificil
+    for ajuda in ("JOIN / time windows", "Each JOIN adds a piece of evidence.",
+                  "Match incidents to passages by sector_id", "credentials(id, sheep_id, code, valid_from, valid_until)",
+                  "Result confirmed against both datasets"):
+        assert ajuda in normal, normal
+        assert ajuda not in dificil, dificil
+
+
 def testar_pesadelo_e_revisao(pasta):
     save = Path(pasta) / "pesadelo"
     env = dict(os.environ, OVE_DB=os.environ["OVE_TEST_DB"], OVE_SAVE=str(save),
@@ -94,4 +116,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="ovelhas-dificil-") as temporario:
         testar_checagem(temporario)
         testar_queries(temporario)
+        testar_investigacao(temporario)
         testar_pesadelo_e_revisao(temporario)

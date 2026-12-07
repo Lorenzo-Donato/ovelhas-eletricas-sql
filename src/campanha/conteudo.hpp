@@ -19,6 +19,9 @@ DistritoExtras arquivoExtras(const DistritoBase& base);
 DistritoExtras subsoloExtras(const DistritoBase& base);
 DistritoExtras farolExtras(const DistritoBase& base);
 
+const Missao* investigacao(LicaoId id);
+std::string dadosInvestigacao(std::uint32_t perfil);
+
 struct Variante {
     std::string_view titulo;
     std::string_view fala;

@@ -49,6 +49,9 @@ void adaptar(Missao& base, const Variante& v) {
 }
 
 const Missao& licao(LicaoId id) {
+    if (const auto* caso = investigacao(id)) {
+        return *caso;
+    }
     if (fazParteDoCtf(id.sala)) {
         return missaoCtf(id.sala - inicioCtf);
     }
