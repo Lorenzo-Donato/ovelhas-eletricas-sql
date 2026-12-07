@@ -71,9 +71,11 @@ Cena cacada(Partida& p) {
     desmascarado(p, lobo);
     if (j.loboSolto()) {
         anunciarLobo(p);
-    } else if (j.chefeQueBloqueia()) {
-        p.terminal.paragrafo(texto("Oito ergue a tranca. «O rebanho está seguro. Agora podemos seguir.» Use proxima para voltar ao caminho do chefe.",
-                                  "Oito lifts the latch. “The flock is safe. We can go on now.” Use next to get back on the path to the boss."));
+    } else if (const auto chefe = j.chefeQueBloqueia()) {
+        j.selecao = {(*chefe + 1) * salasPorDistrito - 1, Grau::vigilia};
+        p.terminal.paragrafo(mensagem("Oito ergue a tranca. «O rebanho está seguro. Agora podemos seguir.» Digite e para enfrentar ",
+                                      "Oito lifts the latch. “The flock is safe. We can go on now.” Type e to face ")
+                             + std::string(chefeDoDistrito(*chefe).nome) + '.');
     }
     return Cena::mapa;
 }
