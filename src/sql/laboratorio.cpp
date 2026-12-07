@@ -468,14 +468,27 @@ std::vector<TabelaCatalogo> Laboratorio::catalogo() {
     if (!prepConn_ || PQstatus(prepConn_.get()) != CONNECTION_OK) {
         return catalogoInicial_;
     }
-    const std::string_view params[] = {esquema_};
-    const auto r = consultarParametros(prepConn_,
-        "SELECT c.relname::text, a.attname::text"
+    return lerCatalogo(prepConn_);
+}
+
+pg::Conexao& Laboratorio::conexaoDeInspecao() {
+    return estadoDaTransacao() == PQTRANS_INTRANS ? execConn_ : prepConn_;
+}
+
+std::vector<TabelaCatalogo> Laboratorio::relacoes() {
+    return lerCatalogo(conexaoDeInspecao());
+}
+
+std::vector<TabelaCatalogo> Laboratorio::lerCatalogo(pg::Conexao& conexao) {
+    const std::string_view params[] = {esquema_, papelExecutor_};
+    const auto r = consultarParametros(conexao,
+        "SELECT c.relname::text, a.attname::text, c.relkind::text"
         " FROM pg_catalog.pg_class c"
         " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
         " LEFT JOIN pg_catalog.pg_attribute a"
         "   ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped"
         " WHERE n.nspname = $1 AND c.relkind IN ('r','v','m','p')"
+        "   AND pg_catalog.has_table_privilege($2::name, c.oid, 'SELECT')"
         " ORDER BY c.relname, a.attnum;",
         params);
     std::vector<TabelaCatalogo> saida;
@@ -484,7 +497,7 @@ std::vector<TabelaCatalogo> Laboratorio::catalogo() {
             continue;
         }
         if (saida.empty() || saida.back().nome != *linha[0]) {
-            saida.push_back(TabelaCatalogo{*linha[0], {}});
+            saida.push_back(TabelaCatalogo{*linha[0], {}, linha[2]->front()});
         }
         if (linha[1]) {
             saida.back().colunas.push_back(*linha[1]);
@@ -516,8 +529,23 @@ std::size_t Laboratorio::contarObjetosNoEsquema() {
 }
 
 void Laboratorio::sugerir(Resultado& r) {
-    if (r.erro.empty() || (r.codigo != "42P01" && r.codigo != "42703")) {
+    if (!errosDetalhados_ || r.erro.empty() || (r.codigo != "42P01" && r.codigo != "42703")) {
         return;
+    }
+    if (r.codigo == "42703") {
+        const auto coluna = nomeDesconhecido(r.erro);
+        std::vector<std::string> candidatas;
+        for (const auto& relacao : catalogo()) {
+            if (std::ranges::find(relacao.colunas, coluna) != relacao.colunas.end()) {
+                candidatas.push_back(relacao.nome);
+            }
+        }
+        if (candidatas.size() == 1) {
+            const auto& nome = candidatas.front();
+            r.sugestao = mensagem("A relação " + nome + " tem a coluna " + coluna + ". Use /dados " + nome + " para inspecioná-la.",
+                                 "The relation " + nome + " has the column " + coluna + ". Use /data " + nome + " to inspect it.");
+            return;
+        }
     }
     const auto nomes = estadoDaTransacao() == PQTRANS_IDLE ? nomesDoEsquema() : nomesIniciais_;
     r.sugestao = sugerirNome(r.erro, r.codigo, nomes.first, nomes.second);
@@ -624,28 +652,51 @@ std::vector<std::string> Laboratorio::conferirRebanho() {
 
 std::vector<std::string> Laboratorio::tabelas() {
     std::vector<std::string> nomes;
-    if (estadoDaTransacao() == PQTRANS_IDLE && prepConn_ && PQstatus(prepConn_.get()) == CONNECTION_OK) {
-        const std::string_view params[] = {esquema_};
-        const auto r = consultarParametros(prepConn_,
-            "SELECT tablename::text FROM pg_catalog.pg_tables WHERE schemaname = $1 ORDER BY tablename;",
-            params);
-        for (const auto& linha : r.linhas) {
-            if (linha[0]) {
-                nomes.push_back(*linha[0]);
-            }
-        }
-        return nomes;
-    }
-    const std::string_view params[] = {esquema_};
-    const auto r = consultarParametros(execConn_,
-        "SELECT tablename::text FROM pg_catalog.pg_tables WHERE schemaname = $1 ORDER BY tablename;",
-        params);
-    for (const auto& linha : r.linhas) {
-        if (linha[0]) {
-            nomes.push_back(*linha[0]);
-        }
+    for (auto& relacao : relacoes()) {
+        nomes.push_back(std::move(relacao.nome));
     }
     return nomes;
+}
+
+std::pair<Resultado, Resultado> Laboratorio::esquemaDaRelacao(std::string_view nome) {
+    const std::string_view params[] = {esquema_, nome, papelExecutor_};
+    auto& conexao = conexaoDeInspecao();
+    auto colunas = consultarParametros(conexao, R"SQL(
+SELECT a.attname::text, pg_catalog.format_type(a.atttypid, a.atttypmod),
+       CASE WHEN a.attnotnull THEN 'NOT NULL' ELSE 'NULL' END,
+       CASE WHEN a.attgenerated = '' AND a.attidentity = '' THEN pg_catalog.pg_get_expr(d.adbin, d.adrelid) END,
+       CASE WHEN a.attgenerated <> '' THEN pg_catalog.pg_get_expr(d.adbin, d.adrelid)
+            WHEN a.attidentity = 'a' THEN 'IDENTITY ALWAYS'
+            WHEN a.attidentity = 'd' THEN 'IDENTITY BY DEFAULT' END
+FROM pg_catalog.pg_class c
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+LEFT JOIN pg_catalog.pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+WHERE n.nspname = $1 AND c.relname = $2 AND c.relkind IN ('r','v','m','p')
+  AND pg_catalog.has_table_privilege($3::name, c.oid, 'SELECT')
+ORDER BY a.attnum;
+)SQL", params);
+    auto chaves = consultarParametros(conexao, R"SQL(
+SELECT k.conname::text, pg_catalog.pg_get_constraintdef(k.oid)
+FROM pg_catalog.pg_constraint k
+JOIN pg_catalog.pg_class c ON c.oid = k.conrelid
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+LEFT JOIN pg_catalog.pg_class alvo ON alvo.oid = k.confrelid
+WHERE n.nspname = $1 AND c.relname = $2 AND c.relkind IN ('r','v','m','p')
+  AND pg_catalog.has_table_privilege($3::name, c.oid, 'SELECT')
+  AND (k.contype IN ('p','u') OR (k.contype = 'f' AND alvo.relnamespace = n.oid
+       AND pg_catalog.has_table_privilege($3::name, alvo.oid, 'SELECT')))
+ORDER BY k.contype, k.conname;
+)SQL", params);
+    if (colunas.erro.empty()) {
+        colunas.colunas = {mensagem("Coluna", "Column"), mensagem("Tipo", "Type"),
+                           mensagem("Nulabilidade", "Nullability"), mensagem("Padrão", "Default"),
+                           mensagem("Gerada", "Generated")};
+    }
+    if (chaves.erro.empty()) {
+        chaves.colunas = {mensagem("Chave", "Key"), mensagem("Definição", "Definition")};
+    }
+    return {std::move(colunas), std::move(chaves)};
 }
 
 Resultado Laboratorio::amostra(const std::string& tabela) {

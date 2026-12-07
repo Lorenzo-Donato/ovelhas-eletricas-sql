@@ -15,9 +15,13 @@ FROM ovelhas;
     // A sala A ainda não ensinou WHERE: o Eco calcula datas no SELECT, sem filtrar linhas.
     return consultaExtra(std::move(base), {
         "A próxima revisão", "Oito abre o calendário de revisões. «Cada uma volta uma semana depois. Quero ver a data seguinte ao lado da pilha emprestada.»",
-        "DATE representa um dia do calendário. Somar um número inteiro a uma DATE avança esse número de dias. Como toda expressão no SELECT, o cálculo muda só a saída, e quem não tem revisão marcada continua sem data.",
-        "Na agenda, mostre nome, a carga somada a 5 e o dia da revisão seguinte, sete dias depois de dia_revisao, para todas as linhas.",
-        "Use carga + 5 e dia_revisao + 7 como segunda e terceira expressões do SELECT.",
+        "Uma view é uma consulta guardada com um nome. Você lê suas colunas com SELECT e põe o nome da view em FROM, como faria com uma tabela. "
+        "Nesta missão, agenda_revisoes reúne nome, carga e dia_revisao. Use /dados agenda_revisoes para inspecioná-la.\n\n"
+        "O SELECT calcula expressões para a saída sem mudar os dados. AS dá um nome à coluna calculada. DATE é uma data do calendário. Somar um inteiro a uma DATE avança esse número de dias. Uma data NULL continua NULL.\n\n"
+        "Experimente esta consulta.\nSELECT 20 + 2 AS teste, DATE '2142-05-18' + 3 AS retorno;\n"
+        "O resultado tem teste = 22 e retorno = 2142-05-21.",
+        "Consulte a view agenda_revisoes. Para cada linha, mostre nome, a carga somada a 5 e a data que fica sete dias depois de dia_revisao, nessa ordem.",
+        "Comece pelo nome da view em FROM. No SELECT, mantenha nome e some os números pedidos a carga e dia_revisao. Você pode nomear os resultados com AS.",
         "SELECT nome, carga + 5 AS carga_prevista, dia_revisao + 7 AS proxima_revisao FROM agenda_revisoes;"
     }, {});
 }

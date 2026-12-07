@@ -8,9 +8,13 @@ const DistritoIngles& pastoEmIngles() {
          "Put a comma between name and charge. A semicolon can end the statement.",
          "Oito counts six tags. “We're all still here.” The first lamp comes on."},
         {"The next review", "Oito opens the review calendar. “Each one comes back a week later. I want the next date right next to the borrowed battery.”",
-         "DATE represents a calendar day. Adding a whole number to a DATE moves it forward that many days. Like every expression in SELECT, the calculation only changes the output, and anyone without a scheduled review still has no date.",
-         "From the schedule, show name, charge plus 5 and the date of the next review, seven days after review_date, for every row.",
-         "Use charge + 5 and review_date + 7 as the second and third expressions in SELECT."},
+         "A view is a saved query with a name. Read its columns with SELECT and put the view's name in FROM, just like a table. "
+         "Here, review_schedule provides name, charge and review_date. Use /data review_schedule to inspect it.\n\n"
+         "SELECT calculates expressions for the output and leaves stored data intact. AS names a calculated column. DATE is a calendar day. Adding a whole number to a DATE advances it that many days. A NULL date stays NULL.\n\n"
+         "Try this query.\nSELECT 20 + 2 AS test, DATE '2142-05-18' + 3 AS follow_up;\n"
+         "The result has test = 22 and follow_up = 2142-05-21.",
+         "Query the review_schedule view. For every row, show name, charge plus 5, and the date seven days after review_date, in that order.",
+         "Start with the view's name in FROM. In SELECT, keep name and add the requested numbers to charge and review_date. You can name the results with AS."},
         {"Two lines for the first train", "“Duna wants labels on the tags. Every charge of 80 or more goes in the priority line.”",
          "CASE tests conditions in order and returns the first applicable value. ELSE covers the remaining cases.",
          "Show name, charge and a label of 'priority' for charge of at least 80, or 'routine' otherwise.",

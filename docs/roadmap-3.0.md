@@ -66,6 +66,8 @@ No Jardim, as seis suítes CTest passaram em Linux com PostgreSQL 17.12. Os test
 
 ## Marco 9 · Consolidação e requisitos transversais
 
+A [Operação Didática](operacao-didatica.md) registra a revisão pedagógica da campanha e de QUERIES. A primeira entrega corrige a descoberta de relações e a preparação para o Eco A.
+
 | Requisito | Estado | Aceite e teste |
 | --- | --- | --- |
 | 12 Competências, espiral, dificuldade, revisão e Caderno do Pastor | Parcial | Dificuldades e agenda 1/3/7/14/30 já existem. Mapear competências por objetivo e retomar técnicas com variação. Validar as ajudas de cada modo e a revisão com jornadas antigas |

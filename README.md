@@ -143,7 +143,8 @@ Ao concluir a Vigília e derrotar o chefe do Farol, digite `genesis` no mapa da 
 | SQL em execução | **Ctrl-C** | Interrompe o envio. Reabra a bancada pelo mapa para retomar o último estado registrado |
 | Sala | `/editar`, `/editar nvim`, `/editar nano` | Abre um rascunho no editor externo. Ao salvar e sair do editor, use `/rodar` para executá-lo |
 | Sala | `/editor`, `/guardar`, `/rodar`, `/limpar` | Abre o editor SQL interno. Em `rascunho>`, cole um roteiro com pontos e vírgulas. `/limpar` esvazia o conteúdo do editor antes de colar uma versão nova |
-| Sala | `/dados`, `/dados tudo`, `/conversar`, `/dica`, `/modelo` | Inspeciona as tabelas da missão (ou todas), ouve o personagem ou consulta uma pista ou solução |
+| Sala | `/relacoes`, `/esquema nome`, `/dados nome` | Lista as relações da bancada, inspeciona suas colunas e chaves ou acrescenta uma amostra de até oito linhas |
+| Sala | `/dados`, `/dados tudo`, `/conversar`, `/dica`, `/modelo` | Mostra os dados da missão ou de todas as relações, ouve o personagem ou consulta uma pista ou solução |
 | Sala | `/dica` de novo | As quatro pistas passam pelo conceito, estratégia, tabelas e técnicas, e formato da solução. Quando há uma ficha relacionada, a primeira indica seu número no Caderno SQL |
 | Sala | `/painel` (`/board` em inglês) | Exibe as cargas no Arquivo L e Subsolo M ou o rebanho na Tesoura de Íris, no modo Normal |
 | Sala | SQL em várias linhas | Uma instrução em aberto (`SELECT nome,`) continua no prompt `...>`. Termine com `;`, linha vazia ou `/rodar`. Ctrl-C descarta a instrução |

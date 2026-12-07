@@ -16,9 +16,9 @@ std::string explicarErro(std::string_view codigo) {
     static constexpr Explicacao explicacoes[] = {
         {"42601", "Confira vírgulas, parênteses e a ordem das cláusulas: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT.",
                   "Check commas, parentheses and clause order: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT."},
-        {"42P01", "/dados mostra as tabelas disponíveis nesta sala.", "/data shows the tables available in this room."},
-        {"42703", "/dados mostra as colunas de cada tabela. Textos vão entre aspas simples; aspas duplas são nomes.",
-                  "/data shows each table's columns. Text values use single quotes; double quotes are for names."},
+        {"42P01", "/relacoes lista as tabelas e views da bancada.", "/relations lists the workbench's tables and views."},
+        {"42703", "/esquema nome mostra as colunas da relação. Textos vão entre aspas simples; aspas duplas são nomes.",
+                  "/schema name shows a relation's columns. Text values use single quotes; double quotes are for names."},
         {"42803", "Com GROUP BY ou uma agregação, cada coluna do SELECT precisa estar no GROUP BY ou dentro de COUNT, SUM, AVG...",
                   "With GROUP BY or an aggregate, every SELECT column must be in GROUP BY or inside COUNT, SUM, AVG..."},
         {"42702", "Essa coluna existe em mais de uma tabela da consulta. Escreva tabela.coluna ou apelido.coluna.",

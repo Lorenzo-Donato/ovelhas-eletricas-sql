@@ -7,6 +7,7 @@
 
 #include <pg_config.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <iostream>
@@ -308,6 +309,42 @@ bool conferirJardim(const char* conexao) {
     const auto perdida = lab.checar();
     if (perdida.venceu || perdida.pendencias != transferida.pendencias) {
         return mostrarFalha(missao, perdida);
+    }
+    return true;
+}
+
+bool conferirInspecaoDeRelacoes(const char* conexao) {
+    Missao missao;
+    missao.consulta = true;
+    missao.seed = R"SQL(
+CREATE TABLE setores(id integer PRIMARY KEY);
+CREATE TABLE registro(id integer PRIMARY KEY, setor_id integer REFERENCES setores(id),
+                      codigo text UNIQUE, carga integer NOT NULL DEFAULT 20,
+                      reajuste integer GENERATED ALWAYS AS (carga + 2) STORED);
+CREATE VIEW agenda AS SELECT id, DATE '2142-05-18' AS dia_revisao FROM registro;
+CREATE MATERIALIZED VIEW resumo AS SELECT * FROM agenda;
+CREATE TABLE leituras(dia date NOT NULL) PARTITION BY RANGE (dia);
+INSERT INTO setores VALUES (1);
+INSERT INTO registro(id, setor_id, codigo) VALUES (1,1,'NS');
+)SQL";
+    missao.seedAlternativo = missao.seed + "CREATE TABLE controle_reservado(id integer);";
+    missao.exemplo = "SELECT id FROM agenda;";
+    Laboratorio lab(conexao, missao);
+    const auto relacoes = lab.relacoes();
+    const auto tem = [&](std::string_view nome, char kind) {
+        return std::ranges::any_of(relacoes, [&](const auto& r) { return r.nome == nome && r.tipo == kind; });
+    };
+    const auto [colunas, chaves] = lab.esquemaDaRelacao("registro");
+    const auto [agenda, chavesDaAgenda] = lab.esquemaDaRelacao("agenda");
+    const auto [reservadas, chavesReservadas] = lab.esquemaDaRelacao("controle_reservado");
+    if (relacoes.size() != 5 || !tem("setores", 'r') || !tem("agenda", 'v') || !tem("resumo", 'm') || !tem("leituras", 'p')
+        || !colunas.erro.empty() || !chaves.erro.empty() || colunas.linhas.size() != 5 || chaves.linhas.size() != 3
+        || colunas.linhas[3] != Linha{"carga", "integer", "NOT NULL", "20", std::nullopt}
+        || !colunas.linhas[4][4] || agenda.linhas.size() != 2 || agenda.linhas[1][1] != Celula{"date"}
+        || !chavesDaAgenda.linhas.empty() || !reservadas.linhas.empty() || !chavesReservadas.linhas.empty()
+        || lab.amostra("agenda").linhas != std::vector<Linha>{{"1", "2142-05-18"}}) {
+        std::cerr << "A inspeção deve usar os tipos, chaves e relações visíveis da bancada.\n";
+        return false;
     }
     return true;
 }
@@ -929,6 +966,7 @@ int main() {
     const bool conjuntos = conferirConjuntosDoGuia(conexao);
     const bool pontes = conferirPontes(conexao);
     const bool jardim = conferirJardim(conexao);
+    const bool inspecao = conferirInspecaoDeRelacoes(conexao);
     const bool isolamentoBancadas = conferirIsolamentoEntreBancadas(conexao);
     const bool protecaoDatasets = conferirProtecaoDosDatasetsEPrivilegios(conexao);
     const bool defesaValidador = conferirDefesaDoValidadorETrojan(conexao);
@@ -936,6 +974,6 @@ int main() {
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
         && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
-        && oficinaEmIngles && guia && conjuntos && pontes && jardim && prazo
+        && oficinaEmIngles && guia && conjuntos && pontes && jardim && inspecao && prazo
         && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos ? 0 : 1;
 }
