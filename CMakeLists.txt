@@ -23,7 +23,8 @@ target_link_libraries(idioma PUBLIC ovelhas_cpp)
 
 add_library(campanha STATIC
     src/campanha/catalogo.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp src/campanha/guia.cpp
-    src/campanha/procedural.cpp src/campanha/guia_pratica.cpp src/campanha/arte.cpp src/campanha/recompensas.cpp src/campanha/temas.cpp
+    src/campanha/procedural.cpp src/campanha/guia_pratica.cpp src/campanha/pontes.cpp
+    src/campanha/arte.cpp src/campanha/recompensas.cpp src/campanha/temas.cpp
     src/campanha/lobos.cpp src/campanha/ctf.cpp src/campanha/chefes.cpp src/campanha/investigacoes.cpp
     src/campanha/pasto.cpp src/campanha/pasto_ecos.cpp
     src/campanha/estacao.cpp src/campanha/estacao_ecos.cpp
@@ -68,7 +69,7 @@ add_executable(ovelhas src/main.cpp
     src/jogo/partida.cpp src/jogo/comandos.cpp src/jogo/mapa.cpp src/jogo/mapa_expansao.cpp src/jogo/menu.cpp src/jogo/estatisticas.cpp
     src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/sala_console.cpp src/jogo/painel.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp
     src/jogo/revisao.cpp src/jogo/chefe.cpp
-    src/jogo/encontro.cpp src/jogo/lobo.cpp src/jogo/coliseu.cpp)
+    src/jogo/encontro.cpp src/jogo/lobo.cpp src/jogo/coliseu.cpp src/jogo/pontes.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
 if(WIN32)
     # O pacote do Windows sobe o PostgreSQL de runtime\postgresql para a sessão.

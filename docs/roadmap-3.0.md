@@ -1,6 +1,6 @@
 # Ovelhas Elétricas 3.0 · plano de continuidade
 
-A base é a `main` em `49303f7` com as alterações locais da Aurora 2.4. Na linha de base, as seis suítes CTest passaram no PostgreSQL 17.12 descartável. A divisão de QUERIES, a progressão das pistas, as conquistas corrigidas, os painéis da Tesoura e de L/M, o replay de bancada e o ajuste de `SET TRANSACTION` vieram da Aurora. A numeração de salas, os seis chefes, os lobos, os dossiês e os finais da Vigília continuam sendo a Campanha I.
+A base de Pontes é a `main` em `51169a7`, que incorporou Vigia e Terminal no PR #32. A divisão de QUERIES, a progressão das pistas, as conquistas corrigidas, os painéis da Tesoura e de L/M, o replay de bancada e o ajuste de `SET TRANSACTION` vieram da Aurora 2.4. A numeração de salas, os seis chefes, os lobos, os dossiês e os finais da Vigília continuam sendo a Campanha I.
 
 **Validado** indica cobertura executada nesta fase. **Parcial** indica que existe um recorte funcional ou uma garantia limitada. **Pendente** indica trabalho novo. **Dependente** indica que o requisito espera um marco anterior. A versão 3.0 está em desenvolvimento.
 
@@ -16,12 +16,12 @@ A base é a `main` em `49303f7` com as alterações locais da Aurora 2.4. Na lin
 | Requisito | Estado | Arquivos e dependências | Aceite e teste |
 | --- | --- | --- | --- |
 | 4.1 Modelo de ameaças | Validado por inspeção | [Segurança](seguranca.md), [ADR 0016](adr/0016-modelo-de-confianca-do-laboratorio-local.md) | Registrar ativos, entradas, identidades, processos, credenciais e diferenças de ambiente |
-| 4.2 Preparador, executor e validador | Parcial, P0 | `src/sql/conexao.cpp`, `src/sql/laboratorio.cpp`, `src/sql/validacao.cpp`, `bootstrap.sql`, `db/guard.sql` e launchers | O jogo recusa login com associações indevidas. Falta provisionar credenciais distintas. Testar que o validador não executa objetos do jogador com privilégios de preparação |
-| 4.3 Perfis de laboratório | Dependente, P0 | 4.2 e catálogo de missões | Autorizar operações por perfil. Verificar leitura, DDL, DML, DCL, TCL, CTF e desempenho. Usar sessões descartáveis específicas para concorrência e recuperação |
-| 4.4 Isolamento por bancada e jornada | Pendente, P0 | 4.2, sessões e ACLs | Validar propriedade e permissões com duas bancadas simultâneas, inclusive acesso por nomes totalmente qualificados e uso de `TEMP` |
-| 4.5 Datasets reservados à validação | Parcial, P0 | `src/sql/laboratorio.cpp`; depende de 4.2 e 4.4 | Comparação semântica em conjuntos distintos já roda. Falta executar cada conjunto em uma fronteira própria e verificar negação de acesso entre elas |
+| 4.2 Preparador, executor e validador | Validado no laboratório local | [ADR 0018](adr/0018-separacao-de-papeis-e-isolamento-de-bancadas.md), `src/sql/laboratorio.cpp`, `db/guard.sql` | Preparação, execução e validação usam sessões separadas. Os testes conferem os privilégios do validador e a configuração dos papéis |
+| 4.3 Perfis de laboratório | Parcial, P0 | 4.2 e catálogo de missões | Os perfis das missões existentes são exercitados pela campanha e pelo CTF. Faltam sessões descartáveis específicas para concorrência e recuperação |
+| 4.4 Isolamento por bancada e jornada | Validado no laboratório local | 4.2, sessões e ACLs | Testes com duas bancadas simultâneas conferem a negação de acesso cruzado e as permissões de objetos de sessão |
+| 4.5 Datasets reservados à validação | Validado no laboratório local | `src/sql/laboratorio.cpp` | Os testes conferem a validação separada dos conjuntos alternativo e procedural, com acesso limitado ao papel validador |
 | 4.6 Funções e permissões administrativas | Parcial, P0 | `src/sql/conexao.cpp`, `db/guard.sql` | Verificação inicial de atributos e associações diretas ou indiretas. Falta testar permissões efetivas, extensões, funções, operadores, triggers, `PUBLIC` e objetos de sessão por perfil |
-| 4.7 Recursos e falhas | Parcial, P0 | `src/sql/conexao.cpp`, `src/sql/limites.hpp`, `compose.yaml`, `tests/campanha_postgres.cpp` | O prazo monotônico vale por operação da libpq e pelo roteiro inteiro. Cancelamento e replay têm regressões dedicadas. Faltam limite de armazenamento, de objetos e coleta de esquemas após perda total da sessão |
+| 4.7 Recursos e falhas | Parcial, P0 | `src/sql/conexao.cpp`, `src/sql/limites.hpp`, `compose.yaml`, `tests/campanha_postgres.cpp` | Há regressões de prazo, cancelamento, replay, cota de objetos e coleta de órfãos. Falta limitar armazenamento e testar o fallback da libpq anterior à 17 |
 | 4.8 Docker e execução local | Parcial, P0 | `compose.yaml`, `Dockerfile`, launchers, [Segurança](seguranca.md) | O banco e o atualizador subiram em um projeto descartável. A configuração efetiva confirmou 128 processos, `no-new-privileges` e zero portas publicadas. Falta exercitar a distribuição e auditar os launchers completos |
 | 4.9 Saída não confiável | Validado em Linux; Windows a validar | `src/terminal/saida.cpp`, `src/terminal/entrada*.cpp`, `src/terminal/resultado.cpp`, `tests/terminal_pty.py` | Limpar controles e UTF-8 inválido em dados e rascunhos sem alterar SQL guardado. Repetir a verificação no console nativo |
 | 4.10 Regressões de segurança | Parcial, P0 | `tests/campanha_postgres.cpp`, `tests/jornada.cpp`, `tests/terminal_pty.py` | Regressões locais de papéis, volume, caracteres de controle, sessão perdida e saves. Cobrir separação e limpeza após 4.2–4.8 |
@@ -35,8 +35,8 @@ A base é a `main` em `49303f7` com as alterações locais da Aurora 2.4. Na lin
 | 5.4 Rascunhos, histórico e replay | Parcial | `src/motor/bancada.cpp`, `src/terminal/editor.cpp`, `src/terminal/entrada_windows.cpp` | A Aurora separa editar, guardar e rodar, e deduplica o envio idêntico. No console nativo do Windows, um literal multilinha devolveu o mesmo valor ao ser recuperado pela seta. Falta classificar falhas e efeitos de cada instrução para um replay mais preciso |
 | 5.5 Cancelamento real no PostgreSQL | Implementado com libpq 17+ | `src/sql/conexao.cpp`, `src/sql/interrupcao.hpp`, `tests/terminal_pty.py`, [ADR 0017](adr/0017-prazo-e-cancelamento-da-bancada.md) | Ctrl+C sinaliza o laço da conexão. Ao cancelar um roteiro mesmo após `COMMIT`, reabrir a bancada deve reaplicar só os envios anteriores. A libpq antiga fecha a conexão sem pedido assíncrono ao servidor |
 | 5.6 Estado da transação | Validado | `src/sql/laboratorio.cpp`, `src/jogo/painel.cpp`, `tests/terminal_pty.py` | Distinguir transação aberta, abortada e desconectada. Preservar `SET TRANSACTION` antes da primeira leitura |
-| 5.7 Autocomplete contextual | Parcial | `src/terminal/completar.cpp`; catálogo de objetos depende de 4.4 | Completar prefixos já existe. Completar contexto de tabelas, colunas, aliases e CTEs sem expor objetos de outra bancada ou recursos de ajuda no Difícil/Pesadelo |
-| 5.8 Resultados | Parcial | `src/terminal/resultado.cpp`, `src/sql/linhas.cpp` | Prévia e comparação completa já existem. Falta exibição expandida, paginação, tempo e posição estruturada dos erros |
+| 5.7 Autocomplete contextual | Validado | `src/terminal/completar.cpp`, `tests/jornada.cpp`, `tests/terminal_pty.py` | Completa tabelas, colunas, aliases e CTEs da bancada atual. As ajudas seguem a dificuldade da jornada |
+| 5.8 Resultados | Validado | `src/terminal/resultado.cpp`, `src/sql/linhas.cpp`, `tests/terminal_dificil.py` | Prévia, exibição expandida, paginação, duração e posição do erro estão disponíveis no console |
 | 5.9 Feedback por SQLSTATE | Parcial | `src/terminal/resultado.cpp`, `src/sql/validacao.cpp` | Explicações atuais cobrem sintaxe, nomes, agrupamento, tipos e constraints. Diferenciar timeout, cancelamento, serialização, deadlock e erro de infraestrutura |
 | 5.10 Saves e replay | Parcial | `src/motor/formato.cpp`, `src/motor/arquivo.cpp`, `src/motor/bancada.cpp`; segurança depende de 4.2 e 4.7 | Preservar versões antigas e leitura limitada. Investigar efeitos voláteis e checkpoints estruturados antes de prometer reconstrução determinística |
 | Explicar CTE no jogo | Validado | Sala N, ficha 20 em `src/campanha/guia_pratica.cpp`, testes de campanha e terminal | Definir escopo e granularidade, executar exemplo, conferir uma alternativa com dois datasets e conectar com recursão na sala R |
@@ -45,9 +45,11 @@ A base é a `main` em `49303f7` com as alterações locais da Aurora 2.4. Na lin
 
 | Requisito | Estado | Dependências e ponto de partida | Aceite e teste |
 | --- | --- | --- | --- |
-| 6.1–6.3 Trilha, relações e granularidade | Parcial | Estação D/E/F, ficha 18, Q8, ficha 20. A trilha nova depende de Vigia | Exercícios bilíngues sobre chaves compostas, junções externas, semijunção, anti-join e relações muitos-para-muitos. Dados devem discriminar contagem dobrada, filtros `ON`/`WHERE`, `NULL` e perda de linhas |
-| 6.4 Hidra Cartesiana | Dependente | Trilha Pontes, motor de `src/jogo/encontro.cpp` | Distinguir junção correta de multiplicação acidental em objetivos sucessivos. Executar referências e alternativas em múltiplos conjuntos |
-| 6.5 Validação estrutural | Parcial | `src/sql/validacao.cpp`, `src/sql/linhas.cpp` | Comparação de valores, duplicatas e ordem já existe. Cobrar técnica apenas onde for objetivo explícito e incluir boas soluções alternativas nos testes |
+| 6.1–6.3 Trilha, relações e granularidade | Validado | Estação D/E/F, fichas 17–18 e 20–25, Q8 | As práticas bilíngues cobrem chaves compostas, junções externas, semijunção, antijunção, relações muitos para muitos e contagens infladas |
+| 6.4 Hidra Cartesiana | Validado | `src/campanha/pontes.cpp`, `src/jogo/encontro.cpp` | `pontes` ou `bridges` abre a luta após a Estação. Os três objetivos usam dois conjuntos de dados, com um terceiro no Pesadelo |
+| 6.5 Validação estrutural | Validado em Pontes | `src/sql/validacao.cpp`, `tests/campanha_postgres.cpp` | As fichas cobram a técnica ensinada quando faz parte do enunciado. A Hidra confere os resultados e aceita estratégias equivalentes |
+
+As seis suítes CTest passaram em Linux com PostgreSQL 17.12 descartável. Os testes de Pontes executaram as fichas novas e as soluções da Hidra em português e inglês. No terminal, o teste conferiu o bloqueio antes da vitória sobre o chefe da Estação, o reinício ao reentrar e a conclusão da Hidra no Pesadelo.
 
 ## Marcos 4–8 · Novas campanhas
 
@@ -85,4 +87,4 @@ A base é a `main` em `49303f7` com as alterações locais da Aurora 2.4. Na lin
 
 Na rodada seguinte, as seis suítes CTest passaram com o prazo externo e o cancelamento. A regressão de prazo executa um roteiro que contém comandos curtos, um `COMMIT` e várias pausas. Ela verifica que o equipamento do sino volta ao último valor salvo ao reabrir a bancada. O console nativo do Windows com PostgreSQL 18.7 confirmou a mesma retomada após Ctrl+C. A compatibilidade com libpq anterior à 17 mantém a espera limitada pelo fechamento da conexão. Essa configuração antiga ainda carece de um teste dirigido.
 
-O próximo marco de segurança é separar as identidades de preparação, execução e validação em um desenho que preserve as missões legítimas. Os primeiros testes de aceitação desse marco devem usar duas bancadas e impedir acesso cruzado tanto nas consultas quanto no replay e nos conjuntos de validação.
+O PR #32 entregou a separação das identidades para os perfis existentes. As pendências de Vigia são os ambientes de concorrência e recuperação, o limite de armazenamento e a auditoria dos launchers.

@@ -1,4 +1,5 @@
 #include "campanha/guia.hpp"
+#include "campanha/pontes.hpp"
 #include "i18n/idioma.hpp"
 #include "motor/bancada.hpp"
 #include "sql/limites.hpp"
@@ -178,6 +179,78 @@ bool conferirConjuntosDoGuia(const char* conexao) {
             std::cerr << "A lição de chaves compostas deve rejeitar JOIN por chave parcial.\n";
             return false;
         }
+    }
+    return true;
+}
+
+bool conferirPontes(const char* conexao) {
+    struct Consultas {
+        std::string_view errada;
+        std::string_view equivalente;
+    };
+    constexpr std::array<Consultas, 3> fichas{{
+        {"SELECT st.name, COUNT(sg.label) FROM stations st LEFT JOIN signals sg ON sg.station_id = st.id "
+         "WHERE sg.charge >= 40 GROUP BY st.id, st.name ORDER BY st.name;",
+         "SELECT st.name, COUNT(*) FILTER (WHERE sg.charge >= 40) FROM stations st "
+         "LEFT OUTER JOIN signals sg ON sg.station_id = st.id GROUP BY st.id, st.name ORDER BY st.name;"},
+        {"SELECT st.name FROM stations st JOIN signals sg ON sg.station_id = st.id AND sg.charge >= 40 "
+         "WHERE EXISTS (SELECT 1 FROM signals s WHERE s.station_id = st.id AND s.charge >= 40) ORDER BY st.name;",
+         "SELECT st.name FROM stations st WHERE EXISTS (SELECT sg.label FROM signals sg "
+         "WHERE st.id = sg.station_id AND 40 <= sg.charge) ORDER BY st.name;"},
+        {"SELECT b.name, COUNT(DISTINCT c.name) FROM bridges b LEFT JOIN bridge_crews bc ON b.id = bc.bridge_id "
+         "LEFT JOIN crews c ON c.id = bc.crew_id GROUP BY b.id, b.name ORDER BY b.name;",
+         "SELECT b.name, COUNT(bc.crew_id) FROM bridges b LEFT JOIN bridge_crews bc ON b.id = bc.bridge_id "
+         "GROUP BY b.id, b.name ORDER BY b.name;"},
+    }};
+    constexpr std::array<Consultas, etapasDaHidra> hidra{{
+        {"SELECT b.name, COUNT(i.id) FROM bridges b LEFT JOIN inspections i ON b.id = i.bridge_id "
+         "WHERE i.passed GROUP BY b.id, b.name ORDER BY b.name;",
+         "SELECT b.name, (SELECT COUNT(*) FROM inspections i WHERE i.bridge_id = b.id AND i.passed) "
+         "FROM bridges b ORDER BY b.name;"},
+        {"SELECT b.name FROM bridges b WHERE b.id IN (SELECT bridge_id FROM crossings) "
+         "AND b.id NOT IN (SELECT bridge_id FROM inspections WHERE passed) ORDER BY b.name;",
+         "SELECT b.name FROM bridges b LEFT JOIN inspections i ON i.bridge_id = b.id AND i.passed "
+         "WHERE i.id IS NULL AND b.id IN (SELECT bridge_id FROM crossings) ORDER BY b.name;"},
+        {"SELECT b.name, COALESCE(SUM(DISTINCT c.sheep_count), 0), COUNT(DISTINCT i.id) FROM bridges b "
+         "LEFT JOIN crossings c ON b.id = c.bridge_id LEFT JOIN inspections i ON b.id = i.bridge_id AND i.passed "
+         "GROUP BY b.id, b.name ORDER BY b.name;",
+         "SELECT b.name, COALESCE((SELECT SUM(c.sheep_count) FROM crossings c WHERE c.bridge_id = b.id), 0), "
+         "(SELECT COUNT(*) FROM inspections i WHERE i.bridge_id = b.id AND i.passed) FROM bridges b ORDER BY b.name;"},
+    }};
+    const auto conferir = [&](const Missao& missao, const Consultas& consultas, std::string_view sonho = {}) {
+        Laboratorio lab(conexao, missao, true, sonho);
+        const auto erro = lab.executar(consultas.errada);
+        if (!erro.venceu && !erro.resultados.empty() && erro.resultados.front().erro.empty()
+            && lab.executar(missao.exemplo).venceu && lab.executar(consultas.equivalente).venceu) {
+            return true;
+        }
+        std::cerr << "Pontes não distinguiu a consulta incorreta da solução equivalente: " << missao.titulo << '\n';
+        return false;
+    };
+    for (auto idioma : {Idioma::portugues, Idioma::ingles}) {
+        mudarIdioma(idioma);
+        const auto caderno = fichasDePraticaSql();
+        for (std::size_t i = 0; i < fichas.size(); ++i) {
+            if (!conferir(caderno[13 + i].prepararMissao(true), fichas[i])) {
+                return false;
+            }
+        }
+        for (int etapa = 0; etapa < etapasDaHidra; ++etapa) {
+            if (!conferir(prepararEtapaHidra(etapa), hidra[etapa], dadosProceduraisHidra(42))) {
+                return false;
+            }
+        }
+    }
+    const auto missao = prepararEtapaHidra(etapasDaHidra - 1);
+    constexpr std::string_view somenteCargasPequenas =
+        "SELECT b.name, COALESCE((SELECT SUM(c.sheep_count) FROM crossings c "
+        "WHERE c.bridge_id = b.id AND c.sheep_count <= 25), 0), "
+        "(SELECT COUNT(*) FROM inspections i WHERE i.bridge_id = b.id AND i.passed) FROM bridges b ORDER BY b.name;";
+    Laboratorio normal(conexao, missao);
+    Laboratorio pesadelo(conexao, missao, true, dadosProceduraisHidra(42));
+    if (!normal.executar(somenteCargasPequenas).venceu || pesadelo.executar(somenteCargasPequenas).venceu) {
+        std::cerr << "O terceiro conjunto da Hidra deve rejeitar um corte de carga arbitrário.\n";
+        return false;
     }
     return true;
 }
@@ -797,6 +870,7 @@ int main() {
     const bool oficinaEmIngles = conferirInglesDaOficina(conexao);
     const bool guia = conferirGuia(conexao);
     const bool conjuntos = conferirConjuntosDoGuia(conexao);
+    const bool pontes = conferirPontes(conexao);
     const bool isolamentoBancadas = conferirIsolamentoEntreBancadas(conexao);
     const bool protecaoDatasets = conferirProtecaoDosDatasetsEPrivilegios(conexao);
     const bool defesaValidador = conferirDefesaDoValidadorETrojan(conexao);
@@ -804,6 +878,6 @@ int main() {
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
         && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
-        && oficinaEmIngles && guia && conjuntos && prazo
+        && oficinaEmIngles && guia && conjuntos && pontes && prazo
         && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos ? 0 : 1;
 }
