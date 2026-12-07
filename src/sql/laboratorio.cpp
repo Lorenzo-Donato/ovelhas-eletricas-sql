@@ -1,31 +1,173 @@
 #include "sql/laboratorio.hpp"
 #include "i18n/idioma.hpp"
+#include "sql/limites.hpp"
 #include "sql/sugestao.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 
 using namespace pg;
+
+namespace {
+constexpr int chaveTravaPid = 20310;
+constexpr int chaveTravaSlotExec = 20311;
+constexpr int chaveTravaSlotSec = 20312;
+constexpr int chaveTravaSeguranca = 20320;
+
+bool mencionaPapelDeTreino(std::string_view trecho) {
+    return trecho.find("vigia") != trecho.npos || trecho.find("guard") != trecho.npos
+        || trecho.find("has_table_privilege") != trecho.npos
+        || trecho.find("has_column_privilege") != trecho.npos
+        || trecho.find("relrowsecurity") != trecho.npos
+        || trecho.find("ROW LEVEL SECURITY") != trecho.npos;
+}
+
+std::optional<int> pidDoEsquemaDeBancada(std::string_view nome) {
+    if (!nome.starts_with("ov_")) {
+        return std::nullopt;
+    }
+    nome.remove_prefix(3);
+    const auto sub = nome.find('_');
+    if (sub == nome.npos || sub == 0) {
+        return std::nullopt;
+    }
+    int pid = 0;
+    const auto partePid = nome.substr(0, sub);
+    const auto r = std::from_chars(partePid.data(), partePid.data() + partePid.size(), pid);
+    if (r.ec != std::errc{} || r.ptr != partePid.data() + partePid.size() || pid <= 0) {
+        return std::nullopt;
+    }
+    auto resto = nome.substr(sub + 1);
+    if (resto.ends_with("_eco")) {
+        resto.remove_suffix(4);
+    } else if (resto.ends_with("_sonho")) {
+        resto.remove_suffix(6);
+    }
+    if (resto.empty() || !std::ranges::all_of(resto, [](unsigned char c) { return c >= '0' && c <= '9'; })) {
+        return std::nullopt;
+    }
+    return pid;
+}
+
+void encerrarBackend(Conexao& prep, int pid, int meuPid) noexcept {
+    if (!prep || PQstatus(prep.get()) != CONNECTION_OK || pid <= 0 || pid == meuPid) {
+        return;
+    }
+    try {
+        const auto pidTexto = std::to_string(pid);
+        const std::string_view params[] = {pidTexto};
+        consultarParametros(prep,
+            "SELECT pg_catalog.pg_terminate_backend($1::integer)"
+            " WHERE EXISTS (SELECT FROM pg_catalog.pg_stat_activity"
+            "               WHERE pid = $1::integer AND datname = pg_catalog.current_database());",
+            params);
+        using namespace std::chrono_literals;
+        const auto limite = std::chrono::steady_clock::now() + 300ms;
+        while (std::chrono::steady_clock::now() < limite) {
+            const auto ativo = consultarParametros(prep,
+                "SELECT EXISTS (SELECT FROM pg_catalog.pg_stat_activity"
+                "               WHERE pid = $1::integer AND datname = pg_catalog.current_database());",
+                params);
+            if (!ativo.linhas.empty() && ativo.linhas.front().front() == Celula{"f"}) {
+                break;
+            }
+            std::this_thread::sleep_for(15ms);
+        }
+    } catch (...) {
+    }
+}
+}
 
 void verificarConexao(std::string_view conexao) {
     conectar(conexao);
 }
 
+PerfilLaboratorio perfilDaMissao(const Missao& missao) {
+    if (missao.perfil) {
+        return *missao.perfil;
+    }
+    if (missao.consulta) {
+        return missao.tema.starts_with("CTF") ? PerfilLaboratorio::ctf : PerfilLaboratorio::consulta;
+    }
+    if (mencionaPapelDeTreino(missao.seed) || mencionaPapelDeTreino(missao.verificacao)
+        || mencionaPapelDeTreino(missao.exemplo)) {
+        return PerfilLaboratorio::seguranca;
+    }
+    if (missao.tema.starts_with("SECURITY") || missao.tema.starts_with("CTF")) {
+        return PerfilLaboratorio::ctf;
+    }
+    if (missao.exemplo.starts_with("EXPLAIN ")
+        || std::ranges::find(missao.passos, "EXPLAIN") != missao.passos.end()) {
+        return PerfilLaboratorio::desempenho;
+    }
+    if (missao.painel == PainelPedagogico::circuitos
+        || std::ranges::find(missao.passos, "BEGIN") != missao.passos.end()
+        || std::ranges::find(missao.passos, "SAVEPOINT") != missao.passos.end()) {
+        return PerfilLaboratorio::transacoes;
+    }
+    if (std::ranges::any_of(missao.passos, [](std::string_view p) {
+            return p.starts_with("CREATE") || p.starts_with("ALTER") || p.starts_with("DROP");
+        })) {
+        return PerfilLaboratorio::modelagem;
+    }
+    return PerfilLaboratorio::manipulacao;
+}
+
+Laboratorio::JanelaSeguranca::JanelaSeguranca(Laboratorio& lab) : lab_(lab) {
+    if (lab_.perfil_ != PerfilLaboratorio::seguranca) {
+        return;
+    }
+    const auto esquemaId = identificadorSql(lab_.prepConn_, lab_.esquema_);
+    exigir(lab_.prepConn_,
+           "SELECT pg_catalog.pg_advisory_lock(" + std::to_string(chaveTravaSeguranca) + ", 1);"
+           " GRANT USAGE ON SCHEMA " + esquemaId + " TO vigia, guard;");
+    ativa_ = true;
+}
+
+Laboratorio::JanelaSeguranca::~JanelaSeguranca() {
+    if (!ativa_ || !lab_.prepConn_ || PQstatus(lab_.prepConn_.get()) != CONNECTION_OK) {
+        return;
+    }
+    try {
+        const auto esquemaId = identificadorSql(lab_.prepConn_, lab_.esquema_);
+        fixo(lab_.prepConn_,
+             "REVOKE USAGE ON SCHEMA " + esquemaId + " FROM vigia, guard;"
+             " SELECT pg_catalog.pg_advisory_unlock(" + std::to_string(chaveTravaSeguranca) + ", 1);");
+    } catch (...) {
+    }
+}
+
 Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao, bool errosDetalhados,
                          std::string_view dadosProcedurais)
-    : missao_(missao), conn_(conectar(conexao)) {
-    if (!errosDetalhados) {
-        PQsetErrorVerbosity(conn_.get(), PQERRORS_TERSE);
-    }
+    : dsn_(conexao), missao_(missao), perfil_(perfilDaMissao(missao)), errosDetalhados_(errosDetalhados),
+      prepConn_(conectar(conexao)), execConn_(nullptr, PQfinish), valConn_(nullptr, PQfinish) {
+    prepPid_ = PQbackendPID(prepConn_.get());
     const auto sufixo = std::chrono::steady_clock::now().time_since_epoch().count();
-    esquema_ = "ov_" + std::to_string(PQbackendPID(conn_.get())) + "_" + std::to_string(sufixo);
+    esquema_ = "ov_" + std::to_string(prepPid_) + "_" + std::to_string(sufixo);
     usarPainel_ = std::ranges::find(missao_.passos, "BEGIN") != missao_.passos.end();
-    PQsetNoticeReceiver(conn_.get(), receberAviso, this);
+
     try {
-        criarEsquema(esquema_, missao_.seed);
-        exigir(conn_.get(), "SET search_path TO " + esquema_ + ", pg_catalog");
+        exigir(prepConn_, "SELECT pg_catalog.pg_advisory_lock(" + std::to_string(chaveTravaPid)
+                          + ", " + std::to_string(prepPid_) + ");");
+        recolherEsquemasOrfaos();
+        reservarSlot();
+
+        criarEsquemaPrincipal(missao_.seed);
+        execConn_ = conectarExecutor(dsn_, papelExecutor_, missao_.consulta);
+        execPid_ = PQbackendPID(execConn_.get());
+        if (!errosDetalhados_) {
+            PQsetErrorVerbosity(execConn_.get(), PQERRORS_TERSE);
+        }
+        PQsetNoticeReceiver(execConn_.get(), receberAviso, this);
+        const auto esquemaId = identificadorSql(execConn_, esquema_);
+        // Omitir pg_catalog da lista explícita garante que o PostgreSQL o pesquise antes do esquema
+        // da bancada, impedindo sombreamento de funções/operadores internos e mantendo current_schema().
+        exigir(execConn_, "SET search_path TO " + esquemaId + ", pg_temp;");
+
         if (missao_.consulta) {
             prepararConjunto(esquema_, {}, {});
             prepararConjunto(esquema_ + "_eco", missao_.seedAlternativo,
@@ -40,9 +182,10 @@ Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao, bool er
         }
         if (missao_.exemplo.starts_with("EXPLAIN ")) {
             sqlPlano_ = missao_.exemplo.substr(0, missao_.exemplo.find(';') + 1);
-            planoOriginal_ = exigir(conn_.get(), sqlPlano_);
+            planoOriginal_ = exigir(execConn_, sqlPlano_);
         }
         nomesIniciais_ = nomesDoEsquema();
+        catalogoInicial_ = catalogo();
         avisos_.clear();
         avisosDoPainel_.clear();
     } catch (...) {
@@ -55,112 +198,363 @@ Laboratorio::~Laboratorio() {
     limpar();
 }
 
-void Laboratorio::prepararConjunto(std::string esquema, std::string_view seed, std::string falha) {
-    // Registrado antes de criar o esquema, para que limpar() o remova se algo falhar no meio.
-    auto& conjunto = conjuntos_.emplace_back(Conjunto{std::move(esquema), {}, std::move(falha)});
-    // O esquema principal já existe; os demais nascem aqui com os próprios dados.
-    if (conjunto.esquema != esquema_) {
-        criarEsquema(conjunto.esquema, seed);
+void Laboratorio::reservarSlot() {
+    const bool seguranca = perfil_ == PerfilLaboratorio::seguranca;
+    const int chave = seguranca ? chaveTravaSlotSec : chaveTravaSlotExec;
+    const int total = seguranca ? totalSlotsSeguranca : totalSlotsExecucao;
+    for (int candidato = 1; candidato <= total; ++candidato) {
+        const auto r = exigir(prepConn_, "SELECT pg_catalog.pg_try_advisory_lock("
+                                         + std::to_string(chave) + ", " + std::to_string(candidato) + ");");
+        if (!r.linhas.empty() && r.linhas.front().front() == Celula{"t"}) {
+            slot_ = candidato;
+            break;
+        }
     }
-    conjunto.esperado = consulta(missao_.exemplo, conjunto.esquema);
+    if (slot_ == 0) {
+        slot_ = (prepPid_ % total) + 1;
+        exigir(prepConn_, "SELECT pg_catalog.pg_advisory_lock("
+                          + std::to_string(chave) + ", " + std::to_string(slot_) + ");");
+    }
+    papelExecutor_ = (seguranca ? "ovelhas_sec_" : "ovelhas_exec_") + std::to_string(slot_);
+    papelValidador_ = "ovelhas_val_" + std::to_string(((slot_ - 1) % totalSlotsExecucao) + 1);
+}
+
+void Laboratorio::recolherEsquemasOrfaos() noexcept {
+    try {
+        const auto lista = exigir(prepConn_,
+            "SELECT n.nspname::text FROM pg_catalog.pg_namespace n"
+            " WHERE n.nspname LIKE 'ov\\_%' ESCAPE '\\';");
+        for (const auto& linha : lista.linhas) {
+            if (!linha.front()) {
+                continue;
+            }
+            const auto& nome = *linha.front();
+            const auto pid = pidDoEsquemaDeBancada(nome);
+            if (!pid || *pid == prepPid_) {
+                continue;
+            }
+            const auto nomeId = identificadorSql(prepConn_, nome);
+            fixo(prepConn_, "BEGIN; SET LOCAL lock_timeout = '200ms';");
+            const auto livre = fixo(prepConn_,
+                "SELECT pg_catalog.pg_try_advisory_xact_lock("
+                + std::to_string(chaveTravaPid) + ", " + std::to_string(*pid) + ")"
+                " AND NOT EXISTS (SELECT FROM pg_catalog.pg_stat_activity"
+                "                 WHERE pid = " + std::to_string(*pid)
+                + " AND datname = pg_catalog.current_database());");
+            if (livre.erro.empty() && !livre.linhas.empty() && livre.linhas.front().front() == Celula{"t"}) {
+                fixo(prepConn_, "DROP SCHEMA IF EXISTS " + nomeId + " CASCADE;");
+            }
+            fixo(prepConn_, "COMMIT;");
+        }
+    } catch (...) {
+        if (prepConn_ && PQtransactionStatus(prepConn_.get()) != PQTRANS_IDLE) {
+            try { fixo(prepConn_, "ROLLBACK;"); } catch (...) {}
+        }
+    }
+}
+
+void Laboratorio::prepararConjunto(std::string esquema, std::string_view seed, std::string falha) {
+    auto& conjunto = conjuntos_.emplace_back(Conjunto{std::move(esquema), {}, std::move(falha)});
+    if (conjunto.esquema != esquema_) {
+        criarEsquemaValidacao(conjunto.esquema, seed);
+    }
+    conjunto.esperado = consultaReferencia(missao_.exemplo, conjunto.esquema);
     if (!conjunto.esperado.erro.empty()) {
         throw std::runtime_error(mensagem("Falha na consulta de referência: ", "Reference query failed: ")
                                  + conjunto.esperado.erro);
     }
 }
 
-void Laboratorio::criarEsquema(const std::string& esquema, std::string_view seed) {
-    exigir(conn_.get(), "BEGIN; CREATE SCHEMA " + esquema + "; GRANT USAGE ON SCHEMA "
-                         + esquema + " TO " + mensagem("vigia", "guard")
-                         + "; SET LOCAL search_path TO " + esquema + ", pg_catalog;");
-    if (!seed.empty()) {
-        exigir(conn_.get(), seed);
+void Laboratorio::criarEsquemaPrincipal(std::string_view seed) {
+    const auto esquemaId = identificadorSql(prepConn_, esquema_);
+    const auto execId = identificadorSql(prepConn_, papelExecutor_);
+    if (missao_.consulta) {
+        exigir(prepConn_, "BEGIN; CREATE SCHEMA " + esquemaId + ";"
+                          " REVOKE ALL ON SCHEMA " + esquemaId + " FROM PUBLIC;"
+                          " SET LOCAL search_path TO " + esquemaId + ", pg_temp;");
+        if (!seed.empty()) {
+            exigir(prepConn_, seed);
+        }
+        exigir(prepConn_, "GRANT USAGE ON SCHEMA " + esquemaId + " TO " + execId + ";"
+                          " GRANT SELECT ON ALL TABLES IN SCHEMA " + esquemaId + " TO " + execId + ";"
+                          " GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA " + esquemaId + " TO " + execId + ";"
+                          " GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA " + esquemaId + " TO " + execId + ";"
+                          " COMMIT;");
+        return;
     }
-    exigir(conn_.get(), "COMMIT;");
+
+    std::string abertura = "BEGIN; CREATE SCHEMA " + esquemaId + ";"
+                           " REVOKE ALL ON SCHEMA " + esquemaId + " FROM PUBLIC;"
+                           " GRANT USAGE, CREATE ON SCHEMA " + esquemaId + " TO " + execId + ";";
+    if (perfil_ == PerfilLaboratorio::seguranca) {
+        abertura += " SELECT pg_catalog.pg_advisory_xact_lock(" + std::to_string(chaveTravaSeguranca) + ", 1);"
+                    " GRANT USAGE ON SCHEMA " + esquemaId + " TO vigia, guard;";
+    }
+    abertura += " SET LOCAL ROLE " + execId + "; SET LOCAL search_path TO " + esquemaId + ", pg_temp;";
+    exigir(prepConn_, abertura);
+    if (!seed.empty()) {
+        exigir(prepConn_, seed);
+    }
+    std::string fechamento = "RESET ROLE;";
+    if (perfil_ == PerfilLaboratorio::seguranca) {
+        fechamento += " REVOKE USAGE ON SCHEMA " + esquemaId + " FROM vigia, guard;";
+    }
+    fechamento += " COMMIT;";
+    exigir(prepConn_, fechamento);
+}
+
+void Laboratorio::criarEsquemaValidacao(const std::string& esquema, std::string_view seed) {
+    const auto esquemaId = identificadorSql(prepConn_, esquema);
+    exigir(prepConn_, "BEGIN; CREATE SCHEMA " + esquemaId + ";"
+                      " REVOKE ALL ON SCHEMA " + esquemaId + " FROM PUBLIC;"
+                      " SET LOCAL search_path TO " + esquemaId + ", pg_temp;");
+    if (!seed.empty()) {
+        exigir(prepConn_, seed);
+    }
+    exigir(prepConn_, "COMMIT;");
 }
 
 void Laboratorio::limpar() noexcept {
-    if (PQtransactionStatus(conn_.get()) == PQTRANS_UNKNOWN) {
+    valConn_.reset();
+    execConn_.reset();
+    if (!prepConn_ || PQstatus(prepConn_.get()) != CONNECTION_OK) {
         return;
     }
     try {
-        if (PQtransactionStatus(conn_.get()) != PQTRANS_IDLE) {
-            fixo(conn_.get(), "ROLLBACK;");
+        if (PQtransactionStatus(prepConn_.get()) != PQTRANS_IDLE) {
+            fixo(prepConn_, "ROLLBACK;");
         }
-        fixo(conn_.get(), "RESET ROLE; RESET SESSION AUTHORIZATION; SET client_min_messages TO warning;");
+        fixo(prepConn_, "RESET ROLE; SET search_path TO pg_catalog; SET client_min_messages TO warning;"
+                        " SET statement_timeout = '3s'; SET lock_timeout = '1s';");
+        encerrarBackend(prepConn_, valPid_, prepPid_);
+        encerrarBackend(prepConn_, execPid_, prepPid_);
+        valPid_ = 0;
+        execPid_ = 0;
         for (const auto& conjunto : conjuntos_) {
             if (conjunto.esquema != esquema_) {
-                fixo(conn_.get(), "DROP SCHEMA IF EXISTS " + conjunto.esquema + " CASCADE;");
+                const auto id = identificadorSql(prepConn_, conjunto.esquema);
+                fixo(prepConn_, "DROP SCHEMA IF EXISTS " + id + " CASCADE;");
             }
         }
         if (!esquema_.empty()) {
-            fixo(conn_.get(), "DROP SCHEMA IF EXISTS " + esquema_ + " CASCADE;");
+            const auto id = identificadorSql(prepConn_, esquema_);
+            fixo(prepConn_, "DROP SCHEMA IF EXISTS " + id + " CASCADE;");
+        }
+        if (slot_ > 0) {
+            const int chave = perfil_ == PerfilLaboratorio::seguranca ? chaveTravaSlotSec : chaveTravaSlotExec;
+            fixo(prepConn_, "SELECT pg_catalog.pg_advisory_unlock("
+                            + std::to_string(chave) + ", " + std::to_string(slot_) + ");");
+            slot_ = 0;
         }
     } catch (...) {
-        // O encerramento da conexão também desfaz qualquer transação ainda aberta.
     }
 }
 
-Resultado Laboratorio::consulta(std::string_view sql, const std::string& esquema) {
-    const auto inicio = fixo(conn_.get(), "BEGIN READ ONLY; SET LOCAL search_path TO " + esquema + ", pg_catalog;");
+Resultado Laboratorio::consultaReferencia(std::string_view sql, const std::string& esquema) {
+    const auto esquemaId = identificadorSql(prepConn_, esquema);
+    const auto inicio = fixo(prepConn_, "BEGIN READ ONLY; SET LOCAL search_path TO " + esquemaId + ", pg_temp;");
     if (!inicio.erro.empty()) {
-        fixo(conn_.get(), "ROLLBACK;");
+        fixo(prepConn_, "ROLLBACK;");
+        return inicio;
+    }
+    auto r = consultar(prepConn_, sql);
+    fixo(prepConn_, "ROLLBACK;");
+    return r;
+}
+
+Resultado Laboratorio::consultaExecutor(std::string_view sql) {
+    const auto esquemaId = identificadorSql(execConn_, esquema_);
+    const auto inicio = fixo(execConn_, "BEGIN READ ONLY; SET LOCAL search_path TO " + esquemaId + ", pg_temp;");
+    if (!inicio.erro.empty()) {
+        fixo(execConn_, "ROLLBACK;");
         return inicio;
     }
     avisos_.clear();
-    auto r = consultar(conn_.get(), sql);
+    avisosRecebidos_ = 0;
+    eventosDoPainelRecebidos_ = 0;
+    auto r = consultar(execConn_, sql);
     r.avisos = std::exchange(avisos_, {});
-    fixo(conn_.get(), "ROLLBACK;");
+    fixo(execConn_, "ROLLBACK;");
     sugerir(r);
+    return r;
+}
+
+Conexao& Laboratorio::conexaoValidacao() {
+    if (!valConn_ || PQstatus(valConn_.get()) != CONNECTION_OK) {
+        valConn_ = conectarExecutor(dsn_, papelValidador_, true);
+        valPid_ = PQbackendPID(valConn_.get());
+        if (!errosDetalhados_) {
+            PQsetErrorVerbosity(valConn_.get(), PQERRORS_TERSE);
+        }
+    }
+    return valConn_;
+}
+
+Conexao Laboratorio::abrirConexaoChecagem() const {
+    auto conn = conectarExecutor(dsn_, papelExecutor_, false);
+    if (!errosDetalhados_) {
+        PQsetErrorVerbosity(conn.get(), PQERRORS_TERSE);
+    }
+    return conn;
+}
+
+Resultado Laboratorio::consultaValidacao(std::string_view sql, const std::string& esquema) {
+    auto& val = conexaoValidacao();
+    const auto esquemaPrepId = identificadorSql(prepConn_, esquema);
+    const auto valId = identificadorSql(prepConn_, papelValidador_);
+    exigir(prepConn_,
+           "GRANT USAGE ON SCHEMA " + esquemaPrepId + " TO " + valId + ";"
+           " GRANT SELECT ON ALL TABLES IN SCHEMA " + esquemaPrepId + " TO " + valId + ";"
+           " GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA " + esquemaPrepId + " TO " + valId + ";"
+           " GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA " + esquemaPrepId + " TO " + valId + ";");
+
+    struct RevogarAoSair {
+        Conexao& prep;
+        std::string esquemaId;
+        std::string papelId;
+        ~RevogarAoSair() {
+            if (!prep || PQstatus(prep.get()) != CONNECTION_OK) {
+                return;
+            }
+            try {
+                fixo(prep,
+                     "REVOKE ALL ON ALL FUNCTIONS IN SCHEMA " + esquemaId + " FROM " + papelId + ";"
+                     " REVOKE ALL ON ALL SEQUENCES IN SCHEMA " + esquemaId + " FROM " + papelId + ";"
+                     " REVOKE ALL ON ALL TABLES IN SCHEMA " + esquemaId + " FROM " + papelId + ";"
+                     " REVOKE ALL ON SCHEMA " + esquemaId + " FROM " + papelId + ";");
+            } catch (...) {
+            }
+        }
+    } guarda{prepConn_, esquemaPrepId, valId};
+
+    const auto esquemaValId = identificadorSql(val, esquema);
+    const auto inicio = fixo(val, "BEGIN READ ONLY; SET LOCAL search_path TO " + esquemaValId + ", pg_temp;");
+    if (!inicio.erro.empty()) {
+        fixo(val, "ROLLBACK;");
+        return inicio;
+    }
+    auto r = consultar(val, sql);
+    if (val && PQstatus(val.get()) == CONNECTION_OK) {
+        fixo(val, "ROLLBACK;");
+    }
     return r;
 }
 
 std::pair<std::vector<std::string>, std::vector<std::string>> Laboratorio::nomesDoEsquema() {
     std::pair<std::vector<std::string>, std::vector<std::string>> nomes;
-    const auto ler = [&](const std::string& sql, std::vector<std::string>& destino) {
-        for (const auto& linha : fixo(conn_.get(), sql).linhas) {
+    if (!prepConn_ || PQstatus(prepConn_.get()) != CONNECTION_OK) {
+        return nomesIniciais_;
+    }
+    const std::string_view params[] = {esquema_};
+    const auto ler = [&](std::string_view sql, std::vector<std::string>& destino) {
+        for (const auto& linha : consultarParametros(prepConn_, sql, params).linhas) {
             if (linha[0]) {
                 destino.push_back(*linha[0]);
             }
         }
     };
-    const auto esquema = "'" + esquema_ + "'";
     ler("SELECT c.relname::text FROM pg_catalog.pg_class c"
         " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
-        " WHERE n.nspname = " + esquema + " AND c.relkind IN ('r','v','m','p');", nomes.first);
+        " WHERE n.nspname = $1 AND c.relkind IN ('r','v','m','p') ORDER BY c.relname;", nomes.first);
     ler("SELECT DISTINCT a.attname::text FROM pg_catalog.pg_attribute a"
         " JOIN pg_catalog.pg_class c ON c.oid = a.attrelid"
         " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
-        " WHERE n.nspname = " + esquema + " AND c.relkind IN ('r','v','m','p')"
-        " AND a.attnum > 0 AND NOT a.attisdropped;", nomes.second);
+        " WHERE n.nspname = $1 AND c.relkind IN ('r','v','m','p')"
+        " AND a.attnum > 0 AND NOT a.attisdropped ORDER BY 1;", nomes.second);
     return nomes;
+}
+
+std::vector<TabelaCatalogo> Laboratorio::catalogo() {
+    if (!prepConn_ || PQstatus(prepConn_.get()) != CONNECTION_OK) {
+        return catalogoInicial_;
+    }
+    const std::string_view params[] = {esquema_};
+    const auto r = consultarParametros(prepConn_,
+        "SELECT c.relname::text, a.attname::text"
+        " FROM pg_catalog.pg_class c"
+        " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
+        " LEFT JOIN pg_catalog.pg_attribute a"
+        "   ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped"
+        " WHERE n.nspname = $1 AND c.relkind IN ('r','v','m','p')"
+        " ORDER BY c.relname, a.attnum;",
+        params);
+    std::vector<TabelaCatalogo> saida;
+    for (const auto& linha : r.linhas) {
+        if (!linha[0]) {
+            continue;
+        }
+        if (saida.empty() || saida.back().nome != *linha[0]) {
+            saida.push_back(TabelaCatalogo{*linha[0], {}});
+        }
+        if (linha[1]) {
+            saida.back().colunas.push_back(*linha[1]);
+        }
+    }
+    return saida;
+}
+
+std::size_t Laboratorio::contarObjetosNoEsquema() {
+    if (!prepConn_ || PQstatus(prepConn_.get()) != CONNECTION_OK) {
+        return 0;
+    }
+    const std::string_view params[] = {esquema_};
+    const auto r = consultarParametros(prepConn_,
+        "SELECT ("
+        "  (SELECT count(*) FROM pg_catalog.pg_class c"
+        "   JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1)"
+        "  + (SELECT count(*) FROM pg_catalog.pg_proc p"
+        "     JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1)"
+        ")::bigint;",
+        params);
+    if (r.linhas.empty() || !r.linhas.front().front()) {
+        return 0;
+    }
+    std::size_t total = 0;
+    const auto& s = *r.linhas.front().front();
+    std::from_chars(s.data(), s.data() + s.size(), total);
+    return total;
 }
 
 void Laboratorio::sugerir(Resultado& r) {
     if (r.erro.empty() || (r.codigo != "42P01" && r.codigo != "42703")) {
         return;
     }
-    // Numa transação abortada o catálogo não responde; usamos os nomes do início da sala.
-    const auto nomes = PQtransactionStatus(conn_.get()) == PQTRANS_IDLE ? nomesDoEsquema() : nomesIniciais_;
+    const auto nomes = estadoDaTransacao() == PQTRANS_IDLE ? nomesDoEsquema() : nomesIniciais_;
     r.sugestao = sugerirNome(r.erro, r.codigo, nomes.first, nomes.second);
 }
 
 void Laboratorio::receberAviso(void* contexto, const PGresult* aviso) noexcept {
-    // A callback da libpq não pode propagar exceções.
     try {
         auto& lab = *static_cast<Laboratorio*>(contexto);
         const char* codigo = PQresultErrorField(aviso, PG_DIAG_SQLSTATE);
         if (lab.usarPainel_ && codigo && std::string_view(codigo) == "P0OV1") {
-            // NOTICES já enviados continuam no histórico mesmo depois de um ROLLBACK.
-            if (const char* teste = PQresultErrorField(aviso, PG_DIAG_MESSAGE_PRIMARY)) {
-                lab.avisosDoPainel_.emplace_back(teste);
+            if (const char* teste = PQresultErrorField(aviso, PG_DIAG_MESSAGE_PRIMARY);
+                teste && lab.eventosDoPainelRecebidos_ < limiteAvisosPorEnvio) {
+                const auto evento = std::string_view(teste);
+                if (evento.size() <= 128) {
+                    ++lab.eventosDoPainelRecebidos_;
+                    lab.avisosDoPainel_.emplace_back(evento);
+                }
             }
         } else if (const char* texto = PQresultErrorMessage(aviso)) {
-            std::string linha(texto);
+            if (lab.avisosRecebidos_ >= limiteAvisosPorEnvio) {
+                if (lab.avisosRecebidos_ == limiteAvisosPorEnvio) {
+                    ++lab.avisosRecebidos_;
+                    lab.avisos_.emplace_back(mensagem("Avisos adicionais foram omitidos neste envio.",
+                                                        "Additional notices were omitted for this submission."));
+                }
+                return;
+            }
+            ++lab.avisosRecebidos_;
+            const auto original = std::string_view(texto);
+            std::string linha(original.substr(0, limiteBytesDiagnostico));
             while (!linha.empty() && (linha.back() == '\n' || linha.back() == '\r')) {
                 linha.pop_back();
             }
             if (!linha.empty()) {
+                if (original.size() > limiteBytesDiagnostico) {
+                    linha += " ...";
+                }
                 lab.avisos_.push_back(std::move(linha));
             }
         }
@@ -169,19 +563,17 @@ void Laboratorio::receberAviso(void* contexto, const PGresult* aviso) noexcept {
 }
 
 std::vector<Resultado> Laboratorio::script(std::string_view sql) {
+    JanelaSeguranca janela(*this);
     avisosDoPainel_.clear();
     avisos_.clear();
-    if (!PQsendQuery(conn_.get(), std::string(sql).c_str())) {
-        return {converter(nullptr, conn_.get())};
-    }
-    // Em roteiros, drenar a resposta preserva a execução e o replay dos comandos já enviados.
-    LeitorResultados leitor(conn_.get());
+    avisosRecebidos_ = 0;
+    eventosDoPainelRecebidos_ = 0;
+    LeitorResultados leitor(execConn_, sql, ProtocoloSql::roteiro);
     std::vector<Resultado> respostas;
     while (auto resultado = leitor.proximo()) {
         auto& r = *resultado;
         r.avisos = std::exchange(avisos_, {});
         if (!r.erro.empty()) {
-            // Ainda dentro do PQgetResult: não dá para consultar o catálogo agora.
             r.sugestao = r.codigo == "42P01" ? tabelaPerdida(r.erro, tabelasPerdidas_) : std::string{};
             if (r.sugestao.empty()) {
                 r.sugestao = sugerirNome(r.erro, r.codigo, nomesIniciais_.first, nomesIniciais_.second);
@@ -198,11 +590,25 @@ std::vector<Resultado> Laboratorio::script(std::string_view sql) {
 }
 
 std::vector<std::string> Laboratorio::conferirRebanho() {
-    // Numa transação abortada o catálogo não responde; fica valendo a última conferência.
-    if (PQtransactionStatus(conn_.get()) == PQTRANS_INERROR) {
+    const auto estado = estadoDaTransacao();
+    if (estado == PQTRANS_INERROR) {
         return {};
     }
-    const auto atuais = nomesDoEsquema().first;
+    std::vector<std::string> atuais;
+    if (estado == PQTRANS_INTRANS && execConn_ && PQstatus(execConn_.get()) == CONNECTION_OK) {
+        const std::string_view params[] = {esquema_};
+        for (const auto& linha : consultarParametros(execConn_,
+                 "SELECT c.relname::text FROM pg_catalog.pg_class c"
+                 " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
+                 " WHERE n.nspname = $1 AND c.relkind IN ('r','v','m','p') ORDER BY c.relname;",
+                 params).linhas) {
+            if (linha[0]) {
+                atuais.push_back(*linha[0]);
+            }
+        }
+    } else {
+        atuais = nomesDoEsquema().first;
+    }
     std::vector<std::string> perdidas, novas;
     for (const auto& tabela : nomesIniciais_.first) {
         if (std::ranges::find(atuais, tabela) == atuais.end()) {
@@ -218,8 +624,22 @@ std::vector<std::string> Laboratorio::conferirRebanho() {
 
 std::vector<std::string> Laboratorio::tabelas() {
     std::vector<std::string> nomes;
-    const auto r = fixo(conn_.get(), "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = '"
-                                     + esquema_ + "' ORDER BY tablename;");
+    if (estadoDaTransacao() == PQTRANS_IDLE && prepConn_ && PQstatus(prepConn_.get()) == CONNECTION_OK) {
+        const std::string_view params[] = {esquema_};
+        const auto r = consultarParametros(prepConn_,
+            "SELECT tablename::text FROM pg_catalog.pg_tables WHERE schemaname = $1 ORDER BY tablename;",
+            params);
+        for (const auto& linha : r.linhas) {
+            if (linha[0]) {
+                nomes.push_back(*linha[0]);
+            }
+        }
+        return nomes;
+    }
+    const std::string_view params[] = {esquema_};
+    const auto r = consultarParametros(execConn_,
+        "SELECT tablename::text FROM pg_catalog.pg_tables WHERE schemaname = $1 ORDER BY tablename;",
+        params);
     for (const auto& linha : r.linhas) {
         if (linha[0]) {
             nomes.push_back(*linha[0]);
@@ -229,12 +649,13 @@ std::vector<std::string> Laboratorio::tabelas() {
 }
 
 Resultado Laboratorio::amostra(const std::string& tabela) {
-    std::unique_ptr<char, decltype(&PQfreemem)> nome(
-        PQescapeIdentifier(conn_.get(), tabela.data(), tabela.size()), PQfreemem);
-    if (!nome) {
-        return converter(nullptr, conn_.get());
+    if (!conectado()) {
+        return converter(nullptr, execConn_.get());
     }
-    auto r = consultar(conn_.get(), "SELECT * FROM " + esquema_ + "." + nome.get() + " LIMIT 8;");
+    JanelaSeguranca janela(*this);
+    const auto esquemaId = identificadorSql(execConn_, esquema_);
+    const auto tabelaId = identificadorSql(execConn_, tabela);
+    auto r = consultar(execConn_, "SELECT * FROM " + esquemaId + "." + tabelaId + " LIMIT 8;");
     if (r.erro.empty()) {
         r.comando = tabela + mensagem(" (até oito linhas)", " (up to eight rows)");
     }
@@ -248,8 +669,17 @@ std::optional<std::pair<Resultado, Tentativa>> Laboratorio::plano() {
     return std::pair{*planoOriginal_, executar(sqlPlano_)};
 }
 
+bool Laboratorio::conectado() const {
+    return prepConn_ && PQstatus(prepConn_.get()) == CONNECTION_OK
+        && execConn_ && PQstatus(execConn_.get()) == CONNECTION_OK;
+}
+
+PGTransactionStatusType Laboratorio::estadoDaTransacao() const {
+    return execConn_ ? PQtransactionStatus(execConn_.get()) : PQTRANS_UNKNOWN;
+}
+
 std::string Laboratorio::statusTransacao() const {
-    switch (PQtransactionStatus(conn_.get())) {
+    switch (estadoDaTransacao()) {
         case PQTRANS_INTRANS: return mensagem("[transação aberta] ", "[open transaction] ");
         case PQTRANS_INERROR: return mensagem("[transação abortada] ", "[aborted transaction] ");
         case PQTRANS_UNKNOWN: return mensagem("[conexão indisponível] ", "[connection unavailable] ");

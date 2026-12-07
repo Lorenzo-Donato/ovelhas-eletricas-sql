@@ -7,10 +7,18 @@
 using Celula = std::optional<std::string>;
 using Linha = std::vector<Celula>;
 
+struct TabelaCatalogo {
+    std::string nome;
+    std::vector<std::string> colunas;
+};
+
 struct Resultado {
     std::string comando;
     std::string erro;
     std::string codigo;
+    int posicaoErro = 0;
+    double duracaoMs = 0.0;
+    std::string sqlOriginal;
     std::vector<std::string> colunas;
     std::vector<unsigned int> tipos;
     std::vector<Linha> linhas;

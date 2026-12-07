@@ -1,6 +1,6 @@
 # 0004. Uma bancada isolada por missão, com papel de privilégio mínimo
 
-- **Status:** aceito
+- **Status:** substituído por [0016](0016-modelo-de-confianca-do-laboratorio-local.md)
 - **Data:** 2026-12-06 (registro retroativo)
 
 ## Contexto

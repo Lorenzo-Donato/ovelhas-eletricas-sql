@@ -42,7 +42,8 @@ const DistritoIngles& oficinaEmIngles() {
          "INSERT INTO table (column1, column2) VALUES (value1, value2) adds a row. INTO names the table it goes into, the list in parentheses names the columns you will fill, and VALUES gives the values in the same order: the first value goes into the first column, and so on. A column left out of the list gets its DEFAULT or NULL. To insert several rows at once, separate the groups with commas: VALUES (...), (...). "
          "UPDATE table SET column = value WHERE condition changes rows that already exist. SET names the column that changes and its new value; to change more than one, separate them with commas: SET a = 1, b = 2. The value can use the column itself, as in SET charge = charge + 10. "
          "DELETE FROM table WHERE condition removes whole rows. FROM names the table they leave; there is no column list, because DELETE never removes just one field. "
-         "In UPDATE and DELETE, WHERE picks the affected rows. Without WHERE, the command applies to the whole table. RETURNING, at the end of any of the three, shows the affected rows; the example uses RETURNING to show the spare battery as soon as it enters the queue.",
+         "In UPDATE and DELETE, WHERE picks the affected rows. Without WHERE, the command applies to the whole table. RETURNING shows the affected rows. "
+         "Use INSERT INTO ... SELECT instead of VALUES to copy multiple rows from a query. To update from another table, use UPDATE ... FROM and match the keys in WHERE, with at most one source row for each row you update.",
          "In repairs, insert spare with status 'queued', change bell to 'ready', and remove simulation. Preserve lighthouse. Run /check.",
          "Use WHERE item = '...' in UPDATE and DELETE. The primary key is item.",
          "The spare battery powers the archive recorder. It holds a copy of the order that put the pasture to sleep."},

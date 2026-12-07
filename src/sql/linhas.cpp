@@ -5,10 +5,26 @@
 #include <iterator>
 
 namespace {
+// OIDs canônicos de tipos embutidos do pg_catalog (pg_type.dat).
+constexpr unsigned int oidBool = 16;
+constexpr unsigned int oidName = 19;
+constexpr unsigned int oidInt8 = 20;
+constexpr unsigned int oidInt2 = 21;
+constexpr unsigned int oidInt4 = 23;
+constexpr unsigned int oidText = 25;
+constexpr unsigned int oidFloat4 = 700;
+constexpr unsigned int oidFloat8 = 701;
+constexpr unsigned int oidBpchar = 1042;
+constexpr unsigned int oidVarchar = 1043;
+constexpr unsigned int oidDate = 1082;
+constexpr unsigned int oidTimestamp = 1114;
+constexpr unsigned int oidTimestamptz = 1184;
+constexpr unsigned int oidNumeric = 1700;
+
 int familia(unsigned int tipo) {
     switch (tipo) {
-        case 19: case 25: case 1042: case 1043: return -1; // name, text, char, varchar
-        case 20: case 21: case 23: case 1700: return -2; // bigint, smallint, integer, numeric
+        case oidName: case oidText: case oidBpchar: case oidVarchar: return -1;
+        case oidInt8: case oidInt2: case oidInt4: case oidNumeric: return -2;
         default: return static_cast<int>(tipo);
     }
 }
@@ -40,11 +56,11 @@ std::string nomeDoTipo(unsigned int tipo) {
     switch (familia(tipo)) {
         case -1: return "text";
         case -2: return mensagem("número inteiro ou numeric", "integer or numeric");
-        case 16: return "boolean";
-        case 700: case 701: return "real / double precision";
-        case 1082: return "date";
-        case 1114: return "timestamp";
-        case 1184: return "timestamptz";
+        case static_cast<int>(oidBool): return "boolean";
+        case static_cast<int>(oidFloat4): case static_cast<int>(oidFloat8): return "real / double precision";
+        case static_cast<int>(oidDate): return "date";
+        case static_cast<int>(oidTimestamp): return "timestamp";
+        case static_cast<int>(oidTimestamptz): return "timestamptz";
         default: return mensagem("tipo ", "type ") + std::to_string(tipo);
     }
 }

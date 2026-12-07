@@ -1,12 +1,17 @@
 #pragma once
 
+#include "sql/resposta.hpp"
+
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 enum class Canal { mapa, sql, campo, editor };
+using ProvedorCatalogo = std::function<std::vector<TabelaCatalogo>()>;
 
 class Terminal {
 public:
@@ -22,6 +27,7 @@ public:
     void lembrar(Canal canal, std::string_view linha);
     void esquecer();
     void modoVi(bool ativo);
+    void definirCatalogo(ProvedorCatalogo catalogo);
 
     std::string cor(std::string_view texto, std::string_view estilo) const;
     void titulo(std::string_view texto) const;
@@ -44,6 +50,6 @@ private:
 
 std::string aparar(std::string_view texto);
 std::string minusculas(std::string texto);
-std::string limpo(std::string_view texto);
+std::string limpo(std::string_view texto, bool multilinha = false);
 std::size_t largura(std::string_view texto);
 std::string cortar(std::string_view texto, std::size_t max);

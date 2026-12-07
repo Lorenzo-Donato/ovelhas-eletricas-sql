@@ -1,4 +1,5 @@
 #include "jogo/sala_console.hpp"
+#include "jogo/painel.hpp"
 #include "jogo/comandos.hpp"
 #include "i18n/idioma.hpp"
 
@@ -8,6 +9,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <iostream>
 #include <utility>
 
@@ -46,14 +48,16 @@ void mostrarDados(Partida& p, BancadaSql& b, std::string_view argumento) {
     for (const auto& nome : exibir) {
         const auto r = b.laboratorio().amostra(nome);
         if (!r.comando.empty()) {
-            std::cout << '\n' << r.comando << '\n';
+            std::cout << '\n' << limpo(r.comando) << '\n';
         }
-        tabela(p.terminal, r);
+        OpcoesGrade opcoes;
+        opcoes.expandido = p.modoExpandido;
+        tabela(p.terminal, r, opcoes);
     }
     if (!outras.empty()) {
         std::string nomes;
         for (const auto& nome : outras) {
-            nomes += (nomes.empty() ? "" : ", ") + nome;
+            nomes += (nomes.empty() ? "" : ", ") + limpo(nome);
         }
         std::cout << '\n';
         p.terminal.paragrafo(mensagem("Outras tabelas: ", "Other tables: ") + nomes
@@ -63,7 +67,7 @@ void mostrarDados(Partida& p, BancadaSql& b, std::string_view argumento) {
         std::cout << '\n';
         p.terminal.paragrafo(mensagem("Você também pode olhar qualquer tabela direto no SQL, como em SELECT * FROM ",
                                       "You can also look at any table straight from SQL, as in SELECT * FROM ")
-                             + exibir.front() + ';', 2);
+                             + limpo(exibir.front()) + ';', 2);
     }
 }
 
@@ -77,16 +81,48 @@ FluxoSala dica(Partida& p, BancadaSql& b, std::string_view, std::string_view) {
     const auto& m = b.missao();
     ++b.estatistica().dicas;
     const int nivel = b.proximaDica();
-    if (nivel == 2) {
+    if (nivel == 1) {
+        const auto tokens = palavras(m.exemplo);
+        constexpr std::pair<std::string_view, int> fichas[] = {
+            {"AT TIME ZONE", 19}, {"NOT EXISTS", 17}, {"EXISTS", 17}, {"ILIKE", 15}, {"LIKE", 15},
+            {"INTERSECT", 12}, {"EXCEPT", 13}, {"UNION ALL", 11}, {"UNION", 10}, {"USING", 22},
+            {"WITH", 20}, {"DISTINCT", 14}, {"LEFT", 3}, {"HAVING", 1}, {"LAG", 9}, {"NULLIF", 5}, {"IS NULL", 2}
+        };
+        const auto ficha = std::ranges::find_if(fichas, [&](const auto& f) { return temTermo(tokens, f.first); });
+        if (!m.licao.empty()) {
+            p.terminal.paragrafo(m.licao);
+        } else if (ficha == std::end(fichas)) {
+            p.terminal.paragrafo(m.consulta
+                ? texto("Defina o que cada linha da resposta representa. Depois decida quais linhas entram e quais colunas saem.",
+                        "Decide what each output row represents. Then choose which rows belong and which columns to return.")
+                : texto("Separe o estado inicial do estado pedido. Identifique quais registros devem mudar e use /checar para conferir.",
+                        "Compare the initial state with the goal. Identify which records should change and use /check to verify."));
+        }
+        if (ficha != std::end(fichas)) {
+            p.terminal.paragrafo(mensagem("No Caderno SQL, abra /guia e escolha a ficha ",
+                                          "In the SQL Notebook, open /guide and choose card ")
+                                 + std::to_string(ficha->second) + ".");
+        }
+        std::cout << texto("  /dica de novo mostra uma estratégia.\n", "  /hint again shows a strategy.\n");
+    } else if (nivel == 2) {
+        p.terminal.paragrafo(m.dica);
+        std::cout << texto("  /dica de novo reúne os dados e as técnicas relevantes.\n",
+                           "  /hint again gathers the relevant data and techniques.\n");
+    } else if (nivel == 3) {
+        p.terminal.paragrafo(m.dados);
+        if (!m.termos.empty()) {
+            std::cout << texto("  Técnicas do objetivo", "  Techniques for this objective");
+            for (const auto termo : m.termos) {
+                std::cout << " · " << rotuloDoTermo(termo);
+            }
+            std::cout << '\n';
+        }
+        std::cout << texto("  /dica de novo mostra o formato da solução.\n", "  /hint again shows the shape of the solution.\n");
+    } else {
         std::cout << '\n' << p.terminal.cor(texto("Formato da solução", "Shape of the solution"), "1;97") << '\n'
                   << esqueleto(m.exemplo) << "\n\n";
         std::cout << p.terminal.cor(texto("  Troque cada ___ por um nome ou valor. /modelo mostra a solução inteira.",
                                           "  Replace each ___ with a name or value. /solution shows the full answer."), "2") << '\n';
-    } else {
-        p.terminal.paragrafo(m.dica);
-        std::cout << p.terminal.cor(nivel == 1
-            ? texto("  Ainda travado? /dica de novo mostra o formato da solução.", "  Still stuck? /hint again shows the shape of the solution.")
-            : texto("  /modelo mostra a solução inteira, se você quiser comparar.", "  /solution shows the full answer if you want to compare."), "2") << '\n';
     }
     p.salvar();
     return seguir();
@@ -94,10 +130,10 @@ FluxoSala dica(Partida& p, BancadaSql& b, std::string_view, std::string_view) {
 
 FluxoSala editorInterno(Partida& p, BancadaSql& b, std::string_view, std::string_view) {
     auto& r = b.rascunho();
-    if (auto resultado = editarEmLinhas(p.terminal, r.texto)) {
+    if (auto resultado = editarEmLinhas(p.terminal, r.texto, reconheceComandoDaSala)) {
         r.texto = std::move(resultado->texto);
         if (resultado->rodar) {
-            return mostrarEnvio(p, b.missao(), b.enviar(r.texto));
+            return mostrarEnvio(p, b, b.rodarRascunho());
         }
         p.salvar();
         std::cout << texto("  Rascunho salvo. Use /rodar para executar.\n", "  Draft saved. Use /run to execute it.\n");
@@ -121,6 +157,7 @@ FluxoSala reiniciar(Partida& p, BancadaSql& b, std::string_view, std::string_vie
     std::cout << (p.semAjudas() ? texto("  Dados iniciais restaurados.\n", "  Initial data restored.\n")
         : texto("  Dados iniciais restaurados. O rascunho e as estatísticas foram mantidos.\n",
                 "  Initial data restored. Draft and stats retained.\n"));
+    mostrarPainelDaBancada(p, b);
     return seguir();
 }
 
@@ -145,6 +182,60 @@ FluxoSala modo(Partida& p, BancadaSql&, std::string_view argumento, std::string_
     } else {
         std::cout << texto("  Use /modo vi ou /modo emacs.\n", "  Use /mode vi or /mode emacs.\n");
     }
+    return seguir();
+}
+
+FluxoSala expandir(Partida& p, BancadaSql&, std::string_view argumento, std::string_view) {
+    const auto arg = minusculas(std::string(argumento));
+    if (arg.empty()) {
+        p.modoExpandido = !p.modoExpandido;
+    } else if (arg == "on" || arg == "sim" || arg == "1") {
+        p.modoExpandido = true;
+    } else if (arg == "off" || arg == "nao" || arg == "não" || arg == "0") {
+        p.modoExpandido = false;
+    } else {
+        std::cout << texto("  Use /expandir para alternar entre grade e registros verticais.\n",
+                           "  Use /expand to toggle between grid and vertical records.\n");
+        return seguir();
+    }
+    std::cout << (p.modoExpandido
+        ? texto("  Exibição vertical ativada (/expandir volta à grade).\n",
+                "  Expanded vertical view enabled (/expand switches back to grid).\n")
+        : texto("  Exibição em grade ativada.\n", "  Grid view enabled.\n"));
+    return seguir();
+}
+
+FluxoSala maisLinhas(Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
+    std::size_t pagina = 20;
+    if (!argumento.empty()) {
+        const auto fim = argumento.data() + argumento.size();
+        const auto leitura = std::from_chars(argumento.data(), fim, pagina);
+        if (leitura.ec != std::errc{} || leitura.ptr != fim || pagina == 0 || pagina > 100) {
+            std::cout << texto("  Use /mais ou /mais 20 (até 100 linhas por página).\n",
+                               "  Use /more or /more 20 (up to 100 rows per page).\n");
+            return seguir();
+        }
+    }
+    const auto* r = b.resultadoPaginado();
+    if (!r) {
+        std::cout << texto("  Nenhum resultado recente para paginar.\n",
+                           "  No recent query result to page through.\n");
+        return seguir();
+    }
+    const auto cursor = b.cursorPaginado();
+    if (cursor >= r->linhas.size()) {
+        std::cout << texto("  Fim do resultado (", "  End of result (") << r->total
+                  << (r->total == 1 ? texto(" linha).\n", " row).\n") : texto(" linhas).\n", " rows).\n"));
+        return seguir();
+    }
+    OpcoesGrade opcoes;
+    opcoes.explicar = !p.semAjudas();
+    opcoes.expandido = p.modoExpandido;
+    opcoes.deslocamento = cursor;
+    opcoes.limiteLinhas = pagina;
+    opcoes.sugerirMais = true;
+    tabela(p.terminal, *r, opcoes);
+    b.avancarCursorPaginado(pagina);
     return seguir();
 }
 
@@ -175,6 +266,23 @@ constexpr ComandoDaSala comandosDaSala[] = {
     }},
     {"/reiniciar|/reset", reiniciar},
     {"/modo|/mode", modo},
+    {"/expandir|/expand|/x", expandir},
+    {"/mais|/more", maisLinhas},
+    {"/entrada|/input", [](Partida& p, BancadaSql&, std::string_view argumento, std::string_view) {
+        const auto modo = minusculas(std::string(argumento));
+        if (modo == "psql") {
+            p.envioSql = EnvioSql::delimitado;
+            std::cout << texto("  Entrada psql. Termine a instrução com ; para enviar.\n",
+                               "  psql input. Finish the statement with ; to submit.\n");
+        } else if (modo == "auto") {
+            p.envioSql = EnvioSql::automatico;
+            std::cout << texto("  Entrada automática. Enter pode enviar uma linha completa.\n",
+                               "  Automatic input. Enter can submit a complete line.\n");
+        } else {
+            std::cout << texto("  Use /entrada psql ou /entrada auto.\n", "  Use /input psql or /input auto.\n");
+        }
+        return seguir();
+    }},
     {"/salvar|/save", [](Partida& p, BancadaSql&, std::string_view, std::string_view) {
         p.salvar(true);
         return seguir();
@@ -192,13 +300,22 @@ constexpr ComandoDaSala comandosDaSala[] = {
         mostrarDados(p, b, minusculas(std::string(argumento)));
         return seguir();
     }, false},
-    {"/rascunho|/draft", [](Partida&, BancadaSql& b, std::string_view, std::string_view) {
-        const auto& r = b.rascunho();
-        std::cout << (r.texto.empty() ? texto("  O rascunho está vazio.", "  The draft is empty.") : std::string_view(r.texto)) << '\n';
+    {"/painel|/board", [](Partida& p, BancadaSql& b, std::string_view, std::string_view) {
+        mostrarPainelDaBancada(p, b, nullptr, true);
         return seguir();
     }, false},
-    {"/rodar|/run", [](Partida& p, BancadaSql& b, std::string_view, std::string_view) {
-        return mostrarEnvio(p, b.missao(), b.enviar(b.rascunho().texto));
+    {"/rascunho|/draft", [](Partida&, BancadaSql& b, std::string_view, std::string_view) {
+        const auto& r = b.rascunho();
+        std::cout << (r.texto.empty() ? mensagem("  O rascunho está vazio.", "  The draft is empty.") : limpo(r.texto, true)) << '\n';
+        return seguir();
+    }, false},
+    {"/rodar|/run", [](Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
+        const bool repetir = atende("de novo|again", minusculas(std::string(argumento)));
+        if (!argumento.empty() && !repetir) {
+            std::cout << texto("  Use /rodar ou /rodar de novo.\n", "  Use /run or /run again.\n");
+            return seguir();
+        }
+        return mostrarEnvio(p, b, b.rodarRascunho(repetir));
     }, false},
     {"/editor", editorInterno, false},
     {"/editar|/edit", editorExterno, false},
@@ -206,7 +323,7 @@ constexpr ComandoDaSala comandosDaSala[] = {
         if (!b.missao().preencher) {
             std::cout << texto("  /preencher está disponível nas primeiras lições.\n", "  /fill is available in the first lessons.\n");
         } else if (auto sql = preencher(p.terminal, *b.missao().preencher)) {
-            return mostrarEnvio(p, b.missao(), b.enviar(std::move(*sql)));
+            return mostrarEnvio(p, b, b.enviar(std::move(*sql)));
         }
         return seguir();
     }, false},
@@ -226,6 +343,10 @@ bool pareceComandoSemBarra(std::string_view entrada) {
 }
 }
 
+bool reconheceComandoDaSala(std::string_view entrada) {
+    return procurar(comandosDaSala, entrada.substr(0, entrada.find_first_of(" \t"))) != nullptr;
+}
+
 FluxoSala acaoSala(Partida& p, BancadaSql& b, std::string entrada, std::string_view titulo) {
     if (entrada.empty()) {
         return FluxoSala::seguir;
@@ -239,7 +360,7 @@ FluxoSala acaoSala(Partida& p, BancadaSql& b, std::string entrada, std::string_v
                         "  Room commands start with /. For example: /help, /hint, /back.\n"));
             return FluxoSala::seguir;
         }
-        return mostrarEnvio(p, b.missao(), b.enviar(std::move(entrada)));
+        return mostrarEnvio(p, b, b.enviar(std::move(entrada)));
     }
     const auto corte = entrada.find_first_of(" \t");
     const auto digitado = minusculas(entrada.substr(0, corte));

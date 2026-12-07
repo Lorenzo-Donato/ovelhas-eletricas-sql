@@ -66,7 +66,7 @@ def testar_investigacao(pasta):
         "WHERE i.confirmed AND p.is_entry AND a.id IS NULL;\n"
     )
     dificil = jogar(pasta, 5, False, abertura + "SELECT 1;\n" + consulta + "quit\n", eco_resolvido=4)
-    normal = jogar(pasta, 5, False, abertura + "/data\n/hint\n" + consulta + "quit\n",
+    normal = jogar(pasta, 5, False, abertura + "/data\n/hint\n/hint\n" + consulta + "quit\n",
                    eco_resolvido=4, dificuldade=0)
     for saida in (normal, dificil):
         for trecho in ("E / Dawn", "Passage without clearance", "Duna spreads the blackout permits", "Signal restored", "CR-103"):
@@ -112,6 +112,55 @@ def testar_pesadelo_e_revisao(pasta):
     assert reaberto[4].split()[-1] == "1"
 
 
+def testar_console_expandido_e_paginacao(pasta):
+    saida = jogar(pasta, 0, True, (
+        "continue\n"
+        "SELECT n, CASE WHEN n = 1 THEN '' WHEN n = 2 THEN NULL ELSE 'ok' END AS txt "
+        "FROM generate_series(1, 18) AS n;\n"
+        "/more\n"
+        "/more\n"
+        "/expand\n"
+        "SELECT '' AS empty_txt, NULL AS missing_txt;\n"
+        "/expand\n"
+        "SELECT chage FROM sheep;\n"
+        "/guide\n"
+        "21\n"
+        "r\n"
+        "p\n"
+        "WITH p AS (SELECT station_id, SUM(mw) AS mw FROM turbines GROUP BY station_id), "
+        "a AS (SELECT station_id, COUNT(*) AS c FROM alerts GROUP BY station_id) "
+        "SELECT st.name, COALESCE(p.mw, 0), COALESCE(a.c, 0) FROM stations st "
+        "LEFT JOIN p ON p.station_id = st.id LEFT JOIN a ON a.station_id = st.id ORDER BY st.name;\n"
+        "22\n"
+        "r\n"
+        "p\n"
+        "SELECT sector_code, slot_no, r.capacity, COUNT(a.operator_name) "
+        "FROM racks r LEFT JOIN assignments a USING (sector_code, slot_no) "
+        "GROUP BY sector_code, slot_no, r.capacity ORDER BY sector_code, slot_no;\n"
+        "back\n"
+        "/quit\n"
+    ), dificuldade=0)
+    for trecho in (
+        "18 rows (preview · /more)",
+        "| \"\"",
+        "| <NULL>",
+        "18 rows (13-18)",
+        "End of result (18 rows).",
+        "Expanded vertical view enabled",
+        "-[ Record 1 ]",
+        "empty_txt   | \"\"",
+        "missing_txt | <NULL>",
+        "Grid view enabled.",
+        "SELECT chage FROM sheep;",
+        "^",
+        "sheep.charge",
+        "Granularity and fan-out",
+        "Composite keys and USING",
+    ):
+        assert trecho in saida, (trecho, saida[-2500:])
+    assert saida.count("Exercise complete.") == 2, saida
+
+
 if __name__ == "__main__":
     if not os.environ.get("OVE_TEST_DB"):
         print("OVE_TEST_DB deve apontar para um banco descartável preparado por bootstrap.sql.")
@@ -121,3 +170,4 @@ if __name__ == "__main__":
         testar_queries(temporario)
         testar_investigacao(temporario)
         testar_pesadelo_e_revisao(temporario)
+        testar_console_expandido_e_paginacao(temporario)
