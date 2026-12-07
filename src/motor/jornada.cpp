@@ -151,6 +151,34 @@ int Jornada::sinais() const {
     return total;
 }
 
+int Jornada::resolvidosNoDistrito(int distrito, Grau grau) const {
+    int total = 0;
+    for (int sala = distrito * salasPorDistrito; sala < (distrito + 1) * salasPorDistrito; ++sala) {
+        total += resolveu({sala, grau});
+    }
+    return total;
+}
+
+bool Jornada::coliseuAberto() const {
+    return concluiuVigilia();
+}
+
+bool Jornada::grauDoColiseuLiberado(int distrito, int grau) const {
+    if (!coliseuAberto() || grau < 1 || grau > grausDoColiseu) {
+        return false;
+    }
+    const int anterior = coliseu.at(distrito);
+    switch (grau) {
+        case 1: return true;
+        case 2: return anterior >= 1 && resolvidosNoDistrito(distrito, Grau::eco) == salasPorDistrito;
+        default: return anterior >= 2 && resolvidosNoDistrito(distrito, Grau::aurora) == salasPorDistrito;
+    }
+}
+
+int Jornada::vitoriasNoColiseu(int grau) const {
+    return static_cast<int>(std::ranges::count_if(coliseu, [&](int g) { return g >= grau; }));
+}
+
 int Jornada::consultasResolvidas() const {
     return static_cast<int>(std::ranges::count_if(estatisticasQueries_, [](const auto& s) { return s.acertos > 0; }));
 }

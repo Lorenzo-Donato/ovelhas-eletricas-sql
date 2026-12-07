@@ -118,7 +118,7 @@ FluxoSala editorExterno(Partida& p, BancadaSql& b, std::string_view argumento, s
 FluxoSala reiniciar(Partida& p, BancadaSql& b, std::string_view, std::string_view) {
     b.reiniciar();
     p.salvar();
-    std::cout << (p.jornada.dificil() ? texto("  Dados iniciais restaurados.\n", "  Initial data restored.\n")
+    std::cout << (p.semAjudas() ? texto("  Dados iniciais restaurados.\n", "  Initial data restored.\n")
         : texto("  Dados iniciais restaurados. O rascunho e as estatísticas foram mantidos.\n",
                 "  Initial data restored. Draft and stats retained.\n"));
     return seguir();
@@ -232,7 +232,7 @@ FluxoSala acaoSala(Partida& p, BancadaSql& b, std::string entrada, std::string_v
     }
     if (!entrada.starts_with('/')) {
         if (pareceComandoSemBarra(entrada)) {
-            std::cout << (p.jornada.dificil()
+            std::cout << (p.semAjudas()
                 ? texto("  Na sala, os comandos começam com /. Exemplos: /comandos, /voltar.\n",
                         "  Room commands start with /. For example: /help, /back.\n")
                 : texto("  Na sala, os comandos começam com /. Exemplos: /comandos, /dica, /voltar.\n",
@@ -245,8 +245,8 @@ FluxoSala acaoSala(Partida& p, BancadaSql& b, std::string entrada, std::string_v
     const auto digitado = minusculas(entrada.substr(0, corte));
     const auto argumento = corte == entrada.npos ? std::string{} : aparar(entrada.substr(corte + 1));
     const auto* comando = procurar(comandosDaSala, digitado);
-    if (comando && p.jornada.dificil() && !comando->noDificil) {
-        avisarSemAjuda(p.jornada.dificuldade);
+    if (comando && p.semAjudas() && !comando->noDificil) {
+        avisarSemAjuda(p);
         return FluxoSala::seguir;
     }
     if (!comando) {

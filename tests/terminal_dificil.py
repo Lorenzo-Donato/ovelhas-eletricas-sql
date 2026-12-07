@@ -94,21 +94,22 @@ def testar_pesadelo_e_revisao(pasta):
     for retorno in ("[3] Nightmare", "Unavailable in Nightmare mode.", "Signal restored", "No reviews due today."):
         assert retorno in saida, saida
     linhas = save.read_text().splitlines()
-    assert linhas[0] == "ovelhas-9" and linhas[1].split()[5] == "2" and linhas[1].split()[7] == "2"
-    # linhas[2] guarda o lobo em andamento e as etapas de cada lobo; a sala A começa na linha 3.
-    estatistica = linhas[3].split()
+    assert linhas[0] == "ovelhas-10" and linhas[1].split()[5] == "2" and linhas[1].split()[7] == "2"
+    # linhas[2] guarda os lobos e linhas[3] o coliseu; a sala A começa na linha 4.
+    assert linhas[3].split() == ["0"] * 6
+    estatistica = linhas[4].split()
     assert estatistica[1:4] == ["2", "1", "2"] and int(estatistica[6]) > 1
 
     # Simula o vencimento da primeira revisão sem depender da data local.
     estatistica[6] = "1"
-    linhas[3] = " ".join(estatistica)
+    linhas[4] = " ".join(estatistica)
     save.write_text("\n".join(linhas) + "\n")
     saida = jogar_com("review\n1\nSELECT name, charge FROM sheep;\nreview\nquit\n")
     for retorno in ("[1] A · Vigil", "Signal restored", "No reviews due today."):
         assert retorno in saida, saida
     reaberto = save.read_text().splitlines()
     assert reaberto[1].split()[5:] == linhas[1].split()[5:]
-    assert reaberto[3].split()[-1] == "1"
+    assert reaberto[4].split()[-1] == "1"
 
 
 if __name__ == "__main__":
