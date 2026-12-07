@@ -35,7 +35,7 @@ bool abrirRevisao(Partida& p) {
             std::cout << "      ";
         }
         std::cout << rotuloDaSala(id.sala) << " · "
-                  << (fazParteDeQueries(id.sala) ? std::string_view("QUERIES") : nomeDoGrau(id.grau))
+                  << nomeDaFaixa(id)
                   << " · " << licao(id).titulo << " · "
                   << (dia <= hoje ? std::string(texto("disponível", "due")) : formatarData(dia)) << '\n';
     }

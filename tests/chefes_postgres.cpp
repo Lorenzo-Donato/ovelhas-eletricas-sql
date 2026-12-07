@@ -1,4 +1,5 @@
 #include "campanha/chefes.hpp"
+#include "campanha/lobos.hpp"
 #include "i18n/idioma.hpp"
 #include "sql/laboratorio.hpp"
 
@@ -14,18 +15,15 @@ void conferir(bool certo, std::string_view recado) {
     }
 }
 
-void validar(std::string_view banco, int indice, int etapa, Abrigo abrigo, std::uint32_t semente) {
-    const auto missao = prepararEtapaChefe(indice, etapa, abrigo);
-    const auto sonho = missao.consulta ? dadosProceduraisChefe(indice, etapa, abrigo, semente) : std::string{};
-    Laboratorio lab(banco, missao, true, sonho);
+// Confere um objetivo de encontro: o estado inicial falha, a solução de referência passa
+// nos conjuntos principal, alternativo e (nas consultas) procedural.
+Tentativa validarObjetivo(std::string_view banco, const Missao& missao, const std::string& sonho, std::string_view modelo) {
+    Laboratorio lab(banco, missao, true, missao.consulta ? sonho : std::string{});
     if (missao.consulta) {
         conferir(!lab.executar("SELECT NULL;").venceu, "Uma resposta sem os dados não deve passar.");
     } else {
         conferir(!lab.checar().venceu, "O estado inicial não deve passar no objetivo.");
     }
-    const auto modelo = indice == totalDistritos - 1 && etapa == 0 && abrigo == Abrigo::tunel
-        ? texto("UPDATE controle_abrigo SET rota='tunel' WHERE id=1;",
-                "UPDATE shelter_control SET plan='tunnel' WHERE id=1;") : missao.exemplo;
     auto t = lab.executar(modelo);
     for (const auto& r : t.resultados) {
         conferir(r.erro.empty(), r.erro);
@@ -40,6 +38,44 @@ void validar(std::string_view banco, int indice, int etapa, Abrigo abrigo, std::
     conferir(t.venceu, missao.titulo);
     if (missao.consulta) {
         conferir(!t.resultados.front().linhas.empty(), "Cada objetivo precisa ter alvos no mapa.");
+    }
+    return t;
+}
+
+void validar(std::string_view banco, int indice, int etapa, Abrigo abrigo, std::uint32_t semente) {
+    const auto missao = prepararEtapaChefe(indice, etapa, abrigo);
+    const auto modelo = indice == totalDistritos - 1 && etapa == 0 && abrigo == Abrigo::tunel
+        ? texto("UPDATE controle_abrigo SET rota='tunel' WHERE id=1;",
+                "UPDATE shelter_control SET plan='tunnel' WHERE id=1;") : missao.exemplo;
+    validarObjetivo(banco, missao, dadosProceduraisChefe(indice, etapa, abrigo, semente), modelo);
+}
+
+// Cada lobo: as etapas passam com a solução de referência, e a acusação aponta
+// exatamente o id que o tabuleiro desmascara no fim.
+void validarLobos(std::string_view banco) {
+    for (int lobo = 0; lobo < totalLobos; ++lobo) {
+        conferir(loboDoRebanho(lobo).etapas.size() == static_cast<std::size_t>(etapasPorLobo[lobo]),
+                 "O tamanho de cada lobo deve corresponder ao formato do save.");
+        for (int etapa = 0; etapa < etapasPorLobo[lobo]; ++etapa) {
+            for (const std::uint32_t semente : {3U, 41U, 2026U}) {
+                const auto missao = prepararEtapaLobo(lobo, etapa);
+                validarObjetivo(banco, missao, dadosProceduraisLobo(lobo, etapa, semente), missao.exemplo);
+            }
+        }
+        // A última consulta grava o suspeito; o id dela é o que o tabuleiro revela.
+        int ultimaConsulta = 0;
+        for (int etapa = 0; etapa < etapasPorLobo[lobo]; ++etapa) {
+            if (prepararEtapaLobo(lobo, etapa).consulta) {
+                ultimaConsulta = etapa;
+            }
+        }
+        const auto acusacao = prepararEtapaLobo(lobo, ultimaConsulta);
+        Laboratorio lab(banco, acusacao);
+        const auto resposta = lab.executar(acusacao.exemplo);
+        const auto& linhas = resposta.resultados.front().linhas;
+        conferir(std::ranges::any_of(linhas, [&](const Linha& l) {
+            return std::ranges::find(l, Celula{std::to_string(idDoLobo(lobo))}) != l.end();
+        }), "A acusação de cada lobo deve apontar o id revelado no tabuleiro.");
     }
 }
 
@@ -127,10 +163,14 @@ int main() {
                 }
             }
         }
+        for (auto idioma : {Idioma::portugues, Idioma::ingles}) {
+            mudarIdioma(idioma);
+            validarLobos(banco);
+        }
         conferirConsequencias(banco);
         conferirTerceiroConjunto(banco);
         conferirEsquemaEmPortugues(banco);
-        std::cout << "20 objetivos de chefe validados nos dois idiomas e nas duas rotas do Farol.\n";
+        std::cout << "20 objetivos de chefe e 13 de lobo validados nos dois idiomas e nas duas rotas do Farol.\n";
     } catch (const std::exception& erro) {
         std::cerr << erro.what() << '\n';
         return 1;

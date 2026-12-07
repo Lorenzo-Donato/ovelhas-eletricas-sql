@@ -150,7 +150,7 @@ void apresentarSala(const Partida& p, const BancadaSql& b, std::string_view titu
     auto& t = p.terminal;
     const auto id = p.jornada.selecao;
     const auto& m = b.missao();
-    const auto faixa = fazParteDeQueries(id.sala) ? std::string_view("QUERIES") : nomeDoGrau(id.grau);
+    const auto faixa = nomeDaFaixa(id);
     if (titulo.empty()) {
         t.titulo(rotuloDaSala(id.sala) + " / " + std::string(faixa) + " · " + std::string(m.titulo));
     } else {
