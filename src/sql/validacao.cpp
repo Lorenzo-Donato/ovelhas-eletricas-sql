@@ -4,6 +4,7 @@
 #include "i18n/criterios.hpp"
 #include "sql/tokenizacao.hpp"
 #include "sql/lexico.hpp"
+#include "sql/sugestao.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -212,6 +213,9 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
 Tentativa Laboratorio::julgarScript(std::string_view sql, const std::vector<std::string>& tokens) {
     Tentativa t;
     t.resultados = script(sql);
+    if (const auto sumiram = conferirRebanho(); !sumiram.empty()) {
+        t.pendencias.push_back(avisoDeRebanho(sumiram));
+    }
     const bool aceito = std::ranges::all_of(t.resultados, [](const auto& r) { return r.erro.empty(); });
     auto termosNaEntrada = ausentes(missao_.termos, [&](auto termo) { return temTermo(tokens, termo); });
     if (aceito) {
@@ -250,6 +254,13 @@ Tentativa Laboratorio::checar() {
     }
     if (PQtransactionStatus(conn_.get()) != PQTRANS_IDLE) {
         t.pendencias.emplace_back(mensagem("Encerre a transação com COMMIT ou ROLLBACK antes de checar.", "End the transaction with COMMIT or ROLLBACK before checking."));
+        return t;
+    }
+    // Sem as tabelas do início o teste de estado só daria um erro de catálogo.
+    conferirRebanho();
+    if (!tabelasPerdidas_.empty()) {
+        t.pendencias.push_back(avisoDeRebanho(tabelasPerdidas_));
+        t.medidor = Medidor{0, mensagem("Faltam tabelas do desafio", "Challenge tables are missing")};
         return t;
     }
     // Um SET ROLE vigia ou SET search_path esquecido não deve mudar o que o teste enxerga.

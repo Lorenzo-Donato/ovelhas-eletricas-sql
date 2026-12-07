@@ -35,6 +35,8 @@ private:
     std::pair<std::vector<std::string>, std::vector<std::string>> nomesDoEsquema();
     void sugerir(Resultado& r);
     std::vector<Resultado> script(std::string_view sql);
+    // Tabelas do início que o jogador derrubou ou renomeou; devolve só as que sumiram agora.
+    std::vector<std::string> conferirRebanho();
 
     // Um conjunto de dados onde a consulta do jogador é conferida contra a referência.
     // O primeiro é o que o jogador vê; os outros pegam soluções presas a valores fixos.
@@ -56,4 +58,5 @@ private:
     std::vector<std::string_view> termosVistos_;
     // Tabelas e colunas do início, para sugerir nomes quando a transação está abortada.
     std::pair<std::vector<std::string>, std::vector<std::string>> nomesIniciais_;
+    std::vector<std::string> tabelasPerdidas_;
 };

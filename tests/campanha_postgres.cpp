@@ -333,6 +333,28 @@ bool conferirMedidorEBancada(const char* conexao) {
         }
     }
 
+    // I: derrubar uma tabela do início dispersa o rebanho, sem bloquear o experimento.
+    {
+        const auto& missao = licao({8, Grau::vigilia});
+        Laboratorio lab(conexao, missao);
+        const auto tabela = lab.tabelas().front();
+        const auto queda = lab.executar("DROP TABLE " + tabela + " CASCADE;");
+        if (queda.pendencias.empty() || queda.pendencias.front().find("O rebanho se dispersou: a tabela " + tabela) != 0
+            || queda.pendencias.front().find("/reiniciar") == std::string::npos) {
+            falhar("Derrubar uma tabela do desafio deve avisar que o rebanho se dispersou.");
+        }
+        const auto procura = lab.executar("SELECT * FROM " + tabela + ";");
+        if (procura.resultados.empty() || procura.resultados.front().sugestao.find("foi derrubada") == std::string::npos
+            || !procura.pendencias.empty()) {
+            falhar("Consultar a tabela derrubada deve lembrar o /reiniciar, sem repetir o aviso do rebanho.");
+        }
+        const auto conferencia = lab.checar();
+        if (conferencia.venceu || conferencia.pendencias.empty()
+            || conferencia.pendencias.front().find("O rebanho se dispersou") != 0) {
+            falhar("O /checar deve explicar que falta uma tabela do desafio.");
+        }
+    }
+
     // K: um SET ROLE vigia esquecido não deve atrapalhar o /checar.
     {
         const auto& missao = licao({10, Grau::vigilia});

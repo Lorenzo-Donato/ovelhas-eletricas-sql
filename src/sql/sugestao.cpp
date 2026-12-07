@@ -122,3 +122,36 @@ std::string sugerirNome(std::string_view erro, std::string_view codigo,
     const auto* melhor = maisParecido(minusculo, candidatos);
     return melhor ? mensagem("Você quis dizer ", "Did you mean ") + *melhor + "?" : std::string{};
 }
+
+std::string avisoDeRebanho(const std::vector<std::string>& tabelas) {
+    std::string nomes;
+    for (std::size_t i = 0; i < tabelas.size(); ++i) {
+        if (i > 0) {
+            nomes += i + 1 == tabelas.size() ? mensagem(" e ", " and ") : ", ";
+        }
+        nomes += tabelas[i];
+    }
+    if (tabelas.size() > 1) {
+        return mensagem("O rebanho se dispersou: as tabelas " + nomes + " saíram do pasto, e o desafio precisa delas."
+                        " Use /reiniciar para trazê-las de volta (num chefe, você volta ao início do objetivo)."
+                        " Seu rascunho fica guardado.",
+                        "The flock scattered: tables " + nomes + " left the pasture, and the challenge needs them."
+                        " Use /reset to bring them back (in a boss fight, you return to the start of the objective)."
+                        " Your draft stays saved.");
+    }
+    return mensagem("O rebanho se dispersou: a tabela " + nomes + " saiu do pasto, e o desafio precisa dela."
+                    " Use /reiniciar para trazê-la de volta (num chefe, você volta ao início do objetivo)."
+                    " Seu rascunho fica guardado.",
+                    "The flock scattered: table " + nomes + " left the pasture, and the challenge needs it."
+                    " Use /reset to bring it back (in a boss fight, you return to the start of the objective)."
+                    " Your draft stays saved.");
+}
+
+std::string tabelaPerdida(std::string_view erro, const std::vector<std::string>& perdidas) {
+    const auto nome = nomeDesconhecido(erro);
+    if (nome.empty() || std::ranges::find(perdidas, nome) == perdidas.end()) {
+        return {};
+    }
+    return mensagem("A tabela " + nome + " foi derrubada nesta bancada. /reiniciar traz o rebanho de volta.",
+                    "Table " + nome + " was dropped in this console. /reset brings the flock back.");
+}
