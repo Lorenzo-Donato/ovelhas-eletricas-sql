@@ -15,6 +15,8 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido, as alternati
 | [0009](0009-tabelas-de-comandos-por-cena.md) | Uma tabela de comandos por cena | aceito |
 | [0010](0010-dificuldade-por-jornada.md) | Dificuldade gravada por jornada e Pesadelo com semente | aceito |
 | [0011](0011-docker-compose-com-limites.md) | Docker Compose com limites de recursos e capacidades mínimas | aceito |
+| [0012](0012-encontros-com-checkpoint.md) | Chefes e lobos compartilham um motor de encontros com checkpoint | aceito |
+| [0013](0013-ctf-em-bancos-descartaveis.md) | A expansão CTF roda só em bancos descartáveis e reaproveita a lista de QUERIES | aceito |
 
 ## Como propor um novo
 

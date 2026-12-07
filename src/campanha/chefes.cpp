@@ -1,4 +1,5 @@
 #include "campanha/chefes.hpp"
+#include "campanha/roteiro.hpp"
 #include "i18n/idioma.hpp"
 #include "i18n/identificadores.hpp"
 
@@ -9,54 +10,7 @@
 #include <utility>
 
 namespace {
-struct Frase {
-    std::string_view pt, en;
-    std::string_view em(Idioma idioma) const { return idioma == Idioma::portugues ? pt : en; }
-};
-
-struct Roteiro {
-    Idioma idioma;
-    Frase nome;
-    Frase entrada;
-
-    Chefe confronto(Frase vitoria, std::string_view dados, std::vector<EtapaChefe> etapas) const {
-        return {nome.em(idioma), entrada.em(idioma), vitoria.em(idioma), dados, std::move(etapas)};
-    }
-
-    Missao objetivo(Frase titulo, Frase fala, Frase pedido, std::string_view tabelas, Frase dica,
-                    std::string_view sql, Frase recompensa) const {
-        Missao m{};
-        m.personagem = nome.em(idioma);
-        m.titulo = titulo.em(idioma);
-        m.fala = fala.em(idioma);
-        m.objetivo = pedido.em(idioma);
-        m.dados = tabelas;
-        m.dica = dica.em(idioma);
-        m.exemplo = sql;
-        m.recompensa = recompensa.em(idioma);
-        return m;
-    }
-};
-
-EtapaChefe consulta(Missao m, std::string_view destino = {}) {
-    m.consulta = true;
-    std::string efeito;
-    if (!destino.empty()) {
-        efeito = "CREATE TABLE " + std::string(destino) + " AS " + std::string(m.exemplo);
-    }
-    return {std::move(m), std::move(efeito)};
-}
-
-EtapaChefe alteracao(Missao m, Frase conferir, Idioma idioma, std::vector<std::string_view> passos,
-                     std::string_view efeito = {}, bool emOrdem = false,
-                     std::vector<std::string_view> termos = {}) {
-    m.verificacao = conferir.em(idioma);
-    m.passos = std::move(passos);
-    m.passosEmOrdem = emOrdem;
-    m.termos = std::move(termos);
-    return {std::move(m), std::string(efeito)};
-}
-
+using namespace encontro;
 Chefe pasto(Idioma idioma) {
     const Roteiro r{idioma, {"A Ovelha Anômala", "The Anomalous Sheep"},
         {"Uma ovelha aparece dos dois lados da cerca. Oito segura o portão enquanto você confere os crachás.",
@@ -477,6 +431,11 @@ std::string_view nomeEmPortugues(std::string_view nome) {
 }
 
 std::string localizarEsquema(std::string_view trecho) {
+    return localizarTrecho(trecho, nomeEmPortugues);
+}
+} // namespace
+
+std::string localizarTrecho(std::string_view trecho, std::string_view (*traduzir)(std::string_view)) {
     const auto letra = [](unsigned char c) { return std::isalnum(c) || c == '_' || c >= 128; };
     std::string saida;
     for (std::size_t inicio = 0; inicio < trecho.size();) {
@@ -488,11 +447,45 @@ std::string localizarEsquema(std::string_view trecho) {
         while (fim < trecho.size() && letra(trecho[fim])) {
             ++fim;
         }
-        saida += nomeEmPortugues(trecho.substr(inicio, fim - inicio));
+        saida += traduzir(trecho.substr(inicio, fim - inicio));
         inicio = fim;
     }
     return saida;
 }
+
+void localizarEncontro(Chefe& encontro, std::deque<std::string>& textos, std::string (*localizar)(std::string_view)) {
+    const auto trocar = [&](std::string_view& trecho) { trecho = textos.emplace_back(localizar(trecho)); };
+    trocar(encontro.dados);
+    for (auto& etapa : encontro.etapas) {
+        auto& m = etapa.missao;
+        for (auto* trecho : {&m.fala, &m.objetivo, &m.dados, &m.dica, &m.exemplo, &m.verificacao, &m.recompensa}) {
+            trocar(*trecho);
+        }
+        for (auto& passo : m.passos) {
+            trocar(passo);
+        }
+        etapa.efeito = localizar(etapa.efeito);
+    }
+}
+
+void substituir(std::string& sql, std::string_view marcador, std::string_view valor) {
+    for (auto pos = sql.find(marcador); pos != sql.npos; pos = sql.find(marcador, pos + valor.size())) {
+        sql.replace(pos, marcador.size(), valor);
+    }
+}
+
+std::string montarEncontro(const Chefe& encontro, int etapa, unsigned perfil) {
+    std::string sql(encontro.dados);
+    // Os checkpoints são reconstruídos com o efeito equivalente a cada etapa validada.
+    // O save só precisa de índices, sem repetir instruções do jogador.
+    for (int i = 0; i < etapa; ++i) {
+        sql += '\n' + encontro.etapas.at(i).efeito;
+    }
+    substituir(sql, "@", std::to_string(perfil));
+    return sql;
+}
+
+namespace {
 
 struct CatalogoChefes {
     std::deque<std::string> textos;
@@ -504,28 +497,11 @@ struct CatalogoChefes {
             return;
         }
         // Localiza os nomes, os valores e os avisos dos trechos do catálogo. O SQL do jogador entra no banco como escrito.
-        const auto localizar = [&](std::string_view& trecho) { trecho = textos.emplace_back(localizarEsquema(trecho)); };
         for (auto& chefe : chefes) {
-            localizar(chefe.dados);
-            for (auto& etapa : chefe.etapas) {
-                auto& m = etapa.missao;
-                for (auto* trecho : {&m.fala, &m.objetivo, &m.dados, &m.dica, &m.exemplo, &m.verificacao, &m.recompensa}) {
-                    localizar(*trecho);
-                }
-                for (auto& passo : m.passos) {
-                    localizar(passo);
-                }
-                etapa.efeito = localizarEsquema(etapa.efeito);
-            }
+            localizarEncontro(chefe, textos, localizarEsquema);
         }
     }
 };
-
-void substituir(std::string& sql, std::string_view marcador, std::string_view valor) {
-    for (auto pos = sql.find(marcador); pos != sql.npos; pos = sql.find(marcador, pos + valor.size())) {
-        sql.replace(pos, marcador.size(), valor);
-    }
-}
 
 std::string montarBancada(int indice, int etapa, Abrigo abrigo, unsigned perfil) {
     const auto& chefe = chefeDoDistrito(indice);
@@ -533,13 +509,7 @@ std::string montarBancada(int indice, int etapa, Abrigo abrigo, unsigned perfil)
         throw std::logic_error(mensagem("Escolha o abrigo antes de avançar no Farol.",
                                        "Choose a shelter before advancing at the Lighthouse."));
     }
-    std::string sql(chefe.dados);
-    // Os checkpoints são reconstruídos com o efeito equivalente a cada etapa validada.
-    // O save só precisa de índices e da escolha de abrigo, sem repetir instruções do jogador.
-    for (int i = 0; i < etapa; ++i) {
-        sql += '\n' + chefe.etapas.at(i).efeito;
-    }
-    substituir(sql, "@", std::to_string(perfil));
+    auto sql = montarEncontro(chefe, etapa, perfil);
     std::string rota = "'";
     rota += nomeSqlChefe(abrigo == Abrigo::crista ? "ridge" : "tunnel");
     rota += '\'';

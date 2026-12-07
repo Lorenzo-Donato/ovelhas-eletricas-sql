@@ -14,6 +14,12 @@ std::vector<std::string> saltoDaOvelha();
 // O retrato de cada chefe, mostrado ao abrir o confronto.
 std::string_view arteDoChefe(int distrito);
 
+// Um lobo vestido com a lã de uma ovelha, mostrado quando a infiltração é detectada.
+std::string_view arteDoLobo();
+
+// As 24 fichas do rebanho, seis por baia (A a D). A ficha do lobo pisca e vira orelhas: /\/\.
+std::vector<std::string> desmascarar(int idDoLobo);
+
 // O facho do Farol varre o pasto e para apontado para o rebanho.
 std::vector<std::string> varreduraDoFarol();
 

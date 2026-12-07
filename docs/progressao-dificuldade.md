@@ -75,7 +75,24 @@ A sequência Q1–Q8 sobe bem até o clímax (Q8, com `LATERAL`). O **Bolso (Q9�
 - apresentar o Bolso como "aquecimento" opcional, disponível desde o início do modo QUERIES; ou
 - reordenar para que Q8 seja a última, com o Bolso intercalado entre Q3 e Q7.
 
-## 6. Prioridades
+## 6. Lobos e CTF
+
+Os lobos aparecem depois de 8, 10, 12, 14, 16 e 18 salas da Vigília. Cada um cobra só o que as salas anteriores já ensinaram, combinado de outro jeito, como um chefe pequeno:
+
+| Lobo | Depois de | Descobrir (consulta) | Prender (alteração) |
+|---|---|---|---|
+| Sem cadastro | Oficina H | `NOT EXISTS` ou `LEFT JOIN … IS NULL` (Estação E) | `UPDATE … WHERE id IN (SELECT …)` |
+| Crachá roubado | Arquivo J | `GROUP BY … HAVING` (F), `ORDER BY … LIMIT` (B) | `DELETE` e `ADD UNIQUE` (G–I) |
+| Invisível | Arquivo L | a armadilha do `NULL` (C) com `IS DISTINCT FROM` | `UPDATE` e `SET NOT NULL` (H) |
+| Da madrugada | Subsolo N | filtro por hora e `HAVING` | `INSERT … SELECT` (I) |
+| Faminto | Farol P | CTE (N) com média | `UPDATE` de duas colunas |
+| Falsificador | Farol R | `ROW_NUMBER` (O) na auditoria | `UPDATE … FROM` |
+
+O tema é o mesmo do fim da campanha: o rebanho que acordou agora precisa se defender. O CTF continua essa história depois da Vigília, com o lobo do lado de fora tentando entrar de novo.
+
+Pontos de atenção: `IS DISTINCT FROM` e `UPDATE … FROM` não têm sala própria. As dicas dos dois lobos explicam a técnica: a do Invisível oferece a alternativa já ensinada (`OR species IS NULL`), e a do Falsificador compara o `FROM` do `UPDATE` a um `JOIN`.
+
+## 7. Prioridades
 
 1. Temas próprios para cada extra (PT e EN), com teste. Corrige texto errado na tela.
 2. Dicas de chefe que apontam a ficha do Caderno.

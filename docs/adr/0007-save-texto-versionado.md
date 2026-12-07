@@ -9,7 +9,7 @@ O progresso precisa sobreviver a atualizações do jogo, ser inspecionável à m
 
 ## Decisão
 
-- O save é texto simples, com a versão na primeira linha (`ovelhas-1` … `ovelhas-8` hoje). O formato atual sempre grava a versão mais nova; a leitura aceita todas as anteriores, preenchendo os campos novos com padrões.
+- O save é texto simples, com a versão na primeira linha (`ovelhas-1` … `ovelhas-9` hoje). O formato atual sempre grava a versão mais nova; a leitura aceita todas as anteriores, preenchendo os campos novos com padrões.
 - A gravação escreve em `arquivo.tmp` e faz `rename` atômico.
 - Um `flock` exclusivo em `arquivo.lock` impede duas partidas sobre o mesmo save.
 - Um save ilegível é movido para o lado, nunca apagado.

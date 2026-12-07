@@ -1,4 +1,4 @@
-#include "jogo/sala_console.hpp"
+#include "jogo/encontro.hpp"
 #include "campanha/arte.hpp"
 
 #include <algorithm>
@@ -48,26 +48,6 @@ void encerrarConfronto(Partida& p, int indice, bool abriuFinal) {
     }
 }
 
-FluxoSala jogarEtapa(Partida& p, int indice, int etapa, const Missao& missao, BancadaSql& b) {
-    const auto titulo = mensagem("Objetivo ", "Objective ") + std::to_string(etapa + 1) + '/'
-        + std::to_string(etapasPorChefe[indice]) + " · " + std::string(missao.titulo);
-    apresentarSala(p, b, titulo);
-    while (const auto entrada = lerInstrucaoSql(p.terminal, EnvioSql::automatico, !p.jornada.dificil(),
-                                                b.laboratorio().statusTransacao())) {
-        try {
-            const auto fluxo = acaoSala(p, b, aparar(*entrada), titulo);
-            if (fluxo == FluxoSala::venceu && indice == totalDistritos - 1 && etapa == 0) {
-                p.jornada.abrigoDoFarol = lerAbrigo(b.laboratorio());
-            }
-            if (fluxo != FluxoSala::seguir) {
-                return fluxo;
-            }
-        } catch (const std::exception& erro) {
-            std::cerr << "  " << limpo(erro.what()) << '\n';
-        }
-    }
-    return FluxoSala::sair;
-}
 }
 
 bool abrirChefe(Partida& p, int indice) {
@@ -105,40 +85,22 @@ Cena confronto(Partida& p) {
     p.terminal.paragrafo(texto("Cada objetivo concluído vira um checkpoint. Ao sair ou usar /reiniciar, você volta ao início do objetivo atual.",
                               "Each cleared objective is a checkpoint. Leaving or using /reset restarts the current objective."));
 
-    try {
-        while (!j.venceuChefe(indice)) {
-            const auto missao = prepararEtapaChefe(indice, etapa, j.abrigoDoFarol);
-            Rascunho rascunho;
-            Estatistica stats;
-            const auto dadosProcedurais = missao.consulta && j.dificuldade == Dificuldade::pesadelo
-                ? dadosProceduraisChefe(indice, etapa, j.abrigoDoFarol, j.semente) : std::string{};
-            BancadaSql bancada(p.conexao, missao, rascunho, stats, !j.dificil(), dadosProcedurais);
-            switch (jogarEtapa(p, indice, etapa, missao, bancada)) {
-                case FluxoSala::venceu:
-                    ++etapa;
-                    if (j.venceuChefe(indice)) {
-                        j.dentroDeChefe = -1;
-                        j.irParaProxima();
-                    }
-                    p.salvar();
-                    p.terminal.pulso(texto("Objetivo validado", "Objective cleared"));
-                    p.terminal.paragrafo(missao.recompensa);
-                    break;
-                case FluxoSala::mapa:
-                    j.dentroDeChefe = -1;
-                    p.salvar();
-                    return Cena::mapa;
-                case FluxoSala::menu: p.salvar(); return Cena::menu;
-                case FluxoSala::sair: p.salvar(); return Cena::sair;
-                case FluxoSala::seguir: break;
+    const Encontro encontro{
+        etapa, etapasPorChefe.at(indice), j.dentroDeChefe,
+        [&](int e) { return prepararEtapaChefe(indice, e, j.abrigoDoFarol); },
+        [&](int e) { return dadosProceduraisChefe(indice, e, j.abrigoDoFarol, j.semente); },
+        [&](int e, BancadaSql& b) {
+            // O primeiro objetivo do Farol escolhe o abrigo, que muda os objetivos seguintes.
+            if (indice == totalDistritos - 1 && e == 0) {
+                j.abrigoDoFarol = lerAbrigo(b.laboratorio());
             }
-        }
-    } catch (const std::exception& erro) {
-        std::cerr << texto("  O laboratório perdeu o sinal. ", "  The lab lost its signal. ") << limpo(erro.what()) << '\n';
-        j.dentroDeChefe = -1;
-        p.salvar();
-        return Cena::mapa;
+        },
+    };
+    if (const auto saida = percorrerEncontro(p, encontro)) {
+        return *saida;
     }
+    j.irParaProxima();
+    p.salvar();
     encerrarConfronto(p, indice, !jaTinhaFinal && j.concluiuVigilia());
     return Cena::mapa;
 }
