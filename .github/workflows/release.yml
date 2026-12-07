@@ -46,15 +46,25 @@ jobs:
           cmake --build build 2>&1 | tee build.log
           if grep -q "warning:" build.log; then echo "::error::A compilação gerou warnings."; exit 1; fi
 
+      # O servidor do pacote é o PostgreSQL oficial que já vem na imagem do runner (o da EDB);
+      # o postgres do MSYS2 cai em alguns erros de sintaxe e fica só com a libpq.
+      - name: Localiza o PostgreSQL oficial
+        run: |
+          oficial="$(cygpath -u "$PGROOT")"
+          "$oficial/bin/postgres" --version
+          versao="$("$oficial/bin/postgres" --version | sed -E 's/.* ([0-9]+)\..*/\1/')"
+          if [ "$versao" -lt 17 ]; then echo "::error::O runner traz o PostgreSQL $versao; o jogo pede 17+."; exit 1; fi
+          echo "PG_OFICIAL=$oficial" >> "$GITHUB_ENV"
+
       - name: Testa com um PostgreSQL local
         run: |
-          initdb -D "$RUNNER_TEMP/pg" -U postgres --no-locale --encoding=UTF8 --auth=trust >/dev/null
-          pg_ctl -D "$RUNNER_TEMP/pg" -o "-p 5544 -c listen_addresses=127.0.0.1" -l "$RUNNER_TEMP/pg.log" -w start
-          psql -X -q -h 127.0.0.1 -p 5544 -U postgres -d postgres -f bootstrap.sql
+          "$PG_OFICIAL/bin/initdb" -D "$RUNNER_TEMP/pg" -U postgres --no-locale --encoding=UTF8 --auth=trust >/dev/null
+          "$PG_OFICIAL/bin/pg_ctl" -D "$RUNNER_TEMP/pg" -o "-p 5544 -c listen_addresses=127.0.0.1" -l "$RUNNER_TEMP/pg.log" -w start
+          "$PG_OFICIAL/bin/psql" -X -q -h 127.0.0.1 -p 5544 -U postgres -d postgres -f bootstrap.sql
           cd build
           OVE_TEST_DB="host=127.0.0.1 port=5544 dbname=sonhos_sql user=pastor" \
             ctest --output-on-failure --no-tests=error 2>&1 | tee ctest.log
-          pg_ctl -D "$RUNNER_TEMP/pg" -m fast -w stop
+          "$PG_OFICIAL/bin/pg_ctl" -D "$RUNNER_TEMP/pg" -m fast -w stop
           if grep -q "Not Run\|Skipped" ctest.log; then echo "::error::Algum teste foi pulado."; exit 1; fi
 
       - name: Mostra o log do PostgreSQL
@@ -62,7 +72,7 @@ jobs:
         run: cat "$RUNNER_TEMP/pg.log" || true
 
       - name: Empacota
-        run: empacotar/windows.sh build ovelhas-eletricas-windows
+        run: empacotar/windows.sh build ovelhas-eletricas-windows "$PG_OFICIAL"
 
       - name: Joga pelo jogar.cmd do pacote
         shell: cmd
