@@ -20,27 +20,21 @@ const DistritoIngles& estacaoEmIngles() {
          "Show every sheep's name and its sector. Display 'no sector' where there is no match. Use LEFT JOIN.",
          "Start with sheep AS sh and LEFT JOIN sectors AS sec. Apply COALESCE to sec.name.",
          "Duna's lamp blinks at the edge of the board. She decides to help with the count."},
-        {"The empty platform", "Duna wants the empty sectors to stay on the boarding map.",
-         "The table on the left determines which rows a LEFT JOIN preserves.",
-         "Show sector and sheep for every matching pair. If a sector is empty, show one row with 'empty' in its second column.",
-         "Start with sectors AS sec and LEFT JOIN sheep AS sh. Apply COALESCE to sh.name."},
         {"Where nobody answers", "“A sector can be full and still have nobody awake to answer the radio.”",
          "A predicate in ON determines what counts as a match. IS NULL then identifies sectors with no match.",
          "List the names of sectors without any awake sheep. Include empty sectors.",
          "Use sh for sheep. Put sh.awake inside ON, then use sh.id IS NULL in WHERE."},
+        {}, // Aurora: caso do blecaute em investigacoes.cpp
         {"Where the bell echoes", "“Two voices can carry the bell across the bridge. Which sectors have enough company?”",
          "GROUP BY combines rows by key. COUNT(*) counts rows in a group. HAVING filters groups after aggregation.",
          "Show name and sheep count for sectors with at least two sheep. Use GROUP BY and HAVING. Leave out sheep without a sector.",
          "Join sectors AS sec to sheep AS sh. Group by sec.id and sec.name and use HAVING COUNT(*) >= 2.",
          "Faísca records each echo. Played together, the recordings reveal a click from the workshop."},
-        {"Counting by frequency", "Faísca wants the total occupancy next to the number of voices that can answer.",
-         "COUNT(column) ignores NULL. FILTER restricts the rows that enter one aggregate.",
-         "Show sector name, total sheep and total awake sheep for every sector. Empty sectors should have two zeros.",
-         "Use LEFT JOIN with sheep AS sh. Count sh.id and add FILTER (WHERE sh.awake) to the third column."},
         {"The weight of silence", "“Counting voices is a start. Now tell me how much charge each group can share.”",
          "You can use AVG and SUM in the same group. HAVING filters by the aggregate calculated for the group.",
          "For sectors with total charge above 100, show sector, total charge and average charge rounded to two decimals. Ignore sheep without a sector.",
-         "Use sh for sheep. Use SUM(sh.charge) in SELECT and HAVING, and ROUND(AVG(sh.charge), 2) for the average."}
+         "Use sh for sheep. Use SUM(sh.charge) in SELECT and HAVING, and ROUND(AVG(sh.charge), 2) for the average."},
+        {}  // Aurora: caso do blecaute em investigacoes.cpp
     }};
     return distrito;
 }
