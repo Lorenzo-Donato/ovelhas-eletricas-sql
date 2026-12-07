@@ -1,14 +1,32 @@
 #include "campanha/conteudo.hpp"
 
+#include <utility>
+
+namespace {
+Missao retornoDaPatrulha(Missao base) {
+    // A bancada simula prazos relativos ao começo de cada transação, inclusive o limite exato.
+    constexpr auto prazos = R"SQL(
+CREATE VIEW prazos_patrulha AS
+SELECT id AS ovelha_id, CASE WHEN id%5<>0 THEN NOW() + make_interval(mins => (id%3-1)*10) END AS vence_em
+FROM ovelhas;
+)SQL";
+    base.seed += prazos;
+    base.seedAlternativo += prazos;
+    base.dados = "ovelhas(id, nome, setor_id, carga, sonho, acordada)\nsetores(id, nome)\nprazos_patrulha(ovelha_id, vence_em)";
+    return consultaExtra(std::move(base), {
+        "A hora de voltar", "Faísca confere o relógio da patrulha. «Chame quem já tinha de voltar, inclusive quem vence agora.»",
+        "NOW() devolve o instante em que a transação começou, como TIMESTAMPTZ. Todas as referências a NOW() na mesma transação usam esse instante. A visão da patrulha simula prazos antes, depois e bem nesse limite.",
+        "Mostre setor, nome e carga das ovelhas acordadas com setor cadastrado e prazo de retorno vencido ou vencendo agora. Use NOW() e ignore quem não tem prazo.",
+        "Junte prazos_patrulha pelo ID da ovelha e filtre por p.vence_em <= NOW(). Um prazo NULL não passa nesse filtro.",
+        "SELECT s.nome, o.nome, o.carga FROM ovelhas o JOIN setores s ON s.id=o.setor_id\n"
+        "JOIN prazos_patrulha p ON p.ovelha_id=o.id WHERE o.acordada AND p.vence_em <= NOW();"
+    }, {"JOIN", "NOW"});
+}
+}
+
 DistritoExtras estacaoExtras(const DistritoBase& base) {
     return {
-        consultaExtra(base[0], {
-            "A patrulha identificada", "Faísca precisa identificar quem já acordou e tem destino de patrulha.",
-            "Depois de ligar as tabelas com JOIN, WHERE decide quais dos pares entram no resultado.",
-            "Mostre setor, nome e carga de cada ovelha acordada com setor cadastrado.",
-            "Selecione s.nome, o.nome e o.carga. Filtre por o.acordada.",
-            "SELECT s.nome, o.nome, o.carga FROM ovelhas o\nJOIN setores s ON s.id = o.setor_id WHERE o.acordada;"
-        }, {"JOIN", "WHERE"}),
+        retornoDaPatrulha(base[0]),
         consultaExtra(base[0], {
             "Companhia por setor", "Cada ovelha que cruza a galeria precisa de uma companheira do mesmo setor.",
             "Um self join usa a mesma tabela dos dois lados, com aliases diferentes. A comparação entre IDs evita formar o mesmo par duas vezes.",

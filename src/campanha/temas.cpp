@@ -12,12 +12,12 @@ struct Tema {
 
 // Por sala: Eco e Aurora.
 constexpr std::array<std::array<Tema, totalGraus - 1>, totalSalas> temas{{
-    {{{"SELECT / expressões", "SELECT / expressions"}, {"SELECT / CASE", "SELECT / CASE"}}},
+    {{{"DATE / filtro de calendário", "DATE / calendar filter"}, {"SELECT / CASE", "SELECT / CASE"}}},
     {{{"WHERE / BETWEEN / AND", "WHERE / BETWEEN / AND"},
       {"ORDER BY / FETCH FIRST WITH TIES", "ORDER BY / FETCH FIRST WITH TIES"}}},
     {{{"IS NULL como coluna / COALESCE", "IS NULL as a column / COALESCE"},
       {"BTRIM / NULLIF / COALESCE", "BTRIM / NULLIF / COALESCE"}}},
-    {{{"INNER JOIN / filtro", "INNER JOIN / filtering"}, {"JOIN / autojunção", "JOIN / self join"}}},
+    {{{"NOW() / prazo de retorno", "NOW() / return deadline"}, {"JOIN / autojunção", "JOIN / self join"}}},
     {{{"LEFT JOIN / lado preservado", "LEFT JOIN / preserved side"},
       {"LEFT JOIN / condição no ON / IS NULL", "LEFT JOIN / condition in ON / IS NULL"}}},
     {{{"GROUP BY / COUNT / FILTER", "GROUP BY / COUNT / FILTER"},

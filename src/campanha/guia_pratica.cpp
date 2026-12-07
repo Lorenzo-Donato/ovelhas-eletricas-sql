@@ -36,6 +36,24 @@ INSERT INTO stations VALUES (10,'East'), (20,'Bridge'), (30,'Pier'), (40,'Hill')
 INSERT INTO signals VALUES (20,'blue',70), (20,'red',80), (30,'green',10), (50,'grey',20), (NULL,'gold',60);
 )SQL"};
 
+constexpr DadosPraticaSql relogios{
+    R"SQL(
+CREATE TABLE time_logs(label text PRIMARY KEY, wall_time timestamp NOT NULL,
+                       station_zone text NOT NULL, recorded_at timestamptz NOT NULL);
+)SQL",
+    R"SQL(
+INSERT INTO time_logs VALUES
+('R-1', TIMESTAMP '2142-05-18 21:15', 'America/Sao_Paulo', TIMESTAMPTZ '2142-05-19 00:15+00'),
+('R-2', TIMESTAMP '2142-05-18 21:15', 'America/Sao_Paulo', TIMESTAMPTZ '2142-05-18 21:15+00'),
+('R-3', TIMESTAMP '2142-05-19 09:15', 'Asia/Tokyo', TIMESTAMPTZ '2142-05-18 21:15-03');
+)SQL",
+    R"SQL(
+INSERT INTO time_logs VALUES
+('S-1', TIMESTAMP '2142-05-21 00:02', 'Pacific/Honolulu', TIMESTAMPTZ '2142-05-21 00:02+00'),
+('S-2', TIMESTAMP '2142-05-21 00:02', 'Pacific/Honolulu', TIMESTAMPTZ '2142-05-21 10:02+00'),
+('S-3', TIMESTAMP '2142-05-22 00:02', 'Asia/Tokyo', TIMESTAMPTZ '2142-05-21 15:02+00');
+)SQL"};
+
 constexpr PraticaSql uniao{
     radios,
     "SELECT sector FROM radio_a\nUNION\nSELECT sector FROM radio_b\nORDER BY sector NULLS LAST;",
@@ -87,6 +105,15 @@ constexpr PraticaSql juncaoCompleta{
     "ORDER BY id NULLS LAST, sg.label NULLS LAST;",
     "FULL"};
 
+constexpr PraticaSql instantes{
+    relogios,
+    "SELECT label, wall_time, recorded_at AT TIME ZONE 'UTC' AS utc_time,\n"
+    "       (wall_time AT TIME ZONE station_zone) = recorded_at AS same_instant\n"
+    "FROM time_logs ORDER BY label;",
+    "SELECT label, wall_time::date FROM time_logs\n"
+    "WHERE (wall_time AT TIME ZONE station_zone) = recorded_at\nORDER BY label;",
+    "AT TIME ZONE"};
+
 constexpr FichaSql ficha(const PraticaSql& pratica, std::string_view titulo, std::string_view ideia,
                         std::string_view objetivo, std::string_view dica) {
     return {titulo, ideia, pratica.exemplo, &pratica, objetivo, dica};
@@ -130,7 +157,11 @@ std::span<const FichaSql> fichasDePraticaSql() {
         ficha(juncaoCompleta, "FULL OUTER JOIN · preservar os dois lados",
               "FULL OUTER JOIN preserva as correspondências e as linhas sem par dos dois lados. Onde falta um par, as colunas desse lado ficam NULL. Neste exemplo há estações sem sinais e sinais sem uma estação correspondente.",
               "Mostre id da estação, name e label usando FULL OUTER JOIN. Use COALESCE(st.id, sg.station_id) AS id para recuperar o ID disponível. Ordene por id e label, ambos com NULLS LAST.",
-              "Use a ligação do exemplo e adicione o ID com COALESCE. O id de um sinal cujo station_id é NULL continua NULL.")
+              "Use a ligação do exemplo e adicione o ID com COALESCE. O id de um sinal cujo station_id é NULL continua NULL."),
+        ficha(instantes, "TIMESTAMP, TIMESTAMPTZ e Instant",
+              "TIMESTAMP guarda a leitura de um relógio local. Com o fuso da estação, AT TIME ZONE transforma essa leitura em TIMESTAMPTZ e identifica um instante na linha do tempo, o mesmo conceito de java.time.Instant. O PostgreSQL exibe TIMESTAMPTZ no fuso da sessão. Para o dia local do registro, extraia o DATE da leitura local.",
+              "Liste label e a data local das leituras em que wall_time, interpretado no fuso station_zone, representa o mesmo instante de recorded_at. Ordene por label.",
+              "Compare (wall_time AT TIME ZONE station_zone) com recorded_at. Na saída, use wall_time::date para preservar o dia da estação.")
     };
     static constexpr std::array en{
         ficha(uniao, "UNION · one catalog without duplicates",
@@ -168,7 +199,11 @@ std::span<const FichaSql> fichasDePraticaSql() {
         ficha(juncaoCompleta, "FULL OUTER JOIN · keep both sides",
               "FULL OUTER JOIN keeps matching rows plus unmatched rows from both sides. Missing counterparts get NULL columns. The example has stations without signals and signals without a matching station.",
               "Show station id, name and label using FULL OUTER JOIN. Use COALESCE(st.id, sg.station_id) AS id to retrieve the available ID. Sort by id and label, both with NULLS LAST.",
-              "Use the same join as the example and add the ID with COALESCE. A signal with a NULL station_id still has a NULL ID.")
+              "Use the same join as the example and add the ID with COALESCE. A signal with a NULL station_id still has a NULL ID."),
+        ficha(instantes, "TIMESTAMP, TIMESTAMPTZ and Instant",
+              "TIMESTAMP stores a wall-clock reading. Given the station's time zone, AT TIME ZONE turns that reading into TIMESTAMPTZ and identifies a point on the timeline, the same concept as java.time.Instant. PostgreSQL displays TIMESTAMPTZ in the session's time zone. Extract DATE from the wall-clock reading to get the station's local day.",
+              "List label and the local date of readings where wall_time, interpreted in station_zone, represents the same instant as recorded_at. Sort by label.",
+              "Compare (wall_time AT TIME ZONE station_zone) with recorded_at. Return wall_time::date to preserve the station's local day.")
     };
     return idiomaAtual() == Idioma::portugues ? std::span<const FichaSql>(pt) : std::span<const FichaSql>(en);
 }

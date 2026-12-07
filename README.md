@@ -39,6 +39,10 @@ No Difícil, cada sala apresenta a fala do personagem e o objetivo da missão. U
 
 Consulte o esquema pelo próprio SQL quando precisar. As mudanças no banco continuam sendo validadas com `/checar`. Use `/reiniciar` para restaurar a bancada e tentar de novo.
 
+Em todos os modos, as Auroras **E, F, N e O** são investigações. Cruze três ou quatro tabelas para descobrir quem entrou durante um incidente, quais setores têm testemunhas independentes, quais crachás passaram sem autorização e qual foi o último relato elegível. No Normal, cada caso traz uma lição, prévia das tabelas com `/dados`, dicas graduais e uma solução de referência com `/modelo`. No Pesadelo, um terceiro dossiê é gerado a partir da semente da jornada.
+
+O **Eco A** usa `DATE` para filtrar uma agenda no Pasto. O **Eco D** usa `NOW()` para conferir prazos na Estação, inclusive quem vence no instante da consulta. Na investigação **Aurora O**, use o fuso do registro para comparar um `TIMESTAMP` local com depoimentos em `TIMESTAMPTZ`. Depois da Vigília, **Q11** retoma as janelas de tempo em um relatório por hora.
+
 ## Modo Pesadelo
 
 Em **Novo jogo**, escolha **3. Pesadelo**. As missões de consulta, incluindo chefes e QUERIES, conferem três conjuntos de dados. O mapa e o Eco usam os dados fixos, e um terceiro conjunto acrescenta casos gerados para a missão, como empates, `NULL`, duplicatas e horas sem leituras. O save guarda a semente e a versão do gerador. Reabrir ou reiniciar a sala reproduz o mesmo conjunto, inclusive em jornadas anteriores ao ajuste de balanceamento. A semente aparece nas estatísticas. O Pesadelo usa os controles do Difícil. Missões de alteração mantêm a verificação de estado com `/checar`.
@@ -75,13 +79,14 @@ Todo desafio de CTF roda na bancada descartável, com papel de privilégio míni
 
 ### Caderno SQL de Bolso
 
-No modo Normal, digite `guia` no menu ou no mapa, ou `/guia` em uma sala. As 18 fichas trazem exemplos executáveis com `r`. Nas fichas 10–18, pressione `p` para resolver um exercício no PostgreSQL e ver o resultado da validação em dois conjuntos de dados. Use `/dados` para inspecionar as tabelas e `/dica` para uma pista. A prática fica disponível desde o menu inicial e roda separadamente das estatísticas da jornada.
+No modo Normal, digite `guia` no menu ou no mapa, ou `/guia` em uma sala. As 19 fichas trazem exemplos executáveis com `r`. Nas fichas 10–19, pressione `p` para resolver um exercício no PostgreSQL e ver o resultado da validação em dois conjuntos de dados. Use `/dados` para inspecionar as tabelas e `/dica` para uma pista. A prática fica disponível desde o menu inicial e roda separadamente das estatísticas da jornada.
 
 | Fichas | Prática |
 | --- | --- |
 | 10–13 | `UNION`, `UNION ALL`, `INTERSECT` e `EXCEPT`, com duplicatas e ordenação |
 | 14–15 | `DISTINCT` em várias colunas e padrões com `LIKE` e `ILIKE` |
 | 16–18 | Subconsulta escalar, `EXISTS` e `NOT EXISTS`, `FULL OUTER JOIN` |
+| 19 | `TIMESTAMP`, `TIMESTAMPTZ`, `AT TIME ZONE`, data local e o conceito de `Instant` |
 
 A Bancada e o Caderno foram inspirados por *SQL Pocket Guide*, de Alice Zhao (4ª edição, O’Reilly Media, 2021), em especial pelos capítulos sobre tipos, funções, funções de janela e casos de uso. As consultas, os dados e as cenas foram escritos para o jogo.
 
