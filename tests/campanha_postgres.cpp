@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdlib>
 #include <iostream>
+#include <sstream>
 
 namespace {
 bool conferirSolucao(const char* conexao, Jornada& jornada, LicaoId id) {
@@ -384,6 +385,43 @@ bool conferirMedidorEBancada(const char* conexao) {
     return certo;
 }
 
+bool conferirIsolamentoDeLAurora(const char* conexao) {
+    for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
+        mudarIdioma(idioma);
+        const auto& missao = licao({11, Grau::aurora});
+        Laboratorio lab(conexao, missao);
+        const auto rodar = [](Laboratorio& laboratorio, std::string_view sql) {
+            const auto t = laboratorio.executar(sql);
+            for (const auto& r : t.resultados) {
+                if (!r.erro.empty()) {
+                    std::cerr << "L Aurora · " << sql << '\n' << r.erro << '\n';
+                    return false;
+                }
+            }
+            return !t.resultados.empty();
+        };
+
+        // O DDL antes do COMMIT não pode disparar a inspeção na transação que o segue.
+        if (!rodar(lab, "BEGIN; CREATE TABLE isolamento_teste(id integer); DROP TABLE isolamento_teste; COMMIT; BEGIN;")
+            || !rodar(lab, "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;") || !rodar(lab, "ROLLBACK;")) {
+            return false;
+        }
+
+        Laboratorio bancada(conexao, missao);
+        std::istringstream passos{std::string(missao.exemplo)};
+        for (std::string comando; std::getline(passos, comando);) {
+            if (!rodar(bancada, comando)) {
+                return false;
+            }
+        }
+        if (!bancada.checar().venceu) {
+            std::cerr << "L Aurora deve aceitar o roteiro enviado comando a comando.\n";
+            return false;
+        }
+    }
+    return true;
+}
+
 bool conferirInglesDaOficina(const char* conexao) {
     mudarIdioma(Idioma::ingles);
     Jornada jornada;
@@ -436,10 +474,11 @@ int main() {
     const bool protecoesDoBanco = conferirProtecoesDoBanco(conexao);
     const bool sonhoProcedural = conferirSonhoProcedural(conexao);
     const bool bancada = conferirMedidorEBancada(conexao);
+    const bool isolamento = conferirIsolamentoDeLAurora(conexao);
     const bool oficinaEmIngles = conferirInglesDaOficina(conexao);
     const bool guia = conferirGuia(conexao);
     const bool conjuntos = conferirConjuntosDoGuia(conexao);
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
-        && protecoesDoBanco && sonhoProcedural && bancada && oficinaEmIngles && guia && conjuntos ? 0 : 1;
+        && protecoesDoBanco && sonhoProcedural && bancada && isolamento && oficinaEmIngles && guia && conjuntos ? 0 : 1;
 }

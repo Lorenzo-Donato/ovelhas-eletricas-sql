@@ -2,6 +2,7 @@
 
 #include "motor/jornada.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 #include <vector>
@@ -21,3 +22,4 @@ struct Conquista {
 std::vector<Conquista> conquistas(const Jornada& jornada);
 // Um bit por conquista obtida, na mesma ordem de conquistas().
 std::uint64_t conquistasObtidas(const Jornada& jornada);
+std::string_view tituloDoPastor(std::size_t obtidas);

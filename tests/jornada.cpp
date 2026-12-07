@@ -536,13 +536,33 @@ void abrirColiseuEConquistas() {
     conferir(j.grauDoColiseuLiberado(0, 3) && !j.grauDoColiseuLiberado(0, 4), "As Auroras liberam o grau III, o último.");
     j.coliseu[0] = 3;
 
-    const auto lista = conquistas(j);
-    const auto nome = [&](std::string_view procurado) {
-        return std::ranges::find(lista, procurado, &Conquista::nome)->obtida();
+    const auto nome = [](const Jornada& jornada, std::string_view procurado) {
+        const auto lista = conquistas(jornada);
+        const auto achou = std::ranges::find(lista, procurado, &Conquista::nome);
+        conferir(achou != lista.end(), "A conquista deve estar no catálogo.");
+        return achou->obtida();
     };
-    conferir(nome("Vigília inteira") && nome("Seis chefes") && nome("Distrito luminoso") && nome("Gladiador")
-                 && !nome("Campeão do coliseu") && !nome("Ressonância"),
+    conferir(nome(j, "Vigília inteira") && nome(j, "Seis chefes") && nome(j, "Distrito luminoso") && nome(j, "Gladiador")
+                 && !nome(j, "Campeão do coliseu") && !nome(j, "Ressonância"),
              "As conquistas devem refletir o progresso da jornada.");
+    conferir(!nome(j, "Sonho lúcido") && !nome(j, "Sem rede no coliseu"),
+             "Uma vitória no coliseu e a Vigília no Normal ainda deixam as novas conquistas fechadas.");
+    auto pesadelo = j;
+    pesadelo.dificuldade = Dificuldade::pesadelo;
+    --pesadelo.etapasVencidas.back();
+    conferir(!nome(pesadelo, "Sonho lúcido"), "Resolver as 18 salas ainda deixa pendente o chefe do Farol.");
+    ++pesadelo.etapasVencidas.back();
+    conferir(nome(pesadelo, "Sonho lúcido"), "Concluir a Vigília no Pesadelo vale o Sonho lúcido.");
+    pesadelo.dificuldade = Dificuldade::dificil;
+    conferir(!nome(pesadelo, "Sonho lúcido"), "A conquista pede o Pesadelo.");
+    pesadelo.coliseu.fill(2);
+    pesadelo.coliseu.front() = 3;
+    conferir(nome(pesadelo, "Sem rede no coliseu") && !nome(pesadelo, "Campeão do coliseu"),
+             "Vitórias nos graus II e III contam para Sem rede no coliseu.");
+    conferir(tituloDoPastor(0) == "Aprendiz" && tituloDoPastor(2) == "Aprendiz"
+                 && tituloDoPastor(3) == "Vigia" && tituloDoPastor(6) == "Guia do rebanho"
+                 && tituloDoPastor(10) == "Sentinela dos Sonhos" && tituloDoPastor(15) == "Luz do Farol",
+             "O título deve acompanhar os cinco patamares de conquistas.");
 
     std::stringstream arquivo;
     escreverJornada(arquivo, j);
