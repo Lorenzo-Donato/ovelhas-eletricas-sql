@@ -206,8 +206,13 @@ std::unique_ptr<ServidorEmbutido> ServidorEmbutido::iniciarSePossivel() {
     ativo = servidor.get();
     SetConsoleCtrlHandler(aoFechar, TRUE);
 
+    // No pacote, o jogo fica em runtime\ e o bootstrap.sql na pasta de cima, junto do jogar.cmd.
+    auto bootstrap = raiz / "bootstrap.sql";
+    if (!fs::exists(bootstrap)) {
+        bootstrap = raiz.parent_path() / "bootstrap.sql";
+    }
     if (rodar(bin / "psql.exe", {L"-X", L"-q", L"-h", L"127.0.0.1", L"-p", std::to_wstring(porta), L"-U", L"postgres",
-                                 L"-d", L"postgres", L"-f", (raiz / "bootstrap.sql").wstring()},
+                                 L"-d", L"postgres", L"-f", bootstrap.wstring()},
               registro, senha.c_str()) != 0) {
         throw falha("Não foi possível preparar o banco do jogo.", "Could not prepare the game database.", registro);
     }

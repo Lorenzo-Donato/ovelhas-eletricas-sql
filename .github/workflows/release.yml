@@ -80,7 +80,7 @@ jobs:
           cd ovelhas-eletricas-windows
           echo sair| jogar.cmd > saida.txt 2>&1
           type saida.txt
-          findstr /c:"Novo jogo" /c:"New game" saida.txt >nul || exit /b 1
+          findstr /c:"Novo jogo" /c:"New game" saida.txt >nul || (type "%LOCALAPPDATA%\OvelhasEletricas\servidor.log" & exit /b 1)
           if exist .ovelhas-save del .ovelhas-save
           del saida.txt
 
