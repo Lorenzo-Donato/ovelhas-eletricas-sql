@@ -58,20 +58,22 @@ def testar_queries(pasta):
 def testar_investigacao(pasta):
     abertura = "continue\ngo E 3\ntalk\ne\n"
     consulta = (
-        "SELECT DISTINCT i.code, sh.name FROM incidents i "
+        "SELECT DISTINCT i.code, c.code FROM incidents i "
         "JOIN passages p ON p.sector_id=i.sector_id AND p.recorded_at>=i.starts_at AND p.recorded_at<i.ends_at "
         "JOIN credentials c ON c.id=p.credential_id AND p.recorded_at>=c.valid_from AND p.recorded_at<c.valid_until "
-        "JOIN sheep sh ON sh.id=c.sheep_id WHERE i.confirmed AND p.is_entry;\n"
+        "LEFT JOIN authorizations a ON a.credential_id=c.id AND a.sector_id=i.sector_id AND a.approved "
+        "AND p.recorded_at>=a.starts_at AND p.recorded_at<a.ends_at "
+        "WHERE i.confirmed AND p.is_entry AND a.id IS NULL;\n"
     )
     dificil = jogar(pasta, 5, False, abertura + "SELECT 1;\n" + consulta + "quit\n", eco_resolvido=4)
     normal = jogar(pasta, 5, False, abertura + "/data\n/hint\n" + consulta + "quit\n",
                    eco_resolvido=4, dificuldade=0)
     for saida in (normal, dificil):
-        for trecho in ("E / Dawn", "Badges in the blackout", "Duna opens the blackout log.", "Signal restored", "OC-101"):
+        for trecho in ("E / Dawn", "Passage without clearance", "Duna spreads the blackout permits", "Signal restored", "CR-103"):
             assert trecho in saida, saida
     assert "Objective not yet met." in dificil, dificil
-    for ajuda in ("JOIN / time windows", "Each JOIN adds a piece of evidence.",
-                  "Match incidents to passages by sector_id", "credentials(id, sheep_id, code, valid_from, valid_until)",
+    for ajuda in ("LEFT JOIN / anti-join with time windows", "LEFT JOIN keeps an entry even when there is no authorization.",
+                  "Join incidents to passages by sector_id", "credentials(id, sheep_id, code, valid_from, valid_until)",
                   "Result confirmed against both datasets"):
         assert ajuda in normal, normal
         assert ajuda not in dificil, dificil

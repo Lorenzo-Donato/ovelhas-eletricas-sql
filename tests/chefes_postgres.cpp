@@ -45,8 +45,8 @@ Tentativa validarObjetivo(std::string_view banco, const Missao& missao, const st
 void validar(std::string_view banco, int indice, int etapa, Abrigo abrigo, std::uint32_t semente) {
     const auto missao = prepararEtapaChefe(indice, etapa, abrigo);
     const auto modelo = indice == totalDistritos - 1 && etapa == 0 && abrigo == Abrigo::tunel
-        ? texto("UPDATE controle_abrigo SET rota='tunel' WHERE id=1;",
-                "UPDATE shelter_control SET plan='tunnel' WHERE id=1;") : missao.exemplo;
+        ? texto("UPDATE controle_abrigo SET rota='tunel' WHERE id=1; CREATE INDEX ON tendoes (peca) WHERE controlavel;",
+                "UPDATE shelter_control SET plan='tunnel' WHERE id=1; CREATE INDEX ON tendons (part) WHERE controllable;") : missao.exemplo;
     validarObjetivo(banco, missao, dadosProceduraisChefe(indice, etapa, abrigo, semente), modelo);
 }
 

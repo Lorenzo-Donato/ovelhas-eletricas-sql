@@ -145,8 +145,9 @@ Cena interagir(Partida& p, BancadaSql& b) {
             case FluxoSala::sair: p.salvar(); return Cena::sair;
             case FluxoSala::venceu:
                 restaurar(p, b);
-                if (const auto chefe = p.jornada.chefeQueBloqueia(); chefe
-                    && p.jornada.historia() > historia && abrirChefe(p, *chefe)) {
+                // Com um lobo solto, o aviso da infiltração já explica a espera; o chefe abre depois da caçada.
+                if (const auto chefe = p.jornada.chefeQueBloqueia(); chefe && p.jornada.historia() > historia
+                    && !p.jornada.loboBloqueiaChefe(*chefe) && abrirChefe(p, *chefe)) {
                     return Cena::chefe;
                 }
                 return Cena::mapa;

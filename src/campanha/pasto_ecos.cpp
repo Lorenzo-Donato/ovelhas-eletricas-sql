@@ -12,13 +12,14 @@ FROM ovelhas;
     base.seed += agenda;
     base.seedAlternativo += agenda;
     base.dados = "agenda_revisoes(nome, carga, dia_revisao)";
+    // A sala A ainda não ensinou WHERE: o Eco calcula datas no SELECT, sem filtrar linhas.
     return consultaExtra(std::move(base), {
-        "A revisão no calendário", "Oito marca 18 de maio no calendário. «Vou emprestar uma pilha a quem tiver revisão marcada nesse dia.»",
-        "DATE representa um dia do calendário. Use um literal DATE no formato ano-mês-dia e filtre antes de calcular a carga prevista.",
-        "Na agenda, mostre nome e a carga somada a 5 somente para as revisões marcadas em 18 de maio de 2142. Use DATE na comparação.",
-        "Use carga + 5 na saída. Filtre dia_revisao pela data DATE '2142-05-18'.",
-        "SELECT nome, carga + 5 AS carga_prevista FROM agenda_revisoes WHERE dia_revisao = DATE '2142-05-18';"
-    }, {"DATE"});
+        "A próxima revisão", "Oito abre o calendário de revisões. «Cada uma volta uma semana depois. Quero ver a data seguinte ao lado da pilha emprestada.»",
+        "DATE representa um dia do calendário. Somar um número inteiro a uma DATE avança esse número de dias. Como toda expressão no SELECT, o cálculo muda só a saída, e quem não tem revisão marcada continua sem data.",
+        "Na agenda, mostre nome, a carga somada a 5 e o dia da revisão seguinte, sete dias depois de dia_revisao, para todas as linhas.",
+        "Use carga + 5 e dia_revisao + 7 como segunda e terceira expressões do SELECT.",
+        "SELECT nome, carga + 5 AS carga_prevista, dia_revisao + 7 AS proxima_revisao FROM agenda_revisoes;"
+    }, {});
 }
 
 Missao sonhosEmBranco(Missao base) {
