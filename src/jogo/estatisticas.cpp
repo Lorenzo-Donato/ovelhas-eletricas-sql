@@ -75,11 +75,10 @@ void distritos(const Partida& p) {
               << (coliseu ? texto("Coliseu", "Colosseum") : "") << '\n';
     for (int d = 0; d < totalDistritos; ++d) {
         const auto fracao = [&](Grau g) { return std::to_string(j.resolvidosNoDistrito(d, g)) + "/3"; };
-        static constexpr std::string_view graus[] = {"-", "I", "II", "III"};
         std::cout << "  " << coluna(std::string(distrito(d).nome), 22) << coluna(fracao(Grau::vigilia), 9)
                   << coluna(fracao(Grau::eco), 6) << coluna(fracao(Grau::aurora), 8)
                   << coluna(j.venceuChefe(d) ? "ok" : std::to_string(j.etapasVencidas[d]) + '/' + std::to_string(etapasPorChefe[d]), 7)
-                  << (coliseu ? graus[j.coliseu[d]] : "") << '\n';
+                  << (coliseu ? estrelasDoColiseu(j.coliseu[d]) : "") << '\n';
     }
 }
 
@@ -103,7 +102,7 @@ void salas(const Partida& p) {
 void resumo(const Partida& p) {
     const auto& j = p.jornada;
     p.terminal.titulo(texto("Caderno de estatísticas", "Stats logbook"));
-    std::cout << "  " << nomeDaDificuldade(j.dificuldade);
+    std::cout << "  " << p.terminal.cor(tituloDoPastor(j), "1;97") << " · " << nomeDaDificuldade(j.dificuldade);
     if (j.dificuldade == Dificuldade::pesadelo) {
         std::cout << texto(" · semente ", " · seed ") << j.semente;
     }
@@ -204,6 +203,7 @@ void listarConquistas(const Partida& p) {
     const auto lista = conquistas(p.jornada);
     const auto obtidas = std::ranges::count_if(lista, &Conquista::obtida);
     p.terminal.titulo(mensagem("Conquistas · ", "Achievements · ") + std::to_string(obtidas) + '/' + std::to_string(lista.size()));
+    std::cout << texto("  Título do pastor: ", "  Shepherd title: ") << p.terminal.cor(tituloDoPastor(p.jornada), "1;97") << '\n';
     for (const auto& c : lista) {
         if (c.obtida()) {
             std::cout << "  " << p.terminal.cor("[x] " + std::string(c.nome), "1;92") << " · " << c.descricao << '\n';

@@ -543,6 +543,7 @@ void abrirColiseuEConquistas() {
     conferir(nome("Vigília inteira") && nome("Seis chefes") && nome("Distrito luminoso") && nome("Gladiador")
                  && !nome("Campeão do coliseu") && !nome("Ressonância"),
              "As conquistas devem refletir o progresso da jornada.");
+    conferir(!nome("Sonho lúcido") && tituloDoPastor(j) != "Aprendiz", "O título do pastor acompanha as conquistas.");
 
     std::stringstream arquivo;
     escreverJornada(arquivo, j);

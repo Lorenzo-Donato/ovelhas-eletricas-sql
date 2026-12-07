@@ -2,6 +2,7 @@
 #include "i18n/idioma.hpp"
 
 #include <algorithm>
+#include <bit>
 
 namespace {
 constexpr int metaDeHabito = 12;
@@ -81,6 +82,10 @@ std::vector<Conquista> conquistas(const Jornada& j) {
         {texto("Campeão do coliseu", "Colosseum champion"),
          texto("Vença os seis chefes no grau III do coliseu.", "Defeat all six bosses at colosseum grade III."),
          j.vitoriasNoColiseu(grausDoColiseu), totalDistritos},
+        // Novas conquistas entram sempre no fim: a posição é o bit do anúncio.
+        {texto("Sonho lúcido", "Lucid dream"),
+         texto("Conclua a Vigília no modo Pesadelo.", "Finish the Vigil in Nightmare mode."),
+         j.dificuldade == Dificuldade::pesadelo ? historia : 0, totalSalas},
     };
 }
 
@@ -93,4 +98,18 @@ std::uint64_t conquistasObtidas(const Jornada& j) {
         }
     }
     return bits;
+}
+
+std::string_view tituloDoPastor(const Jornada& j) {
+    const auto obtidas = std::popcount(conquistasObtidas(j));
+    struct Titulo {
+        int minimo;
+        std::string_view pt, en;
+    };
+    static constexpr Titulo titulos[] = {
+        {15, "Luz do Farol", "Lighthouse Light"}, {10, "Sentinela dos sonhos", "Dream Sentinel"},
+        {6, "Guia do rebanho", "Flock Guide"}, {3, "Vigia", "Watcher"}, {0, "Aprendiz", "Apprentice"},
+    };
+    const auto* titulo = std::ranges::find_if(titulos, [&](const Titulo& t) { return obtidas >= t.minimo; });
+    return texto(titulo->pt, titulo->en);
 }

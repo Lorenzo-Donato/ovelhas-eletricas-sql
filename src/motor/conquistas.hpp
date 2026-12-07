@@ -21,3 +21,6 @@ struct Conquista {
 std::vector<Conquista> conquistas(const Jornada& jornada);
 // Um bit por conquista obtida, na mesma ordem de conquistas().
 std::uint64_t conquistasObtidas(const Jornada& jornada);
+// Título do pastor pelo total de conquistas: Aprendiz, Vigia, Guia do rebanho,
+// Sentinela dos sonhos e Luz do Farol.
+std::string_view tituloDoPastor(const Jornada& jornada);

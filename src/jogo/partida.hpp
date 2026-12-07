@@ -44,6 +44,8 @@ std::string_view nomeDaDificuldade(Dificuldade dificuldade);
 void avisarSemAjuda(const Partida& partida);
 void estatisticas(Partida& partida);
 void listarConquistas(const Partida& partida);
+// ★ por grau vencido no coliseu, ☆ pelos que faltam.
+std::string estrelasDoColiseu(int vencido);
 Cena coliseu(Partida& partida);
 bool abrirRevisao(Partida& partida);
 void guiaSql(Partida& partida);
