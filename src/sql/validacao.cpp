@@ -9,6 +9,7 @@
 #include <cctype>
 #include <initializer_list>
 #include <optional>
+#include <utility>
 
 namespace {
 bool ehComando(std::string_view tag, std::string_view passo) {
@@ -223,9 +224,7 @@ Tentativa Laboratorio::julgarScript(std::string_view sql, const std::vector<std:
     }
 
     // Os checkpoints de uma transação incluem avisos de valores, além dos comandos SQL.
-    const auto faltam = ausentes(missao_.passos, [&](auto passo) {
-        return std::ranges::any_of(comandos_, [&](const auto& tag) { return ehComando(tag, passo); });
-    });
+    const auto faltam = passosRestantes();
     const auto termosFaltando = ausentes(missao_.termos, [&](auto termo) {
         return std::ranges::find(termosVistos_, termo) != termosVistos_.end();
     });
@@ -233,7 +232,10 @@ Tentativa Laboratorio::julgarScript(std::string_view sql, const std::vector<std:
     // as técnicas pedidas, e para em 75% até o /checar confirmar o banco.
     if (const auto valor = progresso({{55, faltam.size(), missao_.passos.size()},
                                       {20, termosFaltando.size(), missao_.termos.size()}}, 75)) {
-        t.medidor = Medidor{*valor, mensagem("Roteiro executado; use /checar para confirmar o estado", "Steps run so far; use /check to verify the database state")};
+        auto criterio = missao_.passosEmOrdem && !faltam.empty()
+            ? mensagem("Próximo passo do roteiro: ", "Next step in the script: ") + std::string(faltam.front())
+            : mensagem("Roteiro executado; use /checar para confirmar o estado", "Steps run so far; use /check to verify the database state");
+        t.medidor = Medidor{*valor, std::move(criterio)};
     } else if (aceito) {
         t.pendencias.emplace_back(mensagem("Executado. Use /checar para conferir o estado do banco.", "Done. Use /check to verify the database state."));
     }
@@ -269,7 +271,18 @@ Tentativa Laboratorio::checar() {
         }
     }
     const auto falhasDeEstado = t.pendencias.size();
-    const auto faltam = conferirPassos(t);
+    const auto faltam = passosRestantes();
+    if (!faltam.empty()) {
+        if (missao_.passosEmOrdem) {
+            t.pendencias.push_back(mensagem("Complete a sequência ", "Complete the sequence ")
+                                  + listar(missao_.passos, " → ") + ".");
+            t.pendencias.push_back(mensagem("Primeiro passo pendente: ", "First pending step: ")
+                                  + std::string(faltam.front()) + ".");
+        } else {
+            t.pendencias.push_back(mensagem("Execute ", "Run ") + listar(faltam, ", ")
+                                  + mensagem(" nesta missão.", " in this mission."));
+        }
+    }
     const auto termos = ausentes(missao_.termos, [&](auto termo) {
         return std::ranges::find(termosVistos_, termo) != termosVistos_.end();
     });
@@ -278,14 +291,14 @@ Tentativa Laboratorio::checar() {
     }
     t.venceu = t.pendencias.empty();
     const int pontos = progresso({{65, falhasDeEstado, linha.size()},
-                                  {25, faltam, missao_.passos.size()},
+                                  {25, faltam.size(), missao_.passos.size()},
                                   {10, termos.size(), missao_.termos.size()}}, 100).value_or(0);
     t.medidor = Medidor{t.venceu ? 100 : std::min(95, pontos),
                        t.venceu ? mensagem("Estado do banco confirmado", "Database state confirmed") : mensagem("Estimativa pelos testes de estado e pelo roteiro executado", "Estimate based on state checks and the statements run")};
     return t;
 }
 
-std::size_t Laboratorio::conferirPassos(Tentativa& t) const {
+std::vector<std::string_view> Laboratorio::passosRestantes() const {
     if (missao_.passosEmOrdem) {
         auto passo = missao_.passos.begin();
         for (const auto& tag : comandos_) {
@@ -293,10 +306,7 @@ std::size_t Laboratorio::conferirPassos(Tentativa& t) const {
                 ++passo;
             }
         }
-        if (passo != missao_.passos.end()) {
-            t.pendencias.push_back(mensagem("Complete a sequência ", "Complete the sequence ") + listar(missao_.passos, " → ") + ".");
-        }
-        return static_cast<std::size_t>(missao_.passos.end() - passo);
+        return {passo, missao_.passos.end()};
     }
     auto restante = missao_.passos;
     for (const auto& tag : comandos_) {
@@ -305,8 +315,5 @@ std::size_t Laboratorio::conferirPassos(Tentativa& t) const {
             restante.erase(passo);
         }
     }
-    if (!restante.empty()) {
-        t.pendencias.push_back(mensagem("Execute ", "Run ") + listar(restante, ", ") + mensagem(" nesta missão.", " in this mission."));
-    }
-    return restante.size();
+    return restante;
 }

@@ -34,7 +34,7 @@ const DistritoIngles& arquivoEmIngles() {
         {"Two tests for one bell", "“The last test burned a coil. Try 99 on the simulator, roll it back, then record the real charges together.”",
          "BEGIN opens a transaction. COMMIT confirms its changes, and ROLLBACK discards them. Keep the test and the real operation in separate transactions.",
          "In panel, test 99 on bell within a transaction and undo it with ROLLBACK. In another transaction, set bell to 35 and bridge to 45 and COMMIT. Run /check.",
-         "Explicitly open and close both transactions. Use /editor to submit the script, or run it line by line.",
+         "Explicitly open and close both transactions. To run the whole script, open /editor, paste the SQL, and type /run at draft>. Then use /check.",
          "The bell rings so softly that sleeping sheep only twitch their ears.",
          "panel(circuit, charge). The bell starts at 10 and the bridge starts at 20."},
         {"Two circuits, one trial", "Cobre simulates a spike in both circuits. The real operation only needs a bridge adjustment.",

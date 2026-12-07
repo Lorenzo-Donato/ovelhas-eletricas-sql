@@ -27,8 +27,24 @@ std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, b
                 std::cout << texto("\n  Instrução descartada.\n", "\n  Statement discarded.\n");
                 return std::string{};
             }
-            if (!mais || aparar(*mais).empty()) {
+            if (!mais) {
                 break;
+            }
+            const auto linha = aparar(*mais);
+            if ((linha.empty() || linha.starts_with('/')) && estadoSql(sql) != EstadoSql::textoAberto) {
+                const auto comando = minusculas(linha);
+                if (comando.empty() || comando == "/rodar" || comando == "/run") {
+                    break;
+                }
+                if (comando == "/checar" || comando == "/check") {
+                    std::cout << texto("  Ainda há SQL em edição. Use /rodar para enviar ou Ctrl-C para descartar antes de checar.\n",
+                                       "  SQL is still pending. Use /run to submit it or Ctrl-C to discard it before checking.\n");
+                    continue;
+                }
+                if (comando == "/reiniciar" || comando == "/reset" || comando == "/cancelar" || comando == "/cancel") {
+                    std::cout << texto("  Instrução descartada.\n", "  Statement discarded.\n");
+                    return comando == "/reiniciar" || comando == "/reset" ? comando : std::string{};
+                }
             }
             sql += '\n' + *mais;
         } while (!terminou(sql));
@@ -46,7 +62,7 @@ std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, b
 namespace {
 void ajudaNormal(const Missao& missao, bool breve) {
     std::cout << '\n' << (missao.consulta ? mensagem("  Envie a consulta para verificar.", "  Submit a query to check it.") : mensagem("  Envie SQL e use /checar para verificar o estado.", "  Run SQL and use /check to verify the database state."))
-              << texto("\n  ↑↓ histórico · Tab completa · /dados · /dica · /editar · /voltar", "\n  ↑↓ history · Tab completes · /data · /hint · /edit · /back");
+              << texto("\n  ↑↓ histórico · Tab completa · /dados · /dica · /editor · /voltar", "\n  ↑↓ history · Tab completes · /data · /hint · /editor · /back");
     if (missao.preencher) {
         std::cout << texto(" · /preencher", " · /fill");
     }
@@ -58,7 +74,20 @@ void ajudaNormal(const Missao& missao, bool breve) {
         std::cout << texto("  /comandos abre a lista da sala.\n", "  /help lists the room commands.\n");
         return;
     }
-    std::cout << texto("  /licao repete o objetivo; /conversar dá uma pista; /modelo mostra a solução.\n  /dados mostra as tabelas da missão; /dados tudo mostra todas. Ctrl-C limpa a linha.\n  /editar [vim|nvim|vi|nano|pico] abre o editor externo.\n  /editor edita em várias linhas; /rascunho mostra o texto; /rodar manda ao banco.\n  /modo vi e /modo emacs mudam as teclas do prompt.\n  /reiniciar restaura os dados; /salvar guarda a sessão; /menu volta à estação.\n", "  /lesson repeats the goal, /talk offers a clue, and /solution shows the reference query.\n  /data shows the mission's tables, and /data all shows every table. Ctrl-C clears the line.\n  /edit [vim|nvim|vi|nano|pico] opens an external editor.\n  /editor edits multiple lines, /draft shows the draft, and /run sends it to PostgreSQL.\n  /mode vi and /mode emacs change line editing.\n  /reset restores the data, /save saves the session, and /menu returns to the station.\n");
+    std::cout << texto("  /licao repete o objetivo; /conversar dá uma pista; /modelo mostra a solução.\n"
+                      "  /dados mostra as tabelas da missão; /dados tudo mostra todas. Ctrl-C limpa a linha.\n"
+                      "  /editor abre o editor de rascunho SQL. /editar [vim|nvim|vi|nano|pico] abre o editor externo.\n"
+                      "  Em rascunho>, /rodar envia o roteiro. No sql>, /rascunho mostra e /rodar envia o rascunho salvo.\n"
+                      "  Em ...>, /rodar envia a instrução pendente. Use Ctrl-C para descartá-la.\n"
+                      "  /modo vi e /modo emacs mudam as teclas do prompt.\n"
+                      "  /reiniciar restaura os dados; /salvar guarda a sessão; /menu volta à estação.\n",
+                      "  /lesson repeats the goal, /talk offers a clue, and /solution shows the reference query.\n"
+                      "  /data shows the mission's tables, and /data all shows every table. Ctrl-C clears the line.\n"
+                      "  /editor opens the built-in SQL editor. /edit [vim|nvim|vi|nano|pico] opens an external editor.\n"
+                      "  At draft>, /run submits the script. At sql>, /draft shows and /run submits the saved draft.\n"
+                      "  At ...>, /run submits the pending statement. Press Ctrl-C to discard it.\n"
+                      "  /mode vi and /mode emacs change line editing.\n"
+                      "  /reset restores the data, /save saves the session, and /menu returns to the station.\n");
 }
 
 void instrucoes(const Missao& missao) {
