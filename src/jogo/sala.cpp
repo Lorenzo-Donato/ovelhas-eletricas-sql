@@ -116,6 +116,10 @@ void restaurar(Partida& p, BancadaSql& b) {
     p.terminal.pulso(texto("Sinal restaurado", "Signal restored"));
     p.terminal.paragrafo(b.missao().recompensa);
     outraForma(p, b.missao(), b.rascunho());
+    if (!p.semAjudas()) {
+        p.terminal.paragrafo(texto("Ao revisitar a sala, use /explicacao para rever o objetivo e seu modelo.",
+                                  "When you revisit the room, use /explanation to review the objective and its model."), 2);
+    }
     if (fazParteDoCtf(id.sala)) {
         marcosDoCtf(p, id);
     } else if (fazParteDeQueries(id.sala)) {

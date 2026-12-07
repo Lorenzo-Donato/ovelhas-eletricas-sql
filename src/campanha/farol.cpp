@@ -50,7 +50,10 @@ SELECT EXISTS (
     Missao {
         "O que o Farol sonha", "WITH RECURSIVE / UNION / ciclos", "Oito",
         "No pé da torre, Oito se deita no cabo quente. «O Farol repete o próprio sinal. Siga os cabos. Só assim a gente sabe quem ainda está ouvindo.»",
-        "A âncora planta o primeiro ponto. Num exemplo A → B → C → A, o passo acha B a partir de A, depois C a partir de B. Com UNION, a nova linha A já existe e a recursão acaba. UNION ALL manteria a revisita. Se a linha também guardar profundidade, (A, 0) e (A, 3) são diferentes e o ciclo exige outro controle.",
+        "Uma CTE recursiva começa pela âncora. Em cada rodada, o passo lê as linhas da rodada anterior. Execute esta sequência de quatro linhas.\n"
+        "WITH RECURSIVE passos(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM passos WHERE n < 4) SELECT n FROM passos ORDER BY n;\n"
+        "VALUES começa em 1. O passo gera 2, 3 e 4 em rodadas sucessivas. A condição n < 4 faz a última rodada ficar vazia.\n\n"
+        "Num caminho A → B → C → A, o passo segue o enlace a partir do ponto da rodada anterior. Use UNION para descartar uma linha já vista. Se guardar profundidade, (A, 0) e (A, 3) são linhas diferentes e o ciclo exige outro controle.",
         "Partindo de 'farol', siga os enlaces na direção origem → destino. Use WITH RECURSIVE para listar em uma coluna cada ponto alcançável uma vez, incluindo farol. Ignore pontos desconectados ou com caminho apenas de volta.",
         "enlaces(origem, destino)\nOs enlaces são direcionados. Há ciclos e mais de um caminho para o mesmo ponto.",
         "A âncora pode ser VALUES ('farol'::text). No passo recursivo, ligue a origem do enlace ao ponto da CTE e retorne o destino. Use UNION sem ALL.",

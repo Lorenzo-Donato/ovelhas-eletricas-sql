@@ -20,6 +20,28 @@ O catálogo de relações filtra pelo esquema principal e pela permissão de lei
 - Regressão de banco cobre tipos, nulabilidade, padrões, colunas geradas, chaves e amostras. Ela também confere que uma relação presente somente no conjunto alternativo fica fora da inspeção.
 - As seis suítes CTest passaram em Linux com PostgreSQL 17.12. A regressão de terminal também verificou os comandos em inglês e o bloqueio das ajudas de inspeção no modo Difícil.
 
+## Segunda entrega · lições e dicas
+
+A segunda revisão cobriu os Ecos e Auroras listados abaixo. As soluções e os requisitos dessas missões continuam os mesmos.
+
+| Missão | Técnica | Preparação adicionada |
+| --- | --- | --- |
+| A · Aurora | `CASE` | Demonstração com resultado, papéis de `WHEN`, `THEN`, `ELSE` e `END`, e diferença entre calcular e filtrar |
+| B · Eco | Booleans e `BETWEEN` | Mostra o tratamento de `TRUE`, `FALSE` e `NULL` em `WHERE`, com o limite inclusivo |
+| B · Aurora | Subconsulta derivada e empate | Explica o alias no `FROM` e por que desempatar dentro da seleção altera as vagas |
+| C · Aurora | `BTRIM`, `NULLIF` e `COALESCE` | Acompanha espaços, vazio e ausência na ordem de avaliação |
+| D · Eco e Aurora | Junção encadeada e self join | Separa a etapa do setor da etapa do prazo e enumera os quatro pares de dois IDs |
+| E · Eco | Anti-join | Compara setor vazio com setor que só tem ovelhas adormecidas |
+| F · Eco | `ROUND` | Mostra arredondamento de resultado decimal |
+| R · Vigília | CTE recursiva | Executa uma sequência curta antes de seguir cabos e lidar com ciclos |
+| Q8 | `DISTINCT ON` e `LEFT JOIN LATERAL` | Exemplos separados mostram a primeira linha de um grupo e a preservação de uma entrada sem correspondência |
+| Q9 | `regexp_matches` e arrays | Exibe as capturas, a numeração das posições, a conversão e o efeito de um padrão que falha |
+| Q11 | `GENERATE_SERIES` | Começa por números e estende a ideia para marcas horárias, inclusive vazios |
+
+Os esqueletos passaram a conservar os nomes de funções e construções usados nessas trilhas, incluindo `NOW`, `DATE_TRUNC`, `GENERATE_SERIES`, `REGEXP_MATCHES` e `GROUPING SETS`.
+
+No Normal, a quinta dica traz o modelo com uma explicação. O Eco A possui também um exemplo próprio na segunda dica e uma explicação de `FROM`, `SELECT` e `AS`. Use `/explicacao` (`/explanation` em inglês) para revisar uma sala vencida. O modelo segue as permissões da dificuldade. As indicações do Caderno passaram a listar todas as fichas encontradas para os termos mapeados, uma vez por ficha.
+
 ## Trabalho em aberto
 
 - Auditar as 54 missões da campanha, as 15 de QUERIES e os chefes, lobos, Coliseu e CTFs.

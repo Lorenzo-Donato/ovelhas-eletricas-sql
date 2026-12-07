@@ -32,6 +32,7 @@ public:
     PerfilLaboratorio perfil() const { return perfil_; }
     std::string_view esquemaPrincipal() const { return esquema_; }
     std::string_view papelExecutor() const { return papelExecutor_; }
+    pg::Conexao abrirSessaoDaBancada() const;
     bool conectado() const;
     PGTransactionStatusType estadoDaTransacao() const;
     std::string statusTransacao() const;

@@ -1,4 +1,5 @@
 #include "campanha/genesis.hpp"
+#include "campanha/apoteose.hpp"
 #include "campanha/guia.hpp"
 #include "campanha/pontes.hpp"
 #include "i18n/idioma.hpp"
@@ -272,18 +273,18 @@ bool conferirJardim(const char* conexao) {
     };
     for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
         mudarIdioma(idioma);
-        for (int etapa = 0; etapa < etapasDoJardim; ++etapa) {
-            const auto missao = prepararEtapaJardim(etapa);
+        for (int etapa = 0; etapa < etapasDeGenesis; ++etapa) {
+            const auto missao = prepararEtapaGenesis(etapa);
             Laboratorio lab(conexao, missao);
-            lab.executar(missao.exemplo);
-            const auto resultado = lab.checar();
+            const auto envio = lab.executar(missao.exemplo);
+            const auto resultado = missao.consulta ? envio : lab.checar();
             if (!resultado.venceu) {
                 return mostrarFalha(missao, resultado);
             }
         }
     }
 
-    const auto missao = prepararEtapaJardim(1);
+    const auto missao = prepararEtapaGenesis(1);
     Laboratorio lab(conexao, missao);
     lab.executar("CREATE TABLE sheep(id integer PRIMARY KEY, name text NOT NULL, sector_code text NOT NULL, pen_no int NOT NULL);"
                  "INSERT INTO sheep SELECT sheep_id, sheep_name, sector_code, pen_no FROM intake;");
@@ -309,6 +310,62 @@ bool conferirJardim(const char* conexao) {
     const auto perdida = lab.checar();
     if (perdida.venceu || perdida.pendencias != transferida.pendencias) {
         return mostrarFalha(missao, perdida);
+    }
+    return true;
+}
+
+bool conferirExemplosDidaticos(const char* conexao) {
+    Missao demonstracao;
+    demonstracao.consulta = true;
+    demonstracao.exemplo = "SELECT 1;";
+    Laboratorio lab(conexao, demonstracao);
+    struct Exemplo {
+        std::string_view sql;
+        std::vector<Linha> esperado;
+    };
+    const Exemplo exemplos[] = {
+        {"SELECT CASE WHEN 9 >= 10 THEN 'alto' ELSE 'baixo' END AS faixa;", {{"baixo"}}},
+        {"SELECT true AND 10 BETWEEN 10 AND 20, false AND 10 BETWEEN 10 AND 20;", {{"t", "f"}}},
+        {"SELECT COALESCE(NULLIF(BTRIM('   '), ''), 'sem leitura');", {{"sem leitura"}}},
+        {"WITH RECURSIVE steps(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM steps WHERE n < 4) "
+         "SELECT n FROM steps ORDER BY n;", {{"1"}, {"2"}, {"3"}, {"4"}}},
+        {"SELECT DISTINCT ON (g) g, n FROM (VALUES ('A', 1), ('A', 3), ('B', 2)) AS v(g,n) ORDER BY g, n DESC;",
+         {{"A","3"}, {"B","2"}}},
+        {"SELECT a.n, b.following FROM (VALUES (1), (2)) AS a(n) "
+         "LEFT JOIN LATERAL (SELECT a.n + 1 AS following WHERE a.n = 1) b ON true;",
+         {{"1","2"}, {"2",std::nullopt}}},
+        {"SELECT parts[1], parts[2]::integer FROM regexp_matches('T-07', '^([A-Z])-([0-9]+)$') AS m(parts);",
+         {{"T","7"}}},
+        {"SELECT * FROM GENERATE_SERIES(2, 6, 2);", {{"2"}, {"4"}, {"6"}}},
+    };
+    for (const auto& exemplo : exemplos) {
+        const auto resultado = lab.executar(exemplo.sql);
+        if (resultado.resultados.empty() || resultado.resultados.front().linhas != exemplo.esperado) {
+            std::cerr << "Resultado inesperado no exemplo " << exemplo.sql << '\n';
+            return false;
+        }
+    }
+    return true;
+}
+
+bool conferirApoteose(const char* conexao) {
+    const auto conciliacao = prepararEtapaApoteose(0);
+    Laboratorio leituras(conexao, conciliacao);
+    auto votosRepetidos = std::string(conciliacao.exemplo);
+    constexpr std::string_view contagem = "COUNT(DISTINCT replica)";
+    votosRepetidos.replace(votosRepetidos.find(contagem), contagem.size(), "COUNT(*)");
+    if (leituras.executar(votosRepetidos).venceu || !leituras.executar(conciliacao.exemplo).venceu) {
+        std::cerr << "A conciliação deve contar réplicas distintas e preservar estações sem confirmação.\n";
+        return false;
+    }
+    const auto recuperacao = prepararEtapaApoteose(1);
+    Laboratorio livro(conexao, recuperacao);
+    for (int repeticao = 0; repeticao < 2; ++repeticao) {
+        livro.executar(recuperacao.exemplo);
+        if (!livro.checar().venceu) {
+            std::cerr << "A restauração precisa preservar versões iguais ou superiores quando é repetida.\n";
+            return false;
+        }
     }
     return true;
 }
@@ -966,6 +1023,8 @@ int main() {
     const bool conjuntos = conferirConjuntosDoGuia(conexao);
     const bool pontes = conferirPontes(conexao);
     const bool jardim = conferirJardim(conexao);
+    const bool apoteose = conferirApoteose(conexao);
+    const bool exemplosDidaticos = conferirExemplosDidaticos(conexao);
     const bool inspecao = conferirInspecaoDeRelacoes(conexao);
     const bool isolamentoBancadas = conferirIsolamentoEntreBancadas(conexao);
     const bool protecaoDatasets = conferirProtecaoDosDatasetsEPrivilegios(conexao);
@@ -974,6 +1033,6 @@ int main() {
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
         && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
-        && oficinaEmIngles && guia && conjuntos && pontes && jardim && inspecao && prazo
+        && oficinaEmIngles && guia && conjuntos && pontes && jardim && apoteose && exemplosDidaticos && inspecao && prazo
         && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos ? 0 : 1;
 }

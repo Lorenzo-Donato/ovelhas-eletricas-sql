@@ -54,6 +54,8 @@ void traduzirMissao(Missao& m, const TextoIngles& t, std::span<const AliasSql> a
     m.licao = t.licao;
     m.objetivo = t.objetivo;
     m.dica = t.dica;
+    m.exemploDidatico = t.exemploDidatico;
+    m.explicacaoDoModelo = t.explicacaoDoModelo;
     // Eco, Aurora e QUERIES recebem o fecho próprio depois (recompensaPropria).
     m.recompensa = t.recompensa;
     if (!t.dados.empty()) {
