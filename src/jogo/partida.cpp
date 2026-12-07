@@ -42,6 +42,7 @@ void jogar(Partida& partida) {
             case Cena::mapa: cena = mapa(partida); break;
             case Cena::sala: cena = sala(partida); break;
             case Cena::chefe: cena = confronto(partida); break;
+            case Cena::lobo: cena = cacada(partida); break;
             case Cena::sair: break;
         }
     }

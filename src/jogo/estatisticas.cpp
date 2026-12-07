@@ -3,6 +3,7 @@
 #include <charconv>
 #include <iomanip>
 #include <iostream>
+#include <tuple>
 
 namespace {
 std::string primeiro(const Estatistica& s) {
@@ -12,15 +13,20 @@ std::string primeiro(const Estatistica& s) {
     return s.acertos ? mensagem("legado", "legacy") : "-";
 }
 
-void resumoQueries(const Partida& p) {
-    if (!p.jornada.concluiuVigilia()) {
-        return;
-    }
-    std::cout << "\n  QUERIES · " << p.jornada.consultasResolvidas() << '/' << totalQueries << '\n';
-    for (int i = totalSalas; i < totalSalas + totalQueries; ++i) {
+void resumoDaExpansao(const Partida& p, int inicio, int total, int resolvidas) {
+    std::cout << "\n  " << nomeDaFaixa({inicio, Grau::vigilia}) << " · " << resolvidas << '/' << total << '\n';
+    for (int i = inicio; i < inicio + total; ++i) {
         const LicaoId id{i, Grau::vigilia};
         std::cout << "  " << rotuloDaSala(i) << "  " << primeiro(p.jornada.stats(id)) << "  " << licao(id).titulo << '\n';
     }
+}
+
+void resumoDasExpansoes(const Partida& p) {
+    if (!p.jornada.concluiuVigilia()) {
+        return;
+    }
+    resumoDaExpansao(p, totalSalas, totalQueries, p.jornada.consultasResolvidas());
+    resumoDaExpansao(p, inicioCtf, totalCtf, p.jornada.bandeirasResolvidas());
 }
 
 void resumo(const Partida& p) {
@@ -32,7 +38,12 @@ void resumo(const Partida& p) {
     }
     std::cout << "\n  " << j.historia() << '/' << totalSalas << texto(" salas na história · ", " story rooms · ")
               << j.sinais() << '/' << totalSalas * totalGraus << texto(" desafios concluídos · ", " campaign challenges complete · ")
-              << j.chefesVencidos() << '/' << totalDistritos << texto(" chefes vencidos\n", " bosses defeated\n")
+              << j.chefesVencidos() << '/' << totalDistritos << texto(" chefes vencidos", " bosses defeated");
+    if (j.loboLiberado(0)) {
+        std::cout << " · " << j.lobosPegos() << '/' << totalLobos << texto(" lobos desmascarados", " wolves unmasked");
+    }
+    std::cout << '\n'
+
               << texto("  Tentativas até o primeiro acerto\n  Sala  Vigília  Eco     Aurora\n",
                        "  Attempts to first clear\n  Room  Vigil   Echo    Dawn\n");
     for (int i = 0; i < totalSalas; ++i) {
@@ -45,9 +56,9 @@ void resumo(const Partida& p) {
         }
         std::cout << '\n';
     }
-    resumoQueries(p);
-    std::cout << texto("  Digite uma letra ou Q1–Q15 para ver detalhes. Enter volta.\n",
-                       "  Enter a room letter or Q1–Q15 for details. Press Enter to go back.\n");
+    resumoDasExpansoes(p);
+    std::cout << texto("  Digite uma letra, Q1–Q15 ou C1–C9 para ver detalhes. Enter volta.\n",
+                       "  Enter a room letter, Q1–Q15 or C1–C9 for details. Press Enter to go back.\n");
 }
 
 std::string contar(std::uint32_t n, std::string_view ptUm, std::string_view ptVarios,
@@ -69,8 +80,8 @@ void detalharGrau(const Partida& p, LicaoId id, std::string_view faixa) {
 
 void detalhar(const Partida& p, int n) {
     p.terminal.titulo(licao({n, Grau::vigilia}).titulo);
-    if (fazParteDeQueries(n)) {
-        detalharGrau(p, {n, Grau::vigilia}, "QUERIES");
+    if (fazParteDeExpansao(n)) {
+        detalharGrau(p, {n, Grau::vigilia}, nomeDaFaixa({n, Grau::vigilia}));
     } else {
         for (int i = 0; i < totalGraus; ++i) {
             const auto grau = static_cast<Grau>(i);
@@ -87,12 +98,14 @@ std::optional<int> salaDaEstatistica(std::string_view cmd) {
     if (cmd.size() == 1 && cmd[0] >= 'a' && cmd[0] < 'a' + totalSalas) {
         return cmd[0] - 'a';
     }
-    if (cmd.starts_with('q') && cmd.size() > 1) {
-        int n = 0;
-        const auto fim = cmd.data() + cmd.size();
-        const auto r = std::from_chars(cmd.data() + 1, fim, n);
-        if (r.ec == std::errc{} && r.ptr == fim && n >= 1 && n <= totalQueries) {
-            return totalSalas + n - 1;
+    for (const auto& [letra, inicio, total] : {std::tuple{'q', totalSalas, totalQueries}, std::tuple{'c', inicioCtf, totalCtf}}) {
+        if (cmd.starts_with(letra) && cmd.size() > 1) {
+            int n = 0;
+            const auto fim = cmd.data() + cmd.size();
+            const auto r = std::from_chars(cmd.data() + 1, fim, n);
+            if (r.ec == std::errc{} && r.ptr == fim && n >= 1 && n <= total) {
+                return inicio + n - 1;
+            }
         }
     }
     return std::nullopt;
@@ -111,7 +124,7 @@ void estatisticas(Partida& p) {
         } else if (const auto sala = salaDaEstatistica(cmd)) {
             detalhar(p, *sala);
         } else {
-            std::cout << texto("  Use A–R, Q1–Q15, resumo ou voltar.\n", "  Use A–R, Q1–Q15, summary, or back.\n");
+            std::cout << texto("  Use A–R, Q1–Q15, C1–C9, resumo ou voltar.\n", "  Use A–R, Q1–Q15, C1–C9, summary, or back.\n");
         }
     }
 }

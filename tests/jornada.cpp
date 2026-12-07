@@ -73,7 +73,7 @@ void migrarVersaoTres() {
     std::stringstream regravado;
     escreverJornada(regravado, j);
     const auto reaberto = lerJornada(regravado);
-    conferir(regravado.str().starts_with("ovelhas-8\n") && reaberto.selecao == primeiraNova
+    conferir(regravado.str().starts_with("ovelhas-9\n") && reaberto.selecao == primeiraNova
                  && reaberto.consultasResolvidas() == 9,
              "O save atualizado deve manter sessões da Bancada de Bolso.");
 }
@@ -90,7 +90,7 @@ void gravarDificuldade() {
              "Retomar uma jornada deve manter seu modo difícil e seu progresso.");
 
     std::string estatisticas = "2 2 1 2 0 0\n\"\"\n\"\"\n0\n";
-    for (int i = 1; i < totalDesafios; ++i) {
+    for (int i = 1; i < totalDesafios - totalCtf; ++i) {
         estatisticas += "0 0 0 0 0 0\n\"\"\n\"\"\n0\n";
     }
     std::istringstream legado("ovelhas-4\n1 0 0 0 0\n" + estatisticas);
@@ -130,13 +130,19 @@ void gravarPesadeloERevisao() {
              && reaberta.versaoProcedural == VersaoProcedural::ajustada
              && reaberta.revisoes() == jornada.revisoes(), "O save deve preservar a semente e a fila de revisão.");
     const auto atual = arquivo.str();
-    const auto fimCabecalho = atual.find('\n', atual.find('\n') + 1);
+    // Saves anteriores ao v9 não têm a linha dos lobos nem as bandeiras do CTF (4 linhas cada, sem roteiro).
+    const auto fimLobos = atual.find('\n', atual.find('\n', atual.find('\n') + 1) + 1);
+    auto fimCampanha = atual.size();
+    for (int linha = 0; linha <= 4 * totalCtf; ++linha) {
+        fimCampanha = atual.rfind('\n', fimCampanha - 1);
+    }
+    const auto dados = atual.substr(fimLobos, fimCampanha - fimLobos + 1);
     const std::string cabecalhoAntigo = "0 0 0 0 0 2 314159";
-    std::istringstream anterior("ovelhas-6\n" + cabecalhoAntigo + atual.substr(fimCabecalho));
+    std::istringstream anterior("ovelhas-6\n" + cabecalhoAntigo + dados);
     const auto migrada = lerJornada(anterior);
     conferir(migrada.semente == jornada.semente && migrada.versaoProcedural == VersaoProcedural::inicial,
              "Uma jornada anterior ao ajuste deve abrir com o gerador original.");
-    std::istringstream v7("ovelhas-7\n" + cabecalhoAntigo + " 2" + atual.substr(fimCabecalho));
+    std::istringstream v7("ovelhas-7\n" + cabecalhoAntigo + " 2" + dados);
     conferir(lerJornada(v7).versaoProcedural == VersaoProcedural::ajustada,
              "Uma jornada v7 precisa manter a versão do gerador.");
     auto& retomada = reaberta.stats(primeira);
@@ -400,8 +406,8 @@ void fechosProprios() {
     for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
         mudarIdioma(idioma);
         std::vector<std::string_view> vistos;
-        for (int sala = 0; sala < totalSalas + totalQueries; ++sala) {
-            for (int grau = 0; grau < (fazParteDeQueries(sala) ? 1 : totalGraus); ++grau) {
+        for (int sala = 0; sala < inicioCtf + totalCtf; ++sala) {
+            for (int grau = 0; grau < (fazParteDeExpansao(sala) ? 1 : totalGraus); ++grau) {
                 const auto& r = licao({sala, static_cast<Grau>(grau)}).recompensa;
                 conferir(!r.empty(), "Todo desafio precisa de um fecho.");
                 conferir(std::ranges::find(vistos, r) == vistos.end(), "Cada desafio deve ter um fecho próprio.");
@@ -410,6 +416,52 @@ void fechosProprios() {
         }
     }
     mudarIdioma(Idioma::portugues);
+}
+
+void cacarLobosEAbrirCtf() {
+    Jornada j;
+    conferir(!j.loboSolto(), "Nenhum lobo aparece antes da sexta sala.");
+    for (int i = 0; i < totalSalas; ++i) {
+        j.stats({i, Grau::vigilia}).conferir(true);
+        if (auto chefe = j.chefeQueBloqueia()) {
+            j.etapasVencidas[*chefe] = etapasPorChefe[*chefe];
+        }
+        if (i + 1 == salasParaLobo(0) - 1) {
+            conferir(!j.loboSolto(), "O primeiro lobo só aparece depois de duas salas além da sexta.");
+        }
+        if (i + 1 == salasParaLobo(0)) {
+            conferir(j.loboSolto() == 0, "Duas salas depois da sexta, o primeiro lobo se infiltra.");
+        }
+    }
+    j.abrigoDoFarol = Abrigo::tunel;
+    const LicaoId primeiraCtf{inicioCtf, Grau::vigilia};
+    conferir(j.concluiuVigilia() && j.liberada(primeiraCtf), "O CTF abre ao concluir a Vigília.");
+    j.stats(primeiraCtf).conferir(true);
+    j.etapasDosLobos[0] = etapasPorLobo[0];
+    j.dentroDeLobo = 1;
+    j.etapasDosLobos[1] = 1;
+    std::stringstream arquivo;
+    escreverJornada(arquivo, j);
+    const auto recuperada = lerJornada(arquivo);
+    conferir(recuperada.dentroDeLobo == 1 && recuperada.etapasDosLobos[1] == 1 && recuperada.pegouLobo(0)
+                 && recuperada.lobosPegos() == 1 && recuperada.bandeirasResolvidas() == 1,
+             "O save deve retomar o lobo em andamento, os lobos pegos e as bandeiras do CTF.");
+
+    std::istringstream legado("ovelhas-1\n11\n-\n");
+    const auto antiga = lerJornada(legado);
+    conferir(antiga.lobosLegados == 2 && !antiga.loboSolto(),
+             "Um save anterior aos lobos não deve ser barrado por lobos que já estariam soltos.");
+
+    Jornada cedo;
+    cedo.etapasDosLobos[0] = 1;
+    std::stringstream invalido;
+    escreverJornada(invalido, cedo);
+    try {
+        lerJornada(invalido);
+    } catch (const std::runtime_error&) {
+        return;
+    }
+    throw std::runtime_error("Um lobo ainda não liberado deve invalidar o save.");
 }
 
 int main() {
@@ -427,6 +479,7 @@ int main() {
         gravarPesadeloERevisao();
         retomarChefe();
         liberarERetomarQueries();
+        cacarLobosEAbrirCtf();
     } catch (const std::exception& erro) {
         std::cerr << erro.what() << '\n';
         return 1;

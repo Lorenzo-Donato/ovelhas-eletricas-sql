@@ -1,0 +1,103 @@
+# Progressão de dificuldade e coerência temática
+
+Revisão feita sobre a `main` em `175f421`. O documento descreve a curva atual, aponta onde ela tropeça e propõe correções em ordem de prioridade. Nada aqui altera o jogo; as correções viram trabalho separado.
+
+## 1. A curva da Vigília
+
+| Distrito | Sala 1 | Sala 2 | Sala 3 | Chefe (objetivos) | Tema |
+|---|---|---|---|---|---|
+| Pasto | `SELECT` | `WHERE` / `ORDER BY` / `LIMIT` | `NULL` / `COALESCE` | 2 | rebanho que acorda |
+| Estação | `INNER JOIN` | `LEFT JOIN` | `GROUP BY` / `HAVING` | 3 | placas, linhas, embarque |
+| Oficina | `CREATE TABLE` | `ALTER` / FK / `UNIQUE` | `INSERT` / `UPDATE` / `DELETE` | 3 | construir e consertar |
+| Arquivo | `ON CONFLICT` | `GRANT` / `REVOKE` | transações | 3 | registro, permissão, guarda |
+| Subsolo | `SAVEPOINT` | CTE | `ROW_NUMBER` | 4 | tempo, camadas, memória |
+| Farol | índice composto / `EXPLAIN` | índice parcial / de expressão | `WITH RECURSIVE` | 5 | luz, alcance, rede |
+
+**Veredito: a espinha dorsal é coerente.** A ordem segue o caminho que um curso de SQL bem montado seguiria: ler, combinar e agregar (DQL); depois definir e alterar (DDL/DML); depois controlar acesso e atomicidade (DCL/TCL); por fim, consultas analíticas e desempenho. Cada distrito apoia-se no anterior: a Estação já supõe `WHERE`, a Oficina supõe `JOIN` para conferir FKs, o Arquivo supõe DML para fazer sentido de `ON CONFLICT` e transação.
+
+Os chefes escalam de forma limpa (2 → 3 → 3 → 3 → 4 → 5 objetivos) e cobram combinação, não técnica nova, que é o papel certo de um chefe.
+
+Os temas casam com a técnica na maior parte dos casos: a Estação, com placas e linhas, é a metáfora natural de `JOIN`; a Oficina, de DDL; o Arquivo, de permissões e registro; o Farol, de alcance e índice. A exceção é o Subsolo (seção 4).
+
+## 2. Eco e Aurora: onde a escada falha
+
+Cada sala tem a missão da Vigília, um Eco e uma Aurora. A promessa implícita é **Vigília < Eco < Aurora**, com o Eco revisitando a ideia de outro ângulo e a Aurora combinando-a com algo já visto. Pontos que quebram essa promessa:
+
+| # | Sala | Problema | Gravidade |
+|---|---|---|---|
+| E1 | Estação E (Eco) | Repete a técnica da Vigília (`LEFT JOIN` + `COALESCE`); só troca o lado da tabela. Ensina pouco além da própria sala. | média |
+| E2 | Estação F | O Eco usa `FILTER (WHERE …)`, sintaxe mais rara que a da Aurora (`SUM`/`AVG`/`HAVING`). A escada fica invertida. | média |
+| E3 | Pasto C (Eco) | `COALESCE` / `IS NULL` quase igual à Vigília. | baixa |
+
+Sugestões:
+
+- **E1:** trocar o Eco por *anti-join* com `NOT EXISTS`, ou por `LEFT JOIN` com condição em `ON` vs. em `WHERE` (a diferença que mais engana iniciantes). O segundo Eco da sala já toca nisso; o primeiro poderia sumir ou virar `FULL JOIN`.
+- **E2:** trocar a ordem: `SUM`/`AVG`/`HAVING` no Eco, `FILTER` (ou `CASE` dentro de agregação) na Aurora.
+- **E3:** usar o Eco para `NULLIF` ou para a armadilha `= NULL` vs. `IS NULL`, que é conceito novo e curto.
+
+## 3. Técnicas cobradas sem lição
+
+Algumas técnicas aparecem pela primeira vez **dentro de um chefe ou de uma Aurora**, sem sala que as apresente. Só o Caderno (fichas 14 e 16–18) as explica, e o jogador não é levado até lá.
+
+| Técnica | Primeira aparição | Lição na campanha? |
+|---|---|---|
+| `DISTINCT` | chefe da Estação | não |
+| `EXISTS` / `NOT EXISTS` | Aurora da Oficina I e chefes | não |
+| `IN (SELECT …)` | chefes | não |
+| `CASE` | Eco do Pasto e chefes | só no Eco |
+| `FILTER` | Eco da Estação F | só no Eco |
+| `UNION` | dentro de `WITH RECURSIVE` (Farol) | não isolado |
+| `LATERAL` | QUERIES Q8 | não |
+| `LIKE` / `ILIKE` | — | **ausente** |
+
+Sugestões, da mais barata à mais cara:
+
+1. **Dica que aponta a ficha:** quando um chefe exige técnica fora da campanha, o texto da dica cita a ficha do Caderno (por exemplo, "veja a ficha 16, subconsultas"). Custo baixo, resolve a surpresa.
+2. **`DISTINCT` e `LIKE` no Pasto:** cabem como Ecos das salas A e B. São técnicas de primeira semana e não deviam esperar o chefe.
+3. **`EXISTS` / `IN (SELECT …)` na Estação:** um Eco de semijunção na sala D ou E prepara a Oficina e os chefes.
+4. **`UNION` isolado** num Eco do Subsolo, antes de `WITH RECURSIVE`, para que a recursão não ensine duas coisas de uma vez.
+
+## 4. Coerência temática
+
+**Subsolo.** O tema é tempo e memória. `SAVEPOINT` (voltar a um ponto) e `ROW_NUMBER` (ordem, posição na fila) casam bem. CTE casa menos: é organização de consulta, não tempo. Há também uma mistura de categorias: um `SAVEPOINT` (TCL) ao lado de duas técnicas analíticas. Duas saídas possíveis:
+
+- reescrever a narrativa da sala de CTE como "camadas de memória", com cada `WITH` sendo um andar escavado do subsolo (só texto, nenhuma mudança de mecânica); ou
+- mover `SAVEPOINT` para o Arquivo, ao lado de transações, e trazer `LAG` / `LEAD` para o Subsolo, que é tempo de verdade.
+
+A primeira é barata e já melhora; a segunda deixa os distritos mais limpos, mas mexe em saves e no Caderno.
+
+**Rótulos de tema dos extras.** Este é o ponto mais concreto. Dos extras (Ecos e Auroras) em português, **34 exibem o tema da sala da Vigília**, porque só a Oficina G usa `comTema` para definir o seu. Em inglês, só parte dos extras preenche `TextoIngles.tema` (nenhum no Pasto). Resultado: o jogador vê "LEFT JOIN / COALESCE" no cabeçalho de um exercício que pede `FILTER`. Proposta: cada extra declara seu próprio tema nas duas línguas, numa única fonte (o próprio `consultaExtra` recebendo o tema como campo obrigatório), e um teste falha se algum extra herdar o tema da Vigília sem declarar.
+
+## 5. QUERIES
+
+A sequência Q1–Q8 sobe bem até o clímax (Q8, com `LATERAL`). O **Bolso (Q9–Q15)** vem depois e é mais fácil, então a curva cai depois do ponto mais alto. Sugestões:
+
+- apresentar o Bolso como "aquecimento" opcional, disponível desde o início do modo QUERIES; ou
+- reordenar para que Q8 seja a última, com o Bolso intercalado entre Q3 e Q7.
+
+## 6. Lobos e CTF
+
+Os lobos aparecem depois de 8, 10, 12, 14, 16 e 18 salas da Vigília. Cada um cobra só o que as salas anteriores já ensinaram, combinado de outro jeito, como um chefe pequeno:
+
+| Lobo | Depois de | Descobrir (consulta) | Prender (alteração) |
+|---|---|---|---|
+| Sem cadastro | Oficina H | `NOT EXISTS` ou `LEFT JOIN … IS NULL` (Estação E) | `UPDATE … WHERE id IN (SELECT …)` |
+| Crachá roubado | Arquivo J | `GROUP BY … HAVING` (F), `ORDER BY … LIMIT` (B) | `DELETE` e `ADD UNIQUE` (G–I) |
+| Invisível | Arquivo L | a armadilha do `NULL` (C) com `IS DISTINCT FROM` | `UPDATE` e `SET NOT NULL` (H) |
+| Da madrugada | Subsolo N | filtro por hora e `HAVING` | `INSERT … SELECT` (I) |
+| Faminto | Farol P | CTE (N) com média | `UPDATE` de duas colunas |
+| Falsificador | Farol R | `ROW_NUMBER` (O) na auditoria | `UPDATE … FROM` |
+
+O tema é o mesmo do fim da campanha: o rebanho que acordou agora precisa se defender. O CTF continua essa história depois da Vigília, com o lobo do lado de fora tentando entrar de novo.
+
+Pontos de atenção: `IS DISTINCT FROM` e `UPDATE … FROM` não têm sala própria. As dicas dos dois lobos explicam a técnica: a do Invisível oferece a alternativa já ensinada (`OR species IS NULL`), e a do Falsificador compara o `FROM` do `UPDATE` a um `JOIN`.
+
+## 7. Prioridades
+
+1. Temas próprios para cada extra (PT e EN), com teste. Corrige texto errado na tela.
+2. Dicas de chefe que apontam a ficha do Caderno.
+3. Inverter Eco e Aurora da Estação F (E2).
+4. `DISTINCT` e `LIKE` como Ecos do Pasto.
+5. Reescrever o Eco da Estação E (E1) e o Eco do Pasto C (E3).
+6. Narrativa do CTE no Subsolo.
+7. Reposicionar o Bolso de QUERIES.
