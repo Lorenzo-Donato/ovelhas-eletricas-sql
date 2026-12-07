@@ -138,6 +138,12 @@ def jogar(programa, pasta, conexao):
         console.enviar("SELECT nome carga FROM ovelhas;")
         console.esperar("Faltou uma vírgula?")
         console.esperar("sql> ")
+        # Uma colagem de várias linhas, como a do /modelo, vai como uma instrução só.
+        os.write(console.fd, b"SELECT nome\rFROM ovelhas\rWHERE carga < 0;\r")
+        console.esperar("...> ")
+        console.esperar("0 linhas")
+        console.esperar("sql> ")
+        assert b"Comece por SELECT" not in console.saida, console.saida[-800:]
         console.enviar("/guia")
         console.esperar("Caderno SQL de Bolso")
         console.esperar("guia> ")
@@ -353,7 +359,7 @@ if __name__ == "__main__":
             [sys.argv[1]], text=True, capture_output=True, check=True, timeout=10, env=env,
             input=(
                 "continuar\ne\nSELECT nome, COALESCE(sonho, 'sem registro') FROM ovelhas WHERE sonho IS NULL;\n"
-                "/voltar\nir D\nproxima\ne\n/dados\n/modelo\nSELECT id FROM crachas;\n"
+                "/voltar\nir D\nproxima\n/dados\n/modelo\nSELECT id FROM crachas;\n"
                 "SELECT id FROM crachas WHERE etiqueta IS NULL;\n/menu\nsair\n"
             ),
         )
