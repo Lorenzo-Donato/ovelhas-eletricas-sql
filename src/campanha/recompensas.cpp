@@ -10,8 +10,8 @@ struct Recompensa {
 
 // O fecho de cada Eco e Aurora, na ordem das salas: {Eco, Aurora}.
 constexpr std::array<std::array<Recompensa, 2>, totalSalas> extras{{
-    {{{"Oito tira as pilhas emprestadas. «Cinco a mais e ninguém afunda na ponte. Bom saber.»",
-       "Oito unclips the borrowed batteries. “Five more and nobody sinks on the bridge. Good to know.”"},
+    {{{"Oito entrega as pilhas do dia. «As revisões de amanhã ficam na próxima página.»",
+       "Oito hands out today's batteries. “Tomorrow's reviews stay on the next page.”"},
       {"Duna cola a última etiqueta. A fila prioritária se forma sem empurrões.",
        "Duna sticks on the last label. The priority line forms without any shoving."}}},
     {{{"Três ovelhas do meio sobem no trem. As de bateria cheia acenam da janela.",
@@ -22,8 +22,8 @@ constexpr std::array<std::array<Recompensa, 2>, totalSalas> extras{{
        "Nuvem reads the list aloud. Whoever lost a dream gets a 'no record' and a place in line."},
       {"Os três espaços somem da fita. Nuvem ri baixinho. «Então era só silêncio.»",
        "The three spaces vanish from the tape. Nuvem laughs quietly. “So it was only silence.”"}}},
-    {{{"Faísca pendura a lista da patrulha na galeria. Cada nome agora tem um destino.",
-       "Faísca pins the patrol list in the gallery. Every name has a destination now."},
+    {{{"Faísca chama a patrulha pelo rádio. Uma voz responde bem na hora da chamada.",
+       "Spark calls the patrol over the radio. One voice answers right at roll call."},
       {"Os pares atravessam a galeria lado a lado. Ninguém aparece duas vezes na lista.",
        "The pairs cross the gallery side by side. Nobody appears on the list twice."}}},
     {{{"A plataforma vazia volta ao painel de embarque. Duna pendura uma lanterna nela, só por garantia.",

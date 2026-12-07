@@ -1,4 +1,5 @@
-#include "campanha/catalogo.hpp"
+#include "campanha/conteudo.hpp"
+#include "campanha/guia.hpp"
 #include "i18n/identificadores.hpp"
 #include "i18n/idioma.hpp"
 #include "motor/bancada.hpp"
@@ -72,6 +73,89 @@ void exigir(bool certo, std::string_view erro, LicaoId id, std::uint32_t semente
     }
 }
 
+void testarInvestigacoes(std::string_view conexao) {
+    constexpr std::uint32_t semente = 73;
+    constexpr std::array salas{'E', 'F', 'N', 'O'};
+    const std::array<std::vector<Linha>, salas.size()> linhasEsperadas{{
+        {{"OC-101", "Oito"}, {"OC-102", "Pixel"}, {"OC-104", "Pixel"}},
+        {{"Antena", "4"}},
+        {{"OC-102", "CR-103"}, {"OC-104", "CR-103"}},
+        {{"OC-101", "Oito", "Antena"}, {"OC-102", "Pixel", "Antena"}, {"OC-104", "Oito", "Antena"}}
+    }};
+    for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
+        mudarIdioma(idioma);
+        for (std::size_t i = 0; i < salas.size(); ++i) {
+            const LicaoId id{salas[i] - 'A', Grau::aurora};
+            const auto& missao = licao(id);
+            exigir(!missao.licao.empty() && !missao.dica.empty() && !missao.dados.empty(),
+                   "a investigação precisa oferecer explicação, dica e prévia dos dados no Normal", id, semente);
+            for (const auto dificuldade : {Dificuldade::normal, Dificuldade::dificil, Dificuldade::pesadelo}) {
+                Jornada j;
+                j.dificuldade = dificuldade;
+                j.semente = semente;
+                BancadaSql bancada(conexao, j, id);
+                if (salas[i] == 'E') {
+                    const auto semProcedural = "SELECT * FROM (" + std::string(missao.exemplo.substr(0, missao.exemplo.rfind(';')))
+                        + ") AS r(caso) WHERE caso IN ('OC-101','OC-102','OC-104','OC-201','OC-202','OC-204');";
+                    exigir(bancada.enviar(semProcedural).venceu == (dificuldade != Dificuldade::pesadelo),
+                           "o conjunto procedural deve rejeitar uma lista fixa dos incidentes dos dois dossiês", id, semente);
+                }
+                if (salas[i] == 'O') {
+                    std::string fusoErrado(missao.exemplo);
+                    constexpr std::string_view zona = "'America/Sao_Paulo'";
+                    for (auto pos = fusoErrado.find(zona); pos != std::string::npos; pos = fusoErrado.find(zona, pos)) {
+                        fusoErrado.replace(pos, zona.size(), "'UTC'");
+                    }
+                    exigir(!bancada.enviar(fusoErrado).venceu,
+                           "o relógio local do incidente não pode ser interpretado como UTC", id, semente);
+                }
+                auto tentativa = bancada.enviar(std::string(missao.exemplo));
+                exigir(tentativa.venceu && j.resolveu(id), "a consulta de referência deve passar em todos os conjuntos", id, semente);
+                auto& linhas = tentativa.resultados.front().linhas;
+                exigir(linhas.size() == linhasEsperadas[i].size(), "a resposta deve ter a quantidade correta de pistas", id, semente);
+                if (idioma == Idioma::portugues) {
+                    std::ranges::sort(linhas);
+                    exigir(linhas == linhasEsperadas[i], "o dossiê principal deve distinguir pistas válidas das falsas", id, semente);
+                }
+            }
+        }
+    }
+    mudarIdioma(Idioma::portugues);
+}
+
+void testarRelogios(std::string_view conexao) {
+    constexpr std::uint32_t semente = 73;
+    constexpr LicaoId agenda{0, Grau::eco};
+    constexpr LicaoId patrulha{3, Grau::eco};
+    for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
+        mudarIdioma(idioma);
+        for (const auto dificuldade : {Dificuldade::normal, Dificuldade::dificil, Dificuldade::pesadelo}) {
+            Jornada j;
+            j.dificuldade = dificuldade;
+            j.semente = semente;
+            BancadaSql calendario(conexao, j, agenda);
+            exigir(calendario.enviar(std::string(calendario.missao().exemplo)).venceu,
+                   "o filtro com DATE deve funcionar em todos os conjuntos", agenda, semente);
+
+            BancadaSql prazos(conexao, j, patrulha);
+            std::string semLimite(prazos.missao().exemplo);
+            semLimite.replace(semLimite.find("<="), 2, "<");
+            exigir(!prazos.enviar(semLimite).venceu, "o prazo que vence em NOW() deve entrar", patrulha, semente);
+            exigir(prazos.enviar(std::string(prazos.missao().exemplo)).venceu,
+                   "o relógio das janelas deve continuar na mesma referência nos três conjuntos", patrulha, semente);
+        }
+
+        const auto& ficha = fichasDePraticaSql().back();
+        const auto missao = ficha.prepararMissao(true);
+        Laboratorio laboratorio(conexao, missao);
+        const auto tentativa = laboratorio.executar(missao.exemplo);
+        const std::vector<Linha> esperadas{{"R-1", "2142-05-18"}, {"R-3", "2142-05-19"}};
+        exigir(tentativa.venceu && tentativa.resultados.front().linhas == esperadas,
+               "a ficha deve comparar instantes iguais sem perder os dias locais", patrulha, semente);
+    }
+    mudarIdioma(Idioma::portugues);
+}
+
 std::uint32_t argumento(std::string_view texto) {
     std::uint32_t valor = 0;
     const auto fim = texto.data() + texto.size();
@@ -82,8 +166,9 @@ std::uint32_t argumento(std::string_view texto) {
     return valor;
 }
 
-bool usaIdentidade(LicaoId id) {
-    return id.sala >= totalSalas && id.sala < totalSalas + totalQueriesOriginais;
+bool recriaEsquema(LicaoId id) {
+    const bool usaIdentidade = id.sala >= totalSalas && id.sala < totalSalas + totalQueriesOriginais;
+    return usaIdentidade || investigacao(id);
 }
 
 auto prepararEsquemas(PGconn* conexao, const std::string& prefixo, const std::vector<LicaoId>& consultas) {
@@ -95,7 +180,7 @@ auto prepararEsquemas(PGconn* conexao, const std::string& prefixo, const std::ve
             auto esquema = prefixo;
             esquema += '_';
             esquema += std::to_string(lang * consultas.size() + j);
-            if (!usaIdentidade(consultas[j])) {
+            if (!recriaEsquema(consultas[j])) {
                 pg::exigir(conexao, "CREATE SCHEMA " + esquema + "; SET LOCAL search_path TO "
                            + esquema + ", pg_catalog;" + licao(consultas[j]).seed);
             }
@@ -110,17 +195,21 @@ void medir(PGconn* conexao, const std::string& esquema, LicaoId id, std::uint32_
     const auto& missao = licao(id);
     const auto dados = dadosProcedurais(id, semente, versao);
     const auto caminho = "SET LOCAL search_path TO " + esquema + ", pg_catalog;";
-    // Sequências de identidade avançam mesmo após rollback. Recriamos o esquema nesses casos.
-    const auto seed = usaIdentidade(id) ? "CREATE SCHEMA " + esquema + ";" + caminho + dados
-                                      : caminho + dados.substr(missao.seed.size());
+    // Sequências avançam mesmo após rollback, e dossiês procedurais substituem o esquema completo.
+    const auto seed = recriaEsquema(id) ? "CREATE SCHEMA " + esquema + ";" + caminho + dados
+                                       : caminho + dados.substr(missao.seed.size());
     pg::exigir(conexao, "SAVEPOINT sonho;" + seed);
     const auto esperado = pg::consultar(conexao, missao.exemplo);
     exigir(esperado.erro.empty(), esperado.erro, id, semente);
     medida.registrar(esperado);
     if (versao == VersaoProcedural::ajustada) {
-        if (id.sala == 0) {
+        if (id.sala == 0 && id.grau != Grau::eco) {
             exigir(esperado.linhas.size() >= 8 && esperado.linhas.size() <= 18,
                    "as lições de projeção precisam de um rebanho de 8 a 18 ovelhas", id, semente);
+        }
+        if (id == LicaoId{0, Grau::eco}) {
+            exigir(!esperado.linhas.empty() && esperado.linhas.size() <= 6,
+                   "o calendário deve ter uma parte do rebanho marcada para o dia pedido", id, semente);
         }
         if (id == LicaoId{1, Grau::vigilia}) {
             exigir(esperado.linhas.size() == 2 && esperado.linhas[1][1] == Celula{"94"},
@@ -162,6 +251,8 @@ int main(int argc, char** argv) {
             throw std::runtime_error("Intervalo de jornadas inválido.");
         }
         const auto versao = static_cast<VersaoProcedural>(gerador);
+        testarInvestigacoes(conexao);
+        testarRelogios(conexao);
         std::vector<LicaoId> consultas;
         for (int sala = 0; sala < totalSalas + totalQueries; ++sala) {
             const int graus = fazParteDeQueries(sala) ? 1 : totalGraus;
