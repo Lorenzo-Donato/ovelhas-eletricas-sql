@@ -6,7 +6,12 @@
 #include <iostream>
 #include <thread>
 
-#ifndef _WIN32
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
 #include <sys/ioctl.h>
 #include <unistd.h>
 #endif
@@ -76,6 +81,11 @@ int Terminal::colunas() const {
     winsize dimensoes{};
     if (interativo_ && ioctl(STDOUT_FILENO, TIOCGWINSZ, &dimensoes) == 0 && dimensoes.ws_col > 0) {
         return std::clamp<int>(dimensoes.ws_col, 25, 110);
+    }
+#else
+    CONSOLE_SCREEN_BUFFER_INFO tela{};
+    if (interativo_ && GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &tela)) {
+        return std::clamp<int>(tela.srWindow.Right - tela.srWindow.Left + 1, 25, 110);
     }
 #endif
     return 78;
