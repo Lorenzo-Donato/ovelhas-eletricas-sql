@@ -56,6 +56,26 @@ void desenharChefe(const Partida& p, int d) {
     }
 }
 
+// O lobo trava as salas da campanha até ser isolado; o mapa sempre mostra o porquê.
+void avisoDoLobo(const Partida& p) {
+    const auto& j = p.jornada;
+    if (j.loboPendente()) {
+        std::cout << p.terminal.cor(texto("  [!] INFILTRAÇÃO DETECTADA · um lobo se disfarçou de ovelha. lobo para investigar.\n",
+                                          "  [!] INFILTRATION DETECTED · a wolf is posing as a sheep. wolf to investigate.\n"), "1;91");
+    } else if (j.lobosCapturados > 0) {
+        std::cout << p.terminal.cor(mensagem("  Lobos isolados: ", "  Wolves isolated: ") + std::to_string(j.lobosCapturados) + '\n', "2");
+    }
+}
+
+std::optional<Cena> cacarSePreciso(const Partida& p) {
+    if (!p.jornada.loboPendente()) {
+        return std::nullopt;
+    }
+    std::cout << texto("  As portas do pasto travaram: há um lobo no rebanho. Isole-o primeiro.\n",
+                       "  The pasture gates have locked: there is a wolf in the flock. Isolate it first.\n");
+    return Cena::lobo;
+}
+
 void desenhar(const Partida& p) {
     const auto& j = p.jornada;
     const auto posicao = j.selecao.sala;
@@ -93,8 +113,10 @@ void desenhar(const Partida& p) {
                   << texto(" objetivos · chefe para entrar\n", " objectives · type boss to enter\n");
     }
     if (j.concluiuVigilia()) {
-        std::cout << texto("  queries abre o Arquivo de Ecos.\n", "  queries opens the Echo Archive.\n");
+        std::cout << texto("  queries abre o Arquivo de Ecos · ctf abre O Lobo Entre Nós.\n",
+                           "  queries opens the Echo Archive · ctf opens The Wolf Among Us.\n");
     }
+    avisoDoLobo(p);
 }
 
 int passo(int pos, std::string_view cmd) {
@@ -148,6 +170,7 @@ void ajuda(bool dificil) {
     std::cout << texto("\n  w/a/s/d anda pelo mapa. e ou Enter abre a sala.\n"
                        "  1 Vigília · 2 Eco · 3 Aurora. Cada acerto abre o grau seguinte.\n"
                        "  proxima segue a história. chefe abre o confronto do distrito selecionado.\n"
+                       "  lobo investiga o lobo infiltrado, quando houver um. ctf abre o modo CTF depois da Vigília.\n"
                        "  ir A 2 vai ao Eco da sala A.\n"
                        "  m redesenha o mapa. atlas lista as salas. revisao abre as revisões.\n"
                        "  estatisticas abre os números.\n"
@@ -156,6 +179,8 @@ void ajuda(bool dificil) {
                        "\n  w/a/s/d moves on the map. e or Enter opens the room.\n"
                        "  1 Vigil · 2 Echo · 3 Dawn. A clear unlocks the next tier.\n"
                        "  next follows the story. boss enters the selected district's encounter.\n"
+                       "  wolf investigates an infiltrated wolf, when there is one. ctf opens CTF mode after the Vigil.\n"
+
                        "  go A 2 opens Echo in room A.\n"
                        "  m redraws the map. atlas lists rooms. review opens spaced reviews.\n"
                        "  stats shows your results.\n"
@@ -194,6 +219,9 @@ bool mover(Partida& p, std::string_view cmd) {
 }
 
 std::optional<Cena> entrar(Partida& p) {
+    if (const auto lobo = cacarSePreciso(p)) {
+        return lobo;
+    }
     auto& j = p.jornada;
     if (const auto chefe = j.chefeQueBloqueia(); chefe
         && j.selecao == LicaoId{(*chefe + 1) * salasPorDistrito - 1, Grau::vigilia}
@@ -214,7 +242,28 @@ constexpr ComandoDeCena comandosDoMapa[] = {
     {"queries", [](Partida& p) -> std::optional<Cena> {
         return abrirQueries(p) ? std::optional{Cena::mapa} : std::nullopt;
     }},
+    {"ctf", [](Partida& p) -> std::optional<Cena> {
+        return abrirCtf(p) ? std::optional{Cena::mapa} : std::nullopt;
+    }},
+    {"lobo|wolf", [](Partida& p) -> std::optional<Cena> {
+        if (const auto lobo = cacarSePreciso(p)) {
+            return lobo;
+        }
+        const auto& j = p.jornada;
+        if (j.historia() < salasAntesDoLobo) {
+            std::cout << texto("  Nenhum lobo à vista. Eles começam a rondar depois da sala F.\n",
+                               "  No wolf in sight. They start prowling after room F.\n");
+        } else {
+            const int faltam = desafiosPorLobo - (j.sinais() - salasAntesDoLobo) % desafiosPorLobo;
+            std::cout << texto("  Nenhum lobo à vista. Desafios até o próximo: ", "  No wolf in sight. Challenges until the next one: ")
+                      << faltam << ".\n";
+        }
+        return std::nullopt;
+    }},
     {"chefe|boss", [](Partida& p) -> std::optional<Cena> {
+        if (const auto lobo = cacarSePreciso(p)) {
+            return lobo;
+        }
         return abrirChefe(p, p.jornada.selecao.sala / salasPorDistrito) ? std::optional{Cena::chefe} : std::nullopt;
     }},
     {"e|enter|entrar|", entrar},
@@ -246,8 +295,8 @@ constexpr ComandoDeCena comandosDoMapa[] = {
 }
 
 Cena mapa(Partida& p) {
-    if (fazParteDeQueries(p.jornada.selecao.sala)) {
-        return mapaQueries(p);
+    if (fazParteDeExpansao(p.jornada.selecao.sala)) {
+        return mapaExpansao(p);
     }
     desenhar(p);
     while (const auto linha = p.terminal.ler(texto("pasto> ", "pasture> "))) {

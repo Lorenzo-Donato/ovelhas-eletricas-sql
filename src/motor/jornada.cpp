@@ -47,6 +47,10 @@ bool Rascunho::vazio() const {
 }
 
 bool Jornada::liberada(LicaoId id) const {
+    if (fazParteDoCtf(id.sala)) {
+        // Um CTF é um quadro aberto: qualquer bandeira pode ser atacada em qualquer ordem.
+        return id.grau == Grau::vigilia && concluiuVigilia();
+    }
     if (fazParteDeQueries(id.sala)) {
         return id.grau == Grau::vigilia && concluiuVigilia()
             && (id.sala == totalSalas || resolveu({id.sala - 1, Grau::vigilia}));
@@ -115,10 +119,21 @@ int Jornada::consultasResolvidas() const {
     return static_cast<int>(std::ranges::count_if(estatisticasQueries_, [](const auto& s) { return s.acertos > 0; }));
 }
 
+int Jornada::bandeirasResolvidas() const {
+    return static_cast<int>(std::ranges::count_if(estatisticasCtf_, [](const auto& s) { return s.acertos > 0; }));
+}
+
+int Jornada::lobosDevidos() const {
+    if (historia() < salasAntesDoLobo) {
+        return 0;
+    }
+    return std::max(0, sinais() - salasAntesDoLobo) / desafiosPorLobo;
+}
+
 std::vector<LicaoId> Jornada::revisoes() const {
     std::vector<LicaoId> lista;
-    for (int sala = 0; sala < totalSalas + totalQueries; ++sala) {
-        const int graus = fazParteDeQueries(sala) ? 1 : totalGraus;
+    for (int sala = 0; sala < inicioCtf + totalCtf; ++sala) {
+        const int graus = fazParteDeExpansao(sala) ? 1 : totalGraus;
         for (int grau = 0; grau < graus; ++grau) {
             const LicaoId id{sala, static_cast<Grau>(grau)};
             if (stats(id).revisarEm > 0 && liberada(id)) {
@@ -137,22 +152,33 @@ void Jornada::irParaProxima() {
     dentroDeSala = false;
 }
 
+namespace {
+// As três faixas guardam estatísticas e rascunhos em arrays próprios; este é o único
+// lugar que sabe qual array corresponde a cada id.
+template <typename Campanha, typename Queries, typename Ctf>
+auto& escolher(LicaoId id, Campanha& campanha, Queries& queries, Ctf& ctf) {
+    if (fazParteDoCtf(id.sala)) {
+        return ctf.at(static_cast<std::size_t>(id.sala - inicioCtf));
+    }
+    if (fazParteDeQueries(id.sala)) {
+        return queries.at(static_cast<std::size_t>(id.sala - totalSalas));
+    }
+    return campanha.at(static_cast<std::size_t>(id.sala)).at(static_cast<std::size_t>(id.grau));
+}
+}
+
 Estatistica& Jornada::stats(LicaoId id) {
-    return fazParteDeQueries(id.sala) ? estatisticasQueries_.at(id.sala - totalSalas)
-                                     : estatisticas_.at(id.sala).at(static_cast<int>(id.grau));
+    return escolher(id, estatisticas_, estatisticasQueries_, estatisticasCtf_);
 }
 
 const Estatistica& Jornada::stats(LicaoId id) const {
-    return fazParteDeQueries(id.sala) ? estatisticasQueries_.at(id.sala - totalSalas)
-                                     : estatisticas_.at(id.sala).at(static_cast<int>(id.grau));
+    return escolher(id, estatisticas_, estatisticasQueries_, estatisticasCtf_);
 }
 
 Rascunho& Jornada::bancada(LicaoId id) {
-    return fazParteDeQueries(id.sala) ? bancadasQueries_.at(id.sala - totalSalas)
-                                     : bancadas_.at(id.sala).at(static_cast<int>(id.grau));
+    return escolher(id, bancadas_, bancadasQueries_, bancadasCtf_);
 }
 
 const Rascunho& Jornada::bancada(LicaoId id) const {
-    return fazParteDeQueries(id.sala) ? bancadasQueries_.at(id.sala - totalSalas)
-                                     : bancadas_.at(id.sala).at(static_cast<int>(id.grau));
+    return escolher(id, bancadas_, bancadasQueries_, bancadasCtf_);
 }

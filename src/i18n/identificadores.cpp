@@ -208,3 +208,23 @@ std::string_view identificadorEmPortugues(std::string_view palavra) {
 std::string passoEmIngles(std::string_view passo) {
     return passo.find('=') == passo.npos ? std::string(passo) : partesDoValor(passo, '=');
 }
+
+std::string trocarNomes(std::string_view texto, std::span<const AliasSql> pares) {
+    std::string saida;
+    saida.reserve(texto.size() + texto.size() / 8);
+    for (std::size_t i = 0; i < texto.size();) {
+        if (!letra(texto[i])) {
+            saida += texto[i++];
+            continue;
+        }
+        auto fim = i;
+        while (fim < texto.size() && letra(texto[fim])) {
+            ++fim;
+        }
+        const auto palavra = texto.substr(i, fim - i);
+        const auto par = std::ranges::find(pares, palavra, &AliasSql::first);
+        saida += par == pares.end() ? palavra : par->second;
+        i = fim;
+    }
+    return saida;
+}

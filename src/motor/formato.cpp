@@ -76,6 +76,8 @@ struct FormatoDoSave {
     bool revisao;
     bool versaoProcedural;
     bool chefes;
+    int ctf = 0;
+    bool lobos = false;
 };
 
 constexpr FormatoDoSave formatos[] = {
@@ -86,8 +88,9 @@ constexpr FormatoDoSave formatos[] = {
     {"ovelhas-6", totalQueries, true, true, false, false},
     {"ovelhas-7", totalQueries, true, true, true, false},
     {"ovelhas-8", totalQueries, true, true, true, true},
+    {"ovelhas-9", totalQueries, true, true, true, true, totalCtf, true},
 };
-constexpr std::string_view versaoAtual = "ovelhas-8";
+constexpr std::string_view versaoAtual = "ovelhas-9";
 
 template <typename Enum>
 Enum lerEnum(std::istream& entrada, Enum minimo, Enum maximo) {
@@ -100,8 +103,8 @@ Enum lerEnum(std::istream& entrada, Enum minimo, Enum maximo) {
 void lerCabecalho(std::istream& entrada, const FormatoDoSave& f, Jornada& j) {
     int sala = 0, grau = 0, final = 0;
     exigir(static_cast<bool>(entrada >> sala >> grau >> j.dentroDeSala >> j.viuPrefacio >> final));
-    exigir(sala >= 0 && sala < totalSalas + f.consultas
-        && grau >= 0 && grau < totalGraus && (!fazParteDeQueries(sala) || grau == 0) && final >= 0 && final <= 2);
+    exigir(sala >= 0 && sala < totalSalas + f.consultas + f.ctf
+        && grau >= 0 && grau < totalGraus && (!fazParteDeExpansao(sala) || grau == 0) && final >= 0 && final <= 2);
     j.selecao = {sala, static_cast<Grau>(grau)};
     j.final = static_cast<Final>(final);
     if (f.dificuldade) {
@@ -126,6 +129,18 @@ void lerChefes(std::istream& entrada, Jornada& j) {
         exigir(static_cast<bool>(entrada >> j.etapasVencidas[i])
             && j.etapasVencidas[i] >= 0 && j.etapasVencidas[i] <= etapasPorChefe[i]);
     }
+}
+
+void lerExpansoes(std::istream& entrada, const FormatoDoSave& f, Jornada& j) {
+    const auto ler = [&](int inicio, int quantos) {
+        for (int i = inicio; i < inicio + quantos; ++i) {
+            const LicaoId id{i, Grau::vigilia};
+            lerDados(entrada, j.stats(id), j.bancada(id), f.revisao);
+            exigir(!j.resolveu(id) || j.liberada(id));
+        }
+    };
+    ler(totalSalas, f.consultas);
+    ler(inicioCtf, f.ctf);
 }
 
 // Um save editado à mão ou corrompido não pode abrir uma jornada impossível.
@@ -163,6 +178,9 @@ Jornada lerJornada(std::istream& entrada) {
     if (f.chefes) {
         lerChefes(entrada, jornada);
     }
+    if (f.lobos) {
+        exigir(static_cast<bool>(entrada >> jornada.lobosCapturados) && jornada.lobosCapturados >= 0);
+    }
     for (int i = 0; i < totalSalas; ++i) {
         for (int g = 0; g < totalGraus; ++g) {
             const LicaoId id{i, static_cast<Grau>(g)};
@@ -173,12 +191,14 @@ Jornada lerJornada(std::istream& entrada) {
         jornada.distritosLegados = jornada.historia() / salasPorDistrito;
     }
     validarCampanha(jornada);
-    for (int i = totalSalas; i < totalSalas + f.consultas; ++i) {
-        const LicaoId id{i, Grau::vigilia};
-        lerDados(entrada, jornada.stats(id), jornada.bancada(id), f.revisao);
-        exigir(!jornada.resolveu(id) || jornada.liberada(id));
+    lerExpansoes(entrada, f, jornada);
+    if (f.lobos) {
+        exigir(jornada.lobosCapturados <= jornada.lobosDevidos());
+    } else {
+        // O lobo chegou depois deste save: a caçada começa agora, sem uma fila de lobos atrasados.
+        jornada.lobosCapturados = jornada.lobosDevidos();
     }
-    exigir((!jornada.dentroDeSala && !fazParteDeQueries(jornada.selecao.sala)) || jornada.liberada(jornada.selecao));
+    exigir((!jornada.dentroDeSala && !fazParteDeExpansao(jornada.selecao.sala)) || jornada.liberada(jornada.selecao));
     exigir(jornada.final == Final::nenhum || jornada.concluiuVigilia());
     entrada >> std::ws;
     exigir(entrada.eof());
@@ -194,14 +214,14 @@ void escreverJornada(std::ostream& saida, const Jornada& jornada) {
     for (const int etapas : jornada.etapasVencidas) {
         saida << ' ' << etapas;
     }
-    saida << '\n';
+    saida << ' ' << jornada.lobosCapturados << '\n';
     for (int i = 0; i < totalSalas; ++i) {
         for (int j = 0; j < totalGraus; ++j) {
             const LicaoId id{i, static_cast<Grau>(j)};
             escreverDados(saida, jornada.stats(id), jornada.bancada(id));
         }
     }
-    for (int i = totalSalas; i < totalSalas + totalQueries; ++i) {
+    for (int i = totalSalas; i < inicioCtf + totalCtf; ++i) {
         const LicaoId id{i, Grau::vigilia};
         escreverDados(saida, jornada.stats(id), jornada.bancada(id));
     }

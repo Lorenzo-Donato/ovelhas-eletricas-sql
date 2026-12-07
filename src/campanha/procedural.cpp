@@ -150,7 +150,8 @@ std::string_view variacao(LicaoId id, VersaoProcedural versao) {
 
 std::string dadosProcedurais(LicaoId id, std::uint32_t semente, VersaoProcedural versao) {
     const auto& missao = licao(id);
-    if (!missao.consulta) {
+    // As flags do CTF são fixas: um conjunto procedural mudaria a própria resposta.
+    if (!missao.consulta || fazParteDoCtf(id.sala)) {
         return {};
     }
     std::mt19937 sorteio(semente);

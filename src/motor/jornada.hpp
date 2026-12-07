@@ -1,6 +1,7 @@
 #pragma once
 
 #include "campanha/chefes.hpp"
+#include "campanha/lobo.hpp"
 #include "sql/limites.hpp"
 
 #include <array>
@@ -55,6 +56,7 @@ public:
     Dificuldade dificuldade = Dificuldade::normal;
     std::uint32_t semente = 0;
     VersaoProcedural versaoProcedural = VersaoProcedural::ajustada;
+    int lobosCapturados = 0;
 
     bool dificil() const { return dificuldade != Dificuldade::normal; }
 
@@ -68,6 +70,10 @@ public:
     std::optional<int> chefeQueBloqueia() const;
     int sinais() const;
     int consultasResolvidas() const;
+    int bandeirasResolvidas() const;
+    // Lobos que já deveriam ter aparecido: um a cada dois desafios depois da sexta sala.
+    int lobosDevidos() const;
+    bool loboPendente() const { return lobosCapturados < lobosDevidos(); }
     std::vector<LicaoId> revisoes() const;
     void irParaProxima();
     Estatistica& stats(LicaoId id);
@@ -80,4 +86,6 @@ private:
     std::array<std::array<Rascunho, totalGraus>, totalSalas> bancadas_{};
     std::array<Estatistica, totalQueries> estatisticasQueries_{};
     std::array<Rascunho, totalQueries> bancadasQueries_{};
+    std::array<Estatistica, totalCtf> estatisticasCtf_{};
+    std::array<Rascunho, totalCtf> bancadasCtf_{};
 };
