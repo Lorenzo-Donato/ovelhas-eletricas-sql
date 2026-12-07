@@ -145,8 +145,8 @@ Cena interagir(Partida& p, BancadaSql& b) {
             case FluxoSala::sair: p.salvar(); return Cena::sair;
             case FluxoSala::venceu:
                 restaurar(p, b);
-                if (const auto chefe = p.jornada.chefeQueBloqueia(); chefe && p.jornada.historia() > historia) {
-                    abrirChefe(p, *chefe);
+                if (const auto chefe = p.jornada.chefeQueBloqueia(); chefe
+                    && p.jornada.historia() > historia && abrirChefe(p, *chefe)) {
                     return Cena::chefe;
                 }
                 return Cena::mapa;

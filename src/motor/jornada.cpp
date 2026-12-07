@@ -138,6 +138,11 @@ std::optional<int> Jornada::loboSolto() const {
     return std::nullopt;
 }
 
+bool Jornada::loboBloqueiaChefe(int distrito) const {
+    const auto lobo = loboSolto();
+    return lobo && salasParaLobo(*lobo) <= (distrito + 1) * salasPorDistrito && !venceuChefe(distrito);
+}
+
 int Jornada::sinais() const {
     int total = 0;
     for (const auto& sala : estatisticas_) {
