@@ -1,6 +1,26 @@
 #include "campanha/conteudo.hpp"
 
+#include <utility>
+
 namespace {
+Missao revisaoDoDia(Missao base) {
+    constexpr auto agenda = R"SQL(
+CREATE VIEW agenda_revisoes AS
+SELECT nome, carga, CASE WHEN id%4<>0 THEN DATE '2142-05-18' + (id%3-1) END AS dia_revisao
+FROM ovelhas;
+)SQL";
+    base.seed += agenda;
+    base.seedAlternativo += agenda;
+    base.dados = "agenda_revisoes(nome, carga, dia_revisao)";
+    return consultaExtra(std::move(base), {
+        "A revisão no calendário", "Oito marca 18 de maio no calendário. «Vou emprestar uma pilha a quem tiver revisão marcada nesse dia.»",
+        "DATE representa um dia do calendário. Use um literal DATE no formato ano-mês-dia e filtre antes de calcular a carga prevista.",
+        "Na agenda, mostre nome e a carga somada a 5 somente para as revisões marcadas em 18 de maio de 2142. Use DATE na comparação.",
+        "Use carga + 5 na saída. Filtre dia_revisao pela data DATE '2142-05-18'.",
+        "SELECT nome, carga + 5 AS carga_prevista FROM agenda_revisoes WHERE dia_revisao = DATE '2142-05-18';"
+    }, {"DATE"});
+}
+
 Missao sonhosEmBranco(Missao base) {
     base.seed += "UPDATE ovelhas SET sonho = '   ' WHERE id = 3;";
     base.seedAlternativo += "UPDATE ovelhas SET sonho = '' WHERE id = 2;";
@@ -17,13 +37,7 @@ Missao sonhosEmBranco(Missao base) {
 
 DistritoExtras pastoExtras(const DistritoBase& base) {
     return {
-        consultaExtra(base[0], {
-            "A bateria emprestada", "Oito prende uma pilha de cinco unidades em cada crachá. «Só para simular a viagem.»",
-            "Uma expressão em SELECT calcula um valor para cada linha. A operação na consulta apenas muda a saída.",
-            "Mostre nome e a carga somada a 5 para todas as ovelhas.",
-            "Use carga + 5 como segunda expressão do SELECT.",
-            "SELECT nome, carga + 5 AS carga_prevista FROM ovelhas;"
-        }, {}),
+        revisaoDoDia(base[0]),
         consultaExtra(base[0], {
             "Duas filas para o primeiro trem", "«A Duna quer colar etiquetas nos crachás. Toda carga de 80 ou mais vai na fila prioritária.»",
             "CASE testa condições em ordem e devolve o primeiro valor aplicável. ELSE cobre os casos restantes.",
