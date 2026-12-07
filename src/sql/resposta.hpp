@@ -28,6 +28,9 @@ struct Medidor {
 struct Tentativa {
     std::vector<Resultado> resultados;
     std::vector<std::string> pendencias;
+    // Avisos sobre o estado da bancada, como uma tabela derrubada. Não são dicas: aparecem
+    // em qualquer dificuldade.
+    std::vector<std::string> alertas;
     bool venceu = false;
     std::optional<Medidor> medidor;
 };

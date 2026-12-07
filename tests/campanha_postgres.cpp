@@ -333,6 +333,44 @@ bool conferirMedidorEBancada(const char* conexao) {
         }
     }
 
+    // I: derrubar uma tabela do início dispersa o rebanho, sem bloquear o experimento.
+    {
+        const auto& missao = licao({8, Grau::vigilia});
+        Laboratorio lab(conexao, missao);
+        const auto tabela = lab.tabelas().front();
+        const auto queda = lab.executar("DROP TABLE " + tabela + " CASCADE;");
+        if (queda.alertas.empty() || queda.alertas.front().find("O rebanho se dispersou: a tabela " + tabela) != 0
+            || queda.alertas.front().find("/reiniciar") == std::string::npos) {
+            falhar("Derrubar uma tabela do desafio deve avisar que o rebanho se dispersou.");
+        }
+        const auto procura = lab.executar("SELECT * FROM " + tabela + ";");
+        if (procura.resultados.empty() || procura.resultados.front().sugestao.find("foi derrubada") == std::string::npos
+            || !procura.alertas.empty()) {
+            falhar("Consultar a tabela derrubada deve lembrar o /reiniciar, sem repetir o aviso do rebanho.");
+        }
+        const auto conferencia = lab.checar();
+        if (conferencia.venceu || conferencia.alertas.empty()
+            || conferencia.alertas.front().find("O rebanho se dispersou") != 0) {
+            falhar("O /checar deve explicar que falta uma tabela do desafio.");
+        }
+        lab.executar("BEGIN;");
+        lab.executar("CREATE TABLE " + tabela + " (item text, status text);");
+        const auto emTransacao = lab.executar("DROP TABLE " + tabela + ";");
+        if (emTransacao.alertas.empty() || emTransacao.alertas.front().find("ROLLBACK desfaz") == std::string::npos) {
+            falhar("Com a transação aberta, o aviso do rebanho deve lembrar o ROLLBACK.");
+        }
+        lab.executar("ROLLBACK;");
+    }
+
+    // A: uma consulta só lê; um DROP não muda nada, e o jogo diz isso.
+    {
+        Laboratorio lab(conexao, licao({0, Grau::vigilia}));
+        const auto queda = lab.executar("DROP TABLE ovelhas;");
+        if (queda.alertas.empty() || queda.alertas.front().find("só de leitura") == std::string::npos) {
+            falhar("Um DROP numa missão de consulta deve avisar que o pasto é só de leitura.");
+        }
+    }
+
     // K: um SET ROLE vigia esquecido não deve atrapalhar o /checar.
     {
         const auto& missao = licao({10, Grau::vigilia});

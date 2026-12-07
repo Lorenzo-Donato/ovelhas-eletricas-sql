@@ -182,7 +182,10 @@ std::vector<Resultado> Laboratorio::script(std::string_view sql) {
         r.avisos = std::exchange(avisos_, {});
         if (!r.erro.empty()) {
             // Ainda dentro do PQgetResult: não dá para consultar o catálogo agora.
-            r.sugestao = sugerirNome(r.erro, r.codigo, nomesIniciais_.first, nomesIniciais_.second);
+            r.sugestao = r.codigo == "42P01" ? tabelaPerdida(r.erro, tabelasPerdidas_) : std::string{};
+            if (r.sugestao.empty()) {
+                r.sugestao = sugerirNome(r.erro, r.codigo, nomesIniciais_.first, nomesIniciais_.second);
+            }
         }
         if (!r.comando.empty()) {
             comandos_.push_back(r.comando);
@@ -192,6 +195,25 @@ std::vector<Resultado> Laboratorio::script(std::string_view sql) {
         respostas.push_back(std::move(r));
     }
     return respostas;
+}
+
+std::vector<std::string> Laboratorio::conferirRebanho() {
+    // Numa transação abortada o catálogo não responde; fica valendo a última conferência.
+    if (PQtransactionStatus(conn_.get()) == PQTRANS_INERROR) {
+        return {};
+    }
+    const auto atuais = nomesDoEsquema().first;
+    std::vector<std::string> perdidas, novas;
+    for (const auto& tabela : nomesIniciais_.first) {
+        if (std::ranges::find(atuais, tabela) == atuais.end()) {
+            if (std::ranges::find(tabelasPerdidas_, tabela) == tabelasPerdidas_.end()) {
+                novas.push_back(tabela);
+            }
+            perdidas.push_back(tabela);
+        }
+    }
+    tabelasPerdidas_ = std::move(perdidas);
+    return novas;
 }
 
 std::vector<std::string> Laboratorio::tabelas() {

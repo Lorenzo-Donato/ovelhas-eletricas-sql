@@ -140,6 +140,8 @@ O jogo executa o SQL do jogador em um banco dedicado, com um papel sem privilég
 
 O bootstrap e a atualização de papéis do Compose configuram `temp_file_limit` de 64 MiB por processo do PostgreSQL para as sessões de jogo. O limite vale para arquivos de execução, como os usados em ordenações, e o PostgreSQL contabiliza tabelas temporárias à parte. O Compose limita o PostgreSQL a 1 CPU e 512 MiB e o jogo a 1 CPU e 256 MiB. O jogo e o serviço de atualização de papéis rodam com usuários sem root e sem capacidades extras.
 
+Nas missões que alteram o banco, você pode experimentar à vontade, inclusive com `DROP TABLE ... CASCADE`. Se uma tabela do início do desafio sumir, o jogo avisa que o rebanho se dispersou e indica `/reiniciar`, que restaura os dados (num chefe, o início do objetivo atual). O `/checar` não roda o teste de estado enquanto faltar alguma dessas tabelas.
+
 O laboratório foi projetado para execução local. Uma implantação para receber SQL de usuários não confiáveis precisa separar a preparação da execução e isolar cada ambiente de treino.
 
 ## Progresso e estatísticas
