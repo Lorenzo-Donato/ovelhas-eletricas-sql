@@ -110,7 +110,7 @@ void migrarVersaoTres() {
     std::stringstream regravado;
     escreverJornada(regravado, j);
     const auto reaberto = lerJornada(regravado);
-    conferir(regravado.str().starts_with("ovelhas-10\n") && reaberto.selecao == primeiraNova
+    conferir(regravado.str().starts_with("ovelhas-11\n") && reaberto.selecao == primeiraNova
                  && reaberto.consultasResolvidas() == 9,
              "O save atualizado deve manter sessões da Bancada de Bolso.");
 }
@@ -167,16 +167,16 @@ void gravarPesadeloERevisao() {
              && reaberta.versaoProcedural == VersaoProcedural::ajustada
              && reaberta.revisoes() == jornada.revisoes(), "O save deve preservar a semente e a fila de revisão.");
     const auto atual = arquivo.str();
-    // Saves anteriores ao v9 não têm as linhas dos lobos e do coliseu nem as bandeiras do CTF (4 linhas cada, sem roteiro).
-    auto fimLobos = atual.find('\n');
-    for (int linha = 0; linha < 3; ++linha) {
-        fimLobos = atual.find('\n', fimLobos + 1);
+    // O formato atual tem linhas de lobos, coliseu e Jardim antes das estatísticas.
+    auto fimCabecalho = atual.find('\n');
+    for (int linha = 0; linha < 4; ++linha) {
+        fimCabecalho = atual.find('\n', fimCabecalho + 1);
     }
     auto fimCampanha = atual.size();
     for (int linha = 0; linha <= 4 * totalCtf; ++linha) {
         fimCampanha = atual.rfind('\n', fimCampanha - 1);
     }
-    const auto dados = atual.substr(fimLobos, fimCampanha - fimLobos + 1);
+    const auto dados = atual.substr(fimCabecalho, fimCampanha - fimCabecalho + 1);
     const std::string cabecalhoAntigo = "0 0 0 0 0 2 314159";
     std::istringstream anterior("ovelhas-6\n" + cabecalhoAntigo + dados);
     const auto migrada = lerJornada(anterior);

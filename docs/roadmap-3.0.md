@@ -55,12 +55,14 @@ As seis suítes CTest passaram em Linux com PostgreSQL 17.12 descartável. Os te
 
 | Marco | Escopo | Estado e dependências | Aceite e teste |
 | --- | --- | --- | --- |
-| 4 · Gênesis | Jardim, Cidade, Pântano, Catedral e Deus da Redundância. Modelagem, cardinalidade, chaves e integridade | Dependente de Vigia, Pontes e identificadores de conteúdo retrocompatíveis | Validar estruturas e comportamento com dados reais. Exercitar chaves compostas e anomalias de inserção, atualização e exclusão |
+| 4 · Gênesis | Jardim, Cidade, Pântano, Catedral e Deus da Redundância. Modelagem, cardinalidade, chaves e integridade | Jardim implementado em `src/campanha/genesis.cpp`. Cidade, Pântano, Catedral e Deus da Redundância pendentes | O Jardim usa chaves simples e compostas, migra o livro de entrada e confere a reconstrução. O save mantém o progresso pelo identificador `jardim` |
 | 4 · Gênesis | Fecho, chaves candidatas, 1FN–BCNF, decomposição, álgebra, migrações e desnormalização. 4FN/5FN depois da fundação | Pendente | Provar fecho e chaves em conjuntos conhecidos. Testar junção sem perdas, preservação de dependências e migrações que preservam registros |
 | 5 · Cronos | ACID, sessões simultâneas, MVCC, isolamento, locks, deadlocks, Pastor de Duas Realidades e Gêmeos do Impasse | Dependente de perfis e de isolamento por bancada. TCL de L/M e prazo externo já existem | Coordenar duas sessões reais em ordem reproduzível. Verificar visibilidade, resultados após finalizar transações e critérios do impasse |
 | 6 · Leviatã | Páginas, estruturas, índices, planejador, recuperação, Árvore do Esquecimento e Escriba do Apocalipse | Parcial em índices e `EXPLAIN` nas salas P/Q. Falhas reais dependem de ambientes descartáveis | Comparar planos e resultados sem exigir um plano idêntico. Simular ou testar recuperação com invariantes e isolamento dedicados |
 | 7 · Horizonte | NoSQL, modelos, replicação, particionamento, sharding, consistência, simuladores e Oráculo das Três Réplicas | Dependente dos fundamentos de Gênesis, Cronos e Leviatã | Simulações locais identificadas como tais, determinísticas e sem serviços externos. Testar quórum, atraso, falha e convergência com sequências reproduzíveis |
 | 8 · Apoteose | Transferência, Cidade dos Sonhos, Deus dos Dados e Pastor da Eternidade | Dependente das campanhas anteriores e do modelo pedagógico | Resolver um problema inédito, preservar invariantes sob falhas e justificar escolhas com critérios transparentes. A conquista deriva do progresso |
+
+No Jardim, as seis suítes CTest passaram em Linux com PostgreSQL 17.12. Os testes verificaram a reconstrução dos registros, a chave estrangeira composta e a retomada do segundo objetivo após fechar o jogo.
 
 ## Marco 9 · Consolidação e requisitos transversais
 
