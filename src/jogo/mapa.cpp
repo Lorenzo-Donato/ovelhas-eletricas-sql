@@ -28,6 +28,9 @@ void atlas(const Partida& p) {
             std::cout << texto("    Chefe · ", "    Boss · ");
             if (j.chefeLiberado(d)) {
                 std::cout << chefeDoDistrito(d).nome << " · " << j.etapasVencidas[d] << '/' << etapasPorChefe[d];
+                if (j.loboBloqueiaChefe(d)) {
+                    std::cout << texto(" · lobo solto", " · wolf on the loose");
+                }
             } else {
                 std::cout << texto("fechado", "locked");
             }
@@ -51,8 +54,12 @@ void desenharChefe(const Partida& p, int d) {
     if (j.venceuChefe(d)) {
         std::cout << p.terminal.cor(texto(" · chefe vencido", " · boss defeated"), "2");
     } else if (j.chefeLiberado(d)) {
-        std::cout << p.terminal.cor(mensagem(" · chefe ", " · boss ") + std::to_string(j.etapasVencidas[d])
-                                    + '/' + std::to_string(etapasPorChefe[d]), "1;95");
+        if (j.loboBloqueiaChefe(d)) {
+            std::cout << p.terminal.cor(texto(" · chefe bloqueado pelo lobo", " · wolf blocks the boss"), "1;93");
+        } else {
+            std::cout << p.terminal.cor(mensagem(" · chefe ", " · boss ") + std::to_string(j.etapasVencidas[d])
+                                        + '/' + std::to_string(etapasPorChefe[d]), "1;95");
+        }
     }
 }
 
@@ -90,7 +97,9 @@ void desenhar(const Partida& p) {
     const int d = posicao / salasPorDistrito;
     if (j.chefeLiberado(d) && !j.venceuChefe(d)) {
         std::cout << "  " << chefeDoDistrito(d).nome << " · " << j.etapasVencidas[d] << '/' << etapasPorChefe[d]
-                  << texto(" objetivos · chefe para entrar\n", " objectives · type boss to enter\n");
+                  << (j.loboBloqueiaChefe(d)
+                      ? texto(" objetivos · cace o lobo antes do chefe\n", " objectives · hunt the wolf before the boss\n")
+                      : texto(" objetivos · chefe para entrar\n", " objectives · type boss to enter\n"));
     }
     if (const auto lobo = j.loboSolto()) {
         std::cout << "  " << p.terminal.cor(texto("[!] Lobo infiltrado · digite lobo", "[!] Wolf in the flock · type wolf"), "1;93");
@@ -206,9 +215,8 @@ bool mover(Partida& p, std::string_view cmd) {
 std::optional<Cena> entrar(Partida& p) {
     auto& j = p.jornada;
     if (const auto chefe = j.chefeQueBloqueia(); chefe
-        && j.selecao == LicaoId{(*chefe + 1) * salasPorDistrito - 1, Grau::vigilia}
-        && abrirChefe(p, *chefe)) {
-        return Cena::chefe;
+        && j.selecao == LicaoId{(*chefe + 1) * salasPorDistrito - 1, Grau::vigilia}) {
+        return abrirChefe(p, *chefe) ? std::optional{Cena::chefe} : std::nullopt;
     }
     if (j.selecao.grau == Grau::vigilia && !j.resolveu(j.selecao) && j.loboSolto()) {
         std::cout << texto("  Um lobo está solto no rebanho. Digite lobo para caçá-lo antes da próxima sala.\n",

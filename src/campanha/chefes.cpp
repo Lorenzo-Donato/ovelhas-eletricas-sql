@@ -23,8 +23,10 @@ Chefe pasto(Idioma idioma) {
         "badges(id, tag, charge)",
         {"Use IS NULL para identificar uma leitura ausente.", "Use IS NULL to identify a missing reading."},
         "SELECT id FROM badges WHERE tag IS NULL;",
-        {"Oito recolhe os crachás sem sinal. Eles saem da lista de candidatas a guia.",
-         "Oito collects the unread badges. Their owners drop out of the list of possible guides."}),
+        {"Oito recolhe os crachás sem sinal. Eles saem da lista de candidatas a guia. "
+         "Nuvem pergunta: «Você vem atrás de mim?» Oito responde: «Atrás de quem levar o sinal.»",
+         "Oito collects the unread badges. Their owners drop out of the list of possible guides. "
+         "Nuvem asks, “Will you follow me?” Oito says, “I'll follow whoever carries the signal.”"}),
          "quarantine");
     identificar.efeito += " DELETE FROM badges WHERE id IN (SELECT id FROM quarantine);";
 
@@ -74,7 +76,8 @@ INSERT INTO route_cards VALUES
             {"Filtre os cartões por status e use DISTINCT para remover repetições de setor.",
              "Filter cards by status and use DISTINCT to remove repeated sectors."},
             "SELECT DISTINCT sec.id AS sector_id, sec.head_id FROM sectors sec JOIN route_cards rc ON rc.sector_id=sec.id WHERE rc.status='ready';",
-            {"As rotas confirmadas aparecem em open_routes.", "The confirmed routes appear in open_routes."}), "open_routes"),
+            {"As rotas confirmadas aparecem em open_routes. Duna tira o fone. «Tem gente chamando de um setor que nem aparece na lista.»",
+             "The confirmed routes appear in open_routes. Duna takes off her headset. “Someone's calling from a sector that isn't even on the list.”"}), "open_routes"),
         consulta(r.objetivo(
             {"Setores expostos", "Exposed sectors"},
             {"«Quem ficou sem saída ainda precisa do aviso.»", "“Anyone left without an exit still needs a warning.”"},
@@ -84,8 +87,10 @@ INSERT INTO route_cards VALUES
             {"Preserve os setores com LEFT JOIN e filtre onde falta correspondência em open_routes.",
              "Preserve sectors with LEFT JOIN and filter for missing matches in open_routes."},
             "SELECT sec.id AS sector_id, sec.head_id FROM sectors sec LEFT JOIN open_routes rt ON rt.sector_id=sec.id WHERE rt.sector_id IS NULL;",
-            {"Os setores que ainda dependem do rádio aparecem em exposed_sectors.",
-             "Sectors that still rely on the radio appear in exposed_sectors."}), "exposed_sectors"),
+            {"Os setores que ainda dependem do rádio aparecem em exposed_sectors. Uma voz pede que Duna corte logo o canal. "
+             "«Eu corto quando souber quem ainda precisa ouvir», ela diz.",
+             "Sectors that still rely on the radio appear in exposed_sectors. A voice tells Duna to cut the channel. "
+             "“I will when I know who still needs to hear us,” she says."}), "exposed_sectors"),
         consulta(r.objetivo(
             {"Canal seguro para cortar", "A channel safe to cut"},
             {"«Corte só o canal de uma cabeça quando todos os setores dela tiverem saída.»",
@@ -125,7 +130,10 @@ INSERT INTO moves VALUES ('copper','north'), ('dune','south'), ('cloud','south')
             "pen_plans(code, slots, approved)\npens(code, slots)",
             {"INSERT INTO ... SELECT copia as linhas que passaram no WHERE.",
              "INSERT INTO ... SELECT copies the rows that pass the WHERE filter."}, cadastrar,
-            {"O cadastro de pens foi aberto para o remanejamento.", "The pens register now accepts transfers."}),
+            {"O cadastro de pens foi aberto para o remanejamento. Faísca pergunta se já pode largar o portão. "
+             "«Espera a última passar», diz Íris.",
+             "The pens register now accepts transfers. Spark asks if she can let go of the gate. "
+             "“Wait until the last one is through,” says Íris."}),
             {"SELECT (SELECT count(*) FROM pens) = (SELECT count(*) FROM pen_plans WHERE approved) AND NOT EXISTS (SELECT code,slots FROM pen_plans WHERE approved EXCEPT SELECT code,slots FROM pens) AS \"Cadastre apenas as baias aprovadas com as capacidades do plano\";",
              "SELECT (SELECT count(*) FROM pens) = (SELECT count(*) FROM pen_plans WHERE approved) AND NOT EXISTS (SELECT code,slots FROM pen_plans WHERE approved EXCEPT SELECT code,slots FROM pens) AS \"Register exactly the approved pens and their planned capacities\";"},
             idioma, {"INSERT"}, cadastrar),
@@ -138,8 +146,8 @@ INSERT INTO moves VALUES ('copper','north'), ('dune','south'), ('cloud','south')
             "flock(tag, pen_code)\nmoves(tag, code)\npens(code, slots)",
             {"Em UPDATE ... FROM, compare a tag da linha atual à tag do bilhete.",
              "In UPDATE ... FROM, match the current row's tag to the slip's tag."}, mover,
-            {"Os crachás agora registram a baia em que cada ovelha se encontra.",
-             "The badges now show where each sheep is standing."}),
+            {"Os crachás agora registram a baia em que cada ovelha se encontra. Faísca grita do corredor: «Guardaram lugar pra mim?»",
+             "The badges now show where each sheep is standing. Spark calls from the corridor, “Did you save me a spot?”"}),
             {"SELECT (SELECT count(*) FROM flock)=4 AND EXISTS (SELECT FROM flock WHERE tag='spark' AND pen_code IS NULL) AND NOT EXISTS (SELECT tag,code FROM moves EXCEPT SELECT tag,pen_code FROM flock) AS \"Aplique os três bilhetes e preserve Faísca no portão\";",
              "SELECT (SELECT count(*) FROM flock)=4 AND EXISTS (SELECT FROM flock WHERE tag='spark' AND pen_code IS NULL) AND NOT EXISTS (SELECT tag,code FROM moves EXCEPT SELECT tag,pen_code FROM flock) AS \"Apply the three slips and leave Spark at the gate\";"},
             idioma, {"UPDATE"}, mover),
@@ -184,8 +192,10 @@ CREATE TRIGGER audit_order AFTER UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION 
              "Grant SELECT on orders to the guard role and revoke its UPDATE privilege. Use /check."},
             "orders(id, authorized, status)",
             {"Use GRANT SELECT e REVOKE UPDATE na mesma tabela.", "Use GRANT SELECT and REVOKE UPDATE on the same table."},
-            direitos, {"O vigia pode consultar os originais com a escrita bloqueada.",
-                      "The guard can now consult the originals with writes locked out."}),
+            direitos, {"O vigia pode consultar os originais com a escrita bloqueada. "
+                      "Cobre aponta para a luz vermelha do rádio. «Se acender, o Arquivo inteiro ouve. Vamos ensaiar antes.»",
+                      "The guard can now consult the originals with writes locked out. "
+                      "Cobre points to the radio's red light. “If that comes on, the whole Archive can hear us. Let's rehearse first.”"}),
             {"SELECT has_table_privilege('guard','orders','SELECT') AND NOT has_table_privilege('guard','orders','UPDATE') AS \"Dê apenas leitura ao vigia\";",
              "SELECT has_table_privilege('guard','orders','SELECT') AND NOT has_table_privilege('guard','orders','UPDATE') AS \"Give the guard read access and remove write access\";"},
             idioma, {"GRANT", "REVOKE"}, direitos),
@@ -199,8 +209,10 @@ CREATE TRIGGER audit_order AFTER UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION 
             {"Comece com BEGIN. O painel registra o ensaio mesmo depois do ROLLBACK.",
              "Start with BEGIN. The console records the rehearsal even after ROLLBACK."},
             "BEGIN; UPDATE orders SET status='test' WHERE id=2; ROLLBACK;",
-            {"O ensaio foi descartado. A lista de ordens autorizadas está em clearance.",
-             "The rehearsal was discarded. The authorized orders are now listed in clearance."}),
+            {"O ensaio foi descartado. A lista de ordens autorizadas está em clearance. "
+             "O vigia devolve as fichas. «A voz que sair daqui agora é sua, Cobre.»",
+             "The rehearsal was discarded. The authorized orders are now listed in clearance. "
+             "The guard hands back the slips. “It's your voice they'll hear now, Cobre.”"}),
             {"SELECT count(*)=3 AND bool_and(status='queued') AS \"Preserve o estado de todas as ordens\" FROM orders;",
              "SELECT count(*)=3 AND bool_and(status='queued') AS \"Preserve the state of every order\" FROM orders;"},
             idioma, {"BEGIN", "order=test", "ROLLBACK"},
@@ -253,7 +265,10 @@ CREATE TRIGGER audit_signal AFTER UPDATE ON signals FOR EACH ROW EXECUTE FUNCTIO
             {"A janela de ROW_NUMBER começa com PARTITION BY lane.",
              "The ROW_NUMBER window starts with PARTITION BY lane."},
             "SELECT id,lane,ROW_NUMBER() OVER (PARTITION BY lane ORDER BY urgency DESC,id) AS position FROM arrivals;",
-            {"A posição de cada ovelha agora está em crossing_queue.", "Each sheep's position now appears in crossing_queue."}),
+            {"A posição de cada ovelha agora está em crossing_queue. Nuvem olha a ponte. «Eu vou na primeira turma?» "
+             "Oito responde: «Vamos chamar uma de cada pista.»",
+             "Each sheep's position now appears in crossing_queue. Nuvem looks at the bridge. “Am I in the first group?” "
+             "Oito says, “We'll call one from each lane.”"}),
             "crossing_queue"),
         consulta(r.objetivo(
             {"Primeiro grupo", "First group"},
@@ -265,8 +280,10 @@ CREATE TRIGGER audit_signal AFTER UPDATE ON signals FOR EACH ROW EXECUTE FUNCTIO
             {"Use uma CTE para contar por lane e junte a fila filtrada na posição 1. Subtraia a primeira da contagem.",
              "Use a CTE to count by lane and join the queue at position 1. Subtract the first sheep from the count."},
             "WITH sizes AS (SELECT lane,COUNT(*)-1 AS waiting FROM crossing_queue GROUP BY lane) SELECT q.lane,q.id,s.waiting FROM crossing_queue q JOIN sizes s USING (lane) WHERE q.position=1;",
-            {"O quadro dispatch guarda o primeiro grupo e o número de ovelhas atrás dele.",
-             "The dispatch board records the first group and the sheep waiting behind it."}), "dispatch"),
+            {"O quadro dispatch guarda o primeiro grupo e o número de ovelhas atrás dele. "
+             "O Relojoeiro encosta na sirene. «Se ela tocar fora de hora, ninguém dá um passo.»",
+             "The dispatch board records the first group and the sheep waiting behind it. "
+             "The Clockmaker puts a paw on the siren. “If it goes off at the wrong time, nobody moves.”"}), "dispatch"),
         alteracao(r.objetivo(
             {"Marca no relógio", "A mark on the clock"},
             {"«Teste a sirene falsa sem perder a abertura da ponte. Use a marca no relógio.»",
@@ -277,8 +294,10 @@ CREATE TRIGGER audit_signal AFTER UPDATE ON signals FOR EACH ROW EXECUTE FUNCTIO
             {"Faça o primeiro UPDATE antes do SAVEPOINT. ROLLBACK TO mantém a transação aberta para COMMIT.",
              "Run the first UPDATE before the SAVEPOINT. ROLLBACK TO keeps the transaction open for COMMIT."},
             "BEGIN; UPDATE signals SET status='open' WHERE name='bridge'; SAVEPOINT test; UPDATE signals SET status='open' WHERE name='decoy'; ROLLBACK TO SAVEPOINT test; COMMIT;",
-            {"O aviso falso foi cancelado. A ponte libera só o grupo que já estava no quadro.",
-             "The false alarm was canceled. The bridge admits only the group already on the board."}),
+            {"O aviso falso foi cancelado. A ponte libera só o grupo que já estava no quadro. "
+             "Nuvem chama da outra margem: «Ainda vejo gente esperando. A gente fica aqui até todas passarem.»",
+             "The false alarm was canceled. The bridge admits only the group already on the board. "
+             "Nuvem calls from the far bank, “I can still see sheep waiting. We'll stay here until they're all across.”"}),
             {"SELECT count(*)=2 AND bool_and(status=CASE name WHEN 'bridge' THEN 'open' ELSE 'hold' END) AS \"Mantenha ponte aberta e sirene falsa em espera\" FROM signals;",
              "SELECT count(*)=2 AND bool_and(status=CASE name WHEN 'bridge' THEN 'open' ELSE 'hold' END) AS \"Keep the bridge open and the decoy on hold\" FROM signals;"},
             idioma, {"BEGIN", "bridge=open", "SAVEPOINT", "decoy=open", "ROLLBACK", "COMMIT"},
@@ -311,8 +330,10 @@ Chefe farol(Idioma idioma) {
         {"Combine o circuito com o lado usando ||. O hífen é um texto entre aspas simples.",
          "Combine the circuit and side with ||. The hyphen is text in single quotes."},
         "SELECT ac.circuit || '-' || sc.plan AS port FROM active_circuits ac CROSS JOIN shelter_control sc;",
-        {"O cabo da viseira entrou na rede de rádio. Use as portas de signal_ports como origem.",
-         "The visor cable joined the radio network. Use the ports in signal_ports as your starting points."}), "signal_ports");
+        {"O cabo da viseira entrou na rede de rádio. Use as portas de signal_ports como origem. "
+         "Duna escuta o chiado e sussurra: «Dessa vez eu ouvi alguém respirar do outro lado.»",
+         "The visor cable joined the radio network. Use the ports in signal_ports as your starting points. "
+         "Duna listens to the static and whispers, “This time I heard someone breathing on the other end.”"}), "signal_ports");
     portas.efeito += R"SQL(
 CREATE TABLE links AS
  SELECT * FROM common_links
@@ -350,8 +371,10 @@ INSERT INTO common_links VALUES ('core','antenna'),('antenna','core'),('antenna'
             {"Escolha ridge para seguir pela crista ou tunnel para seguir pelo túnel.",
              "Choose ridge to take the ridge or tunnel to take the tunnel."},
             "UPDATE shelter_control SET plan='ridge' WHERE id=1;",
-            {"O rebanho sai da luz. O seu lado de acesso agora está marcado no painel.",
-             "The flock is out of the light. Your approach is now marked on the console."}),
+            {"O rebanho sai da luz. O seu lado de acesso agora está marcado no painel. "
+             "Oito fala pelo rádio: «Contei cinco. Pode subir. Daqui eu enxergo o refletor.»",
+             "The flock is out of the light. Your approach is now marked on the console. "
+             "Oito radios in, “I counted five. You can climb now. I can see the searchlight from here.”"}),
             {"SELECT count(*)=1 AND bool_and(id=1 AND plan IN ('ridge','tunnel') AND slots>=5) IS TRUE AS \"Escolha um abrigo para as cinco ovelhas\" FROM shelter_control LEFT JOIN shelter_routes USING (plan);",
              "SELECT count(*)=1 AND bool_and(id=1 AND plan IN ('ridge','tunnel') AND slots>=5) IS TRUE AS \"Choose a shelter that fits all five sheep\" FROM shelter_control LEFT JOIN shelter_routes USING (plan);"},
             idioma, {"UPDATE"}, "UPDATE shelter_control SET plan=:abrigo: WHERE id=1;"),
@@ -365,8 +388,10 @@ INSERT INTO common_links VALUES ('core','antenna'),('antenna','core'),('antenna'
             {"Ligue armour ao lado escolhido. Um LEFT JOIN com shields mantém as peças sem escudo.",
              "Join armour to the chosen side. A LEFT JOIN with shields keeps unshielded pieces."},
             "SELECT ar.part FROM armour ar JOIN shelter_control sc ON sc.plan=ar.side LEFT JOIN shields sh ON sh.part=ar.part WHERE sh.part IS NULL;",
-            {"As juntas expostas ficaram em weak_points. O braço ainda bloqueia o sinal.",
-             "The exposed joints appear in weak_points. The arm still blocks the signal."}), "weak_points"),
+            {"As juntas expostas ficaram em weak_points. O braço ainda bloqueia o sinal. "
+             "Íris encosta a orelha no traje. «Tem peça que responde e peça que só finge. Escuta antes de mexer.»",
+             "The exposed joints appear in weak_points. The arm still blocks the signal. "
+             "Íris puts her ear to the suit. “Some parts respond. Some only sound like they do. Listen before you touch anything.”"}), "weak_points"),
         consulta(r.objetivo(
             {"Tendões do braço", "Arm tendons"},
             {"«Só mexa nos circuitos ligados a uma junta exposta que respondam em todos os seus tendões.»",
@@ -377,8 +402,10 @@ INSERT INTO common_links VALUES ('core','antenna'),('antenna','core'),('antenna'
             {"Agrupe TODOS os tendões por circuito. Conte no HAVING as linhas expostas e as incontroláveis separadamente, por exemplo com CASE.",
              "Group ALL tendons by circuit. In HAVING, count the exposed and uncontrollable rows separately, for example with CASE."},
             "SELECT tn.circuit FROM tendons tn LEFT JOIN weak_points wp USING (part) GROUP BY tn.circuit HAVING COUNT(wp.part)>0 AND SUM(CASE WHEN NOT tn.controllable THEN 1 ELSE 0 END)=0;",
-            {"O braço ergue. O painel active_circuits registra os circuitos que responderam.",
-             "The arm rises. The active_circuits panel records the circuits that responded."}), "active_circuits"),
+            {"O braço ergue. O painel active_circuits registra os circuitos que responderam. "
+             "«A viseira acendeu», diz Cobre. «Se conseguir chegar até ela, eu passo o cabo daqui.»",
+             "The arm rises. The active_circuits panel records the circuits that responded. "
+             "“The visor lit up,” says Cobre. “If you can get to it, I'll pass you the cable from here.”"}), "active_circuits"),
         std::move(portas),
         consulta(r.objetivo(
             {"O eco da viseira", "The visor's echo"},

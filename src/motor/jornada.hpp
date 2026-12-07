@@ -76,6 +76,7 @@ public:
     bool pegouLobo(int lobo) const;
     int lobosPegos() const;
     std::optional<int> loboSolto() const;
+    bool loboBloqueiaChefe(int distrito) const;
     void dispensarLobosSoltos();
     int sinais() const;
     int consultasResolvidas() const;

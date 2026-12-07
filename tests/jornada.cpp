@@ -436,6 +436,23 @@ void temasProprios() {
     mudarIdioma(Idioma::portugues);
 }
 
+void bloquearChefeComLoboSolto() {
+    Jornada j;
+    j.distritosLegados = 3;
+    j.lobosLegados = 2;
+    for (int sala = 0; sala < salasParaLobo(2); ++sala) {
+        j.stats({sala, Grau::vigilia}).conferir(true);
+    }
+    conferir(j.chefeLiberado(2) && !j.venceuChefe(2) && !j.loboBloqueiaChefe(2),
+             "Um lobo novo não deve bloquear um chefe opcional de um distrito anterior.");
+    conferir(j.chefeQueBloqueia() == 3 && j.loboBloqueiaChefe(3),
+             "Quando o lobo e o chefe aparecem juntos, a caçada vem primeiro.");
+    j.etapasDosLobos[2] = 1;
+    conferir(j.loboBloqueiaChefe(3), "Identificar o lobo ainda não libera o chefe.");
+    j.etapasDosLobos[2] = etapasPorLobo[2];
+    conferir(!j.loboBloqueiaChefe(3), "Prender o lobo libera o confronto.");
+}
+
 void cacarLobosEAbrirCtf() {
     Jornada j;
     conferir(!j.loboSolto(), "Nenhum lobo aparece antes da sexta sala.");
@@ -497,6 +514,7 @@ int main() {
         gravarPesadeloERevisao();
         retomarChefe();
         liberarERetomarQueries();
+        bloquearChefeComLoboSolto();
         cacarLobosEAbrirCtf();
         temasProprios();
     } catch (const std::exception& erro) {
