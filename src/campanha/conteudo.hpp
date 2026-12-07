@@ -37,3 +37,5 @@ Missao estadoExtra(Missao base, const Variante& variante, std::string_view verif
 // O fecho próprio de um Eco, de uma Aurora ou de um caso de QUERIES. Vazio na Vigília,
 // que traz o seu na própria missão.
 std::string_view recompensaPropria(LicaoId id, bool ingles);
+// Tema do cabeçalho de um Eco ou Aurora; vazio para a Vigília e para as expansões.
+std::string_view temaProprio(LicaoId id, bool ingles);

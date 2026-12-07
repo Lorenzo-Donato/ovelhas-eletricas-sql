@@ -418,6 +418,24 @@ void fechosProprios() {
     mudarIdioma(Idioma::portugues);
 }
 
+// Eco e Aurora cobram outra técnica: o cabeçalho não pode repetir o tema da Vigília.
+void temasProprios() {
+    for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
+        mudarIdioma(idioma);
+        for (int sala = 0; sala < totalSalas; ++sala) {
+            const auto vigilia = licao({sala, Grau::vigilia}).tema;
+            std::vector<std::string_view> vistos{vigilia};
+            for (int grau = 1; grau < totalGraus; ++grau) {
+                const auto tema = licao({sala, static_cast<Grau>(grau)}).tema;
+                conferir(!tema.empty() && std::ranges::find(vistos, tema) == vistos.end(),
+                         "Cada Eco e Aurora precisa de um tema próprio, diferente da Vigília da sala.");
+                vistos.push_back(tema);
+            }
+        }
+    }
+    mudarIdioma(Idioma::portugues);
+}
+
 void cacarLobosEAbrirCtf() {
     Jornada j;
     conferir(!j.loboSolto(), "Nenhum lobo aparece antes da sexta sala.");
@@ -480,6 +498,7 @@ int main() {
         retomarChefe();
         liberarERetomarQueries();
         cacarLobosEAbrirCtf();
+        temasProprios();
     } catch (const std::exception& erro) {
         std::cerr << erro.what() << '\n';
         return 1;
