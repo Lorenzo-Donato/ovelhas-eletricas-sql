@@ -2,7 +2,7 @@
 
 Às cinco da manhã, o sino congela no meio da primeira batida. Oito acorda com o som preso na lã e encontra o rebanho inteiro sonhando junto. Você assume o turno e segue com ela até o Farol. Nas tabelas estão os caminhos que ainda funcionam e as mensagens de quem quer acordar.
 
-Um RPG de terminal em português e inglês, escrito em C++20, com PostgreSQL 17, **18 salas, 54 desafios de sala, seis chefes** e **15 consultas de pós-jogo**. A primeira passagem por cada sala, **Vigília**, conta a história. Apure a técnica no **Eco** e encare o desafio de **Aurora** depois. Os dois graus extras de uma sala ficam disponíveis conforme você conclui o anterior.
+Um RPG de terminal em português e inglês, escrito em C++20, com PostgreSQL 17, **18 salas, 54 desafios de sala, seis chefes, seis lobos disfarçados**, **15 consultas de pós-jogo** e **9 desafios de CTF**. A primeira passagem por cada sala, **Vigília**, conta a história. Apure a técnica no **Eco** e encare o desafio de **Aurora** depois. Os dois graus extras de uma sala ficam disponíveis conforme você conclui o anterior.
 
 ## Jogar
 
@@ -48,6 +48,12 @@ O jogo salva a cada objetivo concluído. Você pode tentar quantas vezes quiser.
 
 Os nomes das tabelas, as colunas e os valores dos chefes acompanham o idioma da jornada. No Pasto, por exemplo, `crachas(id, etiqueta, carga)` vira `badges(id, tag, charge)` em inglês. O objetivo lista as tabelas relevantes, e no modo Normal `/dados`, `/dica` e `/modelo` dão as mesmas ajudas das salas. O atlas mostra os objetivos concluídos por distrito. Jornadas anteriores conservam as passagens já abertas e podem enfrentar os chefes desses distritos pelo mapa.
 
+## Lobos disfarçados de ovelha
+
+Depois da sexta sala, o rebanho cresce o bastante para um lobo se esconder. Ao concluir 8, 10, 12, 14, 16 e 18 salas da Vigília, o jogo avisa **Infiltração detectada** e o mapa mostra `[!] Lobo infiltrado · digite lobo`. A próxima sala da história espera até o lobo ser preso; Eco, Aurora, chefes e revisões continuam abertos.
+
+Cada lobo é um encontro curto com checkpoint, como os chefes. Primeiro você descobre quem é só com consultas: quem não tem cadastro genético, quem usa um crachá clonado, quem tem a espécie em `NULL`, quem anda de madrugada, quem come demais ou quem falsificou a auditoria. Depois prende o lobo com uma correção no banco e `/checar`. O id do lobo muda em cada conjunto de dados, então a consulta precisa encontrá-lo, não adivinhá-lo. No fim, o tabuleiro das 24 fichas revela onde ele estava. As estatísticas mostram quantos lobos foram desmascarados. Jornadas anteriores aos lobos não são barradas pelos que já estariam soltos.
+
 ## Ovelhas Elétricas QUERIES
 
 Concluir as 18 lições de **Vigília** e vencer o chefe do Farol abre o Arquivo de Ecos. Digite `queries` no mapa ou escolha **Ovelhas Elétricas QUERIES** no menu. Eco e Aurora continuam como desafios opcionais da campanha. Saves que já concluíram a Vigília recebem acesso direto à expansão.
@@ -57,6 +63,12 @@ Os oito primeiros casos usam esquema e dados fictícios do Farol. Você monta um
 ### Bancada de Bolso
 
 Ao concluir Q8, Íris abre uma gaveta com sete recados que o Farol não conseguiu ler. De Q9 a Q15, você recupera etiquetas com expressões regulares, calcula taxas sem perder precisão, preenche horas sem registro, cruza listas, distingue subtotais de valores nulos, compara leituras vizinhas e localiza duplicatas. Quem já concluiu Q8 pode entrar direto em Q9 com o save antigo.
+
+## Ovelhas Elétricas CTF
+
+Concluir a Vigília também abre o Quadro de Bandeiras. Digite `ctf` no mapa, na lista de QUERIES ou escolha **Ovelhas Elétricas CTF** no menu. São nove desafios de segurança, em qualquer ordem. De C1 a C6, um lobo deixou uma `FLAG{...}` escondida entre flags falsas: você explora o esquema, explora uma função vulnerável a injeção de SQL, segue um crachá clonado, junta leituras órfãs e lê uma trilha de auditoria adulterada. De C7 a C9, na **Defesa do Rebanho**, você fecha a injeção, aplica privilégio mínimo e liga row level security.
+
+Todo desafio de CTF roda na bancada descartável, com papel de privilégio mínimo e transação desfeita ao sair. Nada do que você cria ali toca o banco do jogo.
 
 ### Caderno SQL de Bolso
 
@@ -77,6 +89,8 @@ A Bancada e o Caderno foram inspirados por *SQL Pocket Guide*, de Alice Zhao (4�
 | Mapa | `w/a/s/d` e Enter, `e`, `proxima` | Anda, abre a sala ou vai ao próximo ponto da história. `w` e `s` mantêm a coluna |
 | Mapa | `1`, `2`, `3`, `ir A 2`, `atlas` | Escolhe Vigília, Eco ou Aurora, vai a um desafio liberado ou consulta o mapa das lições |
 | Mapa | `chefe` | Abre ou retoma o confronto do distrito selecionado |
+| Mapa | `lobo` | Caça o lobo solto ou retoma a caçada em andamento |
+| Mapa, menu e listas | `queries`, `ctf` | Abre a lista de QUERIES ou o Quadro de Bandeiras, depois da Vigília |
 | Menu, mapa e QUERIES | `guia` | Abre o Caderno SQL de Bolso. Na sala, use `/guia` |
 | Mapa e QUERIES | `m` | Redesenha o mapa (ou a lista de QUERIES) quando ele sair da tela |
 | Console SQL | **↑/↓**, **Tab**, `/modo vi` | Revê o histórico, completa prefixos de comandos ou usa as teclas de edição do vi |
@@ -128,6 +142,8 @@ Digite `revisao` no menu, no mapa ou em QUERIES. Quando uma tentativa falha, o d
 
 ## Estrutura e testes
 
+As decisões de arquitetura ficam em [docs/adr](docs/adr/README.md), e a revisão da curva de dificuldade, em [docs/progressao-dificuldade.md](docs/progressao-dificuldade.md).
+
 `src/campanha` contém os dados e o roteiro de cada distrito e de QUERIES. `src/i18n` mantém o idioma e as mensagens de validação. `src/sql` executa e valida SQL; `src/motor` governa o progresso, a bancada e a persistência. `src/terminal` trata entrada, edição, apresentação e animações. `src/jogo` conecta esses módulos nas telas do jogo; cada tela declara seus comandos, com os apelidos em português e inglês, numa tabela (`src/jogo/comandos.hpp`). A arte em ASCII dos distritos fica em `src/campanha/distritos.cpp`, e a da abertura, dos chefes e do final, em `src/campanha/arte.cpp`.
 
 ```sh
@@ -138,7 +154,7 @@ ctest --test-dir build --output-on-failure
 
 Para repetir a comparação de balanceamento com o banco de testes configurado, rode `./build/teste_pesadelo 256 0 1 --sondas` e `./build/teste_pesadelo 256 0 2 --sondas`. A saída mostra a faixa de linhas, os resultados vazios, os resultados distintos e quantas respostas incompletas seriam identificadas nas missões selecionadas. Omita `--sondas` para percorrer as 42 consultas a cada semente.
 
-O teste da jornada roda localmente. Para incluir as 69 soluções de sala e de QUERIES, os 20 objetivos dos chefes nos dois idiomas e, em Unix com Python 3, os testes de terminal, defina `OVE_TEST_DB` com a conexão de um banco descartável preparado por `bootstrap.sql`. O launcher e o Compose preparam o papel `guard`. Em um banco de treino existente configurado diretamente com `OVE_DB`, aplique `db/guard.sql` com a conta administradora.
+O teste da jornada roda localmente. Para incluir as 78 soluções de sala, de QUERIES e de CTF, os 20 objetivos dos chefes e os 13 dos lobos nos dois idiomas e, em Unix com Python 3, os testes de terminal, defina `OVE_TEST_DB` com a conexão de um banco descartável preparado por `bootstrap.sql`. O launcher e o Compose preparam o papel `guard`. Em um banco de treino existente configurado diretamente com `OVE_DB`, aplique `db/guard.sql` com a conta administradora.
 
 ## Quick start in English
 
@@ -148,4 +164,4 @@ Choose **New game → Hard** for the story, mission objectives and direct SQL wi
 
 Choose **New game → Nightmare** to add a reproducible procedural dataset to every query challenge. Type `review` at the station or on a map to revisit challenges scheduled from incorrect attempts.
 
-Use **w/a/s/d** to move, **e** to enter and **↑/↓** to recall input. Inside a room, use `/help` for the available commands. In Normal mode, `/data` shows the schema and sample rows and `/hint` gives you a clue. A boss appears after every three Vigil rooms. Each cleared objective is saved, and you can resume a fight with `boss` on the map. Defeat the Lighthouse boss to open **Electric Sheep QUERIES**. Type `queries` on the map to enter the 15 advanced cases. The Pocket Workshop opens after Q8. Type `guide` at the station or on a map, or `/guide` in a room, to try examples in the SQL Pocket Notebook. Your saved journeys and language preference are picked up on the next launch.
+Use **w/a/s/d** to move, **e** to enter and **↑/↓** to recall input. Inside a room, use `/help` for the available commands. In Normal mode, `/data` shows the schema and sample rows and `/hint` gives you a clue. A boss appears after every three Vigil rooms. Each cleared objective is saved, and you can resume a fight with `boss` on the map. Defeat the Lighthouse boss to open **Electric Sheep QUERIES**. Type `queries` on the map to enter the 15 advanced cases, or `ctf` for nine security challenges that run in disposable databases. After the sixth room, a wolf disguised as a sheep sneaks in every two Vigil rooms: type `wolf` on the map, find it with queries and lock it up with `/check`. The Pocket Workshop opens after Q8. Type `guide` at the station or on a map, or `/guide` in a room, to try examples in the SQL Pocket Notebook. Your saved journeys and language preference are picked up on the next launch.

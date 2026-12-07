@@ -45,7 +45,7 @@ std::string_view conversa(int sala) {
         "Íris marks the tape. “A partial index only sees its slice. The query needs to describe that slice, too.”",
         "Oito holds two wires. “If the recursion won't stop, ask what changes each time. A growing counter can make the same node look like a new row.”"
     };
-    if (fazParteDeQueries(sala)) {
+    if (fazParteDeExpansao(sala)) {
         return licao({sala, Grau::vigilia}).dica;
     }
     if (idiomaAtual() == Idioma::portugues) {

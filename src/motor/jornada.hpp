@@ -1,6 +1,7 @@
 #pragma once
 
 #include "campanha/chefes.hpp"
+#include "campanha/lobos.hpp"
 #include "sql/limites.hpp"
 
 #include <array>
@@ -50,6 +51,11 @@ public:
     std::array<int, totalDistritos> etapasVencidas{};
     int distritosLegados = 0;
     Abrigo abrigoDoFarol = Abrigo::nenhum;
+    int dentroDeLobo = -1;
+    std::array<int, totalLobos> etapasDosLobos{};
+    // Lobos que já estariam soltos quando um save anterior ao v9 foi aberto: eles não
+    // aparecem, assim como distritosLegados dispensa chefes de saves antigos.
+    int lobosLegados = 0;
     bool viuPrefacio = false;
     Final final = Final::nenhum;
     Dificuldade dificuldade = Dificuldade::normal;
@@ -66,8 +72,14 @@ public:
     bool venceuChefe(int distrito) const;
     int chefesVencidos() const;
     std::optional<int> chefeQueBloqueia() const;
+    bool loboLiberado(int lobo) const;
+    bool pegouLobo(int lobo) const;
+    int lobosPegos() const;
+    std::optional<int> loboSolto() const;
+    void dispensarLobosSoltos();
     int sinais() const;
     int consultasResolvidas() const;
+    int bandeirasResolvidas() const;
     std::vector<LicaoId> revisoes() const;
     void irParaProxima();
     Estatistica& stats(LicaoId id);
@@ -80,4 +92,6 @@ private:
     std::array<std::array<Rascunho, totalGraus>, totalSalas> bancadas_{};
     std::array<Estatistica, totalQueries> estatisticasQueries_{};
     std::array<Rascunho, totalQueries> bancadasQueries_{};
+    std::array<Estatistica, totalCtf> estatisticasCtf_{};
+    std::array<Rascunho, totalCtf> bancadasCtf_{};
 };

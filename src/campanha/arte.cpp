@@ -115,6 +115,45 @@ std::string_view arteDoChefe(int distrito) {
     return retratos.at(static_cast<std::size_t>(distrito));
 }
 
+std::string_view arteDoLobo() {
+    return R"ART(
+        /\___/\
+       ( >   < )
+     .-(  \_/  )-.
+    (@@@@@@@@@@@@@)
+   (@@@@@@@@@@@@@@@)
+    '--||-----||--'
+       ^^     ^^
+)ART";
+}
+
+std::vector<std::string> desmascarar(int idDoLobo) {
+    constexpr int porBaia = 6;
+    constexpr std::string_view disfarces[] = {"", "[..]", "[::]", "{%%}", "/\\/\\"};
+    std::vector<std::string> quadros;
+    for (const auto disfarce : disfarces) {
+        std::string quadro;
+        for (int baia = 0; baia < 4; ++baia) {
+            quadro += std::string{static_cast<char>('A' + baia)} + " |";
+            for (int c = 1; c <= porBaia; ++c) {
+                const int id = baia * porBaia + c;
+                std::string ficha = (id < 10 ? "[0" : "[") + std::to_string(id) + ']';
+                if (id == idDoLobo && !disfarce.empty()) {
+                    ficha = disfarce;
+                    if (const auto pos = ficha.find("%%"); pos != ficha.npos) {
+                        ficha.replace(pos, 2, ficha.size() == 4 && id < 10 ? "0" + std::to_string(id) : std::to_string(id));
+                    }
+                }
+                quadro += ' ' + ficha;
+            }
+            quadro += '\n';
+        }
+        quadro.pop_back();
+        quadros.push_back(std::move(quadro));
+    }
+    return quadros;
+}
+
 std::vector<std::string> varreduraDoFarol() {
     constexpr std::string_view torre = "\n                /\\\n               /[]\\\n               |::::|\n               | [] |\n       ________|____|________";
     constexpr std::string_view fachos[] = {

@@ -1,4 +1,5 @@
 #include "campanha/conteudo.hpp"
+#include "campanha/ctf.hpp"
 #include "campanha/ingles/textos.hpp"
 #include "campanha/queries/conteudo.hpp"
 #include "i18n/idioma.hpp"
@@ -47,6 +48,9 @@ void adaptar(Missao& base, const Variante& v) {
 }
 
 const Missao& licao(LicaoId id) {
+    if (fazParteDoCtf(id.sala)) {
+        return missaoCtf(id.sala - inicioCtf);
+    }
     if (fazParteDeQueries(id.sala)) {
         static const auto queries = [] {
             auto missoes = missoesQueries();
@@ -107,6 +111,13 @@ std::string_view nomeDoGrau(Grau grau) {
     return texto(nomes.at(static_cast<int>(grau)), nomesEn.at(static_cast<int>(grau)));
 }
 
+std::string_view nomeDaFaixa(LicaoId id) {
+    if (fazParteDeQueries(id.sala)) {
+        return "QUERIES";
+    }
+    return fazParteDoCtf(id.sala) ? std::string_view("CTF") : nomeDoGrau(id.grau);
+}
+
 Missao consultaExtra(Missao base, const Variante& v, std::vector<std::string_view> termos,
                     bool ordenar) {
     adaptar(base, v);
@@ -125,6 +136,9 @@ Missao estadoExtra(Missao base, const Variante& v, std::string_view verificacao,
 }
 
 std::string rotuloDaSala(int sala) {
+    if (fazParteDoCtf(sala)) {
+        return "C" + std::to_string(sala - inicioCtf + 1);
+    }
     if (fazParteDeQueries(sala)) {
         std::string rotulo = "Q";
         rotulo += std::to_string(sala - totalSalas + 1);

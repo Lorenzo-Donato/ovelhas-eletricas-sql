@@ -22,7 +22,11 @@ std::string tituloContinuar(const Partida& p) {
         return prefixo + " · " + std::string(chefeDoDistrito(d).nome) + " · "
             + std::to_string(j.etapasVencidas[d]) + '/' + std::to_string(etapasPorChefe[d]);
     }
-    const auto faixa = fazParteDeQueries(j.selecao.sala) ? std::string_view("QUERIES") : nomeDoGrau(j.selecao.grau);
+    if (const int l = j.dentroDeLobo; l >= 0) {
+        return prefixo + " · " + std::string(loboDoRebanho(l).nome) + " · "
+            + std::to_string(j.etapasDosLobos[l]) + '/' + std::to_string(etapasPorLobo[l]);
+    }
+    const auto faixa = nomeDaFaixa(j.selecao);
     return prefixo
         + " · " + rotuloDaSala(j.selecao.sala) + " / " + std::string(faixa) + " · "
         + std::to_string(j.sinais()) + '/' + std::to_string(totalSalas * totalGraus) + mensagem(" sinais", " signals")
@@ -47,6 +51,10 @@ std::vector<Opcao> opcoes(const Partida& p) {
             titulo += texto(" [fechado: conclua a Vigília]", " [locked: finish the Vigil]");
         }
         lista.push_back({"queries", std::move(titulo)});
+        // O CTF só entra no menu quando abre, para não deslocar a numeração das opções antes disso.
+        if (p.jornada.concluiuVigilia()) {
+            lista.push_back({"ctf", mensagem("Ovelhas Elétricas CTF", "Electric Sheep CTF")});
+        }
     }
     lista.push_back({"prefacio", mensagem("Prefácio", "Prologue")});
     if (ativa) {
@@ -95,6 +103,9 @@ Cena continuar(Partida& p) {
     }
     if (p.jornada.dentroDeChefe >= 0) {
         return Cena::chefe;
+    }
+    if (p.jornada.dentroDeLobo >= 0) {
+        return Cena::lobo;
     }
     return p.jornada.dentroDeSala ? Cena::sala : Cena::mapa;
 }
@@ -210,6 +221,7 @@ std::optional<Cena> naoSai(void (*acao)(Partida&), Partida& p) {
 constexpr ComandoDeCena comandosDoMenu[] = {
     {"idioma|language", [](Partida& p) { return naoSai(escolherIdioma, p); }},
     {"queries", [](Partida& p) -> std::optional<Cena> { return abrirQueries(p) ? Cena::mapa : Cena::menu; }},
+    {"ctf", [](Partida& p) -> std::optional<Cena> { return abrirCtf(p) ? Cena::mapa : Cena::menu; }},
     {"continuar|continue", [](Partida& p) -> std::optional<Cena> {
         return p.saves.atual().existe() ? continuar(p) : novoJogo(p);
     }},

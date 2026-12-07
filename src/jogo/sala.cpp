@@ -11,8 +11,8 @@ namespace {
 // O cursor avança para o próximo desafio; Enter no mapa não reabre a sala já concluída.
 void avancarCursor(Jornada& j, LicaoId id) {
     const auto proximoGrau = static_cast<int>(id.grau) + 1;
-    if (fazParteDeQueries(id.sala)) {
-        if (fazParteDeQueries(id.sala + 1)) {
+    if (fazParteDeExpansao(id.sala)) {
+        if (fazParteDeExpansao(id.sala + 1) && fazParteDoCtf(id.sala + 1) == fazParteDoCtf(id.sala)) {
             j.selecao = {id.sala + 1, Grau::vigilia};
         }
     } else if (id.grau != Grau::vigilia && proximoGrau < totalGraus) {
@@ -50,6 +50,33 @@ void marcosDeQueries(const Partida& p, LicaoId id) {
     }
 }
 
+// O CTF tem dois marcos: a última bandeira capturada e a última porta fechada.
+void marcosDoCtf(const Partida& p, LicaoId id) {
+    const auto& j = p.jornada;
+    if (j.stats(id).acertos != 1) {
+        return;
+    }
+    const auto capturou = [&](int de, int ate) {
+        for (int i = de; i < ate; ++i) {
+            if (!j.resolveu({inicioCtf + i, Grau::vigilia})) {
+                return false;
+            }
+        }
+        return true;
+    };
+    const int indice = id.sala - inicioCtf;
+    if (indice < totalCtfBandeiras && capturou(0, totalCtfBandeiras)) {
+        p.terminal.pulso(texto("Todas as bandeiras capturadas", "Every flag captured"));
+        p.terminal.paragrafo(texto("Íris prende a última FLAG no quadro. «Agora a gente sabe por onde ele entrou. Falta fechar as portas: Defesa do Rebanho.»",
+                                 "Íris pins the last FLAG to the board. “Now we know how it got in. The doors still need closing: Flock Defense.”"));
+    }
+    if (capturou(0, totalCtf)) {
+        p.terminal.pulso(texto("Rebanho protegido", "Flock secured"));
+        p.terminal.paragrafo(texto("Nuvem apaga o quadro. «Nenhum banco descartável sobrou aberto. Se outro lobo vier, vai bater numa porta trancada.»",
+                                 "Nuvem wipes the board. “No disposable database was left open. If another wolf comes, it will hit a locked door.”"));
+    }
+}
+
 void marcosDaCampanha(const Partida& p, LicaoId id) {
     const auto& j = p.jornada;
     if (!j.dificil() && id == LicaoId{salasPorDistrito, Grau::vigilia} && j.stats(id).acertos == 1) {
@@ -77,10 +104,18 @@ void restaurar(Partida& p, BancadaSql& b) {
     p.terminal.pulso(texto("Sinal restaurado", "Signal restored"));
     p.terminal.paragrafo(b.missao().recompensa);
     outraForma(p, b.missao(), b.rascunho());
-    if (fazParteDeQueries(id.sala)) {
+    if (fazParteDoCtf(id.sala)) {
+        marcosDoCtf(p, id);
+    } else if (fazParteDeQueries(id.sala)) {
         marcosDeQueries(p, id);
     } else {
         marcosDaCampanha(p, id);
+        // A vitória que completa 8, 10, 12... salas da história solta um lobo novo.
+        const auto lobo = j.loboSolto();
+        if (id.grau == Grau::vigilia && j.stats(id).acertos == 1 && lobo
+            && salasParaLobo(*lobo) == j.historia() && j.etapasDosLobos[*lobo] == 0) {
+            anunciarLobo(p);
+        }
     }
 }
 
@@ -126,7 +161,7 @@ Cena sala(Partida& p) {
     try {
         BancadaSql bancada(p.conexao, p.jornada, p.jornada.selecao);
         const int n = p.jornada.selecao.sala;
-        const auto& local = distrito(fazParteDeQueries(n) ? totalDistritos - 1 : n / salasPorDistrito);
+        const auto& local = distrito(fazParteDeExpansao(n) ? totalDistritos - 1 : n / salasPorDistrito);
         if (p.terminal.colunas() >= 45) {
             std::cout << '\n';
             p.terminal.animar(revelar(semMargens(local.arte)), 30, "36");
