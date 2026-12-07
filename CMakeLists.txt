@@ -46,7 +46,7 @@ target_link_libraries(laboratorio_sql PUBLIC idioma PostgreSQL::PostgreSQL)
 
 add_library(motor STATIC
     src/motor/jornada.cpp src/motor/jornadas.cpp src/motor/arquivo.cpp src/motor/trava_arquivo.cpp
-    src/motor/formato.cpp src/motor/bancada.cpp)
+    src/motor/formato.cpp src/motor/bancada.cpp src/motor/conquistas.cpp)
 target_link_libraries(motor PUBLIC campanha laboratorio_sql)
 
 add_library(terminal_sql STATIC
@@ -65,7 +65,7 @@ add_executable(ovelhas src/main.cpp
     src/jogo/partida.cpp src/jogo/comandos.cpp src/jogo/mapa.cpp src/jogo/mapa_expansao.cpp src/jogo/menu.cpp src/jogo/estatisticas.cpp
     src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/sala_console.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp
     src/jogo/revisao.cpp src/jogo/chefe.cpp
-    src/jogo/encontro.cpp src/jogo/lobo.cpp)
+    src/jogo/encontro.cpp src/jogo/lobo.cpp src/jogo/coliseu.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
 if(WIN32)
     # O pacote do Windows sobe o PostgreSQL de runtime\postgresql para a sessão.

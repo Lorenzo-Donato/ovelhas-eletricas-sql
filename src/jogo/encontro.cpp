@@ -1,16 +1,35 @@
 #include "jogo/encontro.hpp"
 
+#include <algorithm>
 #include <iostream>
 
 namespace {
-FluxoSala jogarEtapa(Partida& p, const Encontro& e, const Missao& missao, BancadaSql& b) {
+// Desconta uma vida por tentativa recusada. Devolve falso quando as vidas acabam.
+bool gastarVidas(const Partida& p, const Encontro& e, std::uint32_t recusasAntes, const Estatistica& stats) {
+    const auto recusas = stats.tentativas - stats.acertos;
+    if (!e.vidas || recusas == recusasAntes) {
+        return true;
+    }
+    *e.vidas = std::max(0, *e.vidas - static_cast<int>(recusas - recusasAntes));
+    std::cout << "  " << p.terminal.cor(mensagem("Vidas: ", "Lives: ") + std::to_string(*e.vidas) + '/'
+                                         + std::to_string(vidasNoColiseu), "1;91") << '\n';
+    return *e.vidas > 0;
+}
+
+FluxoSala jogarEtapa(Partida& p, const Encontro& e, const Missao& missao, BancadaSql& b, const Estatistica& stats) {
     const auto titulo = mensagem("Objetivo ", "Objective ") + std::to_string(e.etapa + 1) + '/'
         + std::to_string(e.total) + " · " + std::string(missao.titulo);
     apresentarSala(p, b, titulo);
-    while (const auto entrada = lerInstrucaoSql(p.terminal, EnvioSql::automatico, !p.jornada.dificil(),
+    while (const auto entrada = lerInstrucaoSql(p.terminal, EnvioSql::automatico, !p.semAjudas(),
                                                 b.laboratorio().statusTransacao())) {
         try {
+            const auto recusasAntes = stats.tentativas - stats.acertos;
             const auto fluxo = acaoSala(p, b, aparar(*entrada), titulo);
+            if (!gastarVidas(p, e, recusasAntes, stats)) {
+                p.terminal.paragrafo(texto("A última vida se apaga. O chefe recolhe o tabuleiro e a luta recomeça do zero na próxima tentativa.",
+                                          "Your last life goes out. The boss clears the board, and the fight starts over on your next try."));
+                return FluxoSala::mapa;
+            }
             if (fluxo == FluxoSala::venceu && e.aoValidar) {
                 e.aoValidar(e.etapa, b);
             }
@@ -26,16 +45,15 @@ FluxoSala jogarEtapa(Partida& p, const Encontro& e, const Missao& missao, Bancad
 }
 
 std::optional<Cena> percorrerEncontro(Partida& p, const Encontro& e) {
-    auto& j = p.jornada;
     try {
         while (e.etapa < e.total) {
             const auto missao = e.preparar(e.etapa);
             Rascunho rascunho;
             Estatistica stats;
-            const auto dadosProcedurais = missao.consulta && j.dificuldade == Dificuldade::pesadelo
+            const auto dadosProcedurais = missao.consulta && (e.sempreProcedural || p.dificuldade() == Dificuldade::pesadelo)
                 ? e.procedural(e.etapa) : std::string{};
-            BancadaSql bancada(p.conexao, missao, rascunho, stats, !j.dificil(), dadosProcedurais);
-            switch (jogarEtapa(p, e, missao, bancada)) {
+            BancadaSql bancada(p.conexao, missao, rascunho, stats, !p.semAjudas(), dadosProcedurais);
+            switch (jogarEtapa(p, e, missao, bancada, stats)) {
                 case FluxoSala::venceu:
                     ++e.etapa;
                     if (e.etapa == e.total) {

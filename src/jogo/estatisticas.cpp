@@ -1,5 +1,7 @@
 #include "jogo/partida.hpp"
+#include "motor/conquistas.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <iomanip>
 #include <iostream>
@@ -29,23 +31,62 @@ void resumoDasExpansoes(const Partida& p) {
     resumoDaExpansao(p, inicioCtf, totalCtf, p.jornada.bandeirasResolvidas());
 }
 
-void resumo(const Partida& p) {
-    const auto& j = p.jornada;
-    p.terminal.titulo(texto("Caderno de estatísticas", "Stats logbook"));
-    std::cout << "  " << nomeDaDificuldade(j.dificuldade);
-    if (j.dificuldade == Dificuldade::pesadelo) {
-        std::cout << texto(" · semente ", " · seed ") << j.semente;
-    }
-    std::cout << "\n  " << j.historia() << '/' << totalSalas << texto(" salas na história · ", " story rooms · ")
-              << j.sinais() << '/' << totalSalas * totalGraus << texto(" desafios concluídos · ", " campaign challenges complete · ")
-              << j.chefesVencidos() << '/' << totalDistritos << texto(" chefes vencidos", " bosses defeated");
-    if (j.loboLiberado(0)) {
-        std::cout << " · " << j.lobosPegos() << '/' << totalLobos << texto(" lobos desmascarados", " wolves unmasked");
-    }
-    std::cout << '\n'
+struct Totais {
+    std::uint32_t envios = 0, resolvidos = 0, dePrimeira = 0, errosSql = 0, dicas = 0;
+};
 
-              << texto("  Tentativas até o primeiro acerto\n  Sala  Vigília  Eco     Aurora\n",
-                       "  Attempts to first clear\n  Room  Vigil   Echo    Dawn\n");
+Totais somar(const Jornada& j) {
+    Totais t;
+    for (int sala = 0; sala < inicioCtf + totalCtf; ++sala) {
+        const int graus = fazParteDeExpansao(sala) ? 1 : totalGraus;
+        for (int grau = 0; grau < graus; ++grau) {
+            const auto& s = j.stats({sala, static_cast<Grau>(grau)});
+            t.envios += s.envios;
+            t.resolvidos += s.acertos > 0;
+            t.dePrimeira += s.primeiroAcerto == 1;
+            t.errosSql += s.errosSql;
+            t.dicas += s.dicas;
+        }
+    }
+    return t;
+}
+
+std::string contar(std::uint32_t n, std::string_view ptUm, std::string_view ptVarios,
+                   std::string_view enUm, std::string_view enVarios) {
+    return std::to_string(n) + ' ' + mensagem(n == 1 ? ptUm : ptVarios, n == 1 ? enUm : enVarios);
+}
+
+std::string coluna(std::string_view entrada, std::size_t largura) {
+    std::string texto(entrada);
+    // Conta caracteres, não bytes: os nomes dos distritos têm acentos.
+    std::size_t visiveis = 0;
+    for (const unsigned char c : texto) {
+        visiveis += (c & 0xC0) != 0x80;
+    }
+    texto.append(visiveis < largura ? largura - visiveis : 1, ' ');
+    return texto;
+}
+
+void distritos(const Partida& p) {
+    const auto& j = p.jornada;
+    const bool coliseu = j.coliseuAberto();
+    std::cout << '\n' << "  " << coluna(texto("Distrito", "District"), 22) << coluna(texto("Vigília", "Vigil"), 9)
+              << coluna(texto("Eco", "Echo"), 6) << coluna(texto("Aurora", "Dawn"), 8) << coluna(texto("Chefe", "Boss"), 7)
+              << (coliseu ? texto("Coliseu", "Colosseum") : "") << '\n';
+    for (int d = 0; d < totalDistritos; ++d) {
+        const auto fracao = [&](Grau g) { return std::to_string(j.resolvidosNoDistrito(d, g)) + "/3"; };
+        static constexpr std::string_view graus[] = {"-", "I", "II", "III"};
+        std::cout << "  " << coluna(std::string(distrito(d).nome), 22) << coluna(fracao(Grau::vigilia), 9)
+                  << coluna(fracao(Grau::eco), 6) << coluna(fracao(Grau::aurora), 8)
+                  << coluna(j.venceuChefe(d) ? "ok" : std::to_string(j.etapasVencidas[d]) + '/' + std::to_string(etapasPorChefe[d]), 7)
+                  << (coliseu ? graus[j.coliseu[d]] : "") << '\n';
+    }
+}
+
+void salas(const Partida& p) {
+    const auto& j = p.jornada;
+    std::cout << texto("\n  Tentativas até o primeiro acerto\n  Sala  Vigília  Eco     Aurora\n",
+                       "\n  Attempts to first clear\n  Room  Vigil   Echo    Dawn\n");
     for (int i = 0; i < totalSalas; ++i) {
         std::cout << "   " << rotuloDaSala(i) << "    ";
         for (int grau = 0; grau < totalGraus; ++grau) {
@@ -57,13 +98,38 @@ void resumo(const Partida& p) {
         std::cout << '\n';
     }
     resumoDasExpansoes(p);
-    std::cout << texto("  Digite uma letra, Q1–Q15 ou C1–C9 para ver detalhes. Enter volta.\n",
-                       "  Enter a room letter, Q1–Q15 or C1–C9 for details. Press Enter to go back.\n");
 }
 
-std::string contar(std::uint32_t n, std::string_view ptUm, std::string_view ptVarios,
-                   std::string_view enUm, std::string_view enVarios) {
-    return std::to_string(n) + ' ' + mensagem(n == 1 ? ptUm : ptVarios, n == 1 ? enUm : enVarios);
+void resumo(const Partida& p) {
+    const auto& j = p.jornada;
+    p.terminal.titulo(texto("Caderno de estatísticas", "Stats logbook"));
+    std::cout << "  " << nomeDaDificuldade(j.dificuldade);
+    if (j.dificuldade == Dificuldade::pesadelo) {
+        std::cout << texto(" · semente ", " · seed ") << j.semente;
+    }
+    std::cout << " · " << j.historia() << '/' << totalSalas << texto(" história · ", " story · ")
+              << j.sinais() << '/' << totalSalas * totalGraus << texto(" desafios · ", " challenges · ")
+              << j.chefesVencidos() << '/' << totalDistritos << texto(" chefes", " bosses");
+    if (j.loboLiberado(0)) {
+        std::cout << " · " << j.lobosPegos() << '/' << totalLobos << texto(" lobos", " wolves");
+    }
+    const auto t = somar(j);
+    std::cout << "\n  " << contar(t.envios, "envio", "envios", "submission", "submissions") << " · "
+              << contar(t.resolvidos, "resolvido", "resolvidos", "cleared", "cleared") << " · "
+              << t.dePrimeira << texto(" de primeira", " on the first try");
+    if (t.resolvidos > 0) {
+        std::cout << " (" << t.dePrimeira * 100 / t.resolvidos << "%)";
+    }
+    std::cout << " · " << contar(t.errosSql, "erro SQL", "erros SQL", "SQL error", "SQL errors") << " · "
+              << contar(t.dicas, "dica", "dicas", "hint", "hints") << '\n';
+    distritos(p);
+    const auto lista = conquistas(j);
+    const auto obtidas = std::ranges::count_if(lista, &Conquista::obtida);
+    std::cout << "\n  " << p.terminal.cor(mensagem("Conquistas ", "Achievements ") + std::to_string(obtidas) + '/'
+                                            + std::to_string(lista.size()), "1;93")
+              << texto(" · conquistas lista todas\n", " · achievements lists them all\n")
+              << texto("  Digite uma letra, Q1–Q15 ou C1–C9 para detalhes, salas para as tentativas por sala, ou Enter para voltar.\n",
+                       "  Enter a room letter, Q1–Q15 or C1–C9 for details, rooms for attempts per room, or press Enter to go back.\n");
 }
 
 void detalharGrau(const Partida& p, LicaoId id, std::string_view faixa) {
@@ -121,10 +187,29 @@ void estatisticas(Partida& p) {
         }
         if (cmd == "resumo" || cmd == "summary") {
             resumo(p);
+        } else if (cmd == "salas" || cmd == "rooms") {
+            salas(p);
+        } else if (cmd == "conquistas" || cmd == "achievements") {
+            listarConquistas(p);
         } else if (const auto sala = salaDaEstatistica(cmd)) {
             detalhar(p, *sala);
         } else {
-            std::cout << texto("  Use A–R, Q1–Q15, C1–C9, resumo ou voltar.\n", "  Use A–R, Q1–Q15, C1–C9, summary, or back.\n");
+            std::cout << texto("  Use A–R, Q1–Q15, C1–C9, salas, conquistas, resumo ou voltar.\n",
+                               "  Use A–R, Q1–Q15, C1–C9, rooms, achievements, summary, or back.\n");
+        }
+    }
+}
+
+void listarConquistas(const Partida& p) {
+    const auto lista = conquistas(p.jornada);
+    const auto obtidas = std::ranges::count_if(lista, &Conquista::obtida);
+    p.terminal.titulo(mensagem("Conquistas · ", "Achievements · ") + std::to_string(obtidas) + '/' + std::to_string(lista.size()));
+    for (const auto& c : lista) {
+        if (c.obtida()) {
+            std::cout << "  " << p.terminal.cor("[x] " + std::string(c.nome), "1;92") << " · " << c.descricao << '\n';
+        } else {
+            std::cout << "  [ ] " << c.nome << " · " << c.descricao
+                      << p.terminal.cor(' ' + std::to_string(c.progresso) + '/' + std::to_string(c.meta), "2") << '\n';
         }
     }
 }

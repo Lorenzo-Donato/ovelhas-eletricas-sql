@@ -118,8 +118,8 @@ void abrirFicha(const Partida& p, const FichaSql& ficha) {
 }
 
 void guiaSql(Partida& p) {
-    if (p.jornada.dificil()) {
-        avisarSemAjuda(p.jornada.dificuldade);
+    if (p.semAjudas()) {
+        avisarSemAjuda(p);
         return;
     }
     const auto fichas = fichasSql();

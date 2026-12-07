@@ -63,7 +63,7 @@ std::string intervalo(const Faixa& f) {
 void desenhar(const Partida& p, const Faixa& f) {
     p.terminal.titulo(f.em(f.titulo));
     std::cout << "  " << f.em(f.arquivo) << " · " << resolvidas(p, f) << '/' << f.total;
-    if (p.jornada.dificil()) {
+    if (p.semAjudas()) {
         std::cout << " · " << nomeDaDificuldade(p.jornada.dificuldade);
     }
     std::cout << '\n';
@@ -78,7 +78,7 @@ void desenhar(const Partida& p, const Faixa& f) {
     }
     std::cout << "  " << intervalo(f) << texto(" escolhem · e entra · m lista · mapa volta à Vigília",
                                               " select · e enters · m list · map returns to the Vigil");
-    if (!p.jornada.dificil()) {
+    if (!p.semAjudas()) {
         std::cout << texto(" · guia", " · guide");
     }
     std::cout << texto(" · ajuda\n", " · help\n");
@@ -155,7 +155,7 @@ void ajuda(const Partida& p) {
                        " select an unlocked challenge · e or Enter enters · next goes to the first open one.\n"
                        "  m redraws the list · stats shows your results · review opens spaced reviews.\n"
                        "  queries and ctf switch lists · save records the journey · map returns to the Vigil · menu goes to the station · quit exits the game.\n");
-    if (!p.jornada.dificil()) {
+    if (!p.semAjudas()) {
         std::cout << texto("  guia abre o Caderno SQL.\n", "  guide opens the SQL Notebook.\n");
     }
 }
