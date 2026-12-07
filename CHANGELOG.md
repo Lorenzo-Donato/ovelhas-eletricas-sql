@@ -1,5 +1,10 @@
 # Changelog
 
+## Ciência dos Sonhos 3.0 · Gênesis — Jardim
+
+- O Jardim abre no mapa após a Vigília com `genesis`. São dois objetivos bilíngues de modelagem. O jogador migra setores e baias, depois liga as ovelhas à baia pela chave composta. A checagem verifica as restrições e a reconstrução do livro de entrada.
+- O save `ovelhas-11` guarda o próximo objetivo do Jardim. Saves legados abrem com o progresso original da Vigília e começam Gênesis pelo primeiro objetivo.
+
 ## Ciência dos Sonhos 3.0 · Pontes
 
 - As fichas 23–25 do Caderno praticam filtros de junção externa, semijunção e relações muitos para muitos em português e inglês. A validação em dois conjuntos distingue linhas perdidas, correspondências duplicadas e equipes distintas com o mesmo nome.

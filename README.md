@@ -119,6 +119,10 @@ Na sala N, Cobre usa `WITH` para separar a lista da patrulha do total por setor.
 
 Depois de restaurar a Estação das Pontes e derrotar seu chefe, digite `pontes` (`bridges` em inglês) no mapa da Vigília. A luta tem três objetivos de consulta sobre inspeções e travessias. Cada resposta é conferida em dois conjuntos de dados. No Pesadelo, um terceiro conjunto varia com a semente da jornada. A luta é opcional e começa do primeiro objetivo a cada entrada.
 
+### Gênesis · Jardim
+
+Ao concluir a Vigília e derrotar o chefe do Farol, digite `genesis` no mapa da Vigília. No Jardim, Íris pede que você separe o livro de entrada em setores, baias e ovelhas. Use `/checar` para conferir a estrutura, as chaves e os registros migrados. Ao voltar ao Jardim, a jornada retoma o primeiro objetivo que falta com os dados iniciais da bancada.
+
 ## Controles
 
 | Onde | Comando | O que faz |
@@ -128,6 +132,7 @@ Depois de restaurar a Estação das Pontes e derrotar seu chefe, digite `pontes`
 | Mapa | `chefe` | Abre ou retoma o confronto do distrito selecionado |
 | Mapa | `lobo` | Caça o lobo solto ou retoma a caçada em andamento |
 | Mapa | `pontes` | Enfrenta a Hidra Cartesiana após o chefe da Estação |
+| Mapa | `genesis` | Abre ou retoma o Jardim após o chefe do Farol |
 | Mapa | `coliseu`, `conquistas` | Abre o coliseu dos sonhos, depois do sexto chefe, ou lista as conquistas |
 | Mapa, menu e listas | `queries`, `ctf` | Abre a lista de QUERIES ou o Quadro de Bandeiras, depois da Vigília |
 | Menu, mapa e QUERIES | `guia` | Abre o Caderno SQL de Bolso. Na sala, use `/guia` |
@@ -173,7 +178,7 @@ A jornada é salva automaticamente. Ela guarda a sala e o grau selecionados, os 
 
 **Novo jogo** escolhe a dificuldade e começa uma jornada separada a partir do prefácio. Use **Carregar jornada** para voltar a uma partida anterior. **Continuar** retoma a última selecionada. **Apagar save** remove a jornada ativa após a confirmação com `APAGAR`.
 
-A primeira jornada fica em `.ovelhas-save`, e as adicionais ficam em `.ovelhas-save.jornadas/`. Defina `OVE_SAVE` para usar outro caminho base. O formato atual é `ovelhas-10`, que acrescenta uma linha com o grau do coliseu de cada chefe. Saves antigos mantêm as salas concluídas e o final escolhido. O caderno marca os primeiros acertos daquela versão como **legado**.
+A primeira jornada fica em `.ovelhas-save`, e as adicionais ficam em `.ovelhas-save.jornadas/`. Defina `OVE_SAVE` para usar outro caminho base. O formato `ovelhas-11` guarda os objetivos concluídos do Jardim. Saves antigos mantêm as salas concluídas e o final escolhido. O caderno marca os primeiros acertos daquela versão como **legado**.
 
 ### Revisão espaçada
 

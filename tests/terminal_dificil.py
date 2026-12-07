@@ -98,22 +98,23 @@ def testar_pesadelo_e_revisao(pasta):
     for retorno in ("[3] Nightmare", "Unavailable in Nightmare mode.", "Signal restored", "No reviews due today."):
         assert retorno in saida, saida
     linhas = save.read_text().splitlines()
-    assert linhas[0] == "ovelhas-10" and linhas[1].split()[5] == "2" and linhas[1].split()[7] == "2"
-    # linhas[2] guarda os lobos e linhas[3] o coliseu; a sala A começa na linha 4.
+    assert linhas[0] == "ovelhas-11" and linhas[1].split()[5] == "2" and linhas[1].split()[7] == "2"
+    # Depois dos lobos, do coliseu e do Jardim vêm as estatísticas das salas.
     assert linhas[3].split() == ["0"] * 6
-    estatistica = linhas[4].split()
+    assert linhas[4] == "jardim 0"
+    estatistica = linhas[5].split()
     assert estatistica[1:4] == ["2", "1", "2"] and int(estatistica[6]) > 1
 
     # Simula o vencimento da primeira revisão sem depender da data local.
     estatistica[6] = "1"
-    linhas[4] = " ".join(estatistica)
+    linhas[5] = " ".join(estatistica)
     save.write_text("\n".join(linhas) + "\n")
     saida = jogar_com("review\n1\nSELECT name, charge FROM sheep;\nreview\nquit\n")
     for retorno in ("[1] A · Vigil", "Signal restored", "No reviews due today."):
         assert retorno in saida, saida
     reaberto = save.read_text().splitlines()
     assert reaberto[1].split()[5:] == linhas[1].split()[5:]
-    assert reaberto[4].split()[-1] == "1"
+    assert reaberto[5].split()[-1] == "1"
 
 
 def testar_console_expandido_e_paginacao(pasta):
@@ -205,6 +206,36 @@ def testar_hidra(pasta):
     assert saida.count("Objective cleared") == 4, saida
 
 
+def testar_jardim(pasta):
+    save = Path(pasta) / "jardim"
+    save.write_text("ovelhas-1\n17\n-\n")
+    bloqueado = executar(save, "continue\ngenesis\nquit\n")
+    assert "Complete the Vigil and defeat the Lighthouse boss" in bloqueado, bloqueado
+
+    save.write_text("ovelhas-1\n18\nescutar\n")
+    primeira = executar(save, (
+        "continue\ngenesis\n"
+        "CREATE TABLE sectors(code text PRIMARY KEY, name text NOT NULL);\n"
+        "CREATE TABLE pens(sector_code text REFERENCES sectors(code), pen_no integer, "
+        "capacity integer NOT NULL, PRIMARY KEY (sector_code, pen_no));\n"
+        "INSERT INTO sectors SELECT DISTINCT sector_code, sector_name FROM intake;\n"
+        "INSERT INTO pens SELECT DISTINCT sector_code, pen_no, capacity FROM intake;\n"
+        "/check\n/quit\n"
+    ))
+    assert "Objective 1/2" in primeira and "Objective 2/2" in primeira, primeira
+    assert save.read_text().splitlines()[4] == "jardim 1"
+    segunda = executar(save, (
+        "continue\ngenesis\n"
+        "CREATE TABLE sheep(id integer PRIMARY KEY, name text NOT NULL, sector_code text NOT NULL, pen_no integer NOT NULL, "
+        "FOREIGN KEY (sector_code, pen_no) REFERENCES pens(sector_code, pen_no));\n"
+        "INSERT INTO sheep SELECT sheep_id, sheep_name, sector_code, pen_no FROM intake;\n"
+        "/check\ngenesis\nquit\n"
+    ))
+    assert "Objective 1/2" not in segunda and "Objective 2/2" in segunda, segunda
+    assert "Garden restored" in segunda and "The Garden has been restored in this journey." in segunda, segunda
+    assert save.read_text().splitlines()[4] == "jardim 2"
+
+
 if __name__ == "__main__":
     if not os.environ.get("OVE_TEST_DB"):
         print("OVE_TEST_DB deve apontar para um banco descartável preparado por bootstrap.sql.")
@@ -216,3 +247,4 @@ if __name__ == "__main__":
         testar_pesadelo_e_revisao(temporario)
         testar_console_expandido_e_paginacao(temporario)
         testar_hidra(temporario)
+        testar_jardim(temporario)

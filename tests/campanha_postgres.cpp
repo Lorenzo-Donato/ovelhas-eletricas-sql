@@ -1,3 +1,4 @@
+#include "campanha/genesis.hpp"
 #include "campanha/guia.hpp"
 #include "campanha/pontes.hpp"
 #include "i18n/idioma.hpp"
@@ -251,6 +252,62 @@ bool conferirPontes(const char* conexao) {
     if (!normal.executar(somenteCargasPequenas).venceu || pesadelo.executar(somenteCargasPequenas).venceu) {
         std::cerr << "O terceiro conjunto da Hidra deve rejeitar um corte de carga arbitrário.\n";
         return false;
+    }
+    return true;
+}
+
+bool conferirJardim(const char* conexao) {
+    const auto mostrarFalha = [](const Missao& missao, const Tentativa& tentativa) {
+        std::cerr << "Verificação do Jardim falhou em " << missao.titulo << '\n';
+        for (const auto& resultado : tentativa.resultados) {
+            if (!resultado.erro.empty()) {
+                std::cerr << resultado.erro << '\n';
+            }
+        }
+        for (const auto& pendencia : tentativa.pendencias) {
+            std::cerr << pendencia << '\n';
+        }
+        return false;
+    };
+    for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
+        mudarIdioma(idioma);
+        for (int etapa = 0; etapa < etapasDoJardim; ++etapa) {
+            const auto missao = prepararEtapaJardim(etapa);
+            Laboratorio lab(conexao, missao);
+            lab.executar(missao.exemplo);
+            const auto resultado = lab.checar();
+            if (!resultado.venceu) {
+                return mostrarFalha(missao, resultado);
+            }
+        }
+    }
+
+    const auto missao = prepararEtapaJardim(1);
+    Laboratorio lab(conexao, missao);
+    lab.executar("CREATE TABLE sheep(id integer PRIMARY KEY, name text NOT NULL, sector_code text NOT NULL, pen_no int NOT NULL);"
+                 "INSERT INTO sheep SELECT sheep_id, sheep_name, sector_code, pen_no FROM intake;");
+    const auto semVinculo = lab.checar();
+    if (semVinculo.venceu || semVinculo.pendencias != std::vector<std::string>{"Reference the composite key of pens."}) {
+        return mostrarFalha(missao, semVinculo);
+    }
+    lab.executar("ALTER TABLE sheep ADD FOREIGN KEY (pen_no, sector_code) REFERENCES pens(pen_no, sector_code);");
+    const auto invertido = lab.checar();
+    if (!invertido.venceu) {
+        return mostrarFalha(missao, invertido);
+    }
+    const auto baiaInexistente = lab.executar("INSERT INTO sheep VALUES (999,'Maré','S',2);");
+    if (baiaInexistente.resultados.empty() || baiaInexistente.resultados.front().codigo != "23503") {
+        return mostrarFalha(missao, baiaInexistente);
+    }
+    lab.executar("UPDATE sheep SET sector_code = 'S' WHERE id = 101;");
+    const auto transferida = lab.checar();
+    if (transferida.venceu || transferida.pendencias != std::vector<std::string>{"Reconstruct all original records without loss."}) {
+        return mostrarFalha(missao, transferida);
+    }
+    lab.executar("UPDATE sheep SET sector_code = 'N' WHERE id = 101; DELETE FROM sheep WHERE id = 104;");
+    const auto perdida = lab.checar();
+    if (perdida.venceu || perdida.pendencias != transferida.pendencias) {
+        return mostrarFalha(missao, perdida);
     }
     return true;
 }
@@ -871,6 +928,7 @@ int main() {
     const bool guia = conferirGuia(conexao);
     const bool conjuntos = conferirConjuntosDoGuia(conexao);
     const bool pontes = conferirPontes(conexao);
+    const bool jardim = conferirJardim(conexao);
     const bool isolamentoBancadas = conferirIsolamentoEntreBancadas(conexao);
     const bool protecaoDatasets = conferirProtecaoDosDatasetsEPrivilegios(conexao);
     const bool defesaValidador = conferirDefesaDoValidadorETrojan(conexao);
@@ -878,6 +936,6 @@ int main() {
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
         && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
-        && oficinaEmIngles && guia && conjuntos && pontes && prazo
+        && oficinaEmIngles && guia && conjuntos && pontes && jardim && prazo
         && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos ? 0 : 1;
 }
