@@ -27,8 +27,14 @@ for argumento in "$@"; do
     esac
 done
 
+# Numa cópia do código-fonte, o jogo é sempre recompilado (de forma incremental) a partir
+# dele, mesmo que sobre um runtime/ de um pacote antigo extraído na mesma pasta. Só o
+# pacote Linux, que não traz o código, usa o executável pronto.
 executavel="$raiz/runtime/ovelhas"
-if [[ -x "$executavel" ]]; then
+if [[ -f "$raiz/CMakeLists.txt" ]] && command -v cmake >/dev/null; then
+    executavel=""
+fi
+if [[ -n "$executavel" && -x "$executavel" ]]; then
     pgbin="$raiz/runtime/postgresql/bin"
     export LD_LIBRARY_PATH="$raiz/runtime/lib:$raiz/runtime/postgresql/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 else
@@ -50,7 +56,7 @@ if [[ "$(id -u)" == "0" ]]; then
     exit 1
 fi
 
-if [[ ! -x "$executavel" ]]; then
+if [[ -z "$executavel" || ! -x "$executavel" ]]; then
     build="${OVE_BUILD_DIR:-$raiz/build}"
     cmake -S "$raiz" -B "$build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
     cmake --build "$build" --parallel
