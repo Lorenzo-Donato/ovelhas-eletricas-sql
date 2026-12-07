@@ -1,5 +1,6 @@
 #include "sql/laboratorio.hpp"
 #include "i18n/idioma.hpp"
+#include "sql/limites.hpp"
 #include "sql/linhas.hpp"
 #include "i18n/criterios.hpp"
 #include "sql/tokenizacao.hpp"
@@ -167,12 +168,16 @@ bool pareceConsulta(std::string_view primeiro) {
 }
 }
 
-Tentativa Laboratorio::executar(std::string_view sql) {
+Tentativa Laboratorio::executar(std::string_view sql) try {
     const auto tokens = palavras(sql);
     if (tokens.empty()) {
         return {};
     }
     return missao_.consulta ? julgarConsulta(sql, tokens) : julgarScript(sql, tokens);
+} catch (const pg::EnvioInterrompido&) {
+    limpar();
+    prepConn_.reset();
+    throw;
 }
 
 Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<std::string>& tokens) {
@@ -193,7 +198,7 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
     }
     const auto termos = ausentes(missao_.termos, [&](auto termo) { return temTermo(tokens, termo); });
     const int tecnica = cobertura(20, termos.size(), missao_.termos.size());
-    auto r = consulta(sql, esquema_);
+    auto r = consultaExecutor(sql);
     if (r.excedeuLimite) {
         t.resultados.push_back(std::move(r));
         return t;
@@ -213,7 +218,7 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
     }
     // Só vale conferir os outros conjuntos quando o principal já bateu.
     for (auto conjunto = conjuntos_.begin() + 1; t.pendencias.empty() && conjunto != conjuntos_.end(); ++conjunto) {
-        auto outro = consulta(sql, conjunto->esquema);
+        auto outro = consultaValidacao(sql, conjunto->esquema);
         if (outro.excedeuLimite) {
             t.resultados.push_back(std::move(outro));
             return t;
@@ -236,13 +241,20 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
 Tentativa Laboratorio::julgarScript(std::string_view sql, const std::vector<std::string>& tokens) {
     Tentativa t;
     t.resultados = script(sql);
-    const auto estado = PQtransactionStatus(conn_.get());
+    const auto estado = estadoDaTransacao();
     const bool emTransacao = estado == PQTRANS_INTRANS;
     // A inspeção faz SELECT no catálogo. Logo após BEGIN, ocupar essa primeira leitura
     // impediria o jogador de escolher o isolamento com SET TRANSACTION.
     if (estado == PQTRANS_IDLE || (emTransacao && alterouCatalogoNaTransacao(t.resultados))) {
         if (const auto sumiram = conferirRebanho(); !sumiram.empty()) {
             t.alertas.push_back(avisoDeRebanho(sumiram, emTransacao));
+        }
+        if (estado == PQTRANS_IDLE && contarObjetosNoEsquema() > limiteObjetosBancada) {
+            t.alertas.push_back(mensagem(
+                "A bancada ultrapassou o limite de " + std::to_string(limiteObjetosBancada)
+                    + " objetos no esquema. Remova objetos extras ou use /reiniciar.",
+                "The workbench exceeded the limit of " + std::to_string(limiteObjetosBancada)
+                    + " objects in the schema. Drop extra objects or use /reset."));
         }
     }
     const bool aceito = std::ranges::all_of(t.resultados, [](const auto& r) { return r.erro.empty(); });
@@ -275,13 +287,13 @@ Tentativa Laboratorio::julgarScript(std::string_view sql, const std::vector<std:
     return t;
 }
 
-Tentativa Laboratorio::checar() {
+Tentativa Laboratorio::checar() try {
     Tentativa t;
     if (missao_.consulta) {
         t.pendencias.emplace_back(mensagem("Envie sua consulta. A verificação ocorre assim que o PostgreSQL devolve as linhas.", "Submit your query. It will be checked when PostgreSQL returns the rows."));
         return t;
     }
-    if (PQtransactionStatus(conn_.get()) != PQTRANS_IDLE) {
+    if (estadoDaTransacao() != PQTRANS_IDLE) {
         t.pendencias.emplace_back(mensagem("Encerre a transação com COMMIT ou ROLLBACK antes de checar.", "End the transaction with COMMIT or ROLLBACK before checking."));
         return t;
     }
@@ -292,11 +304,25 @@ Tentativa Laboratorio::checar() {
         t.medidor = Medidor{0, mensagem("Faltam tabelas do desafio", "Challenge tables are missing")};
         return t;
     }
-    // Um SET ROLE vigia ou SET search_path esquecido não deve mudar o que o teste enxerga.
-    const auto inicio = pg::fixo(conn_.get(), "BEGIN; SET LOCAL ROLE NONE; SET LOCAL search_path TO "
-                                              + esquema_ + ", pg_catalog;");
-    auto r = inicio.erro.empty() ? pg::fixo(conn_.get(), missao_.verificacao) : inicio;
-    pg::fixo(conn_.get(), "ROLLBACK;");
+    if (contarObjetosNoEsquema() > limiteObjetosBancada) {
+        t.alertas.push_back(mensagem(
+            "A bancada ultrapassou o limite de " + std::to_string(limiteObjetosBancada)
+                + " objetos no esquema. Remova objetos extras ou use /reiniciar.",
+            "The workbench exceeded the limit of " + std::to_string(limiteObjetosBancada)
+                + " objects in the schema. Drop extra objects or use /reset."));
+        t.medidor = Medidor{0, mensagem("Limite de objetos da bancada excedido", "Workbench object limit exceeded")};
+        return t;
+    }
+    // A verificação roda numa conexão limpa com o papel executor do slot (nunca pastor e sem
+    // objetos pg_temp ou SET ROLE deixados na sessão interativa), mantendo pg_catalog à frente.
+    JanelaSeguranca janela(*this);
+    auto checarConn = abrirConexaoChecagem();
+    const auto esquemaId = pg::identificadorSql(checarConn, esquema_);
+    const auto inicio = pg::fixo(checarConn, "BEGIN; SET LOCAL search_path TO " + esquemaId + ", pg_temp;");
+    auto r = inicio.erro.empty() ? pg::fixo(checarConn, missao_.verificacao) : inicio;
+    if (checarConn && PQstatus(checarConn.get()) == CONNECTION_OK) {
+        pg::fixo(checarConn, "ROLLBACK;");
+    }
     if (!r.erro.empty() || r.linhas.empty()) {
         t.pendencias.emplace_back(mensagem("O laboratório ainda não encontrou a estrutura pedida. Confira os nomes.", "The lab did not find the requested structure. Check the names."));
         t.medidor = Medidor{0, mensagem("O teste de estado não conseguiu ler a estrutura", "The state check could not read the structure")};
@@ -336,6 +362,10 @@ Tentativa Laboratorio::checar() {
     t.medidor = Medidor{t.venceu ? 100 : std::min(95, pontos),
                        t.venceu ? mensagem("Estado do banco confirmado", "Database state confirmed") : mensagem("Estimativa pelos testes de estado e pelo roteiro executado", "Estimate based on state checks and the statements run")};
     return t;
+} catch (const pg::EnvioInterrompido&) {
+    limpar();
+    prepConn_.reset();
+    throw;
 }
 
 std::vector<std::string_view> Laboratorio::passosRestantes() const {

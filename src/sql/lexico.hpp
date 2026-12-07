@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <optional>
 #include <string_view>
 
 namespace lexico {
@@ -74,5 +75,32 @@ inline std::string_view marcaDeCifrao(std::string_view sql, std::size_t inicio) 
 inline std::size_t fimDoCifrao(std::string_view sql, std::size_t inicio, std::string_view marca) {
     const auto fim = sql.find(marca, inicio + marca.size());
     return fim == sql.npos ? sql.npos : fim + marca.size();
+}
+
+// Sem saldo enquanto estiver dentro de um literal ou comentário de bloco.
+inline std::optional<int> saldoDeParenteses(std::string_view sql) {
+    int saldo = 0;
+    for (std::size_t i = 0; i < sql.size();) {
+        const auto atual = sql.substr(i);
+        const char c = sql[i];
+        if (atual.starts_with("--")) {
+            const auto fim = sql.find('\n', i);
+            i = fim == sql.npos ? sql.size() : fim + 1;
+        } else if (atual.starts_with("/*")) {
+            i = fimDoComentario(sql, i);
+        } else if (c == '\'' || c == '"') {
+            i = fimDoTexto(sql, i);
+        } else if (c == '$' && (i == 0 || !caracterePalavra(sql[i - 1]))) {
+            const auto marca = marcaDeCifrao(sql, i);
+            i = marca.empty() ? i + 1 : fimDoCifrao(sql, i, marca);
+        } else {
+            saldo += c == '(' ? 1 : c == ')' ? -1 : 0;
+            ++i;
+        }
+        if (i == sql.npos) {
+            return std::nullopt;
+        }
+    }
+    return saldo;
 }
 }

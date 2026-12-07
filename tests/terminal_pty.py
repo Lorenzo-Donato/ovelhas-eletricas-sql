@@ -108,6 +108,18 @@ def jogar(programa, pasta, conexao):
         console.enviar("SELECT code FROM radio_b ORDER BY code;")
         console.esperar("Exercício concluído")
         console.esperar("guia> ")
+        console.enviar("20")
+        console.esperar("CTE com WITH")
+        console.esperar("Common Table Expression")
+        console.esperar("guia> ")
+        console.enviar("p")
+        console.esperar("Mostre name e o número de leituras")
+        console.esperar("sql> ")
+        console.enviar("WITH totals AS (SELECT station_id, COUNT(charge) AS n FROM signals GROUP BY station_id)")
+        console.esperar("...> ")
+        console.enviar("SELECT st.name, COALESCE(t.n, 0) FROM stations st LEFT JOIN totals t ON st.id=t.station_id ORDER BY st.name;")
+        console.esperar("Exercício concluído")
+        console.esperar("guia> ")
         console.enviar("voltar")
         console.esperar("estação> ")
         assert not save.exists(), "Consultar o caderno não deve criar uma jornada"
@@ -131,6 +143,24 @@ def jogar(programa, pasta, conexao):
         console.esperar("Mapa da vigília")
         console.esperar("pasto> ")
         console.enviar("e")
+        console.esperar("sql> ")
+        console.enviar("/entrada psql")
+        console.esperar("Entrada psql.")
+        console.esperar("sql> ")
+        console.enviar("SELECT nome FROM ovelhas")
+        console.esperar("...> ")
+        console.enviar("")
+        console.esperar("...> ")
+        console.enviar("/rodar")
+        console.esperar("Termine com ;")
+        console.esperar("...> ")
+        console.enviar("WHERE nome <> $tag$texto;interno$tag$ AND carga < 0 /* /* ; */ ; */")
+        console.esperar("...> ")
+        console.enviar("; -- fim")
+        console.esperar("0 linhas")
+        console.esperar("sql> ")
+        console.enviar("/entrada auto")
+        console.esperar("Entrada automática.")
         console.esperar("sql> ")
         console.enviar("ajuda")
         console.esperar("Na sala, os comandos começam com /")
@@ -169,6 +199,12 @@ def jogar(programa, pasta, conexao):
         console.esperar("sql> ")
         console.enviar("SELECT nome, carga FROM ovelhas LIMIT 1;")
         console.esperar("Faltam linhas como:")
+        console.esperar("sql> ")
+        console.enviar("/dica")
+        console.esperar("/dica de novo mostra uma estratégia")
+        console.esperar("sql> ")
+        console.enviar("/dica")
+        console.esperar("Ponha uma vírgula")
         console.esperar("sql> ")
         console.enviar("/dica")
         console.esperar("/dica de novo mostra o formato")
@@ -304,6 +340,16 @@ def jogar_transacao(programa, pasta, conexao):
         console.esperar("...> ")
         console.enviar("/run")
         console.esperar("Next step in the script: ROLLBACK")
+        console.esperar("Pending changes")
+        console.esperar("| bell")
+        console.esperar("| 99")
+        console.esperar("[open transaction] sql> ")
+        console.enviar("ROLLBACK;")
+        console.esperar("Committed state")
+        console.esperar("| bell")
+        console.esperar("| 10")
+        console.esperar("sql> ")
+        console.enviar("BEGIN;")
         console.esperar("[open transaction] sql> ")
         console.enviar("UPDATE panel SET")
         console.esperar("...> ")
@@ -324,8 +370,15 @@ def jogar_transacao(programa, pasta, conexao):
         console.esperar("| literal")
         console.esperar("| 42")
         console.esperar("sql> ")
+        console.enviar("\x1b[A")
+        console.esperar("| literal")
+        console.esperar("| 42")
+        console.esperar("sql> ")
         console.enviar("/editor")
         console.esperar("Built-in SQL Editor")
+        console.esperar("draft> ")
+        console.enviar("/check")
+        console.esperar("Use /keep or /cancel")
         console.esperar("draft> ")
         console.enviar("\r".join(roteiro + ("/keep",)))
         console.esperar("Draft saved.")
@@ -333,9 +386,107 @@ def jogar_transacao(programa, pasta, conexao):
         console.enviar("/run")
         console.esperar("Steps run so far")
         console.esperar("sql> ")
+        console.enviar("/run")
+        console.esperar("already submitted")
+        console.esperar("sql> ")
+        console.enviar("/editor")
+        console.esperar("Existing draft")
+        console.esperar("draft> ")
+        console.enviar("/clear")
+        console.esperar("draft> ")
+        os.write(console.fd, b"\x03")
+        console.esperar("sql> ")
+        console.enviar("/draft")
+        console.esperar(roteiro[1])
+        console.esperar("sql> ")
         console.enviar("/check")
         console.esperar("Signal restored")
         assert b"syntax error" not in console.saida
+    finally:
+        console.fechar()
+
+
+def jogar_tesoura(programa, pasta, conexao):
+    save = Path(pasta) / "jornada"
+    save.write_text("ovelhas-1\n8\n-\n")
+    env = dict(os.environ, OVE_DB=conexao, OVE_SAVE=str(save), NO_COLOR="1", OVE_LANG="en")
+    saida = subprocess.run(
+        [programa], text=True, capture_output=True, check=True, timeout=10, env=env,
+        input=("continue\ne\nINSERT INTO repairs(item,status) VALUES ('spare','queued');\n"
+               "UPDATE repairs SET status='ready' WHERE item='bell';\n"
+               "DELETE FROM repairs WHERE item='simulation';\n/check\n"
+               "CREATE TABLE pens(code text PRIMARY KEY, slots integer NOT NULL CHECK (slots>0));\n"
+               "INSERT INTO pens SELECT code, slots FROM pen_plans WHERE approved;\n/check\n"
+               "ALTER TABLE flock ADD FOREIGN KEY (pen_code) REFERENCES pens(code);\n"
+               "UPDATE flock AS fl SET pen_code=mv.code FROM moves AS mv WHERE mv.tag=fl.tag;\n/check\n/quit\n"),
+    ).stdout
+    for esperado in ("Flock monitor", "Gate [4]", "north [0/2]", "south [2/4]", "Gate [1]", "| * spark",
+                     "Objective 3/3"):
+        assert esperado in saida, saida
+
+
+def jogar_isolamento_com_painel(programa, pasta, conexao):
+    save = Path(pasta) / "jornada"
+    save.write_text("ovelhas-1\n18\n-\n")
+    env = dict(os.environ, OVE_DB=conexao, OVE_SAVE=str(save), NO_COLOR="1", OVE_LANG="en")
+    saida = subprocess.run(
+        [programa], text=True, capture_output=True, check=True, timeout=10, env=env,
+        input=("continue\ngo L 2\ne\n"
+               "BEGIN; UPDATE panel SET charge=99 WHERE circuit='bell'; "
+               "UPDATE panel SET charge=99 WHERE circuit='bridge'; ROLLBACK; "
+               "BEGIN; UPDATE panel SET charge=55 WHERE circuit='bridge'; COMMIT;\n/check\ne\n"
+               "BEGIN;\nUPDATE panel SET charge=99 WHERE circuit='bell';\nROLLBACK;\nBEGIN;\n"
+               "/board\nSET TRANSACTION ISOLATION LEVEL SERIALIZABLE;\n"
+               "UPDATE panel SET charge=37 WHERE circuit='bell';\nUPDATE panel SET charge=42 WHERE circuit='bridge';\n"
+               "COMMIT;\n/check\nquit\n"),
+    ).stdout
+    assert "L / Dawn" in saida and "The board refreshes after a change" in saida, saida
+    assert saida.count("Signal restored") == 2, saida
+
+
+def conferir_saida_segura(programa, pasta, conexao):
+    save = Path(pasta) / "jornada"
+    save.write_text("ovelhas-1\n11\n-\n")
+    env = dict(os.environ, OVE_DB=conexao, OVE_SAVE=str(save), NO_COLOR="1", OVE_LANG="en")
+
+    def jogar(comandos):
+        return subprocess.run([programa], input=comandos, capture_output=True, check=True, timeout=10, env=env).stdout
+
+    rascunho = b"SELECT 'x\x1b\xc2\x85\xe2\x80\xaey\xff';"
+    jogar(b"continue\ne\n/editor\n" + rascunho + b"\n/keep\n/quit\n")
+    saida = jogar(b"continue\n/draft\n/editor\n/cancel\n"
+                  b"SELECT 'a' || chr(27) || chr(133) || chr(8238) || 'b' AS label;\n/quit\n")
+    assert saida.count("SELECT 'x???y�';".encode()) == 2, saida
+    assert b"a???b" in saida and b"\x1b" not in saida, saida
+    assert b"\xc2\x85" not in saida and b"\xe2\x80\xae" not in saida and b"\xff" not in saida, saida
+
+
+def conferir_cancelamento_sql(programa, pasta, conexao):
+    save = Path(pasta) / "jornada"
+    save.write_text("ovelhas-1\n11\n-\n")
+    env = dict(os.environ, OVE_DB=conexao, OVE_SAVE=str(save), TERM="xterm", NO_COLOR="1", OVE_LANG="en")
+    console = Console(programa, env)
+    try:
+        console.esperar("station> ")
+        console.enviar("continue")
+        console.esperar("pasture> ")
+        console.enviar("e")
+        console.esperar("sql> ")
+        console.enviar("UPDATE panel SET charge=12 WHERE circuit='bell';")
+        console.esperar("sql> ")
+        console.enviar("BEGIN; UPDATE panel SET charge=66 WHERE circuit='bell'; COMMIT; SELECT pg_sleep(3);")
+        console.esperar("pg_sleep(3);")
+        time.sleep(0.25)
+        os.write(console.fd, b"\x03")
+        console.esperar("Submission interrupted.")
+        console.esperar("pasture> ")
+        console.enviar("e")
+        console.esperar("Committed state")
+        console.esperar("| bell")
+        console.esperar("| 12")
+        console.esperar("sql> ")
+        console.enviar("/quit")
+        console.esperar("Oito leaves a light on")
     finally:
         console.fechar()
 
@@ -350,6 +501,18 @@ if __name__ == "__main__":
 
     with tempfile.TemporaryDirectory(prefix="ovelhas-transacao-") as temporario:
         jogar_transacao(sys.argv[1], temporario, banco)
+
+    with tempfile.TemporaryDirectory(prefix="ovelhas-isolamento-") as temporario:
+        jogar_isolamento_com_painel(sys.argv[1], temporario, banco)
+
+    with tempfile.TemporaryDirectory(prefix="ovelhas-saida-") as temporario:
+        conferir_saida_segura(sys.argv[1], temporario, banco)
+
+    with tempfile.TemporaryDirectory(prefix="ovelhas-cancelamento-") as temporario:
+        conferir_cancelamento_sql(sys.argv[1], temporario, banco)
+
+    with tempfile.TemporaryDirectory(prefix="ovelhas-tesoura-") as temporario:
+        jogar_tesoura(sys.argv[1], temporario, banco)
 
     with tempfile.TemporaryDirectory(prefix="ovelhas-chefe-") as temporario:
         save = Path(temporario) / "jornada"
@@ -443,7 +606,7 @@ if __name__ == "__main__":
                 "SELECT ac.circuit || '-' || sc.plan FROM active_circuits ac CROSS JOIN shelter_control sc;\n"
                 "WITH RECURSIVE signal(point) AS (SELECT port FROM signal_ports UNION SELECT lk.destination "
                 "FROM links lk JOIN signal sg ON sg.point=lk.origin) SELECT point FROM signal;\n"
-                "listen\nqueries\nq\ne\n/hint\n"
+                "listen\nqueries\nq\ne\n/hint\n/hint\n"
                 "SELECT r.id, r.title, a.name, v.name FROM posts r JOIN sheep a ON a.id=r.author_id "
                 "LEFT JOIN sheep v ON v.id=r.verifier_id CROSS JOIN shift p "
                 "WHERE r.is_public OR r.author_id=p.reader_id ORDER BY r.issued_at DESC, r.id DESC;\n"

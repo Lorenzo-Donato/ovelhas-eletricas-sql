@@ -22,7 +22,7 @@ DistritoBase pastoBase() {
     Missao {
         "Carga para atravessar", "WHERE / ORDER BY / LIMIT", "Oito",
         "«A ponte tem energia para duas viagens. Quero mandar as baterias mais carregadas primeiro.»",
-        "WHERE mantém apenas linhas que satisfazem uma condição. ORDER BY define a sequência de saída. DESC ordena do maior para o menor. LIMIT limita o número de linhas depois da ordenação.",
+        "WHERE mantém apenas linhas que satisfazem uma condição. ORDER BY define a sequência de saída. DESC ordena do maior para o menor. LIMIT limita o número de linhas depois da ordenação. Em filtros de texto, nome LIKE 'D%' encontra nomes que começam com D; ILIKE também aceita d.",
         "Mostre nome e carga das duas ovelhas com maior carga entre as que têm pelo menos 80. Ordene por carga decrescente e, em caso de empate, por nome crescente.",
         "ovelhas(id, nome, setor_id, carga, sonho, acordada)",
         "Use carga >= 80. Separe os dois critérios de ordenação com uma vírgula. ASC é a ordem crescente padrão.",
@@ -35,7 +35,7 @@ DistritoBase pastoBase() {
     Missao {
         "O sonho sem nome", "NULL / IS NULL / COALESCE", "Nuvem",
         "«No meu crachá, o sonho está em branco. Isso quer dizer que eu parei de sonhar?»",
-        "NULL representa um valor ausente ou desconhecido. Use IS NULL para localizar a ausência. COALESCE devolve o primeiro argumento que tiver valor, e pode mostrar um rótulo na saída sem alterar o dado.",
+        "NULL representa um valor ausente ou desconhecido. Use IS NULL: sonho = NULL resulta em desconhecido e não passa em WHERE. Uma string vazia ainda é um valor. NULLIF(sonho, '') converte esse caso em NULL; COALESCE pode mostrar um rótulo na saída sem alterar o dado.",
         "Liste nome e o texto 'sem registro' para as ovelhas cujo sonho é NULL. Use IS NULL e mostre o rótulo com COALESCE.",
         "ovelhas(id, nome, setor_id, carga, sonho, acordada)",
         "COALESCE(sonho, 'sem registro') pode ser a segunda coluna do SELECT. Use a coluna sonho original na condição WHERE.",

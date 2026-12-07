@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cctype>
+#include <cstdint>
 #include <iostream>
 #include <thread>
 
@@ -41,21 +42,88 @@ std::string minusculas(std::string v) {
     return v;
 }
 
-std::string limpo(std::string_view v) {
-    std::string saida;
-    for (unsigned char c : v) {
-        switch (c) {
-            case '\n': saida += "\\n"; break;
-            case '\r': saida += "\\r"; break;
-            case '\t': saida += "\\t"; break;
-            default: saida += (c < 32 || c == 127) ? '?' : static_cast<char>(c);
+namespace {
+// Retorna o comprimento apenas para codificações UTF-8 canônicas de valores escalares.
+std::size_t lerUtf8(std::string_view v, std::uint32_t& ponto) {
+    const auto primeiro = static_cast<unsigned char>(v.front());
+    const std::size_t n = primeiro < 0x80 ? 1 : primeiro < 0xc2 ? 0
+        : primeiro < 0xe0 ? 2 : primeiro < 0xf0 ? 3 : primeiro <= 0xf4 ? 4 : 0;
+    if (n == 0 || n > v.size()) {
+        return 0;
+    }
+    ponto = n == 1 ? primeiro : primeiro & (0x7fu >> n);
+    for (std::size_t i = 1; i < n; ++i) {
+        const auto byte = static_cast<unsigned char>(v[i]);
+        if ((byte & 0xc0) != 0x80) {
+            return 0;
         }
+        ponto = (ponto << 6) | (byte & 0x3f);
+    }
+    constexpr std::uint32_t minimo[] = {0, 0, 0x80, 0x800, 0x10000};
+    return ponto < minimo[n] || ponto > 0x10ffff || (ponto >= 0xd800 && ponto <= 0xdfff) ? 0 : n;
+}
+
+bool controleDeSaida(std::uint32_t ponto) {
+    return ponto < 0x20 || (ponto >= 0x7f && ponto <= 0x9f)
+        || ponto == 0x061c || ponto == 0x200b || ponto == 0x200e || ponto == 0x200f
+        || (ponto >= 0x2028 && ponto <= 0x202e) || (ponto >= 0x2060 && ponto <= 0x206f)
+        || ponto == 0xfeff || (ponto >= 0xe0000 && ponto <= 0xe007f);
+}
+
+std::size_t larguraPonto(std::uint32_t ponto) {
+    if (ponto == 0 || controleDeSaida(ponto) || (ponto >= 0x0300 && ponto <= 0x036f)
+        || (ponto >= 0xfe00 && ponto <= 0xfe0f)) {
+        return 0;
+    }
+    if ((ponto >= 0x1100 && ponto <= 0x115f) || (ponto >= 0x2e80 && ponto <= 0xa4cf && ponto != 0x303f)
+        || (ponto >= 0xac00 && ponto <= 0xd7a3) || (ponto >= 0xf900 && ponto <= 0xfaff)
+        || (ponto >= 0xfe10 && ponto <= 0xfe6f) || (ponto >= 0xff01 && ponto <= 0xff60)
+        || (ponto >= 0x1f300 && ponto <= 0x1faff)) {
+        return 2;
+    }
+    return 1;
+}
+}
+
+std::string limpo(std::string_view v, bool multilinha) {
+    std::string saida;
+    saida.reserve(v.size());
+    while (!v.empty()) {
+        std::uint32_t ponto = 0;
+        const auto n = lerUtf8(v, ponto);
+        if (n == 0) {
+            saida += "�";
+            v.remove_prefix(1);
+            continue;
+        }
+        if (ponto == '\r') {
+            saida += "\\r";
+        } else if (!multilinha && (ponto == '\n' || ponto == '\t')) {
+            saida += ponto == '\n' ? "\\n" : "\\t";
+        } else if (controleDeSaida(ponto) && ponto != '\n' && ponto != '\t') {
+            saida += '?';
+        } else {
+            saida.append(v.substr(0, n));
+        }
+        v.remove_prefix(n);
     }
     return saida;
 }
 
 std::size_t largura(std::string_view v) {
-    return std::ranges::count_if(v, [](unsigned char c) { return (c & 0xc0) != 0x80; });
+    std::size_t colunas = 0;
+    while (!v.empty()) {
+        std::uint32_t ponto = 0;
+        const auto n = lerUtf8(v, ponto);
+        if (n == 0) {
+            ++colunas;
+            v.remove_prefix(1);
+        } else {
+            colunas += larguraPonto(ponto);
+            v.remove_prefix(n);
+        }
+    }
+    return colunas;
 }
 
 std::string cortar(std::string_view v, std::size_t max) {
@@ -65,13 +133,18 @@ std::string cortar(std::string_view v, std::size_t max) {
     if (max < 4) {
         return std::string(max, '.');
     }
-    std::size_t caracteres = 0;
+    std::size_t colunas = 0;
     std::size_t fim = 0;
     while (fim < v.size()) {
-        if ((static_cast<unsigned char>(v[fim]) & 0xc0) != 0x80 && caracteres++ == max - 3) {
+        std::uint32_t ponto = 0;
+        const auto n = lerUtf8(v.substr(fim), ponto);
+        const auto passo = n == 0 ? 1 : n;
+        const auto w = n == 0 ? 1 : larguraPonto(ponto);
+        if (colunas + w > max - 3) {
             break;
         }
-        ++fim;
+        colunas += w;
+        fim += passo;
     }
     return std::string(v.substr(0, fim)) + "...";
 }

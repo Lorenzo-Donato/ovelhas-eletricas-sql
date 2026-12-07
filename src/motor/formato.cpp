@@ -13,11 +13,32 @@ void exigir(bool condicao) {
     }
 }
 
+std::string lerTextoSql(std::istream& entrada) {
+    entrada >> std::ws;
+    std::string sql;
+    // A leitura anterior também aceitava um campo simples sem aspas.
+    if (entrada.peek() != '"') {
+        exigir(static_cast<bool>(entrada >> std::setw(limiteSql + 1) >> sql));
+        exigir(sql.size() <= limiteSql && sql.find('\0') == sql.npos);
+        return sql;
+    }
+    entrada.get();
+    for (int caractere = entrada.get(); caractere != '"'; caractere = entrada.get()) {
+        if (caractere == '\\') {
+            caractere = entrada.get();
+        }
+        exigir(caractere != std::char_traits<char>::eof() && caractere != '\0' && sql.size() < limiteSql);
+        sql += static_cast<char>(caractere);
+    }
+    return sql;
+}
+
 Jornada lerLegado(std::istream& entrada) {
     int salas = -1;
     std::string final;
     exigir(static_cast<bool>(entrada >> salas >> final) && salas >= 0 && salas <= totalSalas);
     exigir(final == "-" || (salas == totalSalas && (final == "acordar" || final == "escutar")));
+    exigir((entrada >> std::ws).eof());
     Jornada jornada;
     jornada.viuPrefacio = salas > 0;
     for (int i = 0; i < salas; ++i) {
@@ -45,13 +66,13 @@ void lerDados(std::istream& entrada, Estatistica& s, Rascunho& r, bool temRevisa
     } else if (s.tentativas > s.acertos) {
         s.revisarEm = diaAtual();
     }
-    exigir(static_cast<bool>(entrada >> std::quoted(r.texto) >> std::quoted(r.ultimoEnvio) >> n));
-    exigir(s.primeiroAcerto <= s.tentativas && s.errosSql <= s.envios && n <= limiteComandos
-        && r.texto.size() <= limiteSql && r.ultimoEnvio.size() <= limiteSql);
+    r.texto = lerTextoSql(entrada);
+    r.ultimoEnvio = lerTextoSql(entrada);
+    exigir(static_cast<bool>(entrada >> n) && s.primeiroAcerto <= s.tentativas
+        && s.errosSql <= s.envios && n <= limiteComandos);
     for (std::size_t i = 0; i < n; ++i) {
-        std::string sql;
-        exigir(static_cast<bool>(entrada >> std::quoted(sql)) && sql.size() <= limiteSql
-            && r.cabeNoHistorico(sql));
+        auto sql = lerTextoSql(entrada);
+        exigir(r.cabeNoHistorico(sql));
         r.comandos.push_back(std::move(sql));
     }
 }

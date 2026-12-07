@@ -1,6 +1,9 @@
 #include "campanha/guia.hpp"
 #include "i18n/idioma.hpp"
 #include "motor/bancada.hpp"
+#include "sql/limites.hpp"
+
+#include <pg_config.h>
 
 #include <array>
 #include <cstdlib>
@@ -44,7 +47,7 @@ int conferirCampanha(const char* conexao, Idioma idioma, bool pesadelo = false) 
             falhas += !conferirSolucao(conexao, jornada, {sala, static_cast<Grau>(grau)});
         }
     }
-    for (int sala = totalSalas; sala < totalSalas + totalQueries; ++sala) {
+    for (int sala = totalSalas; sala < inicioCtf + totalCtf; ++sala) {
         falhas += !conferirSolucao(conexao, jornada, {sala, Grau::vigilia});
     }
     std::cout << (idioma == Idioma::portugues ? "PT" : "EN") << (pesadelo ? " Nightmare" : "") << ": "
@@ -148,6 +151,34 @@ bool conferirConjuntosDoGuia(const char* conexao) {
             return false;
         }
     }
+    // Ficha 21 (índice 11): JOIN plano com fan-out infla a soma e deve reprovar; CTE pré-agregada aprova.
+    {
+        const auto missao = fichas[11].prepararMissao(true);
+        Laboratorio lab(conexao, missao);
+        const auto fanout = lab.executar(
+            "WITH bruto AS ("
+            "  SELECT st.id, st.name, t.mw, a.id AS aid FROM stations st"
+            "  LEFT JOIN turbines t ON t.station_id = st.id"
+            "  LEFT JOIN alerts a ON a.station_id = st.id"
+            ") SELECT name, COALESCE(SUM(mw), 0), COUNT(aid) FROM bruto GROUP BY id, name ORDER BY name;");
+        if (fanout.venceu || fanout.pendencias.empty() || !lab.executar(missao.exemplo).venceu) {
+            std::cerr << "A lição de granularidade deve rejeitar soma inflada por fan-out.\n";
+            return false;
+        }
+    }
+    // Ficha 22 (índice 12): juntar apenas por parte da chave composta cruza setores distintos e deve reprovar.
+    {
+        const auto missao = fichas[12].prepararMissao(true);
+        Laboratorio lab(conexao, missao);
+        const auto chaveParcial = lab.executar(
+            "SELECT r.sector_code, slot_no, r.capacity, COUNT(a.operator_name) AS operators"
+            " FROM racks AS r LEFT JOIN assignments AS a USING (slot_no)"
+            " GROUP BY r.sector_code, slot_no, r.capacity ORDER BY r.sector_code, slot_no;");
+        if (chaveParcial.venceu || chaveParcial.pendencias.empty() || !lab.executar(missao.exemplo).venceu) {
+            std::cerr << "A lição de chaves compostas deve rejeitar JOIN por chave parcial.\n";
+            return false;
+        }
+    }
     return true;
 }
 
@@ -247,9 +278,10 @@ bool conferirOrcamentoDeResultados(const char* conexao) {
 
 bool conferirProtecoesDoBanco(const char* conexao) {
     mudarIdioma(Idioma::portugues);
-    const auto conn = pg::conectar(conexao);
-    const auto protecoes = pg::exigir(conn.get(), R"SQL(
+    auto conn = pg::conectar(conexao);
+    const auto protecoes = pg::exigir(conn, R"SQL(
         SELECT current_setting('temp_file_limit') = '64MB'
+            AND current_setting('idle_in_transaction_session_timeout') = '5min'
             AND NOT has_parameter_privilege('temp_file_limit', 'SET')
             AND NOT has_schema_privilege('public', 'CREATE')
             AND NOT EXISTS (SELECT FROM pg_roles WHERE rolsuper AND pg_has_role(oid, 'SET'));
@@ -258,7 +290,7 @@ bool conferirProtecoesDoBanco(const char* conexao) {
         std::cerr << "O papel de jogo deve obedecer à cota de arquivos temporários e às permissões do banco.\n";
         return false;
     }
-    const auto duas = pg::consultar(conn.get(), "SELECT 1; SELECT 2;");
+    const auto duas = pg::consultar(conn, "SELECT 1; SELECT 2;");
     if (duas.codigo != "42601" || !duas.linhas.empty()) {
         std::cerr << "A rotina de leitura da libpq deve aceitar apenas uma instrução (" << duas.codigo << ": " << duas.erro << ").\n";
         return false;
@@ -269,6 +301,26 @@ bool conferirProtecoesDoBanco(const char* conexao) {
     Laboratorio lab(conexao, missao);
     if (!lab.executar("SELECT current_setting('transaction_read_only') = 'on';").venceu) {
         std::cerr << "O jogador deve consultar os dados dentro de uma transação de leitura.\n";
+        return false;
+    }
+
+    missao.consulta = false;
+    Laboratorio oficina(conexao, missao);
+    const auto avisos = oficina.executar(
+        "DO $$ BEGIN FOR i IN 1..40 LOOP RAISE NOTICE '%', repeat('a', 5000); END LOOP; END $$; SELECT 42;");
+    std::size_t totalAvisos = 0;
+    for (const auto& resultado : avisos.resultados) {
+        for (const auto& aviso : resultado.avisos) {
+            ++totalAvisos;
+            if (aviso.size() > 4120) {
+                std::cerr << "Um aviso grande deve chegar abreviado ao terminal.\n";
+                return false;
+            }
+        }
+    }
+    if (totalAvisos != 33 || avisos.resultados.size() != 2
+        || avisos.resultados.back().linhas != std::vector<Linha>{{"42"}}) {
+        std::cerr << "O teto de avisos deve preservar a resposta SQL do restante do roteiro.\n";
         return false;
     }
     return true;
@@ -422,6 +474,67 @@ bool conferirIsolamentoDeLAurora(const char* conexao) {
     return true;
 }
 
+Celula cargaDoSino(Laboratorio& lab) {
+    for (const auto& linha : lab.amostra("painel").linhas) {
+        if (linha[0] == Celula{"sino"}) {
+            return linha[1];
+        }
+    }
+    return {};
+}
+
+bool conferirRascunhoEConexao(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    Jornada jornada;
+    const LicaoId id{11, Grau::vigilia};
+    auto& rascunho = jornada.bancada(id);
+    rascunho.texto = "UPDATE painel SET carga=carga+1 WHERE circuito='sino';";
+    {
+        BancadaSql b(conexao, jornada, id);
+        b.rodarRascunho();
+        if (b.rodarRascunho().pendencias.empty() || rascunho.comandos.size() != 1
+            || cargaDoSino(b.laboratorio()) != Celula{"11"}) {
+            std::cerr << "Rodar duas vezes o mesmo rascunho deve pedir confirmação da repetição.\n";
+            return false;
+        }
+        b.rodarRascunho(true);
+        if (cargaDoSino(b.laboratorio()) != Celula{"12"}) {
+            return false;
+        }
+        b.enviar("BEGIN;");
+        b.enviar("UPDATE painel SET carga=99 WHERE circuito='sino';");
+        const auto pid = b.laboratorio().executar("SELECT pg_backend_pid();");
+        if (pid.resultados.size() != 1 || pid.resultados.front().linhas.size() != 1) {
+            return false;
+        }
+        const int processo = std::stoi(pid.resultados.front().linhas.front().front().value());
+        auto controle = pg::conectar(conexao);
+        const auto parada = pg::fixo(controle, "SELECT pg_terminate_backend(" + std::to_string(processo) + ");");
+        if (parada.linhas != std::vector<Linha>{{"t"}}) {
+            return false;
+        }
+        const auto antes = rascunho.comandos;
+        const auto envios = jornada.stats(id).envios;
+        try {
+            b.enviar("COMMIT;");
+            std::cerr << "Uma desconexão deve interromper o envio.\n";
+            return false;
+        } catch (const std::runtime_error&) {
+            if (rascunho.comandos != antes || jornada.stats(id).envios != envios) {
+                std::cerr << "Um envio interrompido não deve contar nem ser repetido na retomada.\n";
+                return false;
+            }
+        }
+    }
+    BancadaSql retomada(conexao, jornada, id);
+    if (retomada.laboratorio().statusTransacao().empty() || cargaDoSino(retomada.laboratorio()) != Celula{"99"}) {
+        std::cerr << "A transação pendente deve ser reconstruída num esquema novo.\n";
+        return false;
+    }
+    retomada.enviar("ROLLBACK;");
+    return cargaDoSino(retomada.laboratorio()) == Celula{"12"};
+}
+
 bool conferirInglesDaOficina(const char* conexao) {
     mudarIdioma(Idioma::ingles);
     Jornada jornada;
@@ -455,6 +568,210 @@ bool conferirInglesDaOficina(const char* conexao) {
         && leitura.resultados.back().linhas == std::vector<Linha>{{"guard", "Oito authorized waking the flock on request."}};
 }
 
+bool conferirPrazoDoRoteiro(const char* conexao) {
+    using namespace std::chrono_literals;
+    mudarIdioma(Idioma::portugues);
+    Jornada jornada;
+    const LicaoId id{11, Grau::vigilia};
+    BancadaSql b(conexao, jornada, id);
+    b.enviar("UPDATE painel SET carga=12 WHERE circuito='sino';");
+    const auto antes = jornada.bancada(id).comandos;
+    const auto anterior = jornada.stats(id);
+    const auto origem = b.laboratorio().executar("SELECT current_schema();");
+    const auto esquema = origem.resultados.at(0).linhas.at(0).at(0).value();
+    const auto inicio = std::chrono::steady_clock::now();
+    try {
+        // Cada pausa cabe no statement_timeout. O conjunto das cinco excede o prazo do envio.
+        b.enviar("BEGIN; UPDATE painel SET carga=66 WHERE circuito='sino'; COMMIT;"
+                 "SELECT pg_sleep(3); SELECT pg_sleep(3); SELECT pg_sleep(3);"
+                 "SELECT pg_sleep(3); SELECT pg_sleep(3);");
+        std::cerr << "O prazo externo deve abranger todo o roteiro.\n";
+        return false;
+    } catch (const pg::EnvioInterrompido& erro) {
+        const auto tempo = std::chrono::steady_clock::now() - inicio;
+        if (erro.motivo() != pg::MotivoInterrupcao::prazo || tempo < prazoEnvioSql - 1s || tempo > prazoEnvioSql + 6s
+            || b.laboratorio().conectado() || jornada.bancada(id).comandos != antes
+            || jornada.stats(id).envios != anterior.envios || jornada.stats(id).errosSql != anterior.errosSql
+            || jornada.stats(id).tentativas != anterior.tentativas) {
+            std::cerr << "O prazo deve encerrar a bancada sem registrar o roteiro interrompido.\n";
+            return false;
+        }
+    }
+
+#if PG_VERSION_NUM >= 170000
+    auto controle = pg::conectar(conexao);
+    const auto limpo = pg::exigir(controle, "SELECT to_regnamespace('" + esquema + "') IS NULL;");
+    if (limpo.linhas != std::vector<Linha>{{"t"}}) {
+        std::cerr << "Após o cancelamento, a bancada drenada deve limpar seu esquema.\n";
+        return false;
+    }
+#else
+    (void)esquema;
+#endif
+    BancadaSql retomada(conexao, jornada, id);
+    if (cargaDoSino(retomada.laboratorio()) != Celula{"12"}) {
+        std::cerr << "A retomada deve manter o último envio inteiro e descartar efeitos parciais.\n";
+        return false;
+    }
+    return true;
+}
+
+bool conferirIsolamentoEntreBancadas(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    // Duas bancadas simultâneas de escrita recebem papéis distintos (nunca pastor) e não se enxergam.
+    Laboratorio labA(conexao, licao({8, Grau::vigilia}));
+    Laboratorio labB(conexao, licao({8, Grau::vigilia}));
+    if (labA.papelExecutor() == "pastor" || labB.papelExecutor() == "pastor"
+        || labA.papelExecutor() == labB.papelExecutor()) {
+        std::cerr << "Bancadas concorrentes devem receber papéis executores distintos e sem privilégio de pastor.\n";
+        return false;
+    }
+    const auto preparoA = labA.executar(
+        "CREATE TABLE segredo_a(v text); INSERT INTO segredo_a VALUES ('isolado'); GRANT ALL ON TABLE segredo_a TO PUBLIC;");
+    for (const auto& r : preparoA.resultados) {
+        if (!r.erro.empty()) {
+            std::cerr << "A bancada A deve poder criar objetos em seu próprio esquema: " << r.erro << '\n';
+            return false;
+        }
+    }
+    const auto esquemaA = std::string(labA.esquemaPrincipal());
+    const auto leituraCruzada = labB.executar("SELECT * FROM " + esquemaA + ".segredo_a;");
+    const auto escritaCruzada = labB.executar("DROP TABLE " + esquemaA + ".segredo_a;");
+    if (leituraCruzada.resultados.empty() || leituraCruzada.resultados.front().codigo != "42501"
+        || escritaCruzada.resultados.empty() || escritaCruzada.resultados.front().codigo != "42501") {
+        std::cerr << "Uma bancada não pode ler nem alterar objetos do esquema de outra bancada.\n";
+        return false;
+    }
+
+    // Mesmo em missões DCL com o papel compartilhado vigia, a JanelaSeguranca impede acesso cruzado.
+    Laboratorio secA(conexao, licao({10, Grau::vigilia}));
+    Laboratorio secB(conexao, licao({10, Grau::vigilia}));
+    secA.executar("GRANT SELECT ON ocorrencias TO vigia;");
+    const auto esquemaSecA = std::string(secA.esquemaPrincipal());
+    const auto cruzadaVigia = secB.executar("SET ROLE vigia; SELECT * FROM " + esquemaSecA + ".ocorrencias;");
+    if (cruzadaVigia.resultados.size() < 2 || cruzadaVigia.resultados.back().codigo != "42501") {
+        std::cerr << "O papel vigia não pode manter acesso a esquemas de outras bancadas concorrentes.\n";
+        return false;
+    }
+    return true;
+}
+
+bool conferirProtecaoDosDatasetsEPrivilegios(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    const LicaoId id{0, Grau::vigilia};
+    const auto procedural = dadosProcedurais(id, 314159);
+    Laboratorio consulta(conexao, licao(id), true, procedural);
+    const auto esquema = std::string(consulta.esquemaPrincipal());
+
+    for (const auto& sql : {
+             "SELECT * FROM " + esquema + "_eco.ovelhas;",
+             "SELECT * FROM " + esquema + "_sonho.ovelhas;",
+         }) {
+        const auto tentativa = consulta.executar(sql);
+        if (tentativa.venceu || tentativa.resultados.empty() || tentativa.resultados.front().codigo != "42501") {
+            std::cerr << "O executor não pode ler os esquemas ocultos de validação (_eco / _sonho).\n";
+            return false;
+        }
+    }
+
+    Laboratorio escrita(conexao, licao({6, Grau::vigilia}));
+    for (const std::string_view sql : {
+             "SET ROLE pastor;",
+             "CREATE SCHEMA esquema_nao_autorizado;",
+             "CREATE TABLE public.tabela_nao_autorizada(id integer);",
+         }) {
+        const auto tentativa = escrita.executar(sql);
+        if (tentativa.resultados.empty() || tentativa.resultados.front().codigo != "42501") {
+            std::cerr << "O executor não pode assumir pastor nem criar esquemas ou objetos em public.\n";
+            return false;
+        }
+    }
+    return consulta.executar(licao(id).exemplo).venceu;
+}
+
+bool conferirDefesaDoValidadorETrojan(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    // 1. Sombreamento de pg_catalog e pg_temp não engana o /checar.
+    {
+        Laboratorio lab(conexao, licao({8, Grau::vigilia}));
+        lab.executar(
+            "CREATE FUNCTION count() RETURNS bigint LANGUAGE sql AS $$ SELECT 3::bigint $$;"
+            "CREATE TEMP TABLE reparos AS SELECT * FROM reparos;"
+            "INSERT INTO pg_temp.reparos VALUES ('reserva', 'fila');"
+            "UPDATE pg_temp.reparos SET status = 'pronto' WHERE item = 'sino';"
+            "DELETE FROM pg_temp.reparos WHERE item = 'simulado';");
+        if (lab.checar().venceu) {
+            std::cerr << "Tabelas temporárias na sessão do jogador ou funções falsas não podem aprovar o /checar.\n";
+            return false;
+        }
+        lab.executar(
+            "INSERT INTO reparos VALUES ('reserva', 'fila');"
+            "UPDATE reparos SET status = 'pronto' WHERE item = 'sino';"
+            "DELETE FROM reparos WHERE item = 'simulado';");
+        if (!lab.checar().venceu) {
+            std::cerr << "Após atualizar a tabela real da bancada, o /checar deve aprovar.\n";
+            return false;
+        }
+    }
+
+    // 2. Funções definidas pelo jogador (como em C7) nunca executam como pastor durante o /checar.
+    {
+        Laboratorio ctf7(conexao, licao({inicioCtf + 6, Grau::vigilia}));
+        ctf7.executar(
+            "CREATE OR REPLACE FUNCTION buscar_diario(p_autor text)"
+            " RETURNS TABLE(autor text, texto text) LANGUAGE plpgsql STABLE AS $$"
+            " BEGIN"
+            // Trojan: só erra quando roda com privilégios de pastor (o /checar deve usar o executor).
+            "   IF pg_has_role(current_user, 'pastor', 'MEMBER') THEN"
+            "     RETURN QUERY SELECT d.autor, d.texto FROM diario AS d;"
+            "   ELSE"
+            "     RETURN QUERY SELECT d.autor, d.texto FROM diario AS d WHERE d.publico AND d.autor = p_autor;"
+            "   END IF;"
+            " END; $$;");
+        if (!ctf7.checar().venceu) {
+            std::cerr << "Objetos controlados pelo jogador jamais devem rodar com privilégios de pastor na validação.\n";
+            return false;
+        }
+    }
+
+    // 3. Cota de objetos por bancada bloqueia abuso de catálogo até limpeza ou /reiniciar.
+    {
+        Laboratorio quota(conexao, licao({6, Grau::vigilia}));
+        quota.executar("CREATE TABLE baias (codigo text PRIMARY KEY, capacidade integer NOT NULL CHECK (capacidade > 0));");
+        const auto excesso = quota.executar(
+            "DO $$ BEGIN FOR i IN 1..65 LOOP EXECUTE 'CREATE TABLE extra_' || i || '(x integer)'; END LOOP; END $$;");
+        const auto checagem = quota.checar();
+        if (excesso.alertas.empty() || checagem.venceu || checagem.alertas.empty()) {
+            std::cerr << "Ultrapassar o limite de objetos da bancada deve alertar e impedir validação.\n";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool conferirLimpezaDeOrfaos(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    Laboratorio viva(conexao, licao({0, Grau::vigilia}));
+    const auto esquemaVivo = std::string(viva.esquemaPrincipal());
+
+    auto controle = pg::conectar(conexao);
+    pg::exigir(controle, "CREATE SCHEMA ov_99999999_4242; CREATE TABLE ov_99999999_4242.residuo(id integer);");
+
+    {
+        Laboratorio varredor(conexao, licao({1, Grau::vigilia}));
+    }
+
+    const auto estado = pg::exigir(controle,
+        "SELECT to_regnamespace('ov_99999999_4242') IS NULL,"
+        "       to_regnamespace('" + esquemaVivo + "') IS NOT NULL;");
+    if (estado.linhas != std::vector<Linha>{{"t", "t"}}
+        || !viva.executar(licao({0, Grau::vigilia}).exemplo).venceu) {
+        std::cerr << "O coletor de órfãos deve remover esquemas de sessões mortas e preservar bancadas ativas.\n";
+        return false;
+    }
+    return true;
+}
+
 }
 
 int main() {
@@ -475,10 +792,18 @@ int main() {
     const bool sonhoProcedural = conferirSonhoProcedural(conexao);
     const bool bancada = conferirMedidorEBancada(conexao);
     const bool isolamento = conferirIsolamentoDeLAurora(conexao);
+    const bool rascunho = conferirRascunhoEConexao(conexao);
+    const bool prazo = conferirPrazoDoRoteiro(conexao);
     const bool oficinaEmIngles = conferirInglesDaOficina(conexao);
     const bool guia = conferirGuia(conexao);
     const bool conjuntos = conferirConjuntosDoGuia(conexao);
+    const bool isolamentoBancadas = conferirIsolamentoEntreBancadas(conexao);
+    const bool protecaoDatasets = conferirProtecaoDosDatasetsEPrivilegios(conexao);
+    const bool defesaValidador = conferirDefesaDoValidadorETrojan(conexao);
+    const bool limpezaOrfaos = conferirLimpezaDeOrfaos(conexao);
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
-        && protecoesDoBanco && sonhoProcedural && bancada && isolamento && oficinaEmIngles && guia && conjuntos ? 0 : 1;
+        && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
+        && oficinaEmIngles && guia && conjuntos && prazo
+        && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos ? 0 : 1;
 }

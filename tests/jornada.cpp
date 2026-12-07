@@ -5,8 +5,12 @@
 #include "i18n/identificadores.hpp"
 #include "i18n/idioma.hpp"
 #include "sql/linhas.hpp"
+#include "sql/limites.hpp"
 #include "sql/sugestao.hpp"
 #include "sql/tokenizacao.hpp"
+#include "terminal/completar.hpp"
+#include "terminal/resultado.hpp"
+#include "terminal/terminal.hpp"
 
 #include <algorithm>
 #include <string>
@@ -31,6 +35,38 @@ void migrarLegado() {
     conferir(j.selecao == LicaoId{4, Grau::vigilia}, "O legado deve retomar na primeira sala incompleta.");
     conferir(j.stats({0, Grau::vigilia}).primeiroAcerto == 0, "O legado não tem estatísticas de tentativa.");
     conferir(j.liberada({3, Grau::eco}) && !j.liberada({3, Grau::aurora}), "Os graus devem abrir um de cada vez.");
+}
+
+void recusarSaveCorrompido() {
+    const auto recusado = [](const std::string& conteudo) {
+        std::istringstream entrada(conteudo);
+        try {
+            lerJornada(entrada);
+        } catch (const std::exception&) {
+            return true;
+        }
+        return false;
+    };
+    conferir(recusado("ovelhas-1\n4\n-\nsobra\n"), "O legado deve rejeitar dados após o fim do save.");
+    Jornada j;
+    j.bancada({0, Grau::vigilia}).texto = std::string("SELECT 1;\0SELECT 2;", 19);
+    std::stringstream arquivo;
+    escreverJornada(arquivo, j);
+    conferir(recusado(arquivo.str()), "O save deve recusar byte nulo no rascunho SQL.");
+    conferir(recusado(arquivo.str().substr(0, 90)), "O save deve recusar uma gravação truncada.");
+
+    auto& rascunho = j.bancada({0, Grau::vigilia});
+    rascunho.texto = "SELECT '\"\\\n';";
+    rascunho.texto.resize(limiteSql, ' ');
+    std::stringstream noLimite;
+    escreverJornada(noLimite, j);
+    const auto carregado = lerJornada(noLimite);
+    conferir(carregado.bancada({0, Grau::vigilia}).texto == rascunho.texto,
+             "A leitura limitada deve preservar SQL com aspas, barras e quebras de linha.");
+    rascunho.texto += ' ';
+    std::stringstream acimaDoLimite;
+    escreverJornada(acimaDoLimite, j);
+    conferir(recusado(acimaDoLimite.str()), "O campo SQL acima do limite deve ser recusado na leitura.");
 }
 
 void migrarVersaoDois() {
@@ -166,6 +202,8 @@ void liberarERetomarQueries() {
     Jornada j;
     const LicaoId primeira{totalSalas, Grau::vigilia};
     const LicaoId segunda{totalSalas + 1, Grau::vigilia};
+    const LicaoId primeiraDeBolso{totalSalas + 8, Grau::vigilia};
+    const LicaoId segundaDeBolso{totalSalas + 9, Grau::vigilia};
     for (int i = 0; i < totalSalas - 1; ++i) {
         conferir(j.liberada({i, Grau::vigilia}), "O chefe anterior deve liberar a próxima sala.");
         j.stats({i, Grau::vigilia}).conferir(true);
@@ -179,7 +217,11 @@ void liberarERetomarQueries() {
     conferir(!j.liberada(primeira) && !j.concluiuVigilia(), "R sozinha não libera QUERIES.");
     j.etapasVencidas.back() = etapasPorChefe.back();
     j.abrigoDoFarol = Abrigo::tunel;
-    conferir(j.liberada(primeira) && !j.liberada(segunda), "Só Q1 abre ao concluir a Vigília.");
+    conferir(j.liberada(primeira) && !j.liberada(segunda)
+             && j.liberada(primeiraDeBolso) && !j.liberada(segundaDeBolso),
+             "Q1 e Q9 devem abrir em paralelo ao concluir a Vigília.");
+    j.stats(primeiraDeBolso).conferir(true);
+    conferir(j.liberada(segundaDeBolso) && !j.liberada(segunda), "Cada trilha deve abrir seus próprios desafios.");
     j.stats(primeira).conferir(true);
     j.selecao = segunda;
     j.dentroDeSala = true;
@@ -187,7 +229,7 @@ void liberarERetomarQueries() {
     std::stringstream arquivo;
     escreverJornada(arquivo, j);
     const auto recuperada = lerJornada(arquivo);
-    conferir(recuperada.consultasResolvidas() == 1 && recuperada.selecao == segunda && recuperada.dentroDeSala,
+    conferir(recuperada.consultasResolvidas() == 2 && recuperada.selecao == segunda && recuperada.dentroDeSala,
              "O save deve retomar o arquivo na consulta selecionada após uma vitória.");
     conferir(recuperada.bancada(segunda).texto == j.bancada(segunda).texto, "O rascunho de QUERIES deve ser preservado.");
 }
@@ -550,11 +592,20 @@ void abrirColiseuEConquistas() {
     auto pesadelo = j;
     pesadelo.dificuldade = Dificuldade::pesadelo;
     --pesadelo.etapasVencidas.back();
-    conferir(!nome(pesadelo, "Sonho lúcido"), "Resolver as 18 salas ainda deixa pendente o chefe do Farol.");
+    conferir(!nome(pesadelo, "Sonho lúcido") && !nome(pesadelo, "Sem rede"),
+             "Resolver as 18 salas ainda deixa pendente o chefe do Farol nas duas conquistas.");
     ++pesadelo.etapasVencidas.back();
     conferir(nome(pesadelo, "Sonho lúcido"), "Concluir a Vigília no Pesadelo vale o Sonho lúcido.");
     pesadelo.dificuldade = Dificuldade::dificil;
-    conferir(!nome(pesadelo, "Sonho lúcido"), "A conquista pede o Pesadelo.");
+    conferir(!nome(pesadelo, "Sonho lúcido") && nome(pesadelo, "Sem rede"),
+             "Concluir no Difícil vale Sem rede mas reserva Sonho lúcido para o Pesadelo.");
+    --pesadelo.etapasVencidas.back();
+    conferir(!nome(pesadelo, "Sem rede"), "Sem rede também espera o Farol no Difícil.");
+    std::istringstream saveAntigo("ovelhas-1\n18\nescutar\n");
+    auto legado = lerJornada(saveAntigo);
+    legado.dificuldade = Dificuldade::dificil;
+    conferir(nome(legado, "Sem rede") && legado.final == Final::escutar,
+             "A conclusão reconhecida num save legado continua valendo.");
     pesadelo.coliseu.fill(2);
     pesadelo.coliseu.front() = 3;
     conferir(nome(pesadelo, "Sem rede no coliseu") && !nome(pesadelo, "Campeão do coliseu"),
@@ -582,6 +633,118 @@ void abrirColiseuEConquistas() {
     throw std::runtime_error("Uma vitória no coliseu antes da Vigília deve invalidar o save.");
 }
 
+void conferirTerminalEAutocompletar() {
+    mudarIdioma(Idioma::portugues);
+    // Largura visual em colunas de terminal (emojis largos = 2, controles/tags = sanitizados).
+    conferir(largura("🐑") == 2 && largura("Íris 🐑") == 7,
+             "Emojis largos devem ocupar duas colunas no cálculo de alinhamento.");
+    conferir(cortar("🐑🐑🐑", 5) == "🐑...",
+             "O corte de células largas deve respeitar o orçamento visual de colunas.");
+    conferir(limpo("a\x1b\xF3\xA0\x80\x81z") == "a??z",
+             "Controles ANSI e caracteres Unicode Tag devem ser neutralizados na saída.");
+
+    // Continuação léxica de expressões binárias e casts incompletos.
+    conferir(sqlIncompleto("SELECT 2 *") && sqlIncompleto("SELECT '42':") && sqlIncompleto("SELECT '42'::"),
+             "Operadores binários e casts no fim da linha devem manter a instrução aberta.");
+    conferir(!sqlIncompleto("SELECT *") && !sqlIncompleto("SELECT o.* FROM ovelhas o"),
+             "SELECT * e apelido.* continuam sendo expressões completas.");
+
+    // Autocompletar contextual: preserva o contrato "SEL" -> "ECT " e adiciona catálogo, apelidos e CTEs.
+    const std::vector<TabelaCatalogo> catalogo{
+        {"ovelhas", {"id", "nome", "carga", "sonho"}},
+        {"setores", {"id", "nome", "turno"}},
+    };
+    conferir(complemento("SEL") == "ECT " && complemento("SEL", Canal::sql, catalogo) == "ECT ",
+             "SEL deve completar unicamente para SELECT com espaço final.");
+    conferir(complemento("sel", Canal::sql, catalogo) == "ect ",
+             "Palavras-chave digitadas em minúsculas devem completar em minúsculas.");
+    conferir(complemento("SELECT * FROM ovel", Canal::sql, catalogo) == "has ",
+             "Nomes de tabelas da bancada atual devem completar pelo catálogo.");
+    conferir(complemento("SELECT nom", Canal::sql, catalogo) == "e ",
+             "Colunas repetidas em mais de uma tabela devem contar como um único candidato lógico.");
+    conferir(complemento("SELECT * FROM ovelhas AS o WHERE o.so", Canal::sql, catalogo) == "nho ",
+             "Apelido explícito com AS deve completar colunas da tabela correspondente.");
+    conferir(complemento("SELECT * FROM ovelhas o JOIN setores s ON s.id = o.id WHERE s.tu", Canal::sql, catalogo) == "rno ",
+             "Apelidos implícitos em FROM e JOIN devem resolver cada tabela separadamente.");
+    conferir(complemento("WITH fortes AS (SELECT id, carga AS potencia FROM ovelhas) SELECT * FROM fortes f WHERE f.pot",
+                         Canal::sql, catalogo) == "encia ",
+             "CTEs com WITH devem expor seu nome e suas colunas projetadas ao autocompletar.");
+    conferir(complemento("SELECT 'SEL", Canal::sql, catalogo).empty()
+                 && complemento("SELECT 1 -- SEL", Canal::sql, catalogo).empty(),
+             "Não deve completar palavras-chave dentro de literais abertos ou comentários.");
+    conferir(complemento("/exp") == "andir " && complemento("/ma") == "is "
+                 && complemento("/gu", Canal::editor) == "ardar "
+                 && complemento("/modo v") == "i " && complemento("/entrada ps") == "ql ",
+             "Atalhos da sala, do editor e argumentos de modo/entrada devem completar em português.");
+    mudarIdioma(Idioma::ingles);
+    conferir(complemento("/exp") == "and " && complemento("/mor") == "e "
+                 && complemento("/ke", Canal::editor) == "ep " && complemento("/data a") == "ll ",
+             "Atalhos da sala e do editor devem completar em inglês.");
+    mudarIdioma(Idioma::portugues);
+
+    // Exibição de resultados: distinção entre "" e <NULL>, modo expandido, paginação e cursor de erro ^.
+    Terminal terminal(false);
+    const auto capturar = [&](auto&& fn) {
+        std::ostringstream buffer;
+        auto* anterior = std::cout.rdbuf(buffer.rdbuf());
+        try {
+            fn();
+        } catch (...) {
+            std::cout.rdbuf(anterior);
+            throw;
+        }
+        std::cout.rdbuf(anterior);
+        return buffer.str();
+    };
+
+    Resultado grade;
+    grade.colunas = {"rotulo", "detalhe"};
+    grade.tipos = {25, 25};
+    for (int i = 0; i < 15; ++i) {
+        grade.linhas.push_back({i == 0 ? Celula{""} : Celula{"item"}, i == 1 ? Celula{std::nullopt} : Celula{"ok"}});
+    }
+    grade.total = 15;
+    grade.duracaoMs = 2.4;
+
+    OpcoesGrade opcoesGrade;
+    opcoesGrade.sugerirMais = true;
+    const auto saidaGrade = capturar([&] { tabela(terminal, grade, opcoesGrade); });
+    conferir(saidaGrade.find("| \"\"") != std::string::npos && saidaGrade.find("| <NULL>") != std::string::npos
+                 && saidaGrade.find("15 linhas (prévia · /mais)") != std::string::npos
+                 && saidaGrade.find("ms") != std::string::npos,
+             "A grade deve distinguir string vazia de NULL, sugerir /mais e exibir a duração.");
+
+    opcoesGrade.deslocamento = 12;
+    opcoesGrade.limiteLinhas = 5;
+    const auto saidaPagina = capturar([&] { tabela(terminal, grade, opcoesGrade); });
+    conferir(saidaPagina.find("15 linhas (13-15)") != std::string::npos,
+             "A paginação deve exibir a faixa de linhas atual.");
+
+    OpcoesGrade opcoesVerticais;
+    opcoesVerticais.expandido = true;
+    opcoesVerticais.limiteLinhas = 2;
+    const auto saidaVertical = capturar([&] { tabela(terminal, grade, opcoesVerticais); });
+    conferir(saidaVertical.find("-[ Registro 1 ]") != std::string::npos
+                 && saidaVertical.find("rotulo  | \"\"") != std::string::npos
+                 && saidaVertical.find("detalhe | <NULL>") != std::string::npos,
+             "O modo expandido deve alinhar rótulos verticais e preservar \"\" vs <NULL>.");
+
+    Resultado erro;
+    erro.erro = "ERROR:  column \"craga\" does not exist";
+    erro.codigo = "42703";
+    erro.posicaoErro = 8;
+    erro.sqlOriginal = "SELECT craga FROM ovelhas;";
+    erro.sugestao = "Você quis dizer carga?";
+    const auto saidaErroNormal = capturar([&] { tabela(terminal, erro, true); });
+    conferir(saidaErroNormal.find("  SELECT craga FROM ovelhas;\n         ^\n") != std::string::npos
+                 && saidaErroNormal.find("Você quis dizer carga?") != std::string::npos,
+             "No modo Normal, erros com posição devem apontar o token exato com ^.");
+    const auto saidaErroDificil = capturar([&] { tabela(terminal, erro, false); });
+    conferir(saidaErroDificil.find('^') == std::string::npos
+                 && saidaErroDificil.find("Você quis dizer") == std::string::npos,
+             "Nos modos Difícil e Pesadelo, o console não deve exibir ajudas extras no erro.");
+}
+
 int main() {
     try {
         fechosProprios();
@@ -590,6 +753,7 @@ int main() {
         exercitarTokenizador();
         esquemaEmIngles();
         migrarLegado();
+        recusarSaveCorrompido();
         retomarJornada();
         migrarVersaoDois();
         migrarVersaoTres();
@@ -601,6 +765,7 @@ int main() {
         cacarLobosEAbrirCtf();
         temasProprios();
         abrirColiseuEConquistas();
+        conferirTerminalEAutocompletar();
     } catch (const std::exception& erro) {
         std::cerr << erro.what() << '\n';
         return 1;

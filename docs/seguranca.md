@@ -1,0 +1,27 @@
+# Segurança do laboratório local
+
+O jogo recebe SQL, rascunhos, saves e respostas do PostgreSQL. Esses dados atravessam fronteiras diferentes. A segurança da máquina, os limites de recursos e a integridade de uma partida offline têm garantias distintas.
+
+| Superfície | Ativo | Proteção atual | Limite observado |
+| --- | --- | --- | --- |
+| SQL interativo e replay | Sessão, tabelas da missão e dados de outras jornadas | Cada bancada usa um papel executor próprio sem privilégios administrativos (`ovelhas_exec_N`/`ovelhas_sec_N`), verificado a cada conexão, com transações de leitura para consultas e histórico limitado. Veja a [ADR 0018](adr/0018-separacao-de-papeis-e-isolamento-de-bancadas.md) | Missões de DCL compartilham `vigia`/`guard` e as bancadas de segurança são serializadas por uma janela de `USAGE`. Um administrador local continua podendo tudo |
+| Preparação e checagem | Seeds, datasets alternativos e invariantes | O `pastor` só prepara. Os datasets `_eco` e `_sonho` são lidos por papéis `ovelhas_val_N` com acesso temporário. O `/checar` usa conexão limpa com o executor e `pg_catalog` na frente do `search_path` | O validador executa verificações da missão sobre objetos da bancada com os privilégios do executor, nunca do preparador |
+| Entrada do PostgreSQL no terminal | Saída, histórico e sessão do terminal | Valores, erros, avisos, identificadores e rascunhos passam pela sanitização na exibição. O código neutraliza controles e UTF-8 inválido, preservando acentos e emojis válidos | A libedit e o console nativo possuem caminhos próprios de captura de teclas. Editores externos exibem os arquivos conforme suas próprias regras |
+| Arquivo de progresso | Jornada, rascunhos e replay | Formato versionado, trava local, gravação por substituição, 64 MiB por arquivo e até 64 KiB por campo SQL. O leitor limita o campo durante a leitura | Um save válido ainda pode conter SQL alterado. Objetos voláteis, horários e funções aleatórias podem produzir um estado diferente no replay |
+| Consultas, scripts e avisos | Memória, CPU, bloqueios e armazenamento | Limites de linhas e bytes de resultado, 32 avisos por envio, diagnóstico abreviado, timeouts de sessão, arquivos temporários limitados e prazo monotônico de 12 s por operação da libpq | Uma linha inteira pode chegar à libpq antes da checagem de tamanho. A validação usa operações separadas por conjunto. O prazo do cliente limita sua espera |
+| Cancelamento ou perda de conexão | Transação e objetos descartáveis | O jogo solicita cancelamento com libpq 17+, encerra a bancada e mantém o envio interrompido fora das estatísticas e do histórico. Ao reabrir, um esquema novo é criado a partir dos envios anteriores | Se a sessão não drenar, o cliente fecha a conexão. Esquemas antigos podem permanecer, e o servidor pode continuar algum trabalho após a perda do cliente. Efeitos já confirmados fora das tabelas reconstruídas estão sujeitos ao isolamento disponível |
+
+## Perfis de uso
+
+- **Pacotes locais em Linux e Windows.** O launcher inicia um cluster temporário dedicado. As garantias dependem do processo e das permissões do sistema operacional que iniciou o jogo. O comportamento nativo precisa de verificação própria em cada plataforma.
+- **Docker Compose.** O PostgreSQL fica na rede do projeto, sem publicação de porta. A configuração limita CPU, memória e processos por serviço. O jogo usa um volume de progresso dedicado e o banco usa um volume próprio. As credenciais de desenvolvimento pertencem a esse ambiente local.
+- **PostgreSQL configurado via `OVE_DB`.** O operador escolhe a instância e provisiona `bootstrap.sql` e `db/guard.sql`. Use uma instância de treino dedicada. A checagem de papéis valida o login e as associações concedidas, enquanto a configuração do operador determina extensões, configurações de instância e recursos externos.
+- **Execução pública ou multiusuário.** A arquitetura atual serve ao aprendizado local. Hospedagem pressupõe uma credencial de execução por fronteira, validação sem elevar privilégios de objetos do jogador e limites externos de tempo e armazenamento.
+
+## Cenários e verificações
+
+Erros legítimos devem produzir diagnósticos compreensíveis e preservar os dados que a missão exige. Um save adulterado é entrada não confiável mesmo quando passa pela análise do formato. Um usuário que controla o executável ou administra a máquina pode editar o progresso e ler o código-fonte que contém soluções. Nenhuma dessas situações transforma o save em uma prova de autoria ou de conclusão.
+
+A checagem de inicialização aceita `pastor`, `vigia` e `guard` na cadeia de associação e recusa papéis extras, privilégios administrativos e papéis de treino com login ou opção de administração concedida ao executor. O teste da cadeia de papéis usa `MEMBER`, que inclui associações indiretas. Os timeouts de sessão amortecem erros de uso e configuração. [Funções de informação do PostgreSQL](https://www.postgresql.org/docs/17/functions-info.html) · [Configurações de sessão do PostgreSQL](https://www.postgresql.org/docs/17/runtime-config-client.html).
+
+Regressões locais cobrem prazo de roteiro, interrupção no terminal, orçamento de resultados e avisos, saída com controles e UTF-8 inválido, saves truncados e acima do limite, transações, reconexão e replay. A separação de identidades, a revisão de extensões, as quotas de armazenamento e a limpeza após perda total da sessão estão no [plano 3.0](roadmap-3.0.md).

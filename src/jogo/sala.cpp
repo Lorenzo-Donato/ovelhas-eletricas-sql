@@ -3,6 +3,7 @@
 #include "i18n/idioma.hpp"
 
 #include "sql/tokenizacao.hpp"
+#include "terminal/completar.hpp"
 
 #include <iostream>
 #include <string>
@@ -12,7 +13,9 @@ namespace {
 void avancarCursor(Jornada& j, LicaoId id) {
     const auto proximoGrau = static_cast<int>(id.grau) + 1;
     if (fazParteDeExpansao(id.sala)) {
-        if (fazParteDeExpansao(id.sala + 1) && fazParteDoCtf(id.sala + 1) == fazParteDoCtf(id.sala)) {
+        const int proxima = id.sala + 1;
+        if (fazParteDeExpansao(proxima) && fazParteDoCtf(proxima) == fazParteDoCtf(id.sala)
+            && proxima != totalSalas + totalQueriesOriginais) {
             j.selecao = {id.sala + 1, Grau::vigilia};
         }
     } else if (id.grau != Grau::vigilia && proximoGrau < totalGraus) {
@@ -39,11 +42,12 @@ void marcosDeQueries(const Partida& p, LicaoId id) {
         return;
     }
     if (id.sala == totalSalas + totalQueriesOriginais - 1) {
-        p.terminal.pulso(texto("Bancada de Bolso liberada", "Pocket Workshop unlocked"));
-        p.terminal.paragrafo(texto("Íris puxa uma gaveta sob a mesa. «Chegaram sete recados que o Farol não soube ler. O primeiro está na Q9.»",
-                                 "Íris pulls out a drawer beneath the desk. “Seven reports came in that the Lighthouse couldn't read. The first is in Q9.”"));
+        p.terminal.pulso(texto("Casos do Farol concluídos", "Lighthouse cases complete"));
     }
     if (id.sala == totalSalas + totalQueries - 1) {
+        p.terminal.pulso(texto("Bancada de Bolso concluída", "Pocket Workshop complete"));
+    }
+    if (p.jornada.consultasResolvidas() == totalQueries) {
         p.terminal.pulso(texto("Todas as consultas do Farol foram validadas.", "All Lighthouse queries have been validated."));
         p.terminal.paragrafo(texto("Nuvem fecha o arquivo. «Se outra voz se perder na estática, agora a gente sabe onde procurar.»",
                                  "Nuvem closes the archive. “If another voice gets lost in the static, we'll know where to look.”"));
@@ -128,6 +132,8 @@ void restaurar(Partida& p, BancadaSql& b) {
 }
 
 Cena interagir(Partida& p, BancadaSql& b) {
+    EscopoCatalogo escopoCatalogo(
+        p.terminal, p.semAjudas() ? ProvedorCatalogo{} : ProvedorCatalogo{[&] { return b.laboratorio().catalogo(); }});
     if (!b.rascunho().vazio()) {
         std::cout << (p.semAjudas() ? texto("  Bancada retomada.\n", "  Console resumed.\n")
             : texto("  Bancada retomada. As setas recuperam o último envio, e /rascunho mostra a edição guardada.\n",
@@ -135,12 +141,17 @@ Cena interagir(Partida& p, BancadaSql& b) {
         p.terminal.lembrar(Canal::sql, b.rascunho().ultimoEnvio);
     }
     const int historia = p.jornada.historia();
-    while (const auto linha = lerInstrucaoSql(p.terminal, EnvioSql::automatico, !p.semAjudas(),
+    while (const auto linha = lerInstrucaoSql(p.terminal, p.envioSql, !p.semAjudas(),
                                               b.laboratorio().statusTransacao())) {
         FluxoSala fluxo = FluxoSala::seguir;
         try {
             fluxo = acaoSala(p, b, aparar(*linha));
+        } catch (const pg::EnvioInterrompido&) {
+            throw;
         } catch (const std::exception& erro) {
+            if (!b.laboratorio().conectado()) {
+                throw;
+            }
             std::cerr << "  " << limpo(erro.what()) << '\n';
         }
         switch (fluxo) {
@@ -178,7 +189,7 @@ Cena sala(Partida& p) {
         apresentarSala(p, bancada);
         return interagir(p, bancada);
     } catch (const std::exception& erro) {
-        std::cerr << texto("  O laboratório perdeu o sinal. ", "  The lab lost its signal. ") << limpo(erro.what()) << '\n';
+        std::cerr << "  " << limpo(erro.what()) << '\n';
         p.jornada.dentroDeSala = false;
         p.salvar();
         return Cena::mapa;
