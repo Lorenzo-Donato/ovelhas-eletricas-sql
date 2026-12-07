@@ -84,8 +84,16 @@ void marcosDaCampanha(const Partida& p, LicaoId id) {
                                   "Open guide on the map to practice UNION, INTERSECT and EXCEPT in the SQL Notebook exercises."));
     }
     if (const auto proximoGrau = static_cast<int>(id.grau) + 1; proximoGrau < totalGraus) {
-        std::cout << "  " << nomeDoGrau(static_cast<Grau>(proximoGrau)) << texto(" liberado nesta sala", " unlocked in this room")
+        std::cout << texto("  Grau ", "  ") << nomeDoGrau(static_cast<Grau>(proximoGrau)) << texto(" liberado nesta sala", " unlocked in this room")
                   << " · " << texto("ir ", "go ") << rotuloDaSala(id.sala) << ' ' << proximoGrau + 1 << ".\n";
+    }
+    // Fechar os Ecos ou as Auroras de um distrito abre um grau novo do chefe dele no coliseu.
+    const int d = id.sala / salasPorDistrito;
+    const int grauNovo = id.grau == Grau::eco ? 2 : 3;
+    if (id.grau != Grau::vigilia && j.stats(id).acertos == 1 && j.resolvidosNoDistrito(d, id.grau) == salasPorDistrito
+        && j.grauDoColiseuLiberado(d, grauNovo)) {
+        p.terminal.pulso(mensagem("Coliseu: grau ", "Colosseum: rank ") + (grauNovo == 2 ? "II" : "III")
+                         + mensagem(" liberado contra ", " unlocked against ") + std::string(chefeDoDistrito(d).nome));
     }
     if (j.sinais() == totalSalas * totalGraus) {
         p.terminal.pulso(texto("O Farol já recebeu todos os 54 sinais.", "The Lighthouse has received all 54 campaign signals."));
