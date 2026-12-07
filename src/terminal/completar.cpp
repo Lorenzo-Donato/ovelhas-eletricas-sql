@@ -9,14 +9,16 @@
 
 namespace {
 constexpr std::array atalhosPt{
-    "/editor", "/editar", "/rodar", "/rascunho", "/dados", "/dica", "/licao", "/conversar", "/modelo",
+    "/editor", "/editar", "/rodar", "/rascunho", "/dados", "/esquema", "/relacoes", "/dica", "/licao", "/conversar", "/modelo",
     "/preencher", "/checar", "/plano", "/painel", "/entrada", "/modo", "/expandir", "/mais",
     "/reiniciar", "/voltar", "/menu", "/salvar", "/comandos", "/sair", "/guia",
+    "/explicacao",
 };
 constexpr std::array atalhosEn{
-    "/editor", "/edit", "/run", "/draft", "/data", "/hint", "/lesson", "/talk", "/solution",
+    "/editor", "/edit", "/run", "/draft", "/data", "/schema", "/relations", "/hint", "/lesson", "/talk", "/solution",
     "/fill", "/check", "/plan", "/board", "/input", "/mode", "/expand", "/more",
     "/reset", "/back", "/menu", "/save", "/help", "/quit", "/guide",
+    "/explanation",
 };
 constexpr std::array atalhosEditorPt{
     "/rodar", "/guardar", "/limpar", "/cancelar",
@@ -375,7 +377,7 @@ private:
     unsigned int coincidencias_ = 0;
 };
 
-std::string completarAtalho(std::string_view linhaAparadaEsquerda, Canal canal) {
+std::string completarAtalho(std::string_view linhaAparadaEsquerda, Canal canal, std::span<const TabelaCatalogo> catalogo) {
     const auto espaco = linhaAparadaEsquerda.find_first_of(" \t\n\r");
     if (espaco == linhaAparadaEsquerda.npos) {
         AcumuladorComplemento acumulador(linhaAparadaEsquerda);
@@ -414,6 +416,11 @@ std::string completarAtalho(std::string_view linhaAparadaEsquerda, Canal canal) 
     } else if (cmd == "/dados" || cmd == "/data") {
         acumulador.oferecer(idiomaAtual() == Idioma::ingles ? "all" : "tudo");
     }
+    if (cmd == "/dados" || cmd == "/data" || cmd == "/esquema" || cmd == "/schema") {
+        for (const auto& relacao : catalogo) {
+            acumulador.oferecer(relacao.nome);
+        }
+    }
     return acumulador.finalizar();
 }
 }
@@ -425,7 +432,7 @@ std::string complemento(std::string_view prefixo, Canal canal, std::span<const T
     }
     const auto desdeInicio = prefixo.substr(primeiroVisivel);
     if (desdeInicio.starts_with('/')) {
-        return completarAtalho(desdeInicio, canal);
+        return completarAtalho(desdeInicio, canal, catalogo);
     }
 
     const auto contexto = analisarPrefixo(prefixo);

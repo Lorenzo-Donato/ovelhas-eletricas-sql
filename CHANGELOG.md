@@ -1,5 +1,13 @@
 # Changelog
 
+## Ciência dos Sonhos 3.0 · Cidade dos Sonhos
+
+- Gênesis avança do Jardim à Cidade, ao Pântano, à Catedral e ao Deus da Redundância. Os objetivos trabalham fecho, chaves candidatas, decomposição e reconstrução de registros.
+- Cronos executa quatro experimentos em duas sessões PostgreSQL, com rollback, snapshots, bloqueios e deadlocks. Leviatã acrescenta dois exercícios de B-tree e comparação de planos.
+- Horizonte simula quórum, réplicas atrasadas e roteamento de chaves. Apoteose pede conciliação por quórum e recuperação idempotente, com a conquista Pastor da Eternidade. O formato `ovelhas-12` guarda o progresso e lê os saves anteriores.
+- O Pasto, a Estação, o Farol e QUERIES ganham explicações e exemplos independentes. Os esqueletos preservam funções de tempo, regex e agregação. A quinta pista mostra o modelo quando a jornada permite.
+- O CI propaga o código de saída do build e do CTest através de `tee`, para que uma falha interrompa a validação.
+
 ## Ciência dos Sonhos 3.0 · Gênesis — Jardim
 
 - O Jardim abre no mapa após a Vigília com `genesis`. São dois objetivos bilíngues de modelagem. O jogador migra setores e baias, depois liga as ovelhas à baia pela chave composta. A checagem verifica as restrições e a reconstrução do livro de entrada.
@@ -9,6 +17,11 @@
 
 - As fichas 23–25 do Caderno praticam filtros de junção externa, semijunção e relações muitos para muitos em português e inglês. A validação em dois conjuntos distingue linhas perdidas, correspondências duplicadas e equipes distintas com o mesmo nome.
 - A Hidra Cartesiana abre após a Estação, pelo comando `pontes` ou `bridges`. São três objetivos sobre laudos, travessias sem aval e somas infladas. A luta segue a dificuldade da jornada e inclui um terceiro conjunto de dados no Pesadelo.
+
+## Operação Didática · Eco A
+
+- O Eco A ensina a ler uma view e apresenta um exemplo independente de soma e `DATE`. O objetivo indica `agenda_revisoes` e um erro de coluna pode indicar onde encontrá-la.
+- `/dados` passa a reconhecer views. `/relacoes` lista o que pode ser consultado, `/esquema nome` mostra tipos, padrões e chaves, e `/dados nome` acrescenta uma amostra limitada.
 
 ## Ciência dos Sonhos 3.0 — Operações Vigia e Terminal
 

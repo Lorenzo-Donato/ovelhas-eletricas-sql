@@ -121,7 +121,12 @@ constexpr std::array<EtapaJardim, etapasDoJardim> en{{
 }};
 }
 
-Missao prepararEtapaJardim(int etapa) {
+Missao prepararCapituloGenesis(int etapa);
+
+Missao prepararEtapaGenesis(int etapa) {
+    if (etapa >= etapasDoJardim) {
+        return prepararCapituloGenesis(etapa - etapasDoJardim);
+    }
     const auto& ficha = (idiomaAtual() == Idioma::portugues ? pt : en).at(etapa);
     const bool ovelhas = etapa == 1;
     return {

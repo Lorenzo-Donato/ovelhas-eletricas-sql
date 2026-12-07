@@ -24,12 +24,15 @@ public:
     Tentativa checar();
     std::vector<std::string> tabelas();
     std::vector<TabelaCatalogo> catalogo();
+    std::vector<TabelaCatalogo> relacoes();
+    std::pair<Resultado, Resultado> esquemaDaRelacao(std::string_view nome);
     Resultado amostra(const std::string& tabela);
     std::optional<std::pair<Resultado, Tentativa>> plano();
     std::string_view sqlDoPlano() const { return sqlPlano_; }
     PerfilLaboratorio perfil() const { return perfil_; }
     std::string_view esquemaPrincipal() const { return esquema_; }
     std::string_view papelExecutor() const { return papelExecutor_; }
+    pg::Conexao abrirSessaoDaBancada() const;
     bool conectado() const;
     PGTransactionStatusType estadoDaTransacao() const;
     std::string statusTransacao() const;
@@ -61,6 +64,8 @@ private:
     Resultado consultaValidacao(std::string_view sql, const std::string& esquema);
     pg::Conexao& conexaoValidacao();
     pg::Conexao abrirConexaoChecagem() const;
+    pg::Conexao& conexaoDeInspecao();
+    std::vector<TabelaCatalogo> lerCatalogo(pg::Conexao& conexao);
     std::pair<std::vector<std::string>, std::vector<std::string>> nomesDoEsquema();
     std::size_t contarObjetosNoEsquema();
     void sugerir(Resultado& r);

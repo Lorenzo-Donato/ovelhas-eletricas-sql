@@ -48,6 +48,8 @@ struct Missao {
     std::string (*dadosProprios)(std::uint32_t semente) = nullptr;
     PainelPedagogico painel = PainelPedagogico::nenhum;
     std::optional<PerfilLaboratorio> perfil = std::nullopt;
+    std::string_view exemploDidatico = {};
+    std::string_view explicacaoDoModelo = {};
 };
 
 struct Distrito {

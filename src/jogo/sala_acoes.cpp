@@ -32,42 +32,83 @@ std::vector<std::string> tabelasCitadas(std::string_view dados) {
     return nomes;
 }
 
-void mostrarDados(Partida& p, BancadaSql& b, std::string_view argumento) {
-    const auto& m = b.missao();
-    std::cout << "\n" << m.dados << '\n';
-    const auto citadas = tabelasCitadas(m.dados);
-    const bool tudo = argumento == "tudo" || argumento == "all";
-    std::vector<std::string> exibir, outras;
-    for (auto& nome : b.laboratorio().tabelas()) {
-        const bool citada = std::ranges::find(citadas, nome) != citadas.end();
-        (tudo || citadas.empty() || citada ? exibir : outras).push_back(std::move(nome));
+std::string_view tipoDaRelacao(char tipo) {
+    switch (tipo) {
+        case 'v': return "VIEW";
+        case 'm': return texto("VIEW MATERIALIZADA", "MATERIALIZED VIEW");
+        case 'p': return texto("TABELA PARTICIONADA", "PARTITIONED TABLE");
+        default: return texto("TABELA", "TABLE");
     }
-    if (exibir.empty()) {
-        exibir.swap(outras);
+}
+
+void rotularRelacao(const TabelaCatalogo& relacao) {
+    std::cout << "  [" << tipoDaRelacao(relacao.tipo) << "] " << limpo(relacao.nome) << '\n';
+}
+
+void listarRelacoes(Partida& p, const std::vector<TabelaCatalogo>& relacoes) {
+    if (relacoes.empty()) {
+        p.terminal.paragrafo(texto("Nenhuma relação para consultar nesta bancada.", "No relations to query in this workbench."));
+        return;
     }
-    for (const auto& nome : exibir) {
-        const auto r = b.laboratorio().amostra(nome);
+    p.terminal.titulo(texto("Relações disponíveis", "Available relations"));
+    for (const auto& relacao : relacoes) {
+        rotularRelacao(relacao);
+    }
+    p.terminal.paragrafo(texto("Use /dados nome para ver a estrutura e uma amostra de uma relação.",
+                              "Use /data name to see a relation's structure and a sample."), 2);
+}
+
+void exibirRelacao(Partida& p, Laboratorio& lab, const TabelaCatalogo& relacao, bool estrutura, bool amostra) {
+    OpcoesGrade opcoes;
+    opcoes.expandido = p.modoExpandido;
+    std::cout << '\n';
+    rotularRelacao(relacao);
+    if (estrutura) {
+        const auto [colunas, chaves] = lab.esquemaDaRelacao(relacao.nome);
+        tabela(p.terminal, colunas, opcoes);
+        if (!chaves.linhas.empty() || !chaves.erro.empty()) {
+            tabela(p.terminal, chaves, opcoes);
+        }
+    }
+    if (amostra) {
+        const auto r = lab.amostra(relacao.nome);
         if (!r.comando.empty()) {
             std::cout << '\n' << limpo(r.comando) << '\n';
         }
-        OpcoesGrade opcoes;
-        opcoes.expandido = p.modoExpandido;
         tabela(p.terminal, r, opcoes);
     }
-    if (!outras.empty()) {
-        std::string nomes;
-        for (const auto& nome : outras) {
-            nomes += (nomes.empty() ? "" : ", ") + limpo(nome);
+}
+
+void mostrarDados(Partida& p, BancadaSql& b, std::string_view argumento, bool amostrar) {
+    auto& lab = b.laboratorio();
+    const auto relacoes = lab.relacoes();
+    const auto normalizado = minusculas(std::string(argumento));
+    const bool tudo = normalizado == "tudo" || normalizado == "all";
+    if (!argumento.empty() && !tudo) {
+        auto relacao = std::ranges::find(relacoes, argumento, &TabelaCatalogo::nome);
+        if (relacao == relacoes.end()) {
+            relacao = std::ranges::find(relacoes, normalizado, &TabelaCatalogo::nome);
         }
-        std::cout << '\n';
-        p.terminal.paragrafo(mensagem("Outras tabelas: ", "Other tables: ") + nomes
-                             + mensagem(". /dados tudo mostra todas.", ". /data all shows every table."), 2);
+        if (relacao != relacoes.end()) {
+            exibirRelacao(p, lab, *relacao, true, amostrar);
+        } else {
+            p.terminal.paragrafo(mensagem("Relação desconhecida nesta bancada: ", "Unknown relation in this workbench: ") + limpo(argumento));
+            listarRelacoes(p, relacoes);
+        }
+        return;
     }
-    if (!exibir.empty()) {
-        std::cout << '\n';
-        p.terminal.paragrafo(mensagem("Você também pode olhar qualquer tabela direto no SQL, como em SELECT * FROM ",
-                                      "You can also look at any table straight from SQL, as in SELECT * FROM ")
-                             + limpo(exibir.front()) + ';', 2);
+    if (amostrar && !b.missao().dados.empty()) {
+        std::cout << '\n' << b.missao().dados << '\n';
+    }
+    listarRelacoes(p, relacoes);
+    const auto citadas = tabelasCitadas(b.missao().dados);
+    const bool citaRelacao = std::ranges::any_of(relacoes, [&](const auto& r) {
+        return std::ranges::find(citadas, r.nome) != citadas.end();
+    });
+    for (const auto& relacao : relacoes) {
+        if (!amostrar || tudo || !citaRelacao || std::ranges::find(citadas, relacao.nome) != citadas.end()) {
+            exibirRelacao(p, lab, relacao, !amostrar, amostrar);
+        }
     }
 }
 
@@ -75,6 +116,11 @@ using ComandoDaSala = Comando<FluxoSala, Partida&, BancadaSql&, std::string_view
 
 FluxoSala seguir() {
     return FluxoSala::seguir;
+}
+
+void mostrarModelo(Partida& p, const Missao& m) {
+    std::cout << '\n' << m.exemplo << '\n';
+    p.terminal.paragrafo(m.explicacaoDoModelo.empty() ? m.dica : m.explicacaoDoModelo);
 }
 
 FluxoSala dica(Partida& p, BancadaSql& b, std::string_view, std::string_view) {
@@ -88,27 +134,35 @@ FluxoSala dica(Partida& p, BancadaSql& b, std::string_view, std::string_view) {
             {"INTERSECT", 12}, {"EXCEPT", 13}, {"UNION ALL", 11}, {"UNION", 10}, {"USING", 22},
             {"WITH", 20}, {"DISTINCT", 14}, {"LEFT", 3}, {"HAVING", 1}, {"LAG", 9}, {"NULLIF", 5}, {"IS NULL", 2}
         };
-        const auto ficha = std::ranges::find_if(fichas, [&](const auto& f) { return temTermo(tokens, f.first); });
+        std::vector<int> relacionadas;
+        for (const auto& [termo, ficha] : fichas) {
+            if (temTermo(tokens, termo) && std::ranges::find(relacionadas, ficha) == relacionadas.end()) {
+                relacionadas.push_back(ficha);
+            }
+        }
         if (!m.licao.empty()) {
             p.terminal.paragrafo(m.licao);
-        } else if (ficha == std::end(fichas)) {
+        } else if (relacionadas.empty()) {
             p.terminal.paragrafo(m.consulta
                 ? texto("Defina o que cada linha da resposta representa. Depois decida quais linhas entram e quais colunas saem.",
                         "Decide what each output row represents. Then choose which rows belong and which columns to return.")
                 : texto("Separe o estado inicial do estado pedido. Identifique quais registros devem mudar e use /checar para conferir.",
                         "Compare the initial state with the goal. Identify which records should change and use /check to verify."));
         }
-        if (ficha != std::end(fichas)) {
+        for (const int ficha : relacionadas) {
             p.terminal.paragrafo(mensagem("No Caderno SQL, abra /guia e escolha a ficha ",
                                           "In the SQL Notebook, open /guide and choose card ")
-                                 + std::to_string(ficha->second) + ".");
+                                 + std::to_string(ficha) + ".");
         }
         std::cout << texto("  /dica de novo mostra uma estratégia.\n", "  /hint again shows a strategy.\n");
     } else if (nivel == 2) {
-        p.terminal.paragrafo(m.dica);
+        p.terminal.paragrafo(m.exemploDidatico.empty() ? m.dica : m.exemploDidatico);
         std::cout << texto("  /dica de novo reúne os dados e as técnicas relevantes.\n",
                            "  /hint again gathers the relevant data and techniques.\n");
     } else if (nivel == 3) {
+        if (!m.exemploDidatico.empty()) {
+            p.terminal.paragrafo(m.dica);
+        }
         p.terminal.paragrafo(m.dados);
         if (!m.termos.empty()) {
             std::cout << texto("  Técnicas do objetivo", "  Techniques for this objective");
@@ -118,11 +172,13 @@ FluxoSala dica(Partida& p, BancadaSql& b, std::string_view, std::string_view) {
             std::cout << '\n';
         }
         std::cout << texto("  /dica de novo mostra o formato da solução.\n", "  /hint again shows the shape of the solution.\n");
-    } else {
+    } else if (nivel == 4) {
         std::cout << '\n' << p.terminal.cor(texto("Formato da solução", "Shape of the solution"), "1;97") << '\n'
                   << esqueleto(m.exemplo) << "\n\n";
-        std::cout << p.terminal.cor(texto("  Troque cada ___ por um nome ou valor. /modelo mostra a solução inteira.",
-                                          "  Replace each ___ with a name or value. /solution shows the full answer."), "2") << '\n';
+        std::cout << p.terminal.cor(texto("  Troque cada ___ por um nome ou valor. /dica de novo ou /modelo mostra a solução inteira.",
+                                          "  Replace each ___ with a name or value. /hint again or /solution shows the full answer."), "2") << '\n';
+    } else {
+        mostrarModelo(p, m);
     }
     p.salvar();
     return seguir();
@@ -292,12 +348,42 @@ constexpr ComandoDaSala comandosDaSala[] = {
         return seguir();
     }, false},
     {"/dica|/hint", dica, false},
-    {"/modelo|/solution", [](Partida&, BancadaSql& b, std::string_view, std::string_view) {
-        std::cout << "\n" << b.missao().exemplo << '\n';
+    {"/modelo|/solution", [](Partida& p, BancadaSql& b, std::string_view, std::string_view) {
+        mostrarModelo(p, b.missao());
+        return seguir();
+    }, false},
+    {"/explicacao|/explicação|/explanation", [](Partida& p, BancadaSql& b, std::string_view, std::string_view) {
+        if (b.estatistica().acertos == 0) {
+            p.terminal.paragrafo(texto("Conclua o objetivo para liberar a explicação.", "Clear the objective to unlock its explanation."));
+            return seguir();
+        }
+        const auto& m = b.missao();
+        p.terminal.titulo(texto("Revisão do objetivo", "Objective review"));
+        p.terminal.paragrafo(m.objetivo);
+        p.terminal.paragrafo(m.consulta
+            ? texto("A validação comparou o resultado com o modelo executado em conjuntos de dados da missão. Duplicatas e valores fazem parte da comparação.",
+                    "Validation compared the result with the reference query on the mission's datasets. Duplicates and values count in the comparison.")
+            : texto("A validação conferiu o estado da bancada. Quando a missão exige um roteiro, ela também confere as instruções executadas.",
+                    "Validation checked the workbench state. When the mission requires a script, it also checks the statements that were run."));
+        p.terminal.titulo(texto("Modelo de referência", "Reference model"));
+        mostrarModelo(p, m);
         return seguir();
     }, false},
     {"/dados|/data", [](Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
-        mostrarDados(p, b, minusculas(std::string(argumento)));
+        mostrarDados(p, b, argumento, true);
+        return seguir();
+    }, false},
+    {"/esquema|/schema", [](Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
+        mostrarDados(p, b, argumento, false);
+        return seguir();
+    }, false},
+    {"/relacoes|/relações|/relations", [](Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
+        if (argumento.empty()) {
+            listarRelacoes(p, b.laboratorio().relacoes());
+        } else {
+            p.terminal.paragrafo(texto("Use /relacoes para listar ou /esquema nome para inspecionar.",
+                                      "Use /relations to list or /schema name to inspect."));
+        }
         return seguir();
     }, false},
     {"/painel|/board", [](Partida& p, BancadaSql& b, std::string_view, std::string_view) {

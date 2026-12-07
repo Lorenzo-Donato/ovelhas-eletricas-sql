@@ -99,7 +99,8 @@ void ajudaNormal(const Missao& missao, bool breve) {
         return;
     }
     std::cout << texto("  /licao repete o objetivo; /conversar dá uma pista; /modelo mostra a solução.\n"
-                      "  /dados mostra as tabelas da missão; /dados tudo mostra todas. Ctrl-C limpa a linha.\n"
+                      "  /relacoes lista as relações; /esquema nome mostra a estrutura.\n"
+                      "  /dados nome abre uma amostra; /dados tudo mostra todas. Ctrl-C limpa a linha.\n"
                       "  /mais pagina resultados com mais de 12 linhas; /expandir (/x) alterna grade e visão vertical.\n"
                       "  /editor abre o editor de rascunho SQL. /editar [vim|nvim|vi|nano|pico] abre o editor externo.\n"
                       "  Em rascunho>, /rodar envia o roteiro. No sql>, /rascunho mostra e /rodar envia o rascunho salvo.\n"
@@ -107,7 +108,8 @@ void ajudaNormal(const Missao& missao, bool breve) {
                       "  /modo vi e /modo emacs mudam as teclas do prompt.\n"
                       "  /reiniciar restaura os dados; /salvar guarda a sessão; /menu volta à estação.\n",
                       "  /lesson repeats the goal, /talk offers a clue, and /solution shows the reference query.\n"
-                      "  /data shows the mission's tables, and /data all shows every table. Ctrl-C clears the line.\n"
+                      "  /relations lists relations; /schema name shows their structure.\n"
+                      "  /data name opens a sample; /data all shows every relation. Ctrl-C clears the line.\n"
                       "  /more pages through results past 12 rows; /expand (/x) toggles grid and vertical record views.\n"
                       "  /editor opens the built-in SQL editor. /edit [vim|nvim|vi|nano|pico] opens an external editor.\n"
                       "  At draft>, /run submits the script. At sql>, /draft shows and /run submits the saved draft.\n"

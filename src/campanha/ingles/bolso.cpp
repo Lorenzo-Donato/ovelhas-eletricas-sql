@@ -3,7 +3,8 @@
 const BolsoIngles& bolsoEmIngles() {
     static constexpr BolsoIngles missoes{{
         {"The tag beneath the soot", "Íris blows dust off a cable. “Two letters and three digits. Anything else is probably soot in the scanner.”",
-         "Clean the text before checking its format. The ^ and $ anchors require a whole-string match. Parentheses capture pieces of that match for later use.",
+         "Trim and normalize the text before testing it. The ^ and $ anchors delimit the whole string. Parentheses capture parts that regexp_matches returns as an array. Without a match the function returns zero rows, so CROSS JOIN LATERAL drops that input.\n\n"
+         "Run SELECT parts[1], parts[2]::integer FROM regexp_matches('T-07', '^([A-Z])-([0-9]+)$') AS m(parts); to get T and 7. Array positions start at 1.",
          "Show id, uppercase prefix and integer number for valid tags. Trim spaces and normalize case before accepting exactly two A–Z letters, a hyphen and three digits. Exclude NULL and invalid tags. Sort by id.",
          "CROSS JOIN LATERAL to regexp_matches on UPPER(BTRIM(...)). The first capture is the prefix and the second is the number.",
          {}, "readings(id, raw_reading). A valid example is 'rx-007'."},
@@ -12,7 +13,8 @@ const BolsoIngles& bolsoEmIngles() {
          "Show id and charge per hour, rounded to two decimal places. Keep rows with zero hours and return NULL for their rate. Sort by id.",
          "Use ROUND(charge::numeric / NULLIF(hours, 0), 2). Cast before dividing."},
         {"The hour nobody heard", "Cobre leaves three gaps on the tape. “If an hour had no signal, I need to see a zero.”",
-         "DATE_TRUNC finds the top of the hour. Use inclusive starts and exclusive ends so a reading on a boundary belongs to one hour. Generate the time buckets first to retain empty ones.",
+         "DATE_TRUNC finds the top of the hour. GENERATE_SERIES(start, stop, step) returns the marks reached by repeated steps. Run SELECT * FROM GENERATE_SERIES(2, 6, 2); to get 2, 4 and 6. With timestamps the step can be INTERVAL '1 hour'.\n\n"
+         "Put the marks on the preserved side of a LEFT JOIN. A reading belongs to the bucket that starts at or before the reading and ends after it. Count the reading id to get zero for a bucket with no match.",
          "Show hour start and reading count for the three completed hours before shift.as_of. Exclude the current hour, include empty hours, and sort oldest first.",
          "Truncate as_of to the hour. Generate three buckets, then LEFT JOIN on issued_at >= bucket AND issued_at < bucket + INTERVAL '1 hour'. Count the reading id."},
         {"Two receivers, one call", "Nuvem hangs two slips on the same nail. “Show me the reports that reached both radios and are still open.”",
