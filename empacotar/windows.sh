@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Monta o pacote para Windows 10 e 11 dentro do MSYS2 (ambiente UCRT64): o jogo, as DLLs
 # de que ele depende e um PostgreSQL portátil, com o mesmo jogar.cmd do repositório.
-# Uso: empacotar/windows.sh <pasta-do-build> <pasta-de-saída>
+# O servidor vem da distribuição oficial para Windows (a da EDB, compilada com MSVC), porque
+# o postgres do MSYS2 cai em alguns erros de sintaxe. Do MSYS2 vem só a libpq do jogo.
+# Uso: empacotar/windows.sh <pasta-do-build> <pasta-de-saída> <raiz-do-postgresql-oficial>
 set -euo pipefail
 
 build="$1"
 destino="$2"
+oficial="$3"
 raiz="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 pg="$destino/runtime/postgresql"
 
@@ -22,22 +25,22 @@ mkdir -p "$destino/runtime" "$destino/db" "$destino/licencas" "$pg/bin" "$pg/sha
 cp "$build/ovelhas.exe" "$destino/runtime/"
 copiar_dlls "$build/ovelhas.exe" "$destino/runtime"
 
+# A distribuição oficial já traz as DLLs junto dos executáveis, e o PostgreSQL acha share/
+# e lib/ relativos ao bin/.
 for programa in postgres initdb pg_ctl psql; do
-    cp "/ucrt64/bin/$programa.exe" "$pg/bin/"
-    copiar_dlls "/ucrt64/bin/$programa.exe" "$pg/bin"
+    cp "$oficial/bin/$programa.exe" "$pg/bin/"
 done
-# O PostgreSQL acha share/ e lib/ relativos ao bin/, como no /ucrt64.
-cp -r /ucrt64/share/postgresql "$pg/share/"
-cp -r /ucrt64/lib/postgresql "$pg/lib/"
-for modulo in "$pg"/lib/postgresql/*.dll; do
-    copiar_dlls "$modulo" "$pg/bin"
-done
+cp "$oficial"/bin/*.dll "$pg/bin/"
+cp -r "$oficial/share/." "$pg/share/"
+rm -rf "$pg/share/doc" "$pg/share/man"
+cp "$oficial"/lib/*.dll "$pg/lib/"
 
 cp "$raiz/jogar.cmd" "$raiz/bootstrap.sql" "$raiz/README.md" "$destino/"
 cp "$raiz/db/guard.sql" "$destino/db/"
-for pacote in postgresql libpq openssl zlib icu libxml2 gcc-libs; do
+for pacote in libpq openssl zlib gcc-libs; do
     licenca="$(ls -d /ucrt64/share/licenses/$pacote 2>/dev/null || true)"
     if [[ -n "$licenca" ]]; then
         cp -r "$licenca" "$destino/licencas/$pacote"
     fi
 done
+cp "$raiz/empacotar/LICENCA-POSTGRESQL.txt" "$destino/licencas/postgresql.txt"
