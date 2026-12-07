@@ -19,7 +19,10 @@ DistritoExtras arquivoExtras(const DistritoBase& base);
 DistritoExtras subsoloExtras(const DistritoBase& base);
 DistritoExtras farolExtras(const DistritoBase& base);
 
+// As Auroras de E, F, N e O são os casos do blecaute (investigacoes.cpp), bilíngues e
+// com dados próprios. licao() os entrega no lugar da vaga reservada no distrito.
 const Missao* investigacao(LicaoId id);
+inline Missao investigacaoReservada() { return {}; }
 std::string dadosInvestigacao(std::uint32_t perfil);
 
 struct Variante {

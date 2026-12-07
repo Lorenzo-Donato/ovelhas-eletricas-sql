@@ -386,14 +386,15 @@ if __name__ == "__main__":
                 "ORDER BY changed_at) AS n FROM audit_log WHERE field = 'species') a WHERE n = 1 AND old_value = 'wolf';\n"
                 "UPDATE genetics g SET species = 'wolf' FROM suspect s WHERE g.sheep_id = s.sheep_id;\n/check\n"
                 "boss\nUPDATE shelter_control SET plan='yard' WHERE id=1;\n/check\n"
-                "UPDATE shelter_control SET plan='tunnel' WHERE id=1;\n/check\n/quit\n"
+                "UPDATE shelter_control SET plan='tunnel' WHERE id=1;\n"
+                "CREATE INDEX ON tendons (part) WHERE controllable;\n/check\n/quit\n"
             ),
         )
         for linha in ("QUERIES opens after the Vigil. Rooms remaining: 1.",
                       "What the Lighthouse dreams", "The Forger Wolf", "Wolf unmasked", "The Astronaut God", "Objective 2/5",
                       "That's the one he thought nobody would read.", "Oito lifts the latch.", "I counted five."):
             assert linha in farol.stdout, farol.stdout
-        assert farol.stdout.count("Oito closes the gate.") == 3, farol.stdout
+        assert farol.stdout.count("Oito closes the gate.") == 2, farol.stdout
         assert farol.stdout.index("Wolf unmasked") < farol.stdout.index("Objective 1/5"), farol.stdout
         assert farol.stdout.count("Objective cleared") == 3, farol.stdout
         assert "Electric Sheep QUERIES unlocked" not in farol.stdout, farol.stdout
