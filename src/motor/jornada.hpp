@@ -85,6 +85,9 @@ public:
     int lobosPegos() const;
     std::optional<int> loboSolto() const;
     bool loboBloqueiaChefe(int distrito) const;
+    // Com um lobo solto, nenhuma sala nova da história abre; as já restauradas e os graus
+    // Eco e Aurora continuam livres.
+    bool loboBloqueiaSala(LicaoId id) const;
     void dispensarLobosSoltos();
     int sinais() const;
     int resolvidosNoDistrito(int distrito, Grau grau) const;

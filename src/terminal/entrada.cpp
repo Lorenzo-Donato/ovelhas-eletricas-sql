@@ -11,6 +11,7 @@
 #include <iostream>
 
 #include <csignal>
+#include <poll.h>
 #include <signal.h>
 #include <unistd.h>
 
@@ -122,6 +123,14 @@ void Terminal::modoVi(bool ativo) {
     el_set(el, EL_BIND, "^I", "completar-sql", nullptr);
     el_set(el, EL_BIND, "^C", "cancelar-linha", nullptr);
     el_set(el, EL_BIND, "-a", "^C", "cancelar-linha", nullptr);
+}
+
+bool Terminal::entradaPendente() const {
+    if (!interativo_) {
+        return false;
+    }
+    pollfd teclado{STDIN_FILENO, POLLIN, 0};
+    return poll(&teclado, 1, 0) > 0 && (teclado.revents & POLLIN) != 0;
 }
 
 std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, bool* cancelado, bool completar) {

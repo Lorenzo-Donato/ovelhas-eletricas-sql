@@ -93,7 +93,9 @@ void desenhar(const Partida& p) {
               << j.sinais() << '/' << totalSalas * totalGraus << texto(" desafios\n", " challenges\n")
               << "  " << static_cast<char>('A' + posicao) << " / " << nomeDoGrau(j.selecao.grau)
               << " · " << licao(j.selecao).titulo << '\n'
-              << texto("  w/a/s/d andar · e entrar · 1/2/3 grau · m mapa · atlas · ajuda\n", "  w/a/s/d move · e enter · 1/2/3 tier · m map · atlas · help\n");
+              << (j.concluiuVigilia()
+                      ? texto("  ir A 2 escolhe sala e grau · w/a/s/d andar · e entrar · ajuda\n", "  go A 2 picks room and tier · w/a/s/d move · e enter · help\n")
+                      : texto("  proxima segue a história · w/a/s/d andar · e entrar · 1/2/3 grau · ajuda\n", "  next follows the story · w/a/s/d move · e enter · 1/2/3 tier · help\n"));
     const int d = posicao / salasPorDistrito;
     if (j.chefeLiberado(d) && !j.venceuChefe(d)) {
         std::cout << "  " << chefeDoDistrito(d).nome << " · " << j.etapasVencidas[d] << '/' << etapasPorChefe[d]
@@ -164,18 +166,20 @@ bool atalhoPara(Jornada& j, std::string_view cmd) {
 void ajuda(bool dificil) {
     std::cout << texto("\n  w/a/s/d anda pelo mapa. e ou Enter abre a sala.\n"
                        "  1 Vigília · 2 Eco · 3 Aurora. Cada acerto abre o grau seguinte.\n"
-                       "  proxima segue a história. chefe abre o confronto do distrito selecionado.\n"
+                       "  proxima segue a história: abre a próxima sala, o chefe ou o lobo da vez.\n"
+                       "  chefe abre o confronto do distrito selecionado.\n"
                        "  lobo caça o lobo disfarçado de ovelha, quando houver um solto.\n"
-                       "  ir A 2 vai ao Eco da sala A.\n"
+                       "  ir A 2 seleciona o Eco da sala A; e entra nele.\n"
                        "  m redesenha o mapa. atlas lista as salas. revisao abre as revisões.\n"
                        "  estatisticas abre os números.\n"
                        "  modo vi ou modo emacs ajusta a edição de linha. epilogo volta ao rádio.\n"
                        "  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n",
                        "\n  w/a/s/d moves on the map. e or Enter opens the room.\n"
                        "  1 Vigil · 2 Echo · 3 Dawn. A clear unlocks the next tier.\n"
-                       "  next follows the story. boss enters the selected district's encounter.\n"
+                       "  next follows the story: it opens the next room, boss or wolf.\n"
+                       "  boss enters the selected district's encounter.\n"
                        "  wolf hunts the wolf disguised as a sheep, when one is loose.\n"
-                       "  go A 2 opens Echo in room A.\n"
+                       "  go A 2 selects Echo in room A; e enters it.\n"
                        "  m redraws the map. atlas lists rooms. review opens spaced reviews.\n"
                        "  stats shows your results.\n"
                        "  mode vi or mode emacs changes line editing. epilogue returns to the radio.\n"
@@ -198,10 +202,6 @@ bool mover(Partida& p, std::string_view cmd) {
         j.selecao = {destino, Grau::vigilia};
         return true;
     }
-    if (cmd == "proxima" || cmd == "next") {
-        j.irParaProxima();
-        return true;
-    }
     if ((cmd.starts_with("ir ") || cmd.starts_with("go "))) {
         return atalhoPara(j, cmd);
     }
@@ -218,7 +218,7 @@ std::optional<Cena> entrar(Partida& p) {
         && j.selecao == LicaoId{(*chefe + 1) * salasPorDistrito - 1, Grau::vigilia}) {
         return abrirChefe(p, *chefe) ? std::optional{Cena::chefe} : std::nullopt;
     }
-    if (j.selecao.grau == Grau::vigilia && !j.resolveu(j.selecao) && j.loboSolto()) {
+    if (j.loboBloqueiaSala(j.selecao)) {
         std::cout << texto("  Um lobo está solto no rebanho. Digite lobo para caçá-lo antes da próxima sala.\n",
                            "  A wolf is loose in the flock. Type wolf to hunt it before the next room.\n");
         return std::nullopt;
@@ -229,6 +229,21 @@ std::optional<Cena> entrar(Partida& p) {
         return Cena::sala;
     }
     return std::nullopt;
+}
+
+// Segue a história de onde ela parou: o lobo solto, o chefe pendente ou a próxima sala.
+std::optional<Cena> proxima(Partida& p) {
+    auto& j = p.jornada;
+    if (j.concluiuVigilia()) {
+        p.terminal.paragrafo(texto("A história da Vigília terminou. Daqui em diante você escolhe: Ecos e Auroras (ir A 2), queries, ctf ou coliseu.",
+                                  "The Vigil story is over. From here on you choose: Echoes and Dawns (go A 2), queries, ctf or colosseum."));
+        return std::nullopt;
+    }
+    if (j.loboSolto()) {
+        return abrirLobo(p) ? std::optional{Cena::lobo} : std::nullopt;
+    }
+    j.irParaProxima();
+    return entrar(p);
 }
 
 constexpr ComandoDeCena comandosDoMapa[] = {
@@ -252,6 +267,7 @@ constexpr ComandoDeCena comandosDoMapa[] = {
         return abrirChefe(p, p.jornada.selecao.sala / salasPorDistrito) ? std::optional{Cena::chefe} : std::nullopt;
     }},
     {"e|enter|entrar|", entrar},
+    {"proxima|próxima|next", proxima},
     {"atlas", [](Partida& p) -> std::optional<Cena> {
         atlas(p);
         return std::nullopt;

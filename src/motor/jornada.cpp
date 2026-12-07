@@ -100,9 +100,9 @@ int Jornada::chefesVencidos() const {
 
 std::optional<int> Jornada::chefeQueBloqueia() const {
     const int salas = historia();
-    const int distritos = salas / salasPorDistrito;
-    if (salas % salasPorDistrito == 0 && distritos > distritosLegados && !venceuChefe(distritos - 1)) {
-        return distritos - 1;
+    const int completos = salas / salasPorDistrito;
+    if (salas % salasPorDistrito == 0 && completos > distritosLegados && !venceuChefe(completos - 1)) {
+        return completos - 1;
     }
     return std::nullopt;
 }
@@ -141,6 +141,10 @@ std::optional<int> Jornada::loboSolto() const {
 bool Jornada::loboBloqueiaChefe(int distrito) const {
     const auto lobo = loboSolto();
     return lobo && salasParaLobo(*lobo) <= (distrito + 1) * salasPorDistrito && !venceuChefe(distrito);
+}
+
+bool Jornada::loboBloqueiaSala(LicaoId id) const {
+    return id.grau == Grau::vigilia && !fazParteDeExpansao(id.sala) && !resolveu(id) && loboSolto().has_value();
 }
 
 int Jornada::sinais() const {
