@@ -17,6 +17,8 @@ for argumento in "$@"; do
                   'Use the Linux package or install CMake, C++20, libedit, libpq, and PostgreSQL 17+.'
             frase 'OVE_PG_BIN aponta para o servidor; OVE_SAVE escolhe o save e OVE_LANG escolhe pt ou en.' \
                   'OVE_PG_BIN points to the server tools, OVE_SAVE selects a save, and OVE_LANG selects pt or en.'
+            frase 'Num clone do repositório, o jogo é recompilado a partir do código; OVE_USAR_PACOTE=1 força o runtime/.' \
+                  'In a repository clone the game is rebuilt from source; OVE_USAR_PACOTE=1 forces runtime/.'
             exit 0
             ;;
         --sem-animacao) ;;
@@ -27,15 +29,42 @@ for argumento in "$@"; do
     esac
 done
 
-executavel="$raiz/runtime/ovelhas"
-if [[ -x "$executavel" ]]; then
+# Numa cópia do código (clone ou ZIP do GitHub), um runtime/ antigo (de um pacote extraído aqui) não pode
+# esconder o código novo trazido por git pull: compila-se o código, a menos que não
+# haja CMake ou que OVE_USAR_PACOTE=1 peça o pacote explicitamente.
+pacote="$raiz/runtime/ovelhas"
+usar_pacote=false
+if [[ -x "$pacote" ]]; then
+    if [[ "${OVE_USAR_PACOTE:-}" == 1 ]]; then
+        usar_pacote=true
+    elif [[ -f "$raiz/CMakeLists.txt" && -d "$raiz/src" ]]; then
+        if command -v cmake >/dev/null; then
+            frase 'runtime/ ignorado: o jogo será compilado a partir do código atual (OVE_USAR_PACOTE=1 usa o pacote).' \
+                  'runtime/ ignored: the game will be built from the current source (OVE_USAR_PACOTE=1 uses the package).' >&2
+        else
+            usar_pacote=true
+            frase 'Aviso: sem CMake, usando runtime/, que pode ser mais antigo que o código deste clone.' \
+                  'Warning: CMake not found, using runtime/, which may be older than this clone.' >&2
+        fi
+    else
+        usar_pacote=true
+    fi
+fi
+
+if [[ "$usar_pacote" == true ]]; then
+    executavel="$pacote"
     pgbin="$raiz/runtime/postgresql/bin"
     export LD_LIBRARY_PATH="$raiz/runtime/lib:$raiz/runtime/postgresql/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 else
+    executavel=""
     pgbin="${OVE_PG_BIN:-}"
 fi
 if [[ -z "$pgbin" ]] && command -v pg_config >/dev/null; then
     pgbin="$(pg_config --bindir)"
+fi
+if [[ -z "$pgbin" && -x "$raiz/runtime/postgresql/bin/initdb" ]]; then
+    pgbin="$raiz/runtime/postgresql/bin"
+    export LD_LIBRARY_PATH="$raiz/runtime/postgresql/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 for ferramenta in initdb pg_ctl psql; do
     if [[ -z "$pgbin" || ! -x "$pgbin/$ferramenta" ]]; then
@@ -50,7 +79,7 @@ if [[ "$(id -u)" == "0" ]]; then
     exit 1
 fi
 
-if [[ ! -x "$executavel" ]]; then
+if [[ -z "$executavel" ]]; then
     build="${OVE_BUILD_DIR:-$raiz/build}"
     cmake -S "$raiz" -B "$build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
     cmake --build "$build" --parallel
