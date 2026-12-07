@@ -395,6 +395,7 @@ if __name__ == "__main__":
                       "That's the one he thought nobody would read.", "Oito lifts the latch.", "I counted five."):
             assert linha in farol.stdout, farol.stdout
         assert farol.stdout.count("Oito closes the gate.") == 2, farol.stdout
+        assert "Infiltration detected" in farol.stdout, farol.stdout
         assert farol.stdout.index("Wolf unmasked") < farol.stdout.index("Objective 1/5"), farol.stdout
         assert farol.stdout.count("Objective cleared") == 3, farol.stdout
         assert "Electric Sheep QUERIES unlocked" not in farol.stdout, farol.stdout

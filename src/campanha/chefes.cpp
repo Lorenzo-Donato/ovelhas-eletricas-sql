@@ -73,8 +73,8 @@ INSERT INTO route_cards VALUES
             {"Junte sectors a route_cards e retorne, uma vez por setor, sector_id e head_id dos setores com pelo menos um cartão 'ready'.",
              "Join sectors to route_cards and return sector_id and head_id once per sector with at least one 'ready' card."},
             "sectors(id, head_id)\nroute_cards(sector_id, status)",
-            {"Filtre os cartões por status e use DISTINCT para remover repetições de setor.",
-             "Filter cards by status and use DISTINCT to remove repeated sectors."},
+            {"Filtre os cartões por status. Um setor com dois cartões aparece duas vezes: agrupe por setor com GROUP BY, ou use SELECT DISTINCT, que descarta linhas repetidas.",
+             "Filter cards by status. A sector with two cards shows up twice: group by sector with GROUP BY, or use SELECT DISTINCT, which drops repeated rows."},
             "SELECT DISTINCT sec.id AS sector_id, sec.head_id FROM sectors sec JOIN route_cards rc ON rc.sector_id=sec.id WHERE rc.status='ready';",
             {"As rotas confirmadas aparecem em open_routes. Duna tira o fone. «Tem gente chamando de um setor que nem aparece na lista.»",
              "The confirmed routes appear in open_routes. Duna takes off her headset. “Someone's calling from a sector that isn't even on the list.”"}), "open_routes"),
@@ -246,8 +246,8 @@ CREATE TRIGGER audit_order AFTER UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION 
              "In a transaction, set the status of every order in clearance to 'sent' and leave the others 'queued'. "
              "Then record each sent order in broadcast_log with status 'sent'. Order 1 already has an old row in the log. COMMIT, then use /check."},
             "orders(id, authorized, status)\nclearance(id)\nbroadcast_log(order_id, status)",
-            {"Filtre as ordens pelos IDs da lista clearance. No diário, INSERT ... SELECT com ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status.",
-             "Filter the orders against the IDs in clearance. In the log, INSERT ... SELECT with ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status."},
+            {"Filtre as ordens pelos IDs da lista clearance: WHERE id IN (SELECT id FROM clearance), ou UPDATE ... FROM clearance, como no remanejamento das baias da Oficina. No diário, INSERT ... SELECT com ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status.",
+             "Filter the orders against the IDs in clearance: WHERE id IN (SELECT id FROM clearance), or UPDATE ... FROM clearance, like the pen shuffle in the Workshop. In the log, INSERT ... SELECT with ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status."},
             "BEGIN; UPDATE orders SET status='sent' WHERE id IN (SELECT id FROM clearance);\n"
             "INSERT INTO broadcast_log SELECT id, 'sent' FROM clearance ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status; COMMIT;",
             {"O rádio transmite só o que consta na lista.", "The radio transmits only the cleared orders."}),
@@ -356,8 +356,8 @@ Chefe farol(Idioma idioma) {
         {"Retorne uma coluna port para cada circuito ativo, no formato circuito-lado, por exemplo 'coil-yard'. Use o lado de shelter_control.",
          "Return one port column for each active circuit in circuit-side format, for example 'coil-yard'. Use the side from shelter_control."},
         "active_circuits(circuit)\nshelter_control(id, plan)",
-        {"Combine o circuito com o lado usando ||. O hífen é um texto entre aspas simples.",
-         "Combine the circuit and side with ||. The hyphen is text in single quotes."},
+        {"shelter_control tem uma linha só: ponha as duas tabelas no FROM (FROM a, b ou CROSS JOIN) e cada circuito ganha o lado. Junte os textos com ||; o hífen vai entre aspas simples.",
+         "shelter_control has a single row: list both tables in FROM (FROM a, b or CROSS JOIN) and every circuit gets the side. Join the text with ||; the hyphen goes in single quotes."},
         "SELECT ac.circuit || '-' || sc.plan AS port FROM active_circuits ac CROSS JOIN shelter_control sc;",
         {"O cabo da viseira entrou na rede de rádio. Use as portas de signal_ports como origem. "
          "Duna escuta o chiado e sussurra: «Dessa vez eu ouvi alguém respirar do outro lado.»",
