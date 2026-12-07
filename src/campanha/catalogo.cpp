@@ -31,6 +31,7 @@ Campanha montar() {
     for (int sala = 0; sala < totalSalas; ++sala) {
         for (int grau = 1; grau < totalGraus; ++grau) {
             catalogo[sala][grau].recompensa = recompensaPropria({sala, static_cast<Grau>(grau)}, false);
+            catalogo[sala][grau].tema = temaProprio({sala, static_cast<Grau>(grau)}, false);
         }
     }
     return catalogo;
@@ -97,6 +98,9 @@ const Missao& licao(LicaoId id) {
                                distritoEn.aliases);
                 if (const auto propria = recompensaPropria({i, static_cast<Grau>(grau)}, true); !propria.empty()) {
                     traducao[i][grau].recompensa = propria;
+                }
+                if (const auto tema = temaProprio({i, static_cast<Grau>(grau)}, true); !tema.empty()) {
+                    traducao[i][grau].tema = tema;
                 }
             }
         }

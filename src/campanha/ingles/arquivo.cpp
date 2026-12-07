@@ -25,12 +25,12 @@ const DistritoIngles& arquivoEmIngles() {
          "GRANT can name individual columns. A table-wide grant covers all columns, including ones added later.",
          "Let guard read incidents.id without access to message. Revoke its existing UPDATE.",
          "Use GRANT SELECT (id) ON incidents TO guard. Verify with /check.", {},
-         "incidents(id, message). The guard role starts with UPDATE.", "DCL / column privileges"},
+         "incidents(id, message). The guard role starts with UPDATE."},
         {"A window into the archive", "“I want the public board to show the numbers. We can keep the book inside.”",
          "A view stores a query definition. You can grant read access to the view while keeping the underlying table restricted.",
          "Create public_incidents as a view with a single id column from incidents. Give guard SELECT on the view and no read or write privilege on the base table.",
          "CREATE VIEW, GRANT on the view, and REVOKE the initial UPDATE on the base table.", {},
-         "incidents(id, message). The guard role starts with UPDATE.", "DCL / views / least privilege"},
+         "incidents(id, message). The guard role starts with UPDATE."},
         {"Two tests for one bell", "“The last test burned a coil. Try 99 on the simulator, roll it back, then record the real charges together.”",
          "BEGIN opens a transaction. COMMIT confirms its changes, and ROLLBACK discards them. Keep the test and the real operation in separate transactions.",
          "In panel, test 99 on bell within a transaction and undo it with ROLLBACK. In another transaction, set bell to 35 and bridge to 45 and COMMIT. Run /check.",
@@ -46,7 +46,7 @@ const DistritoIngles& arquivoEmIngles() {
          "SET TRANSACTION ISOLATION LEVEL configures the current transaction. Set it before reading or writing the panel. SERIALIZABLE is the strongest isolation level.",
          "Test 99 on bell and roll it back. Start another transaction, set it to SERIALIZABLE via SET TRANSACTION, set bell to 37 and bridge to 42, then commit.",
          "After the second BEGIN, use SET TRANSACTION ISOLATION LEVEL SERIALIZABLE before the first UPDATE.", {},
-         "panel(circuit, charge). The bell starts at 10 and the bridge starts at 20.", "TCL / transaction isolation"}
+         "panel(circuit, charge). The bell starts at 10 and the bridge starts at 20."}
     }};
     return distrito;
 }

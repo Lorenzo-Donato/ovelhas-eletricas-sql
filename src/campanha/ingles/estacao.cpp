@@ -10,11 +10,11 @@ const DistritoIngles& estacaoEmIngles() {
         {"The patrol roll call", "Faísca needs the names of the sheep who are awake and assigned to a patrol area.",
          "After JOIN connects the tables, WHERE controls which matched pairs reach the result.",
          "Show sector, sheep name and charge for every awake sheep with a registered sector.",
-         "Use sh for sheep and sec for sectors. Select sec.name, sh.name and sh.charge, then filter on sh.awake.", {}, {}, "INNER JOIN / filtering"},
+         "Use sh for sheep and sec for sectors. Select sec.name, sh.name and sh.charge, then filter on sh.awake."},
         {"Company for the crossing", "Every sheep crossing the gallery needs a companion from the same sector.",
          "A self join reads the same table with two aliases. Comparing the IDs prevents a pair from being listed twice.",
          "Show sector and both names for each pair in the same sector, with the lower-ID sheep first. Exclude sheep without a sector.",
-         "Give sheep two aliases, a and b. Match their sector_id and require a.id < b.id. Join sectors AS sec for sec.name.", {}, {}, "JOIN / self join"},
+         "Give sheep two aliases, a and b. Match their sector_id and require a.id < b.id. Join sectors AS sec for sec.name."},
         {"The sheep outside the route", "Duna steps out from behind a pillar. “Can you keep me on the list while my sector is blank?”",
          "LEFT JOIN preserves every row from the left table. Missing matches produce NULLs in the right table's columns.",
          "Show every sheep's name and its sector. Display 'no sector' where there is no match. Use LEFT JOIN.",
@@ -36,11 +36,11 @@ const DistritoIngles& estacaoEmIngles() {
         {"Counting by frequency", "Faísca wants the total occupancy next to the number of voices that can answer.",
          "COUNT(column) ignores NULL. FILTER restricts the rows that enter one aggregate.",
          "Show sector name, total sheep and total awake sheep for every sector. Empty sectors should have two zeros.",
-         "Use LEFT JOIN with sheep AS sh. Count sh.id and add FILTER (WHERE sh.awake) to the third column.", {}, {}, "GROUP BY / COUNT / FILTER"},
+         "Use LEFT JOIN with sheep AS sh. Count sh.id and add FILTER (WHERE sh.awake) to the third column."},
         {"The weight of silence", "“Counting voices is a start. Now tell me how much charge each group can share.”",
          "You can use AVG and SUM in the same group. HAVING filters by the aggregate calculated for the group.",
          "For sectors with total charge above 100, show sector, total charge and average charge rounded to two decimals. Ignore sheep without a sector.",
-         "Use sh for sheep. Use SUM(sh.charge) in SELECT and HAVING, and ROUND(AVG(sh.charge), 2) for the average.", {}, {}, "GROUP BY / SUM / AVG / HAVING"}
+         "Use sh for sheep. Use SUM(sh.charge) in SELECT and HAVING, and ROUND(AVG(sh.charge), 2) for the average."}
     }};
     return distrito;
 }
