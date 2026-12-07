@@ -4,7 +4,7 @@
 #include <charconv>
 #include <iostream>
 
-// Lista das expansões que abrem ao concluir a Vigília: QUERIES (em ordem) e CTF (quadro aberto).
+// QUERIES tem duas trilhas sequenciais. O CTF usa um quadro aberto na mesma cena.
 // As duas compartilham a mesma cena; uma Faixa descreve o que muda entre elas.
 namespace {
 struct Faixa {
@@ -41,8 +41,8 @@ constexpr Faixa ctf{
     {"Ovelhas Elétricas CTF", "Electric Sheep CTF"},
     {"Quadro de Bandeiras", "Flag Board"},
     totalCtfBandeiras, {"Defesa do Rebanho", "Flock Defense"},
-    {"Íris abre um quadro com nove bancos isolados, cópias descartáveis que não tocam a jornada. Em seis deles um lobo deixou uma FLAG{...} escondida. Nos outros três, você fecha a porta por onde ele entrou.",
-     "Íris opens a board with nine isolated databases, disposable copies that never touch the journey. In six of them a wolf left a hidden FLAG{...}. In the other three, you close the door it came through."},
+    {"Íris abre um quadro com nove bancadas descartáveis. Em seis delas um lobo deixou uma FLAG{...} escondida. Nas outras três, você fecha a porta por onde ele entrou.",
+     "Íris opens a board with nine disposable workbenches. In six of them a wolf left a hidden FLAG{...}. In the other three, you close the door it came through."},
     {"Essa bandeira ainda não abriu.", "This flag is not open yet."},
     &Jornada::bandeirasResolvidas,
 };
@@ -68,6 +68,9 @@ void desenhar(const Partida& p, const Faixa& f) {
     }
     std::cout << '\n';
     for (int i = 0; i < f.total; ++i) {
+        if (f.letra == 'q' && i == 0) {
+            std::cout << "\n  " << texto("Casos do Farol · Q1–Q8", "Lighthouse cases · Q1–Q8") << '\n';
+        }
         if (i == f.segundaSecao) {
             std::cout << "\n  " << f.em(f.nomeDaSegunda) << '\n';
         }
@@ -114,13 +117,13 @@ bool selecionar(Partida& p, const Faixa& f, int indice) {
     return true;
 }
 
-int primeiraPendente(const Partida& p, const Faixa& f) {
-    for (int i = 0; i < f.total; ++i) {
+int primeiraPendente(const Partida& p, const Faixa& f, int inicio, int fim) {
+    for (int i = inicio; i < fim; ++i) {
         if (!p.jornada.resolveu(f.id(i))) {
             return i;
         }
     }
-    return f.total - 1;
+    return fim - 1;
 }
 
 bool abrir(Partida& p, const Faixa& f) {
@@ -138,7 +141,7 @@ bool abrir(Partida& p, const Faixa& f) {
     }
     if (!f.contem(p.jornada.selecao.sala)) {
         p.terminal.paragrafo(f.em(f.abertura));
-        selecionar(p, f, primeiraPendente(p, f));
+        selecionar(p, f, primeiraPendente(p, f, 0, f.total));
     } else {
         p.jornada.dentroDeSala = false;
         p.salvar();
@@ -149,10 +152,10 @@ bool abrir(Partida& p, const Faixa& f) {
 void ajuda(const Partida& p) {
     const auto faixas = intervalo(faixaDe(p.jornada.selecao.sala));
     std::cout << "\n  " << faixas
-              << texto(" escolhem um desafio liberado · e ou Enter entra · proxima vai ao primeiro pendente.\n"
+              << texto(" escolhem um desafio liberado · e ou Enter entra · proxima vai ao primeiro pendente da trilha.\n"
                        "  m redesenha a lista · estatisticas abre os números · revisao abre as revisões.\n"
                        "  queries e ctf trocam de lista · salvar grava a jornada · mapa volta à Vigília · menu volta à estação · sair encerra o jogo.\n",
-                       " select an unlocked challenge · e or Enter enters · next goes to the first open one.\n"
+                       " select an unlocked challenge · e or Enter enters · next goes to the first open one in the current track.\n"
                        "  m redraws the list · stats shows your results · review opens spaced reviews.\n"
                        "  queries and ctf switch lists · save records the journey · map returns to the Vigil · menu goes to the station · quit exits the game.\n");
     if (!p.semAjudas()) {
@@ -182,7 +185,10 @@ constexpr ComandoDeCena comandosDaExpansao[] = {
     }},
     {"proxima|próxima|next", [](Partida& p) -> std::optional<Cena> {
         const auto& f = faixaDe(p.jornada.selecao.sala);
-        selecionar(p, f, primeiraPendente(p, f));
+        const bool bolso = f.letra == 'q' && p.jornada.selecao.sala >= f.inicio + f.segundaSecao;
+        const int inicio = bolso ? f.segundaSecao : 0;
+        const int fim = f.letra == 'q' && !bolso ? f.segundaSecao : f.total;
+        selecionar(p, f, primeiraPendente(p, f, inicio, fim));
         desenhar(p, f);
         return std::nullopt;
     }},

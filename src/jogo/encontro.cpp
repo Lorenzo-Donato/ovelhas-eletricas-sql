@@ -1,4 +1,5 @@
 #include "jogo/encontro.hpp"
+#include "terminal/completar.hpp"
 
 #include <algorithm>
 #include <iostream>
@@ -17,10 +18,12 @@ bool gastarVidas(const Partida& p, const Encontro& e, std::uint32_t recusasAntes
 }
 
 FluxoSala jogarEtapa(Partida& p, const Encontro& e, const Missao& missao, BancadaSql& b, const Estatistica& stats) {
+    EscopoCatalogo escopoCatalogo(
+        p.terminal, p.semAjudas() ? ProvedorCatalogo{} : ProvedorCatalogo{[&] { return b.laboratorio().catalogo(); }});
     const auto titulo = mensagem("Objetivo ", "Objective ") + std::to_string(e.etapa + 1) + '/'
         + std::to_string(e.total) + " · " + std::string(missao.titulo);
     apresentarSala(p, b, titulo);
-    while (const auto entrada = lerInstrucaoSql(p.terminal, EnvioSql::automatico, !p.semAjudas(),
+    while (const auto entrada = lerInstrucaoSql(p.terminal, p.envioSql, !p.semAjudas(),
                                                 b.laboratorio().statusTransacao())) {
         try {
             const auto recusasAntes = stats.tentativas - stats.acertos;
@@ -36,7 +39,12 @@ FluxoSala jogarEtapa(Partida& p, const Encontro& e, const Missao& missao, Bancad
             if (fluxo != FluxoSala::seguir) {
                 return fluxo;
             }
+        } catch (const pg::EnvioInterrompido&) {
+            throw;
         } catch (const std::exception& erro) {
+            if (!b.laboratorio().conectado()) {
+                throw;
+            }
             std::cerr << "  " << limpo(erro.what()) << '\n';
         }
     }
@@ -73,7 +81,7 @@ std::optional<Cena> percorrerEncontro(Partida& p, const Encontro& e) {
             }
         }
     } catch (const std::exception& erro) {
-        std::cerr << texto("  O laboratório perdeu o sinal. ", "  The lab lost its signal. ") << limpo(erro.what()) << '\n';
+        std::cerr << "  " << limpo(erro.what()) << '\n';
         e.dentro = -1;
         p.salvar();
         return Cena::mapa;

@@ -18,7 +18,7 @@ const DistritoIngles& subsoloEmIngles() {
          "Use RELEASE SAVEPOINT inner_mark before ROLLBACK TO milestone.", {},
          "panel(circuit, charge). The bell starts at 10 and the bridge starts at 20."},
         {"The patrol in two steps", "“Pick out the sheep who are awake. Then tell me which sectors are in the patrol and how much charge they have.”",
-         "A CTE is a named expression introduced by WITH. It lasts for a single statement and can feed the next step of the query.",
+         "CTE stands for Common Table Expression. WITH name AS (...) names an intermediate result. The next SELECT can read that result in FROM as if it were a table available only in this statement. Here, the first step builds the patrol list, and the second uses it to total the charge per sector. Naming each step makes clear what each row represents and lets you check the patrol before checking the totals. Card 20 in the SQL Notebook has a runnable example.",
          "Use a CTE to select awake sheep. In the outer query, show sector name and total charge for sectors with at least one awake sheep. Ignore sheep without a sector.",
          "In the CTE, select sector_id and charge WHERE awake. In the outer query, JOIN and SUM(charge).",
          "The radio calls out the reserves. There is enough power to play the whole vigil back."},

@@ -4,6 +4,9 @@ services:
     image: postgres:17
     cpus: 1.0
     mem_limit: 512m
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_PASSWORD: 'farol-local'
       POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C'
@@ -21,6 +24,7 @@ services:
     user: postgres
     cpus: 0.5
     mem_limit: 128m
+    pids_limit: 32
     cap_drop:
       - ALL
     security_opt:
@@ -37,6 +41,7 @@ services:
     build: .
     cpus: 1.0
     mem_limit: 256m
+    pids_limit: 64
     cap_drop:
       - ALL
     security_opt:

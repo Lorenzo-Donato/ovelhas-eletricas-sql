@@ -79,7 +79,8 @@ SELECT
         "INSERT INTO tabela (coluna1, coluna2) VALUES (valor1, valor2) acrescenta uma linha. INTO diz em qual tabela ela entra, a lista entre parênteses diz quais colunas você vai preencher e VALUES traz os valores na mesma ordem: o primeiro valor vai para a primeira coluna, e assim por diante. Uma coluna fora da lista recebe o DEFAULT ou NULL. Para inserir várias linhas de uma vez, separe os grupos com vírgula: VALUES (...), (...). "
         "UPDATE tabela SET coluna = valor WHERE condição altera linhas que já existem. SET diz qual coluna muda e qual valor ela passa a ter; para mudar mais de uma, separe com vírgula: SET a = 1, b = 2. O valor pode usar a própria coluna, como SET carga = carga + 10. "
         "DELETE FROM tabela WHERE condição apaga linhas inteiras. FROM diz de qual tabela elas saem; não há lista de colunas, porque DELETE nunca apaga só um campo. "
-        "Em UPDATE e DELETE, o WHERE escolhe as linhas afetadas. Sem WHERE, o comando vale para a tabela inteira. RETURNING, no fim de qualquer um dos três, mostra as linhas afetadas; o modelo usa RETURNING para exibir a reserva assim que ela entra na fila.",
+        "Em UPDATE e DELETE, o WHERE escolhe as linhas afetadas. Sem WHERE, o comando vale para a tabela inteira. RETURNING mostra as linhas afetadas. "
+        "Para copiar várias linhas de outra tabela, use INSERT INTO ... SELECT no lugar de VALUES. Para atualizar a partir de outra tabela, use UPDATE ... FROM e ligue as chaves em WHERE, com no máximo uma linha de origem para cada linha alterada.",
         "Em reparos, adicione reserva com status 'fila', mude sino para 'pronto' e remova simulado. Preserve farol. Rode /checar.",
         "reparos(item, status)",
         "Em UPDATE e DELETE, use WHERE item = '...' para atingir uma linha. A chave primária é item.",

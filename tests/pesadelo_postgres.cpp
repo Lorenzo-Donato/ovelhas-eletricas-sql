@@ -145,8 +145,10 @@ void testarRelogios(std::string_view conexao) {
                    "o relógio das janelas deve continuar na mesma referência nos três conjuntos", patrulha, semente);
         }
 
-        const auto& ficha = fichasDePraticaSql().back();
-        const auto missao = ficha.prepararMissao(true);
+        const auto fichas = fichasDePraticaSql();
+        const auto ficha = std::ranges::find_if(fichas, [](const auto& f) { return f.pratica->tecnica == "AT TIME ZONE"; });
+        exigir(ficha != fichas.end(), "a ficha de instantes deve estar disponível", patrulha, semente);
+        const auto missao = ficha->prepararMissao(true);
         Laboratorio laboratorio(conexao, missao);
         const auto tentativa = laboratorio.executar(missao.exemplo);
         const std::vector<Linha> esperadas{{"R-1", "2142-05-18"}, {"R-3", "2142-05-19"}};
@@ -171,7 +173,7 @@ bool recriaEsquema(LicaoId id) {
     return usaIdentidade || licao(id).dadosProprios != nullptr;
 }
 
-auto prepararEsquemas(PGconn* conexao, const std::string& prefixo, const std::vector<LicaoId>& consultas) {
+auto prepararEsquemas(pg::Conexao& conexao, const std::string& prefixo, const std::vector<LicaoId>& consultas) {
     std::array<std::vector<std::string>, 2> esquemas;
     pg::exigir(conexao, "BEGIN;");
     for (std::size_t lang = 0; lang < esquemas.size(); ++lang) {
@@ -190,7 +192,7 @@ auto prepararEsquemas(PGconn* conexao, const std::string& prefixo, const std::ve
     return esquemas;
 }
 
-void medir(PGconn* conexao, const std::string& esquema, LicaoId id, std::uint32_t semente,
+void medir(pg::Conexao& conexao, const std::string& esquema, LicaoId id, std::uint32_t semente,
            VersaoProcedural versao, Medida& medida) {
     const auto& missao = licao(id);
     const auto dados = dadosProcedurais(id, semente, versao);
@@ -268,9 +270,9 @@ int main(int argc, char** argv) {
             }
         }
         std::vector<Medida> medidas(consultas.size());
-        const auto auditoria = pg::conectar(conexao);
+        auto auditoria = pg::conectar(conexao);
         // O relógio de jogo continua valendo na BancadaSql, mesmo durante uma auditoria extensa.
-        pg::exigir(auditoria.get(), "SET statement_timeout = '15s';");
+        pg::exigir(auditoria, "SET statement_timeout = '15s';");
         const auto prefixo = "auditoria_" + std::to_string(PQbackendPID(auditoria.get()));
         std::array<std::vector<std::string>, 2> esquemas;
         constexpr std::uint32_t tamanhoLote = 16;
@@ -278,12 +280,12 @@ int main(int argc, char** argv) {
             const auto rodada = i - inicio;
             if (rodada % tamanhoLote == 0) {
                 // Fechar os lotes permite que o PostgreSQL limpe as alterações no catálogo.
-                esquemas = prepararEsquemas(auditoria.get(), prefixo, consultas);
+                esquemas = prepararEsquemas(auditoria, prefixo, consultas);
             }
             mudarIdioma(i % 2 == 0 ? Idioma::portugues : Idioma::ingles);
             const std::uint32_t semente = i == 1 ? std::numeric_limits<std::uint32_t>::max() : i * 2654435761u;
             for (std::size_t j = 0; j < consultas.size(); ++j) {
-                medir(auditoria.get(), esquemas[i % 2][j], consultas[j], semente, versao, medidas[j]);
+                medir(auditoria, esquemas[i % 2][j], consultas[j], semente, versao, medidas[j]);
             }
             if (!somenteSondas || rodada % 4 == 0) {
                 // Confirma o percurso normal do jogo com a semente gravada na jornada.
@@ -298,7 +300,7 @@ int main(int argc, char** argv) {
                        "a bancada regular não registrou a vitória", id, semente);
             }
             if ((rodada + 1) % tamanhoLote == 0 || rodada + 1 == quantidade) {
-                pg::exigir(auditoria.get(), "ROLLBACK;");
+                pg::exigir(auditoria, "ROLLBACK;");
             }
             if (quantidade >= 64 && (rodada + 1) % 64 == 0) {
                 std::cerr << rodada + 1 << '/' << quantidade << " jornadas concluídas (gerador " << gerador << ").\n";

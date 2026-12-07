@@ -56,14 +56,10 @@ std::string contar(std::uint32_t n, std::string_view ptUm, std::string_view ptVa
     return std::to_string(n) + ' ' + mensagem(n == 1 ? ptUm : ptVarios, n == 1 ? enUm : enVarios);
 }
 
-std::string coluna(std::string_view entrada, std::size_t largura) {
+std::string coluna(std::string_view entrada, std::size_t alvo) {
     std::string texto(entrada);
-    // Conta caracteres, não bytes: os nomes dos distritos têm acentos.
-    std::size_t visiveis = 0;
-    for (const unsigned char c : texto) {
-        visiveis += (c & 0xC0) != 0x80;
-    }
-    texto.append(visiveis < largura ? largura - visiveis : 1, ' ');
+    const auto visiveis = largura(texto);
+    texto.append(visiveis < alvo ? alvo - visiveis : 1, ' ');
     return texto;
 }
 

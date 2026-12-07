@@ -32,7 +32,7 @@ const DistritoIngles& arquivoEmIngles() {
          "CREATE VIEW, GRANT on the view, and REVOKE the initial UPDATE on the base table.", {},
          "incidents(id, message). The guard role starts with UPDATE."},
         {"Two tests for one bell", "“The last test burned a coil. Try 99 on the simulator, roll it back, then record the real charges together.”",
-         "BEGIN opens a transaction. COMMIT confirms its changes, and ROLLBACK discards them. Keep the test and the real operation in separate transactions.",
+         "Outside BEGIN, each successful statement commits automatically. Inside the block, COMMIT confirms every change together and ROLLBACK discards them. A SQL error can abort the block; use ROLLBACK before starting another. The board distinguishes pending charges from committed ones.",
          "In panel, test 99 on bell within a transaction and undo it with ROLLBACK. In another transaction, set bell to 35 and bridge to 45 and COMMIT. Run /check.",
          "Explicitly open and close both transactions. To run the whole script, open /editor, paste the SQL, and type /run at draft>. Then use /check.",
          "The bell rings so softly that sleeping sheep only twitch their ears.",

@@ -54,6 +54,48 @@ INSERT INTO time_logs VALUES
 ('S-3', TIMESTAMP '2142-05-22 00:02', 'Asia/Tokyo', TIMESTAMPTZ '2142-05-21 15:02+00');
 )SQL"};
 
+constexpr DadosPraticaSql usinas{
+    R"SQL(
+CREATE TABLE stations(id integer PRIMARY KEY, name text NOT NULL);
+CREATE TABLE turbines(id integer PRIMARY KEY, station_id integer NOT NULL REFERENCES stations(id), mw integer NOT NULL);
+CREATE TABLE alerts(id integer PRIMARY KEY, station_id integer NOT NULL REFERENCES stations(id), kind text NOT NULL);
+)SQL",
+    R"SQL(
+INSERT INTO stations VALUES (1,'North'), (2,'South'), (3,'West');
+INSERT INTO turbines VALUES (10,1,30), (11,1,40), (12,2,50);
+INSERT INTO alerts VALUES (100,1,'wind'), (101,1,'ice'), (102,1,'grid'), (103,3,'fog');
+)SQL",
+    R"SQL(
+INSERT INTO stations VALUES (10,'Bridge'), (20,'Lighthouse'), (30,'Harbor');
+INSERT INTO turbines VALUES (1,10,25), (2,20,60), (3,20,80), (4,20,10);
+INSERT INTO alerts VALUES (1,10,'surge'), (2,10,'rain'), (3,20,'wind'), (4,20,'static');
+)SQL"};
+
+constexpr DadosPraticaSql escalas{
+    R"SQL(
+CREATE TABLE racks(
+    sector_code text NOT NULL,
+    slot_no integer NOT NULL,
+    capacity integer NOT NULL,
+    PRIMARY KEY (sector_code, slot_no)
+);
+CREATE TABLE assignments(
+    sector_code text NOT NULL,
+    slot_no integer NOT NULL,
+    operator_name text NOT NULL,
+    PRIMARY KEY (sector_code, slot_no, operator_name),
+    FOREIGN KEY (sector_code, slot_no) REFERENCES racks(sector_code, slot_no)
+);
+)SQL",
+    R"SQL(
+INSERT INTO racks VALUES ('N',1,40), ('N',2,25), ('S',1,90), ('W',1,30);
+INSERT INTO assignments VALUES ('N',1,'Iris'), ('N',1,'Cobre'), ('S',1,'Duna'), ('N',2,'Iris');
+)SQL",
+    R"SQL(
+INSERT INTO racks VALUES ('E',1,50), ('E',2,70), ('S',1,15), ('S',2,85);
+INSERT INTO assignments VALUES ('E',1,'Nuvem'), ('S',2,'Nuvem'), ('S',2,'Oito');
+)SQL"};
+
 constexpr PraticaSql uniao{
     radios,
     "SELECT sector FROM radio_a\nUNION\nSELECT sector FROM radio_b\nORDER BY sector NULLS LAST;",
@@ -114,6 +156,52 @@ constexpr PraticaSql instantes{
     "WHERE (wall_time AT TIME ZONE station_zone) = recorded_at\nORDER BY label;",
     "AT TIME ZONE"};
 
+constexpr PraticaSql cte{
+    estacoes,
+    "WITH strong AS (\n"
+    "    SELECT station_id, label FROM signals WHERE charge >= 60\n"
+    ")\nSELECT label FROM strong ORDER BY label;",
+    "WITH measured AS (\n"
+    "    SELECT station_id FROM signals WHERE charge IS NOT NULL\n"
+    "), totals AS (\n"
+    "    SELECT station_id, COUNT(*) AS readings FROM measured GROUP BY station_id\n"
+    ")\nSELECT st.name, COALESCE(t.readings, 0) AS readings\n"
+    "FROM stations AS st LEFT JOIN totals AS t ON t.station_id = st.id\n"
+    "ORDER BY st.name;",
+    "WITH"};
+
+constexpr PraticaSql granularidade{
+    usinas,
+    "SELECT st.name, COALESCE(SUM(t.mw), 0) AS inflated_mw, COUNT(a.id) AS inflated_alerts\n"
+    "FROM stations AS st\n"
+    "LEFT JOIN turbines AS t ON t.station_id = st.id\n"
+    "LEFT JOIN alerts AS a ON a.station_id = st.id\n"
+    "GROUP BY st.id, st.name\n"
+    "ORDER BY st.name;",
+    "WITH power_by_station AS (\n"
+    "    SELECT station_id, SUM(mw) AS total_mw FROM turbines GROUP BY station_id\n"
+    "), alerts_by_station AS (\n"
+    "    SELECT station_id, COUNT(*) AS alert_count FROM alerts GROUP BY station_id\n"
+    ")\nSELECT st.name, COALESCE(p.total_mw, 0) AS total_mw, COALESCE(a.alert_count, 0) AS alert_count\n"
+    "FROM stations AS st\n"
+    "LEFT JOIN power_by_station AS p ON p.station_id = st.id\n"
+    "LEFT JOIN alerts_by_station AS a ON a.station_id = st.id\n"
+    "ORDER BY st.name;",
+    "WITH"};
+
+constexpr PraticaSql chavesCompostas{
+    escalas,
+    "SELECT sector_code, slot_no, r.capacity, a.operator_name\n"
+    "FROM racks AS r\n"
+    "JOIN assignments AS a USING (sector_code, slot_no)\n"
+    "ORDER BY sector_code, slot_no, a.operator_name;",
+    "SELECT sector_code, slot_no, r.capacity, COUNT(a.operator_name) AS operators\n"
+    "FROM racks AS r\n"
+    "LEFT JOIN assignments AS a USING (sector_code, slot_no)\n"
+    "GROUP BY sector_code, slot_no, r.capacity\n"
+    "ORDER BY sector_code, slot_no;",
+    "USING"};
+
 constexpr FichaSql ficha(const PraticaSql& pratica, std::string_view titulo, std::string_view ideia,
                         std::string_view objetivo, std::string_view dica) {
     return {titulo, ideia, pratica.exemplo, &pratica, objetivo, dica};
@@ -161,7 +249,19 @@ std::span<const FichaSql> fichasDePraticaSql() {
         ficha(instantes, "TIMESTAMP, TIMESTAMPTZ e Instant",
               "TIMESTAMP guarda a leitura de um relógio local. Com o fuso da estação, AT TIME ZONE transforma essa leitura em TIMESTAMPTZ e identifica um instante na linha do tempo, o mesmo conceito de java.time.Instant. O PostgreSQL exibe TIMESTAMPTZ no fuso da sessão. Para o dia local do registro, extraia o DATE da leitura local.",
               "Liste label e a data local das leituras em que wall_time, interpretado no fuso station_zone, representa o mesmo instante de recorded_at. Ordene por label.",
-              "Compare (wall_time AT TIME ZONE station_zone) com recorded_at. Na saída, use wall_time::date para preservar o dia da estação.")
+              "Compare (wall_time AT TIME ZONE station_zone) com recorded_at. Na saída, use wall_time::date para preservar o dia da estação."),
+        ficha(cte, "CTE com WITH · nomear as etapas da consulta",
+              "Uma CTE (Common Table Expression) dá nome ao resultado de uma etapa, que pode aparecer no FROM da consulta principal ou de outra CTE. Esse nome só existe na instrução atual. No exemplo, strong guarda uma linha por sinal com carga de pelo menos 60. Para conferir a CTE, troque o SELECT final por SELECT * FROM strong. Pré-agregar em uma CTE também permite chegar a uma linha por estação antes de juntar com outros dados. Uma CTE ajuda a organizar a lógica; o plano do PostgreSQL decide como executar a consulta, e usar WITH por si só não garante ganho de desempenho.",
+              "Mostre name e o número de leituras com carga conhecida para cada estação, inclusive estações com zero. Use WITH e ordene por name. Ignore leituras sem uma estação cadastrada.",
+              "Separe as leituras com carga em uma CTE e conte por station_id. Na consulta final, preserve stations com LEFT JOIN e use COALESCE para exibir zero."),
+        ficha(granularidade, "Granularidade e fan-out · cruzar duas relações 1:N",
+              "Cada tabela tem uma granularidade: o que uma única linha representa. Quando stations se liga a duas tabelas 1:N independentes (turbines e alerts), juntar as três de uma vez multiplica cada turbina por cada alerta da mesma estação (fan-out). Rode o exemplo com r: North tem 70 MW (30 + 40) e 3 alertas, mas o JOIN direto produz 2 × 3 = 6 linhas e infla a soma para 210 MW! Para preservar a verdade dos dados, agregue cada ramo separadamente até ter uma linha por station_id antes de juntar.",
+              "Mostre name, a soma real de mw das turbinas e a contagem real de alertas para cada estação em stations (exibindo 0 quando não houver turbinas ou alertas). Use WITH para pré-agregar na granularidade da estação e ordene por name.",
+              "Crie uma CTE que some mw por station_id em turbines e outra que conte linhas por station_id em alerts. Depois faça LEFT JOIN das duas CTEs a partir de stations e aplique COALESCE(..., 0)."),
+        ficha(chavesCompostas, "Chaves compostas e USING · identidade em várias colunas",
+              "Nem toda entidade usa um id isolado: em racks, a chave primária é o par (sector_code, slot_no), porque o slot 1 existe tanto no setor N quanto no setor S. A tabela associativa assignments referencia as duas colunas na chave estrangeira. Juntar apenas por slot_no misturaria setores distintos! A cláusula USING (sector_code, slot_no) exige igualdade no par completo e expõe cada coluna da chave uma única vez no resultado.",
+              "Para cada bancada em racks, mostre sector_code, slot_no, capacity e quantos operadores estão alocados nela em assignments (0 quando não houver nenhum). Use LEFT JOIN ... USING (sector_code, slot_no) e ordene por sector_code e slot_no.",
+              "Faça LEFT JOIN assignments AS a USING (sector_code, slot_no) a partir de racks AS r, agrupe por sector_code, slot_no e r.capacity, e conte a.operator_name (que vale 0 nas bancadas sem operador).")
     };
     static constexpr std::array en{
         ficha(uniao, "UNION · one catalog without duplicates",
@@ -203,7 +303,19 @@ std::span<const FichaSql> fichasDePraticaSql() {
         ficha(instantes, "TIMESTAMP, TIMESTAMPTZ and Instant",
               "TIMESTAMP stores a wall-clock reading. Given the station's time zone, AT TIME ZONE turns that reading into TIMESTAMPTZ and identifies a point on the timeline, the same concept as java.time.Instant. PostgreSQL displays TIMESTAMPTZ in the session's time zone. Extract DATE from the wall-clock reading to get the station's local day.",
               "List label and the local date of readings where wall_time, interpreted in station_zone, represents the same instant as recorded_at. Sort by label.",
-              "Compare (wall_time AT TIME ZONE station_zone) with recorded_at. Return wall_time::date to preserve the station's local day.")
+              "Compare (wall_time AT TIME ZONE station_zone) with recorded_at. Return wall_time::date to preserve the station's local day."),
+        ficha(cte, "CTEs with WITH · name the steps of a query",
+              "A CTE (Common Table Expression) names an intermediate result that can appear in the FROM of the main query or another CTE. The name exists only in this statement. In the example, strong has one row per signal with a charge of at least 60. To check the CTE, replace the final SELECT with SELECT * FROM strong. Pre-aggregating in a CTE can also give you one row per station before joining other data. A CTE organizes the logic; the PostgreSQL planner decides how to execute it, and WITH alone guarantees no speedup.",
+              "Show name and the number of readings with a known charge for every station, including stations with zero. Use WITH and sort by name. Skip readings without a registered station.",
+              "Filter readings with known charges in a CTE and count by station_id. In the final query, preserve stations with LEFT JOIN and use COALESCE to display zero."),
+        ficha(granularidade, "Granularity and fan-out · joining two 1:N branches",
+              "Every table has a grain: what one row represents. When stations connects to two independent 1:N tables (turbines and alerts), joining all three at once multiplies every turbine by every alert of the same station (fan-out). Run the example with r: North has 70 MW (30 + 40) and 3 alerts, yet a flat JOIN produces 2 × 3 = 6 rows and inflates the sum to 210 MW! To keep numbers truthful, pre-aggregate each branch to one row per station_id before joining.",
+              "Show name, the true sum of turbine mw, and the true alert count for every station in stations (displaying 0 when a station has no turbines or no alerts). Use WITH to pre-aggregate at the station grain and sort by name.",
+              "Write one CTE summing mw by station_id from turbines and another counting rows by station_id from alerts. LEFT JOIN both CTEs onto stations and wrap the totals in COALESCE(..., 0)."),
+        ficha(chavesCompostas, "Composite keys and USING · multi-column identity",
+              "Not every table uses a single surrogate ID: in racks, the primary key is the pair (sector_code, slot_no), because slot 1 exists in sector N and in sector S. The associative table assignments references both columns in its foreign key. Joining on slot_no alone would cross-match different sectors! USING (sector_code, slot_no) matches the full composite key and outputs each key column once.",
+              "For every rack in racks, show sector_code, slot_no, capacity, and how many operators are assigned to it in assignments (0 when there are none). Use LEFT JOIN ... USING (sector_code, slot_no) and sort by sector_code and slot_no.",
+              "LEFT JOIN assignments AS a USING (sector_code, slot_no) onto racks AS r, group by sector_code, slot_no, and r.capacity, and count a.operator_name (which yields 0 for unassigned racks).")
     };
     return idiomaAtual() == Idioma::portugues ? std::span<const FichaSql>(pt) : std::span<const FichaSql>(en);
 }

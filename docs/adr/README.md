@@ -7,7 +7,7 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido, as alternati
 | [0001](0001-registrar-decisoes.md) | Registrar decisões de arquitetura em ADRs | aceito |
 | [0002](0002-cpp20-libpq-libedit.md) | C++20 com libpq e libedit, sem framework | aceito |
 | [0003](0003-camadas-de-bibliotecas.md) | Separar o código em bibliotecas por camada | aceito |
-| [0004](0004-bancada-isolada.md) | Uma bancada isolada por missão, com papel de privilégio mínimo | aceito |
+| [0004](0004-bancada-isolada.md) | Uma bancada isolada por missão, com papel de privilégio mínimo | substituído por 0016 |
 | [0005](0005-validacao-multiplos-conjuntos.md) | Validar consultas contra mais de um conjunto de dados | aceito |
 | [0006](0006-missoes-de-estado-checar.md) | Missões de estado verificadas por SQL booleano | aceito |
 | [0007](0007-save-texto-versionado.md) | Save em texto, versionado e compatível com versões anteriores | aceito |
@@ -19,6 +19,9 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido, as alternati
 | [0013](0013-ctf-em-bancos-descartaveis.md) | A expansão CTF roda só em bancos descartáveis e reaproveita a lista de QUERIES | aceito |
 | [0014](0014-pacotes-windows-linux.md) | Pacotes prontos para Windows e Linux, publicados por tag | aceito |
 | [0015](0015-conquistas-derivadas-e-coliseu.md) | Conquistas derivadas do save e coliseu com graus por chefe | aceito |
+| [0016](0016-modelo-de-confianca-do-laboratorio-local.md) | Registrar a fronteira real do laboratório local | complementado por 0018 |
+| [0017](0017-prazo-e-cancelamento-da-bancada.md) | Limitar a espera e reconstruir bancadas interrompidas | aceito |
+| [0018](0018-separacao-de-papeis-e-isolamento-de-bancadas.md) | Separação de identidades entre preparador, executor e validador | aceito |
 
 ## Como propor um novo
 

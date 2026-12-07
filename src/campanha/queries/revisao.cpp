@@ -44,7 +44,7 @@ WHERE c.publicada ORDER BY c.id;)SQL",
     m[7] = desafio({
         "O Farol em uma só consulta", "Pré-agregação / DISTINCT ON / LEFT JOIN LATERAL", "Oito",
         "«Três relatórios para a mesma coleção davam totais diferentes. Quero uma linha que eu possa ler no rádio sem repetir ninguém.»",
-        "Agregue dois relacionamentos um-para-muitos em etapas separadas. Ao juntá-los antes de contar, uma linha de cartão multiplica cada interação. Uma subconsulta LATERAL pode buscar o próximo cartão de cada coleção já agregada.",
+        "Comece listando as coleções publicadas. Teste cada contagem isoladamente: juntar dois cartões com três interações antes da agregação produz seis linhas. Depois recupere só o último registro de cada dupla coleção/cartão. LATERAL deixa a busca do próximo cartão ler a coleção da linha atual; LEFT JOIN mantém a coleção mesmo quando a busca não retorna nada.",
         "Mostre id de cada coleção publicada, número de cartões públicos, número de ovelhas que a guardaram e título do próximo cartão da leitora. Considere a última revisão até agora em cada coleção e cartão (ocorreu_em DESC, id DESC). Escolha entre cartões públicos vencidos ou sem próxima data, por proxima_em ASC NULLS LAST e id ASC. Use NULL quando não houver cartão disponível e ordene as coleções por id.",
         "colecoes(id, publicada), itens_colecao(colecao_id, recado_id), recados(id, titulo, publico), interacoes(colecao_id, guardou), revisoes(id, ovelha_id, colecao_id, recado_id, ocorreu_em, proxima_em), plantao(leitora_id, agora).",
         "Separe as contagens em CTEs. Use DISTINCT ON para obter a última revisão, e LEFT JOIN LATERAL com ORDER BY e LIMIT 1 para o cartão da coleção corrente.",

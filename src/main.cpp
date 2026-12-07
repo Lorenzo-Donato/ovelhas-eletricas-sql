@@ -103,7 +103,7 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
             std::cout << texto("  O save foi guardado em ", "  The save was kept at ")
-                      << saves.atual().isolar().string() << ".\n";
+                      << limpo(saves.atual().isolar().string()) << ".\n";
         }
         Partida partida{conexao, terminal, saves, preferencia, {}};
         partida.trocarJornada(std::move(inicial));
