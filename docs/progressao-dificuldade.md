@@ -92,12 +92,42 @@ O tema é o mesmo do fim da campanha: o rebanho que acordou agora precisa se def
 
 Pontos de atenção: `IS DISTINCT FROM` e `UPDATE … FROM` não têm sala própria. As dicas dos dois lobos explicam a técnica: a do Invisível oferece a alternativa já ensinada (`OR species IS NULL`), e a do Falsificador compara o `FROM` do `UPDATE` a um `JOIN`.
 
-## 7. Prioridades
+## 7. Revisão sobre a `main` em `adf8dbb`
+
+A `main` ganhou as investigações do blecaute (Auroras de E, F, N e O) e exercícios de tempo nos Ecos de A e D. A revisão conferiu se cada exercício usa só o que já foi ensinado e se cada chefe cobra as três salas do distrito.
+
+**Ordem do conhecimento.** O Eco da sala A filtrava por `DATE` com `WHERE`, que só é ensinado na sala B. Ele passou a calcular a data no `SELECT` (`dia_revisao + 7`), sem filtro. As investigações estavam fora da sala da técnica: a de E só usava `INNER JOIN` numa sala de `LEFT JOIN`, a de N usava `LEFT JOIN` numa sala de CTE e a de O usava `DISTINCT ON` numa sala de funções de janela. Agora:
+
+| Aurora | Caso | Técnica exigida |
+|---|---|---|
+| Estação E | Passagem sem autorização | `LEFT JOIN` com a vigência no `ON` e `IS NULL` |
+| Estação F | Vozes independentes | `COUNT(DISTINCT …)` e `HAVING` |
+| Subsolo N | Quem estava no setor | CTE com as entradas válidas |
+| Subsolo O | O último relato | `ROW_NUMBER() OVER (PARTITION BY …)` com `AT TIME ZONE` |
+
+As quatro Auroras antigas dessas salas ficavam escondidas atrás das investigações. Duas foram aproveitadas como Eco, o que resolve E1 e E2: o Eco de E passou a ser o `LEFT JOIN` com condição no `ON`, e o de F o `SUM`/`AVG`/`HAVING`. As de N e O saíram do código.
+
+**Chefes cumulativos.** Cada chefe agora cobra as três salas do seu distrito, além do que veio antes:
+
+| Chefe | Objetivos e salas cobradas |
+|---|---|
+| Pasto | `IS NULL` (C), `ORDER BY … LIMIT` (B), `SELECT` (A) |
+| Estação | `JOIN` com `DISTINCT` (D), anti-join com `LEFT JOIN` (E), `GROUP BY … HAVING` (F) |
+| Oficina | `CREATE TABLE` com chave e `CHECK` (G), chave estrangeira com `ALTER TABLE` (H), `INSERT … SELECT` e `UPDATE … FROM` (I) |
+| Arquivo | `GRANT`/`REVOKE` (K), ensaio com `ROLLBACK` (L), envio com `COMMIT` e diário com `ON CONFLICT` (J) |
+| Subsolo | `ROW_NUMBER` (O), CTE (N), `SAVEPOINT` (M) |
+| Farol | índice parcial (Q) no abrigo, `LEFT JOIN` e `CASE` em `HAVING`, `WITH RECURSIVE` (R) |
+
+Antes, a Oficina não pedia DDL, o Arquivo não pedia `ON CONFLICT` e o Farol não pedia índice. O número de objetivos de cada chefe não mudou, então saves no meio de um confronto continuam válidos.
+
+**Leitura.** Ao concluir a sala que solta um lobo diante do chefe, o jogo mostrava dois avisos seguidos com a mesma instrução; ficou só o da infiltração. Depois da caçada, o cursor volta à sala do chefe e o texto diz para digitar `e`, em vez de mandar usar `proxima`.
+
+## 8. Prioridades
 
 1. ~~Temas próprios para cada extra (PT e EN), com teste.~~ Feito: `src/campanha/temas.cpp` guarda o tema de cada Eco e Aurora nas duas línguas, e `temasProprios` em `tests/jornada.cpp` falha se algum repetir o tema da Vigília.
 2. Dicas de chefe que apontam a ficha do Caderno.
-3. Inverter Eco e Aurora da Estação F (E2).
+3. ~~Inverter Eco e Aurora da Estação F (E2).~~ Feito na seção 7.
 4. `DISTINCT` e `LIKE` como Ecos do Pasto.
-5. Reescrever o Eco da Estação E (E1) e o Eco do Pasto C (E3).
-6. Narrativa do CTE no Subsolo.
+5. ~~Reescrever o Eco da Estação E (E1)~~ (feito na seção 7) e o Eco do Pasto C (E3).
+6. ~~Narrativa do CTE no Subsolo.~~ A investigação de N trata cada CTE como uma camada de evidência.
 7. Reposicionar o Bolso de QUERIES.

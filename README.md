@@ -39,9 +39,9 @@ No Difícil, cada sala apresenta a fala do personagem e o objetivo da missão. U
 
 Consulte o esquema pelo próprio SQL quando precisar. As mudanças no banco continuam sendo validadas com `/checar`. Use `/reiniciar` para restaurar a bancada e tentar de novo.
 
-Em todos os modos, as Auroras **E, F, N e O** são investigações. Cruze três ou quatro tabelas para descobrir quem entrou durante um incidente, quais setores têm testemunhas independentes, quais crachás passaram sem autorização e qual foi o último relato elegível. No Normal, cada caso traz uma lição, prévia das tabelas com `/dados`, dicas graduais e uma solução de referência com `/modelo`. No Pesadelo, um terceiro dossiê é gerado a partir da semente da jornada.
+Em todos os modos, as Auroras **E, F, N e O** são investigações. Cada caso usa a técnica da sua sala: um `LEFT JOIN` acha os crachás que passaram sem autorização (E), `COUNT(DISTINCT …)` conta testemunhas independentes (F), uma CTE reúne quem entrou durante o incidente (N) e `ROW_NUMBER` escolhe o último relato elegível (O). No Normal, cada caso traz uma lição, prévia das tabelas com `/dados`, dicas graduais e uma solução de referência com `/modelo`. No Pesadelo, um terceiro dossiê é gerado a partir da semente da jornada.
 
-O **Eco A** usa `DATE` para filtrar uma agenda no Pasto. O **Eco D** usa `NOW()` para conferir prazos na Estação, inclusive quem vence no instante da consulta. Na investigação **Aurora O**, use o fuso do registro para comparar um `TIMESTAMP` local com depoimentos em `TIMESTAMPTZ`. Depois da Vigília, **Q11** retoma as janelas de tempo em um relatório por hora.
+O **Eco A** soma dias a uma `DATE` para calcular a próxima revisão no Pasto, ainda sem `WHERE`. O **Eco D** usa `NOW()` para conferir prazos na Estação, inclusive quem vence no instante da consulta. Na investigação **Aurora O**, use o fuso do registro para comparar um `TIMESTAMP` local com depoimentos em `TIMESTAMPTZ`. Depois da Vigília, **Q11** retoma as janelas de tempo em um relatório por hora.
 
 ## Modo Pesadelo
 
@@ -49,7 +49,7 @@ Em **Novo jogo**, escolha **3. Pesadelo**. As missões de consulta, incluindo ch
 
 ## Chefes da Vigília
 
-O chefe de cada distrito aparece após a terceira sala de Vigília e abre a passagem para o próximo. Cada confronto tem de dois a cinco objetivos. Uma decisão validada altera o banco do próximo objetivo. Na Estação, por exemplo, as rotas que você confirma viram a tabela usada para localizar os setores expostos. No Farol, escolher a crista ou o túnel muda a investigação e o ponto de partida do sinal.
+O chefe de cada distrito aparece após a terceira sala de Vigília e abre a passagem para o próximo. Cada confronto tem de dois a cinco objetivos e cobra as três salas do distrito, além do que veio antes. Uma decisão validada altera o banco do próximo objetivo. Na Estação, por exemplo, as rotas que você confirma viram a tabela usada para localizar os setores expostos. No Farol, escolher a crista ou o túnel muda a investigação e o ponto de partida do sinal.
 
 O jogo salva a cada objetivo concluído. Entre objetivos, o rebanho reage ao que acabou de acontecer. Você pode tentar quantas vezes quiser. `/reiniciar` restaura o início do objetivo atual. `/menu` seguido de **Continuar** retoma o confronto. Depois de `/voltar`, selecione o distrito e digite `chefe` (ou `boss`). Os desafios de Eco e Aurora continuam acessíveis durante a pausa.
 
@@ -142,7 +142,7 @@ Digite `revisao` no menu, no mapa ou em QUERIES. Quando uma tentativa falha, o d
 | Distrito | O que você pratica | Chefe |
 | --- | --- | --- |
 | Pasto de Espera | Projeção, `CASE`, filtros, ordenação, empates, `NULL`, `COALESCE` e `NULLIF` | A Ovelha Anômala |
-| Estação das Pontes | Joins, autojunção, junção externa, anti-join, agregações e `FILTER` | O Pastor de Três Cabeças |
+| Estação das Pontes | Joins, autojunção, junção externa, anti-join, agregações e contagem distinta | O Pastor de Três Cabeças |
 | Oficina de Lã | Chaves, `CHECK`, `DEFAULT`, colunas geradas, `CASCADE`, validação de constraints e DML com `RETURNING` | A Tesoura de Íris |
 | Arquivo do Vigia | Upsert condicional, privilégios por coluna, views, transações e isolamento | O Arquivista |
 | Subsolo da Hora | Savepoints, CTEs em etapas, classificação e janelas móveis | O Relojoeiro |

@@ -109,13 +109,18 @@ Chefe oficina(Idioma idioma) {
     const Roteiro r{idioma, {"A Tesoura de Íris", "Íris's Shears"},
         {"A máquina de tosquia fechou o corredor. Íris abre uma passagem por trás das baias.",
          "The shearing machine seals off the corridor. Íris opens a passage behind the pens."}};
-    constexpr std::string_view cadastrar = "INSERT INTO pens SELECT code, slots FROM pen_plans WHERE approved;";
-    constexpr std::string_view mover = "UPDATE flock AS fl SET pen_code=mv.code FROM moves AS mv WHERE mv.tag=fl.tag;";
+    // Os três objetivos cobram as três salas do distrito: CREATE TABLE (G), chave
+    // estrangeira com ALTER TABLE (H) e DML a partir de outra tabela (I). A tabela pens só
+    // existe depois do CREATE TABLE do jogador: query_to_xml adia a leitura das linhas
+    // para quando ela existir, e to_regclass consulta o catálogo sem erro.
+    constexpr std::string_view cadastrar = "CREATE TABLE pens(code text PRIMARY KEY, slots integer NOT NULL CHECK (slots>0));\n"
+                                           "INSERT INTO pens SELECT code, slots FROM pen_plans WHERE approved;";
+    constexpr std::string_view mover = "ALTER TABLE flock ADD FOREIGN KEY (pen_code) REFERENCES pens(code);\n"
+                                       "UPDATE flock AS fl SET pen_code=mv.code FROM moves AS mv WHERE mv.tag=fl.tag;";
     return r.confronto({"A última ovelha sai da área de corte. Íris desliga a tesoura pelo outro lado.",
                         "The last sheep leaves the cutting area. Íris shuts down the shears from the other side."}, R"SQL(
 CREATE TABLE pen_plans(code text PRIMARY KEY, slots integer NOT NULL, approved boolean NOT NULL);
-CREATE TABLE pens(code text PRIMARY KEY, slots integer NOT NULL CHECK (slots>0));
-CREATE TABLE flock(tag text PRIMARY KEY, pen_code text REFERENCES pens);
+CREATE TABLE flock(tag text PRIMARY KEY, pen_code text);
 CREATE TABLE moves(tag text PRIMARY KEY REFERENCES flock, code text NOT NULL);
 INSERT INTO pen_plans VALUES ('north',2+(@%3),true), ('south',4,true), ('spare',2,true), ('broken',1,false);
 INSERT INTO flock(tag) VALUES ('copper'), ('cloud'), ('dune'), ('spark');
@@ -125,32 +130,46 @@ INSERT INTO moves VALUES ('copper','north'), ('dune','south'), ('cloud','south')
             {"Registro de baias", "Pen register"},
             {"«As fichas aprovadas já estão no armário. Abra apenas as baias que passaram na inspeção.»",
              "“The approved plans are in the cabinet. Open only pens that passed inspection.”"},
-            {"Cadastre em pens as colunas code e slots de todas e somente as baias aprovadas em pen_plans. Use /checar.",
-             "Insert the code and slots of every approved pen in pen_plans into pens. Leave out other pens. Use /check."},
-            "pen_plans(code, slots, approved)\npens(code, slots)",
-            {"INSERT INTO ... SELECT copia as linhas que passaram no WHERE.",
-             "INSERT INTO ... SELECT copies the rows that pass the WHERE filter."}, cadastrar,
+            {"Crie a tabela pens com code text como chave primária e slots integer obrigatório e maior que zero. "
+             "Depois cadastre nela code e slots de todas e somente as baias aprovadas em pen_plans. Use /checar.",
+             "Create the pens table with code text as its primary key and slots integer, required and greater than zero. "
+             "Then insert the code and slots of every approved pen in pen_plans, and no others. Use /check."},
+            "pen_plans(code, slots, approved)",
+            {"CREATE TABLE com PRIMARY KEY, NOT NULL e CHECK. Em seguida, INSERT INTO ... SELECT copia as linhas que passaram no WHERE.",
+             "CREATE TABLE with PRIMARY KEY, NOT NULL and CHECK. Then INSERT INTO ... SELECT copies the rows that pass the WHERE filter."}, cadastrar,
             {"O cadastro de pens foi aberto para o remanejamento. Faísca pergunta se já pode largar o portão. "
              "«Espera a última passar», diz Íris.",
              "The pens register now accepts transfers. Spark asks if she can let go of the gate. "
              "“Wait until the last one is through,” says Íris."}),
-            {"SELECT (SELECT count(*) FROM pens) = (SELECT count(*) FROM pen_plans WHERE approved) AND NOT EXISTS (SELECT code,slots FROM pen_plans WHERE approved EXCEPT SELECT code,slots FROM pens) AS \"Cadastre apenas as baias aprovadas com as capacidades do plano\";",
-             "SELECT (SELECT count(*) FROM pens) = (SELECT count(*) FROM pen_plans WHERE approved) AND NOT EXISTS (SELECT code,slots FROM pen_plans WHERE approved EXCEPT SELECT code,slots FROM pens) AS \"Register exactly the approved pens and their planned capacities\";"},
-            idioma, {"INSERT"}, cadastrar),
+            {"SELECT EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('pens') AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (code)') "
+             "AND EXISTS (SELECT FROM pg_attribute WHERE attrelid=to_regclass('pens') AND attname='slots' AND atttypid='integer'::regtype AND attnotnull) "
+             "AND EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('pens') AND contype='c' AND pg_get_expr(conbin, conrelid) IN ('(slots > 0)','(slots >= 1)','(0 < slots)')) AS \"Crie pens com code como chave e slots obrigatório e positivo\", "
+             "CASE WHEN to_regclass('pens') IS NULL THEN false ELSE query_to_xml('SELECT (SELECT count(*) FROM pens) = (SELECT count(*) FROM pen_plans WHERE approved) "
+             "AND NOT EXISTS (SELECT code, slots FROM pen_plans WHERE approved EXCEPT SELECT code, slots FROM pens) AS ok', false, false, '')::text LIKE '%<ok>true</ok>%' END AS \"Cadastre apenas as baias aprovadas com as capacidades do plano\";",
+             "SELECT EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('pens') AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (code)') "
+             "AND EXISTS (SELECT FROM pg_attribute WHERE attrelid=to_regclass('pens') AND attname='slots' AND atttypid='integer'::regtype AND attnotnull) "
+             "AND EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('pens') AND contype='c' AND pg_get_expr(conbin, conrelid) IN ('(slots > 0)','(slots >= 1)','(0 < slots)')) AS \"Create pens with code as the key and slots required and positive\", "
+             "CASE WHEN to_regclass('pens') IS NULL THEN false ELSE query_to_xml('SELECT (SELECT count(*) FROM pens) = (SELECT count(*) FROM pen_plans WHERE approved) "
+             "AND NOT EXISTS (SELECT code, slots FROM pen_plans WHERE approved EXCEPT SELECT code, slots FROM pens) AS ok', false, false, '')::text LIKE '%<ok>true</ok>%' END AS \"Register exactly the approved pens and their planned capacities\";"},
+            idioma, {"CREATE TABLE", "INSERT"}, cadastrar),
         alteracao(r.objetivo(
             {"Remanejamento", "Transfers"},
             {"«Mude a posição indicada nos bilhetes. Faísca está no portão e precisa ficar livre.»",
              "“Move the sheep listed on the slips. Spark is at the gate and needs to stay there.”"},
-            {"Atualize pen_code em flock com a baia indicada por moves para cada tag. Deixe quem não tem bilhete com pen_code NULL. Use /checar.",
-             "Update pen_code in flock to the pen listed in moves for each tag. Leave pen_code NULL for sheep without a slip. Use /check."},
+            {"Primeiro, ligue flock.pen_code a pens.code com uma chave estrangeira. Depois atualize pen_code em flock com a baia indicada por moves "
+             "para cada tag. Deixe quem não tem bilhete com pen_code NULL. Use /checar.",
+             "First, link flock.pen_code to pens.code with a foreign key. Then update pen_code in flock to the pen listed in moves for each tag. "
+             "Leave pen_code NULL for sheep without a slip. Use /check."},
             "flock(tag, pen_code)\nmoves(tag, code)\npens(code, slots)",
-            {"Em UPDATE ... FROM, compare a tag da linha atual à tag do bilhete.",
-             "In UPDATE ... FROM, match the current row's tag to the slip's tag."}, mover,
+            {"ALTER TABLE ... ADD FOREIGN KEY (pen_code) REFERENCES pens(code). Em UPDATE ... FROM, compare a tag da linha atual à tag do bilhete.",
+             "ALTER TABLE ... ADD FOREIGN KEY (pen_code) REFERENCES pens(code). In UPDATE ... FROM, match the current row's tag to the slip's tag."}, mover,
             {"Os crachás agora registram a baia em que cada ovelha se encontra. Faísca grita do corredor: «Guardaram lugar pra mim?»",
              "The badges now show where each sheep is standing. Spark calls from the corridor, “Did you save me a spot?”"}),
-            {"SELECT (SELECT count(*) FROM flock)=4 AND EXISTS (SELECT FROM flock WHERE tag='spark' AND pen_code IS NULL) AND NOT EXISTS (SELECT tag,code FROM moves EXCEPT SELECT tag,pen_code FROM flock) AS \"Aplique os três bilhetes e preserve Faísca no portão\";",
-             "SELECT (SELECT count(*) FROM flock)=4 AND EXISTS (SELECT FROM flock WHERE tag='spark' AND pen_code IS NULL) AND NOT EXISTS (SELECT tag,code FROM moves EXCEPT SELECT tag,pen_code FROM flock) AS \"Apply the three slips and leave Spark at the gate\";"},
-            idioma, {"UPDATE"}, mover),
+            {"SELECT EXISTS (SELECT FROM pg_constraint WHERE conrelid='flock'::regclass AND contype='f' AND confrelid='pens'::regclass) AS \"Ligue flock.pen_code a pens com uma chave estrangeira\", "
+             "(SELECT count(*) FROM flock)=4 AND EXISTS (SELECT FROM flock WHERE tag='spark' AND pen_code IS NULL) AND NOT EXISTS (SELECT tag,code FROM moves EXCEPT SELECT tag,pen_code FROM flock) AS \"Aplique os três bilhetes e preserve Faísca no portão\";",
+             "SELECT EXISTS (SELECT FROM pg_constraint WHERE conrelid='flock'::regclass AND contype='f' AND confrelid='pens'::regclass) AS \"Link flock.pen_code to pens with a foreign key\", "
+             "(SELECT count(*) FROM flock)=4 AND EXISTS (SELECT FROM flock WHERE tag='spark' AND pen_code IS NULL) AND NOT EXISTS (SELECT tag,code FROM moves EXCEPT SELECT tag,pen_code FROM flock) AS \"Apply the three slips and leave Spark at the gate\";"},
+            idioma, {"ALTER TABLE", "UPDATE"}, mover),
         consulta(r.objetivo(
             {"Espaço de manobra", "Room to maneuver"},
             {"«Se a última ovelha tiver de sair do portão, pra onde ela pode ir?»",
@@ -174,6 +193,8 @@ Chefe arquivo(Idioma idioma) {
                         "Cobre reads the correction over the radio. The drafts stay in the Archive."}, R"SQL(
 CREATE TABLE orders(id integer PRIMARY KEY, authorized boolean NOT NULL, status text NOT NULL);
 INSERT INTO orders VALUES (1,true,'queued'),(2,false,'queued'),(3,true,'queued');
+CREATE TABLE broadcast_log(order_id integer PRIMARY KEY REFERENCES orders, status text NOT NULL);
+INSERT INTO broadcast_log VALUES (1,'queued');
 GRANT UPDATE ON orders TO guard;
 CREATE FUNCTION audit_order() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -220,15 +241,23 @@ CREATE TRIGGER audit_order AFTER UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION 
         alteracao(r.objetivo(
             {"Correção definitiva", "Final correction"},
             {"«Só as ordens conferidas podem ir para o ar.»", "“Only cleared orders can go on the air.”"},
-            {"Numa transação, mude para 'sent' o status de cada ordem que está em clearance. Mantenha as demais em 'queued'. Confirme com COMMIT e use /checar.",
-             "In a transaction, set the status of every order in clearance to 'sent'. Leave the others 'queued'. COMMIT, then use /check."},
-            "orders(id, authorized, status)\nclearance(id)",
-            {"Filtre as ordens pelos IDs da lista clearance.", "Filter the orders against the IDs in clearance."},
-            "BEGIN; UPDATE orders SET status='sent' WHERE id IN (SELECT id FROM clearance); COMMIT;",
+            {"Numa transação, mude para 'sent' o status de cada ordem que está em clearance e mantenha as demais em 'queued'. "
+             "Depois registre cada ordem enviada em broadcast_log com status 'sent'. A ordem 1 já tem uma linha antiga no diário. Confirme com COMMIT e use /checar.",
+             "In a transaction, set the status of every order in clearance to 'sent' and leave the others 'queued'. "
+             "Then record each sent order in broadcast_log with status 'sent'. Order 1 already has an old row in the log. COMMIT, then use /check."},
+            "orders(id, authorized, status)\nclearance(id)\nbroadcast_log(order_id, status)",
+            {"Filtre as ordens pelos IDs da lista clearance. No diário, INSERT ... SELECT com ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status.",
+             "Filter the orders against the IDs in clearance. In the log, INSERT ... SELECT with ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status."},
+            "BEGIN; UPDATE orders SET status='sent' WHERE id IN (SELECT id FROM clearance);\n"
+            "INSERT INTO broadcast_log SELECT id, 'sent' FROM clearance ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status; COMMIT;",
             {"O rádio transmite só o que consta na lista.", "The radio transmits only the cleared orders."}),
-            {"SELECT count(*)=3 AND bool_and(status=CASE WHEN cl.id IS NULL THEN 'queued' ELSE 'sent' END) AS \"Envie exatamente as ordens autorizadas\" FROM orders LEFT JOIN clearance cl USING (id);",
-             "SELECT count(*)=3 AND bool_and(status=CASE WHEN cl.id IS NULL THEN 'queued' ELSE 'sent' END) AS \"Send only the cleared orders\" FROM orders LEFT JOIN clearance cl USING (id);"},
-            idioma, {"BEGIN", "UPDATE", "COMMIT"}, {}, true)
+            {"SELECT count(*)=3 AND bool_and(orders.status=CASE WHEN cl.id IS NULL THEN 'queued' ELSE 'sent' END) AS \"Envie exatamente as ordens autorizadas\", "
+             "(SELECT count(*) FROM broadcast_log)=(SELECT count(*) FROM clearance) AND NOT EXISTS (SELECT id, 'sent' FROM clearance EXCEPT SELECT order_id, status FROM broadcast_log) "
+             "AS \"Registre no diário só as ordens enviadas\" FROM orders LEFT JOIN clearance cl USING (id);",
+             "SELECT count(*)=3 AND bool_and(orders.status=CASE WHEN cl.id IS NULL THEN 'queued' ELSE 'sent' END) AS \"Send only the cleared orders\", "
+             "(SELECT count(*) FROM broadcast_log)=(SELECT count(*) FROM clearance) AND NOT EXISTS (SELECT id, 'sent' FROM clearance EXCEPT SELECT order_id, status FROM broadcast_log) "
+             "AS \"Log only the sent orders\" FROM orders LEFT JOIN clearance cl USING (id);"},
+            idioma, {"BEGIN", "UPDATE", "INSERT", "COMMIT"}, {}, true, {"ON CONFLICT"})
     });
 }
 
@@ -365,19 +394,26 @@ INSERT INTO common_links VALUES ('core','antenna'),('antenna','core'),('antenna'
             {"Abrigo do rebanho", "Shelter the flock"},
             {"«Tem cinco ovelhas à luz do refletor. A crista e o túnel têm coberturas diferentes.»",
              "“Five sheep are under the searchlight. The ridge and the tunnel provide different cover.”"},
-            {"Escolha em shelter_routes uma rota com pelo menos cinco vagas. Grave seu nome na coluna plan da linha id = 1 de shelter_control. Toda a operação seguinte usará o lado escolhido. Use /checar.",
-             "In shelter_control row id = 1, set plan to any route with at least five slots in shelter_routes. The rest of the encounter will use that side. Use /check."},
-            "shelter_routes(plan, slots)\nshelter_control(id, plan)",
-            {"Escolha ridge para seguir pela crista ou tunnel para seguir pelo túnel.",
-             "Choose ridge to take the ridge or tunnel to take the tunnel."},
-            "UPDATE shelter_control SET plan='ridge' WHERE id=1;",
+            {"Escolha em shelter_routes uma rota com pelo menos cinco vagas. Grave seu nome na coluna plan da linha id = 1 de shelter_control. Toda a operação seguinte usará o lado escolhido. "
+             "O refletor varre rápido: crie também um índice parcial em tendons(part) só para os tendões controláveis, para o painel achá-los a tempo. Use /checar.",
+             "In shelter_control row id = 1, set plan to any route with at least five slots in shelter_routes. The rest of the encounter will use that side. "
+             "The searchlight sweeps fast: also create a partial index on tendons(part) for controllable tendons only, so the console finds them in time. Use /check."},
+            "shelter_routes(plan, slots)\nshelter_control(id, plan)\ntendons(circuit, part, controllable)",
+            {"Escolha ridge para seguir pela crista ou tunnel para seguir pelo túnel. O índice parcial é CREATE INDEX ... ON tendons (part) WHERE controllable.",
+             "Choose ridge to take the ridge or tunnel to take the tunnel. The partial index is CREATE INDEX ... ON tendons (part) WHERE controllable."},
+            "UPDATE shelter_control SET plan='ridge' WHERE id=1;\nCREATE INDEX tendons_controllable ON tendons (part) WHERE controllable;",
             {"O rebanho sai da luz. O seu lado de acesso agora está marcado no painel. "
              "Oito fala pelo rádio: «Contei cinco. Pode subir. Daqui eu enxergo o refletor.»",
              "The flock is out of the light. Your approach is now marked on the console. "
              "Oito radios in, “I counted five. You can climb now. I can see the searchlight from here.”"}),
-            {"SELECT count(*)=1 AND bool_and(id=1 AND plan IN ('ridge','tunnel') AND slots>=5) IS TRUE AS \"Escolha um abrigo para as cinco ovelhas\" FROM shelter_control LEFT JOIN shelter_routes USING (plan);",
-             "SELECT count(*)=1 AND bool_and(id=1 AND plan IN ('ridge','tunnel') AND slots>=5) IS TRUE AS \"Choose a shelter that fits all five sheep\" FROM shelter_control LEFT JOIN shelter_routes USING (plan);"},
-            idioma, {"UPDATE"}, "UPDATE shelter_control SET plan=:abrigo: WHERE id=1;"),
+            {"SELECT count(*)=1 AND bool_and(id=1 AND plan IN ('ridge','tunnel') AND slots>=5) IS TRUE AS \"Escolha um abrigo para as cinco ovelhas\", "
+             "EXISTS (SELECT FROM pg_index WHERE indrelid='tendons'::regclass AND pg_get_indexdef(indexrelid, 1, true)='part' AND pg_get_expr(indpred, indrelid)='controllable') "
+             "AS \"Indexe a peça só nos tendões controláveis\" FROM shelter_control LEFT JOIN shelter_routes USING (plan);",
+             "SELECT count(*)=1 AND bool_and(id=1 AND plan IN ('ridge','tunnel') AND slots>=5) IS TRUE AS \"Choose a shelter that fits all five sheep\", "
+             "EXISTS (SELECT FROM pg_index WHERE indrelid='tendons'::regclass AND pg_get_indexdef(indexrelid, 1, true)='part' AND pg_get_expr(indpred, indrelid)='controllable') "
+             "AS \"Index the part only for controllable tendons\" FROM shelter_control LEFT JOIN shelter_routes USING (plan);"},
+            idioma, {"UPDATE", "CREATE INDEX"},
+            "UPDATE shelter_control SET plan=:abrigo: WHERE id=1;\nCREATE INDEX tendons_controllable ON tendons (part) WHERE controllable;"),
         consulta(r.objetivo(
             {"Uma abertura na armadura", "A gap in the armor"},
             {"«O abrigo dá acesso a um lado do traje. Procure a junta que ficou sem proteção.»",
@@ -423,7 +459,7 @@ INSERT INTO common_links VALUES ('core','antenna'),('antenna','core'),('antenna'
 
 std::string_view nomeEmPortugues(std::string_view nome) {
     static constexpr AliasSql nomes[] = {
-        {"active_circuits", "circuitos_ativos"}, {"antenna", "antena"}, {"approved", "aprovada"},
+        {"active_circuits", "circuitos_ativos"}, {"broadcast_log", "diario_radio"}, {"antenna", "antena"}, {"approved", "aprovada"},
         {"arc", "arco"}, {"armour", "armadura"}, {"arrivals", "chegadas"},
         {"audit_order", "registrar_ordem"}, {"audit_signal", "registrar_sinal"}, {"authorized", "autorizada"},
         {"back", "costas"}, {"badges", "crachas"}, {"beacon", "transmissor"},
@@ -436,7 +472,7 @@ std::string_view nomeEmPortugues(std::string_view nome) {
         {"far_side", "lado_distante"}, {"flock", "rebanho"}, {"head_id", "cabeca_id"},
         {"hinge", "dobradica"}, {"hold", "espera"}, {"lane", "pista"}, {"lighthouse", "farol"},
         {"moves", "remanejamentos"}, {"north", "norte"}, {"open", "aberta"},
-        {"open_routes", "rotas_liberadas"}, {"order", "ordem"}, {"orders", "ordens"},
+        {"open_routes", "rotas_liberadas"}, {"order", "ordem"}, {"order_id", "ordem_id"}, {"orders", "ordens"},
         {"part", "peca"}, {"pen_plans", "planos_baia"}, {"plan", "rota"},
         {"point", "ponto"}, {"port", "porta"}, {"position", "posicao"},
         {"quarantine", "quarentena"}, {"queued", "fila"}, {"radio", "rádio"}, {"ready", "liberado"},
@@ -445,7 +481,7 @@ std::string_view nomeEmPortugues(std::string_view nome) {
         {"shields", "escudos"}, {"side", "lado"}, {"signal_ports", "portas_sinal"},
         {"signals", "sinais"}, {"sizes", "totais_pista"}, {"slots", "capacidade"},
         {"south", "sul"}, {"spare", "reserva"}, {"spark", "faísca"}, {"status", "estado"},
-        {"tag", "etiqueta"}, {"tendons", "tendoes"}, {"test", "teste"}, {"tunnel", "tunel"},
+        {"tag", "etiqueta"}, {"tendons", "tendoes"}, {"tendons_controllable", "tendoes_controlaveis"}, {"test", "teste"}, {"tunnel", "tunel"},
         {"urgency", "urgencia"}, {"waiting", "em_espera"}, {"weak_points", "pontos_fracos"},
         {"west", "oeste"}, {"wreck", "destrocos"}, {"wrist", "pulso"}, {"yard", "patio"}
     };
