@@ -219,7 +219,8 @@ bool pareceComandoSemBarra(std::string_view entrada) {
     if (entrada.find_first_of(" \t;") != entrada.npos) {
         return false;
     }
-    const auto nome = "/" + minusculas(std::string(entrada));
+    std::string nome = "/";
+    nome += minusculas(std::string(entrada));
     return procurar(comandosDaSala, nome) != nullptr
         || nome == "/e" || nome == "/q" || nome == "/?" || nome == "/m";
 }

@@ -54,7 +54,7 @@ SELECT has_table_privilege('vigia','ocorrencias','SELECT') AS "Conceda SELECT a 
         "TCL controla transações. BEGIN abre um bloco. COMMIT confirma todas as mudanças do bloco. ROLLBACK descarta todas elas. O teste e a operação final podem ficar em transações distintas.",
         "Em painel, dentro de uma transação, teste 99 no sino e desfaça com ROLLBACK. Em outra, grave 35 no sino e 45 na ponte e confirme com COMMIT. Rode /checar.",
         "painel(circuito, carga)\nO sino começa em 10 e a ponte em 20.",
-        "Abra e encerre cada transação explicitamente. Use /editor para enviar o roteiro inteiro ou execute uma linha por vez.",
+        "Abra e encerre cada transação explicitamente. Para enviar o roteiro inteiro, abra /editor, cole o SQL e digite /rodar no prompt rascunho>. Depois use /checar.",
         "BEGIN;\nUPDATE painel SET carga = 99 WHERE circuito = 'sino';\nROLLBACK;\nBEGIN;\nUPDATE painel SET carga = 35 WHERE circuito = 'sino';\nUPDATE painel SET carga = 45 WHERE circuito = 'ponte';\nCOMMIT;",
         painel, "", R"SQL(
 SELECT EXISTS (SELECT FROM painel WHERE circuito='sino' AND carga=35) AS "Confirme 35 no sino",

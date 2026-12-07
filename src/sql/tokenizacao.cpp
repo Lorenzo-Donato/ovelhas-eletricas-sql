@@ -48,7 +48,7 @@ std::vector<std::string> palavras(std::string_view sql) {
     return tokens;
 }
 
-bool sqlIncompleto(std::string_view sql) {
+EstadoSql estadoSql(std::string_view sql) {
     int parenteses = 0;
     for (std::size_t i = 0; i < sql.size();) {
         const auto atual = sql.substr(i);
@@ -62,20 +62,20 @@ bool sqlIncompleto(std::string_view sql) {
         } else if (atual.starts_with("/*")) {
             const auto fim = fimDoComentario(sql, i);
             if (fim == sql.npos) {
-                return true;
+                return EstadoSql::textoAberto;
             }
             i = fim;
         } else if (c == '\'' || c == '"') {
             i = fimDoTexto(sql, i);
             if (i == sql.npos) {
-                return true;
+                return EstadoSql::textoAberto;
             }
         } else if (c == '$' && (i == 0 || !caracterePalavra(sql[i - 1]))) {
             const auto marca = marcaDeCifrao(sql, i);
             if (marca.empty()) {
                 ++i;
             } else if (i = fimDoCifrao(sql, i, marca); i == sql.npos) {
-                return true;
+                return EstadoSql::textoAberto;
             }
         } else {
             parenteses += c == '(' ? 1 : c == ')' ? -1 : 0;
@@ -83,11 +83,11 @@ bool sqlIncompleto(std::string_view sql) {
         }
     }
     if (parenteses > 0) {
-        return true;
+        return EstadoSql::incompleto;
     }
     const auto tokens = palavras(sql);
     if (tokens.empty() || tokens.back() == ";") {
-        return false;
+        return EstadoSql::completo;
     }
     static constexpr std::string_view continuam[] = {
         ",", "(", "=", "<", ">", "+", "-", "/", "||", "SELECT", "FROM", "WHERE", "AND", "OR", "NOT",
@@ -100,7 +100,8 @@ bool sqlIncompleto(std::string_view sql) {
     };
     // "||" chega como dois tokens "|"; basta olhar o último.
     const auto& ultimo = tokens.back() == "|" ? std::string("||") : tokens.back();
-    return std::ranges::find(continuam, std::string_view(ultimo)) != std::end(continuam);
+    return std::ranges::find(continuam, std::string_view(ultimo)) != std::end(continuam)
+        ? EstadoSql::incompleto : EstadoSql::completo;
 }
 
 std::string esqueleto(std::string_view sql) {
