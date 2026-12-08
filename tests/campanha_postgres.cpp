@@ -284,6 +284,19 @@ bool conferirJardim(const char* conexao) {
         }
     }
 
+    const auto fecho = prepararEtapaGenesis(etapasDoJardim);
+    {
+        Laboratorio cidade(conexao, fecho);
+        const auto qualquerAtributo = cidade.executar(
+            "WITH RECURSIVE reached(attr) AS (SELECT attr FROM start_attributes UNION "
+            "SELECT d.target FROM dependencies d JOIN reached r ON r.attr = ANY(d.source)) "
+            "SELECT attr FROM reached ORDER BY attr;");
+        if (qualquerAtributo.venceu) {
+            std::cerr << "Uma dependência composta exige todos os atributos da origem.\n";
+            return false;
+        }
+    }
+
     const auto missao = prepararEtapaGenesis(1);
     Laboratorio lab(conexao, missao);
     lab.executar("CREATE TABLE sheep(id integer PRIMARY KEY, name text NOT NULL, sector_code text NOT NULL, pen_no int NOT NULL);"
