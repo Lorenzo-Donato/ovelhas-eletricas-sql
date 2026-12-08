@@ -99,7 +99,8 @@ void ajudaNormal(const Missao& missao, bool breve) {
         std::cout << texto("  /comandos abre a lista da sala.\n", "  /help lists the room commands.\n");
         return;
     }
-    std::cout << texto("  /licao repete o objetivo; /conversar dá uma pista; /modelo mostra a solução.\n"
+    std::cout << texto("  /licao repete o objetivo; /cena repete a arte; /limpar limpa a tela mantendo o contexto.\n"
+                      "  /conversar dá uma pista; /modelo mostra a solução.\n"
                       "  /relacoes lista as relações; /esquema nome mostra a estrutura.\n"
                       "  /dados nome abre uma amostra; /dados tudo mostra todas. Ctrl-C limpa a linha.\n"
                       "  /mais pagina resultados com mais de 12 linhas; /expandir (/x) alterna grade e visão vertical.\n"
@@ -108,7 +109,8 @@ void ajudaNormal(const Missao& missao, bool breve) {
                       "  Em ...>, /rodar envia a instrução pendente. Use Ctrl-C para descartá-la.\n"
                       "  /modo vi e /modo emacs mudam as teclas do prompt.\n"
                       "  /reiniciar restaura os dados; /salvar guarda a sessão; /menu volta à estação.\n",
-                      "  /lesson repeats the goal, /talk offers a clue, and /solution shows the reference query.\n"
+                      "  /lesson repeats the goal, /scene replays the art, /clear cleans the screen with context.\n"
+                      "  /talk offers a clue, and /solution shows the reference query.\n"
                       "  /relations lists relations; /schema name shows their structure.\n"
                       "  /data name opens a sample; /data all shows every relation. Ctrl-C clears the line.\n"
                       "  /more pages through results past 12 rows; /expand (/x) toggles grid and vertical record views.\n"

@@ -187,6 +187,13 @@ bool abrirBancadaLivreCronos(Partida& p) {
             if (baixa == "/voltar" || baixa == "/back" || baixa == "/sair" || baixa == "/quit") {
                 return true;
             }
+            if (baixa == "/limpar" || baixa == "/clear") {
+                p.terminal.limpar();
+                p.terminal.titulo(texto("Cronos · Bancada livre (Sessões A e B)", "Cronos · Free console (Sessions A and B)"));
+                std::cout << texto("  reserves(station, charge) · /a · /b · /locks · /cancelar a|b · /receitas · /reset · /voltar\n",
+                                   "  reserves(station, charge) · /a · /b · /locks · /cancel a|b · /recipes · /reset · /back\n");
+                continue;
+            }
             if (baixa == "/a") {
                 ativa = SessaoCronos::a;
                 continue;
