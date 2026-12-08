@@ -69,7 +69,7 @@ A luta não altera a campanha: o coliseu guarda só o maior grau vencido por che
 
 ## Conquistas
 
-As 16 conquistas são calculadas a partir das estatísticas e do progresso já gravados, então saves antigos ganham as que merecem ao abrir. O jogo anuncia cada nova conquista com `[ * ] Conquista` assim que ela é obtida. Elas premiam os graus acima da Vigília (Ressonância, Aurora boreal, Distrito luminoso), o estilo de jogo (De primeira, Sem muletas, Mão limpa, Memória longa, Sem rede) e as expansões (Arquivo de Ecos, Todas as bandeiras, Gladiador, Campeão do coliseu). Digite `conquistas` no mapa ou nas estatísticas para ver a lista com o progresso de cada uma.
+As 18 conquistas são calculadas a partir das estatísticas e do progresso já gravados, então saves antigos ganham as que merecem ao abrir. O jogo anuncia cada nova conquista com `[ * ] Conquista` assim que ela é obtida. Elas premiam os graus acima da Vigília (Ressonância, Aurora boreal, Distrito luminoso), o estilo de jogo (De primeira, Sem muletas, Mão limpa, Memória longa, Sem rede) e as expansões (Arquivo de Ecos, Todas as bandeiras, Gladiador, Campeão do coliseu, Equilibrista), além do Sonho lúcido, a Vigília inteira no Pesadelo. Digite `conquistas` no mapa ou nas estatísticas para ver a lista com o progresso de cada uma. O total de conquistas define o título do pastor, de Aprendiz a Vigia, Guia do rebanho, Sentinela dos Sonhos e Luz do Farol, mostrado no resumo e na lista.
 
 ## Lobos disfarçados de ovelha
 
