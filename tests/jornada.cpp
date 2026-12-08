@@ -1,6 +1,7 @@
 #include "motor/arquivo.hpp"
 #include "motor/conquistas.hpp"
 #include "motor/horizonte.hpp"
+#include "motor/pasto_livre.hpp"
 #include "campanha/apoteose.hpp"
 #include "campanha/catalogo.hpp"
 #include "campanha/arte.hpp"
@@ -937,6 +938,39 @@ void desbloquearDevoradorESave() {
              "Concluir as 3 etapas de Apoteose (incluindo a defesa) deve conceder Pastor da Eternidade.");
 }
 
+void conferirPastoLivreEComandos() {
+    mudarIdioma(Idioma::portugues);
+    conferir(complemento("/lim") == "par " && complemento("/ce") == "na ",
+             "Autocompletar deve oferecer /limpar e /cena em português.");
+    mudarIdioma(Idioma::ingles);
+    conferir(complemento("/cle") == "ar " && complemento("/sce") == "ne ",
+             "Autocompletar deve oferecer /clear e /scene em inglês.");
+    mudarIdioma(Idioma::portugues);
+
+    conferir(slugDesafioCustom("Ovelhas do Setor 7!") == "ovelhas-do-setor-7",
+             "Slug de desafio customizado deve normalizar caracteres e espaços.");
+    DesafioCustom d;
+    d.titulo = "Rebanho de Teste";
+    d.objetivo = "Liste as ovelhas com carga > 10.";
+    d.seed = "CREATE TABLE o(id int, carga int);\nINSERT INTO o VALUES (1, 5), (2, 20);";
+    d.solucao = "SELECT id\nFROM o\nWHERE carga > 10;";
+    d.dica = "Use WHERE.";
+    d.ordemImporta = true;
+
+    const auto tmp = std::filesystem::temp_directory_path() / "ovelhas-custom-test-jornada";
+    std::error_code ec;
+    std::filesystem::remove_all(tmp, ec);
+    const auto salvo = salvarDesafioCustom(tmp, d);
+    conferir(std::filesystem::exists(salvo), "salvarDesafioCustom deve gravar o arquivo .ovdesafio.");
+    const auto lista = carregarDesafiosCustom(tmp);
+    conferir(lista.size() == 1 && lista[0].titulo == d.titulo && lista[0].seed == d.seed
+                 && lista[0].solucao == d.solucao && lista[0].ordemImporta,
+             "carregarDesafiosCustom deve preservar integralmente SQL multilinha e metadados.");
+    conferir(removerDesafioCustom(tmp, lista[0].id) && carregarDesafiosCustom(tmp).empty(),
+             "removerDesafioCustom deve excluir o arquivo .ovdesafio com segurança.");
+    std::filesystem::remove_all(tmp, ec);
+}
+
 int main() {
     try {
         fechosProprios();
@@ -944,6 +978,7 @@ int main() {
         ajudasDeAprendizado();
         matrizDependenciasPedagogicas();
         desbloquearDevoradorESave();
+        conferirPastoLivreEComandos();
         exercitarTokenizador();
         esquemaEmIngles();
         migrarLegado();

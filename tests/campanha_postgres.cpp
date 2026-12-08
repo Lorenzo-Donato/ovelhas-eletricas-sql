@@ -4,6 +4,7 @@
 #include "campanha/pontes.hpp"
 #include "i18n/idioma.hpp"
 #include "motor/bancada.hpp"
+#include "motor/pasto_livre.hpp"
 #include "sql/cronos.hpp"
 #include "sql/desempenho.hpp"
 #include "sql/limites.hpp"
@@ -1485,6 +1486,45 @@ bool conferirDevorador(const char* conexao) {
     return true;
 }
 
+bool conferirPastoLivre(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    DesafioCustom invalido;
+    invalido.titulo = "Quebrado";
+    invalido.objetivo = "Erro de sintaxe";
+    invalido.seed = "CREATE TABLE t(id int);";
+    invalido.solucao = "SELECT coluna_inexistente FROM t;";
+    if (validarDesafioCustom(conexao, invalido).valido) {
+        std::cerr << "validarDesafioCustom deve recusar solução inválida.\n";
+        return false;
+    }
+
+    DesafioCustom valido;
+    valido.titulo = "Setor Norte";
+    valido.objetivo = "Liste nomes de ovelhas com carga >= 50 ordenados por nome.";
+    valido.seed = "CREATE TABLE ovelhas_custom(nome text, carga int); "
+                  "INSERT INTO ovelhas_custom VALUES ('Lume', 40), ('Oito', 90), ('Nuvem', 60);";
+    valido.solucao = "SELECT nome FROM ovelhas_custom WHERE carga >= 50 ORDER BY nome;";
+    valido.ordemImporta = true;
+
+    const auto check = validarDesafioCustom(conexao, valido);
+    if (!check.valido || check.previa.linhas != std::vector<Linha>{{"Nuvem"}, {"Oito"}}) {
+        std::cerr << "validarDesafioCustom falhou num desafio válido: " << check.erro << '\n';
+        return false;
+    }
+
+    const Missao m = missaoDeDesafioCustom(valido);
+    Laboratorio lab(conexao, m);
+    if (lab.executar("SELECT nome FROM ovelhas_custom ORDER BY nome;").venceu) {
+        std::cerr << "Desafio customizado não pode aprovar resposta errada.\n";
+        return false;
+    }
+    if (!lab.executar("SELECT nome FROM ovelhas_custom WHERE carga > 45 ORDER BY nome ASC;").venceu) {
+        std::cerr << "Desafio customizado deve aprovar consulta equivalente.\n";
+        return false;
+    }
+    return true;
+}
+
 }
 
 int main() {
@@ -1525,10 +1565,11 @@ int main() {
     const bool retomadaRoteiros = conferirRetomadaDeRoteiros(conexao);
     const bool cronos = conferirCronos(conexao);
     const bool devorador = conferirDevorador(conexao);
+    const bool pastoLivre = conferirPastoLivre(conexao);
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
         && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
         && oficinaEmIngles && guia && conjuntos && pontes && jardim && apoteose && exemplosDidaticos && inspecao && prazo
         && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos
-        && permissoesPorPerfil && armazenamento && configuracoesParser && retomadaRoteiros && cronos && devorador ? 0 : 1;
+        && permissoesPorPerfil && armazenamento && configuracoesParser && retomadaRoteiros && cronos && devorador && pastoLivre ? 0 : 1;
 }

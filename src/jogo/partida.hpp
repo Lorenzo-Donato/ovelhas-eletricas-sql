@@ -55,6 +55,7 @@ std::optional<Cena> abrirLeviata(Partida& partida);
 std::optional<Cena> abrirHorizonte(Partida& partida);
 std::optional<Cena> abrirApoteose(Partida& partida);
 std::optional<Cena> abrirDevorador(Partida& partida);
+std::optional<Cena> abrirPastoLivre(Partida& partida);
 bool abrirRevisao(Partida& partida);
 void guiaSql(Partida& partida, std::string_view inicial = {});
 void logo(const Terminal& terminal);

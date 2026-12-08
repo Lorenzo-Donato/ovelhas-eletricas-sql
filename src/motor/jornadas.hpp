@@ -3,6 +3,7 @@
 #include "motor/arquivo.hpp"
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 class Jornadas {
@@ -11,6 +12,8 @@ public:
     const ArquivoDeJornada& atual() const;
     int numero() const { return numero_; }
     std::vector<int> listar() const;
+    std::filesystem::path pastaBase() const;
+    std::optional<int> jornadaComVigiliaConcluida() const;
 
     void criar(const Jornada& inicial);
     Jornada abrir(int numero);
