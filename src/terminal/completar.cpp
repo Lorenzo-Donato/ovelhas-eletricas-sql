@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <optional>
 #include <vector>
 
 namespace {
@@ -98,185 +99,248 @@ struct ContextoExtraido {
     std::vector<std::pair<std::string, std::string>> apelidos;
 };
 
-ContextoExtraido analisarPrefixo(std::string_view sql, bool stringsConformes) {
-    ContextoExtraido ctx;
+enum class Salto { nenhum, pulou, aberto };
+
+// Pula espaço, comentário e literal a partir de i. Um identificador entre aspas duplas vira token.
+// Devolve 'aberto' quando o prefixo termina dentro de um comentário ou literal.
+Salto pularNaoCodigo(std::string_view sql, std::size_t& i, bool stringsConformes, int nivel,
+                     std::vector<TokenContexto>& tokens) {
+    const auto resto = sql.substr(i);
+    const char c = sql[i];
+    if (std::isspace(static_cast<unsigned char>(c))) {
+        ++i;
+        return Salto::pulou;
+    }
+    std::size_t fim = sql.npos;
+    if (resto.starts_with("--")) {
+        fim = sql.find('\n', i);
+        fim = fim == sql.npos ? fim : fim + 1;
+    } else if (resto.starts_with("/*")) {
+        fim = lexico::fimDoComentario(sql, i);
+    } else if (c == '\'' || c == '"') {
+        fim = lexico::fimDoTexto(sql, i, stringsConformes);
+        if (fim != sql.npos && c == '"' && fim > i + 2) {
+            const auto bruto = sql.substr(i + 1, fim - i - 2);
+            tokens.push_back({std::string(bruto), maiusculasAscii(bruto), nivel});
+        }
+    } else if (c == '$' && (i == 0 || !lexico::caracterePalavra(sql[i - 1]))) {
+        const auto marca = lexico::marcaDeCifrao(sql, i);
+        if (marca.empty()) {
+            return Salto::nenhum;
+        }
+        fim = lexico::fimDoCifrao(sql, i, marca);
+    } else {
+        return Salto::nenhum;
+    }
+    if (fim == sql.npos) {
+        return Salto::aberto;
+    }
+    i = fim;
+    return Salto::pulou;
+}
+
+// Lê parênteses, separadores e palavras. Devolve false para qualquer outro caractere.
+bool lerSimbolo(std::string_view sql, std::size_t& i, int& nivel, std::vector<TokenContexto>& tokens) {
+    const char c = sql[i];
+    if (c == '(') {
+        tokens.push_back({"(", "(", nivel++});
+    } else if (c == ')') {
+        nivel = std::max(0, nivel - 1);
+        tokens.push_back({")", ")", nivel});
+    } else if (c == ',' || c == ';' || c == '.') {
+        const std::string s(1, c);
+        tokens.push_back({s, s, nivel});
+    } else if (caractereIdentificador(c)) {
+        auto fim = i + 1;
+        while (fim < sql.size() && caractereIdentificador(sql[fim])) {
+            ++fim;
+        }
+        const auto palavra = sql.substr(i, fim - i);
+        tokens.push_back({std::string(palavra), maiusculasAscii(palavra), nivel});
+        i = fim;
+        return true;
+    } else {
+        return false;
+    }
+    ++i;
+    return true;
+}
+
+std::optional<std::vector<TokenContexto>> tokenizarPrefixo(std::string_view sql, bool stringsConformes) {
     std::vector<TokenContexto> tokens;
     int nivel = 0;
-
     for (std::size_t i = 0; i < sql.size();) {
-        const auto resto = sql.substr(i);
-        const char c = sql[i];
-        if (std::isspace(static_cast<unsigned char>(c))) {
+        const auto salto = pularNaoCodigo(sql, i, stringsConformes, nivel, tokens);
+        if (salto == Salto::aberto) {
+            return std::nullopt;
+        }
+        if (salto == Salto::nenhum && !lerSimbolo(sql, i, nivel, tokens)) {
             ++i;
-            continue;
         }
-        if (resto.starts_with("--")) {
-            const auto fim = sql.find('\n', i);
-            if (fim == sql.npos) {
-                ctx.dentroDeLiteralOuComentario = true;
-                return ctx;
-            }
-            i = fim + 1;
-            continue;
-        }
-        if (resto.starts_with("/*")) {
-            const auto fim = lexico::fimDoComentario(sql, i);
-            if (fim == sql.npos) {
-                ctx.dentroDeLiteralOuComentario = true;
-                return ctx;
-            }
-            i = fim;
-            continue;
-        }
-        if (c == '\'' || c == '"') {
-            const auto fim = lexico::fimDoTexto(sql, i, stringsConformes);
-            if (fim == sql.npos) {
-                ctx.dentroDeLiteralOuComentario = true;
-                return ctx;
-            }
-            if (c == '"' && fim > i + 2) {
-                const auto bruto = sql.substr(i + 1, fim - i - 2);
-                tokens.push_back({std::string(bruto), maiusculasAscii(bruto), nivel});
-            }
-            i = fim;
-            continue;
-        }
-        if (c == '$' && (i == 0 || !lexico::caracterePalavra(sql[i - 1]))) {
-            const auto marca = lexico::marcaDeCifrao(sql, i);
-            if (!marca.empty()) {
-                const auto fim = lexico::fimDoCifrao(sql, i, marca);
-                if (fim == sql.npos) {
-                    ctx.dentroDeLiteralOuComentario = true;
-                    return ctx;
-                }
-                i = fim;
-                continue;
-            }
-        }
-        if (c == '(') {
-            tokens.push_back({"(", "(", nivel});
-            ++nivel;
-            ++i;
-            continue;
-        }
-        if (c == ')') {
-            nivel = std::max(0, nivel - 1);
-            tokens.push_back({")", ")", nivel});
-            ++i;
-            continue;
-        }
-        if (c == ',' || c == ';' || c == '.') {
-            std::string s(1, c);
-            tokens.push_back({s, s, nivel});
-            ++i;
-            continue;
-        }
-        if (caractereIdentificador(c)) {
-            auto fim = i + 1;
-            while (fim < sql.size() && caractereIdentificador(sql[fim])) {
-                ++fim;
-            }
-            const auto palavra = sql.substr(i, fim - i);
-            tokens.push_back({std::string(palavra), maiusculasAscii(palavra), nivel});
-            i = fim;
-            continue;
-        }
-        ++i;
     }
+    return tokens;
+}
 
-    // Extrai CTEs: WITH [RECURSIVE] nome [(col1, col2)] AS ( SELECT ... ) [, nome2 ...]
+// Percorre os tokens de uma lista WITH, sempre comparando no nível de parênteses da lista.
+struct LeitorDeTokens {
+    const std::vector<TokenContexto>& t;
+    std::size_t k;
+    int base;
+
+    bool fim() const { return k >= t.size(); }
+    bool simbolo(std::string_view texto) const { return !fim() && t[k].nivel == base && t[k].texto == texto; }
+    bool palavra(std::string_view maiusculo) const { return !fim() && t[k].nivel == base && t[k].maiusculo == maiusculo; }
+};
+
+void lerColunasExplicitas(LeitorDeTokens& l, TabelaCatalogo& cte) {
+    ++l.k;
+    while (!l.fim() && !l.simbolo(")")) {
+        if (l.t[l.k].nivel == l.base + 1 && identificadorSimples(l.t[l.k].texto)) {
+            cte.colunas.push_back(minusculas(l.t[l.k].texto));
+        }
+        ++l.k;
+    }
+    if (!l.fim()) {
+        ++l.k;
+    }
+}
+
+// Sem colunas explícitas, a CTE herda o último identificador de cada item do SELECT.
+void colunasDoSelect(const std::vector<TokenContexto>& t, std::size_t inicio, std::size_t fim, int base,
+                     TabelaCatalogo& cte) {
+    if (inicio >= fim || t[inicio].maiusculo != "SELECT") {
+        return;
+    }
+    std::size_t p = inicio + 1;
+    if (p < fim && t[p].nivel == base + 1 && (t[p].maiusculo == "DISTINCT" || t[p].maiusculo == "ALL")) {
+        ++p;
+    }
+    const TokenContexto* ultimo = nullptr;
+    const auto registrar = [&] {
+        if (ultimo && identificadorSimples(ultimo->texto) && !palavraDeClausula(ultimo->maiusculo)) {
+            cte.colunas.push_back(minusculas(ultimo->texto));
+        }
+        ultimo = nullptr;
+    };
+    for (; p < fim; ++p) {
+        if (t[p].nivel != base + 1) {
+            continue;
+        }
+        if (t[p].maiusculo == "FROM") {
+            break;
+        }
+        if (t[p].texto == ",") {
+            registrar();
+        } else {
+            ultimo = &t[p];
+        }
+    }
+    registrar();
+}
+
+// Depois do AS: pula [NOT] MATERIALIZED e diz se o corpo "(" começa aqui.
+bool chegarAoCorpo(LeitorDeTokens& l) {
+    if (l.palavra("MATERIALIZED") || l.palavra("NOT")) {
+        while (!l.fim() && !l.simbolo("(")) {
+            ++l.k;
+        }
+    }
+    return l.simbolo("(");
+}
+
+// Lê "nome [(colunas)] AS [[NOT] MATERIALIZED] (corpo)". Devolve true se outra CTE vier depois.
+bool lerUmaCte(LeitorDeTokens& l, ContextoExtraido& ctx) {
+    if (l.fim() || l.t[l.k].nivel != l.base || !identificadorSimples(l.t[l.k].texto)
+        || palavraDeClausula(l.t[l.k].maiusculo)) {
+        return false;
+    }
+    TabelaCatalogo cte{minusculas(l.t[l.k].texto), {}};
+    ++l.k;
+    const bool colunasExplicitas = l.simbolo("(");
+    if (colunasExplicitas) {
+        lerColunasExplicitas(l, cte);
+    }
+    if (!l.palavra("AS")) {
+        return false;
+    }
+    ++l.k;
+    if (!chegarAoCorpo(l)) {
+        ctx.ctes.push_back(std::move(cte));
+        return false;
+    }
+    const std::size_t inicioCorpo = ++l.k;
+    while (!l.fim() && !l.simbolo(")")) {
+        ++l.k;
+    }
+    if (!colunasExplicitas) {
+        colunasDoSelect(l.t, inicioCorpo, l.k, l.base, cte);
+    }
+    ctx.ctes.push_back(std::move(cte));
+    if (!l.fim()) {
+        ++l.k;
+    }
+    if (!l.simbolo(",")) {
+        return false;
+    }
+    ++l.k;
+    return true;
+}
+
+// WITH [RECURSIVE] nome [(col1, col2)] AS ( SELECT ... ) [, nome2 ...]
+void extrairCtes(const std::vector<TokenContexto>& tokens, ContextoExtraido& ctx) {
     for (std::size_t i = 0; i < tokens.size(); ++i) {
         if (tokens[i].maiusculo != "WITH") {
             continue;
         }
-        const int base = tokens[i].nivel;
-        std::size_t k = i + 1;
-        if (k < tokens.size() && tokens[k].nivel == base && tokens[k].maiusculo == "RECURSIVE") {
-            ++k;
+        LeitorDeTokens leitor{tokens, i + 1, tokens[i].nivel};
+        if (leitor.palavra("RECURSIVE")) {
+            ++leitor.k;
         }
-        while (k < tokens.size()) {
-            if (tokens[k].nivel != base || !identificadorSimples(tokens[k].texto)
-                || palavraDeClausula(tokens[k].maiusculo)) {
-                break;
-            }
-            TabelaCatalogo cte{minusculas(tokens[k].texto), {}};
-            ++k;
-            bool colunasExplicitas = false;
-            if (k < tokens.size() && tokens[k].nivel == base && tokens[k].texto == "(") {
-                colunasExplicitas = true;
-                ++k;
-                while (k < tokens.size() && !(tokens[k].nivel == base && tokens[k].texto == ")")) {
-                    if (tokens[k].nivel == base + 1 && identificadorSimples(tokens[k].texto)) {
-                        cte.colunas.push_back(minusculas(tokens[k].texto));
-                    }
-                    ++k;
-                }
-                if (k < tokens.size() && tokens[k].texto == ")") {
-                    ++k;
-                }
-            }
-            if (k < tokens.size() && tokens[k].nivel == base && tokens[k].maiusculo == "AS") {
-                ++k;
-            } else {
-                break;
-            }
-            if (k < tokens.size() && tokens[k].nivel == base && (tokens[k].maiusculo == "MATERIALIZED" || tokens[k].maiusculo == "NOT")) {
-                while (k < tokens.size() && !(tokens[k].nivel == base && tokens[k].texto == "(")) {
-                    ++k;
-                }
-            }
-            if (k >= tokens.size() || tokens[k].nivel != base || tokens[k].texto != "(") {
-                ctx.ctes.push_back(std::move(cte));
-                break;
-            }
-            ++k;
-            const std::size_t inicioCorpo = k;
-            while (k < tokens.size() && !(tokens[k].nivel == base && tokens[k].texto == ")")) {
-                ++k;
-            }
-            const std::size_t fimCorpo = k;
-            if (!colunasExplicitas && inicioCorpo < fimCorpo && tokens[inicioCorpo].maiusculo == "SELECT") {
-                std::size_t p = inicioCorpo + 1;
-                if (p < fimCorpo && tokens[p].nivel == base + 1
-                    && (tokens[p].maiusculo == "DISTINCT" || tokens[p].maiusculo == "ALL")) {
-                    ++p;
-                }
-                std::vector<TokenContexto> item;
-                const auto registrarItem = [&] {
-                    if (item.empty()) {
-                        return;
-                    }
-                    const auto& ultimo = item.back();
-                    if (identificadorSimples(ultimo.texto) && !palavraDeClausula(ultimo.maiusculo)) {
-                        cte.colunas.push_back(minusculas(ultimo.texto));
-                    }
-                    item.clear();
-                };
-                for (; p < fimCorpo; ++p) {
-                    if (tokens[p].nivel == base + 1 && tokens[p].maiusculo == "FROM") {
-                        break;
-                    }
-                    if (tokens[p].nivel == base + 1 && tokens[p].texto == ",") {
-                        registrarItem();
-                    } else if (tokens[p].nivel == base + 1) {
-                        item.push_back(tokens[p]);
-                    }
-                }
-                registrarItem();
-            }
-            ctx.ctes.push_back(std::move(cte));
-            if (k < tokens.size() && tokens[k].texto == ")") {
-                ++k;
-            }
-            if (k < tokens.size() && tokens[k].nivel == base && tokens[k].texto == ",") {
-                ++k;
-            } else {
-                break;
-            }
+        while (lerUmaCte(leitor, ctx)) {
         }
     }
+}
 
-    // Extrai apelidos: FROM/JOIN/UPDATE/, tabela [AS] apelido
+bool encerraFrom(std::string_view maiusculo) {
+    constexpr std::array fim{"WHERE", "GROUP", "HAVING", "ORDER", "LIMIT", "OFFSET",
+                             "UNION", "INTERSECT", "EXCEPT", "WINDOW", "RETURNING"};
+    return std::ranges::find(fim, maiusculo) != fim.end();
+}
+
+void lerApelido(const std::vector<TokenContexto>& t, std::size_t ap, int nivelDaTabela, const std::string& tabela,
+                ContextoExtraido& ctx) {
+    if (ap < t.size() && t[ap].maiusculo == "AS") {
+        ++ap;
+        if (ap < t.size() && identificadorSimples(t[ap].texto)) {
+            ctx.apelidos.emplace_back(minusculas(t[ap].texto), tabela);
+        }
+    } else if (ap < t.size() && t[ap].nivel == nivelDaTabela && identificadorSimples(t[ap].texto)
+               && !palavraDeClausula(t[ap].maiusculo)) {
+        ctx.apelidos.emplace_back(minusculas(t[ap].texto), tabela);
+    }
+}
+
+// Lê "[ONLY] [esquema.]tabela [AS] apelido" a partir de alvo.
+void registrarApelido(const std::vector<TokenContexto>& t, std::size_t alvo, ContextoExtraido& ctx) {
+    if (alvo < t.size() && t[alvo].maiusculo == "ONLY") {
+        ++alvo;
+    }
+    if (alvo >= t.size() || !identificadorSimples(t[alvo].texto) || palavraDeClausula(t[alvo].maiusculo)) {
+        return;
+    }
+    std::size_t ap = alvo + 1;
+    if (ap < t.size() && t[ap].texto == "." && ap + 1 < t.size()) {
+        alvo = ap + 1;
+        if (!identificadorSimples(t[alvo].texto)) {
+            return;
+        }
+        ap = alvo + 1;
+    }
+    lerApelido(t, ap, t[alvo].nivel, minusculas(t[alvo].texto), ctx);
+}
+
+// FROM/JOIN/UPDATE/, tabela [AS] apelido
+void extrairApelidos(const std::vector<TokenContexto>& tokens, ContextoExtraido& ctx) {
     bool emClausulaFrom = false;
     int nivelFrom = 0;
     for (std::size_t i = 0; i < tokens.size(); ++i) {
@@ -285,52 +349,29 @@ ContextoExtraido analisarPrefixo(std::string_view sql, bool stringsConformes) {
             emClausulaFrom = false;
             continue;
         }
-        const bool gatilhoDireto = tk.maiusculo == "FROM" || tk.maiusculo == "JOIN" || tk.maiusculo == "UPDATE";
-        const bool gatilhoVirgula = emClausulaFrom && tk.nivel == nivelFrom && tk.texto == ",";
+        const bool gatilho = tk.maiusculo == "FROM" || tk.maiusculo == "JOIN" || tk.maiusculo == "UPDATE"
+            || (emClausulaFrom && tk.nivel == nivelFrom && tk.texto == ",");
         if (tk.maiusculo == "FROM") {
             emClausulaFrom = true;
             nivelFrom = tk.nivel;
-        } else if (emClausulaFrom && tk.nivel == nivelFrom
-                   && (tk.maiusculo == "WHERE" || tk.maiusculo == "GROUP" || tk.maiusculo == "HAVING"
-                       || tk.maiusculo == "ORDER" || tk.maiusculo == "LIMIT" || tk.maiusculo == "OFFSET"
-                       || tk.maiusculo == "UNION" || tk.maiusculo == "INTERSECT" || tk.maiusculo == "EXCEPT"
-                       || tk.maiusculo == "WINDOW" || tk.maiusculo == "RETURNING")) {
+        } else if (emClausulaFrom && tk.nivel == nivelFrom && encerraFrom(tk.maiusculo)) {
             emClausulaFrom = false;
         }
-        if (!gatilhoDireto && !gatilhoVirgula) {
-            continue;
-        }
-        std::size_t alvoIdx = i + 1;
-        if (alvoIdx < tokens.size() && tokens[alvoIdx].maiusculo == "ONLY") {
-            ++alvoIdx;
-        }
-        if (alvoIdx >= tokens.size() || !identificadorSimples(tokens[alvoIdx].texto)
-            || palavraDeClausula(tokens[alvoIdx].maiusculo)) {
-            continue;
-        }
-        const auto tabela = minusculas(tokens[alvoIdx].texto);
-        std::size_t apIdx = alvoIdx + 1;
-        if (apIdx < tokens.size() && tokens[apIdx].texto == "." && apIdx + 1 < tokens.size()) {
-            // esquema.tabela [AS] apelido
-            alvoIdx = apIdx + 1;
-            if (!identificadorSimples(tokens[alvoIdx].texto)) {
-                continue;
-            }
-            apIdx = alvoIdx + 1;
-        }
-        const auto nomeTabela = minusculas(tokens[alvoIdx].texto);
-        (void)tabela;
-        if (apIdx < tokens.size() && tokens[apIdx].maiusculo == "AS") {
-            ++apIdx;
-            if (apIdx < tokens.size() && identificadorSimples(tokens[apIdx].texto)) {
-                ctx.apelidos.emplace_back(minusculas(tokens[apIdx].texto), nomeTabela);
-            }
-        } else if (apIdx < tokens.size() && tokens[apIdx].nivel == tokens[alvoIdx].nivel
-                   && identificadorSimples(tokens[apIdx].texto)
-                   && !palavraDeClausula(tokens[apIdx].maiusculo)) {
-            ctx.apelidos.emplace_back(minusculas(tokens[apIdx].texto), nomeTabela);
+        if (gatilho) {
+            registrarApelido(tokens, i + 1, ctx);
         }
     }
+}
+
+ContextoExtraido analisarPrefixo(std::string_view sql, bool stringsConformes) {
+    ContextoExtraido ctx;
+    const auto tokens = tokenizarPrefixo(sql, stringsConformes);
+    if (!tokens) {
+        ctx.dentroDeLiteralOuComentario = true;
+        return ctx;
+    }
+    extrairCtes(*tokens, ctx);
+    extrairApelidos(*tokens, ctx);
     return ctx;
 }
 
