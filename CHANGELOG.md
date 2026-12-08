@@ -1,5 +1,10 @@
 # Changelog
 
+## Ciência dos Sonhos 3.0 · Limites do laboratório
+
+- As bancadas de escrita fecham ao ultrapassar 64 MiB de armazenamento medido. Reabrir recupera o histórico anterior ao envio recusado.
+- Os testes conferem permissões efetivas dos sete perfis. `db/guard.sql` desativa a criação e ampliação de objetos grandes para os papéis de treino.
+
 ## Ciência dos Sonhos 3.0 · Validação das rotas didáticas
 
 - A suíte de terminal percorre os dois abrigos e os dois finais da Vigília em português e inglês, nos modos Normal, Difícil e Pesadelo. Também verifica os 54 sinais, QUERIES, Hidra, Coliseu e a Defesa do Rebanho.

@@ -3,6 +3,12 @@
 REVOKE ALL ON DATABASE sonhos_sql FROM PUBLIC;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 
+-- Objetos grandes ficam no banco, fora dos esquemas medidos por bancada.
+REVOKE EXECUTE ON FUNCTION pg_catalog.lo_creat(integer), pg_catalog.lo_create(oid),
+    pg_catalog.lo_from_bytea(oid, bytea), pg_catalog.lo_import(text), pg_catalog.lo_import(text, oid),
+    pg_catalog.lo_put(oid, bigint, bytea), pg_catalog.lowrite(integer, bytea),
+    pg_catalog.lo_truncate(integer, integer), pg_catalog.lo_truncate64(integer, bigint) FROM PUBLIC;
+
 DO $$
 DECLARE
     i integer;

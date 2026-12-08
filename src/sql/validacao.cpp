@@ -32,6 +32,20 @@ bool alterouCatalogoNaTransacao(const std::vector<Resultado>& resultados) {
     return false;
 }
 
+bool acessouDadosNaTransacao(const std::vector<Resultado>& resultados) {
+    constexpr std::string_view acessos[] = {"SELECT", "INSERT", "UPDATE", "DELETE", "MERGE", "COPY", "FETCH"};
+    for (auto r = resultados.rbegin(); r != resultados.rend(); ++r) {
+        const std::string_view tag = r->comando;
+        if (tag == "BEGIN" || tag == "COMMIT" || tag == "ROLLBACK") {
+            return false;
+        }
+        if (std::ranges::any_of(acessos, [&](auto acesso) { return ehComando(tag, acesso); })) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::string listar(const std::vector<std::string_view>& termos, std::string_view separador) {
     std::string texto;
     for (const auto termo : termos) {
@@ -243,9 +257,16 @@ Tentativa Laboratorio::julgarScript(std::string_view sql, const std::vector<std:
     t.resultados = script(sql);
     const auto estado = estadoDaTransacao();
     const bool emTransacao = estado == PQTRANS_INTRANS;
+    const bool alterouCatalogo = emTransacao && alterouCatalogoNaTransacao(t.resultados);
+    if (estado == PQTRANS_IDLE || (emTransacao && (alterouCatalogo || acessouDadosNaTransacao(t.resultados)))) {
+        conferirArmazenamento(execConn_);
+    } else if (std::ranges::any_of(t.resultados, [](const Resultado& r) { return r.comando == "COMMIT"; })) {
+        // COMMIT AND CHAIN pode deixar uma transação nova, ainda sem snapshot.
+        conferirArmazenamento(prepConn_);
+    }
     // A inspeção faz SELECT no catálogo. Logo após BEGIN, ocupar essa primeira leitura
     // impediria o jogador de escolher o isolamento com SET TRANSACTION.
-    if (estado == PQTRANS_IDLE || (emTransacao && alterouCatalogoNaTransacao(t.resultados))) {
+    if (estado == PQTRANS_IDLE || alterouCatalogo) {
         if (const auto sumiram = conferirRebanho(); !sumiram.empty()) {
             t.alertas.push_back(avisoDeRebanho(sumiram, emTransacao));
         }
@@ -297,6 +318,7 @@ Tentativa Laboratorio::checar() try {
         t.pendencias.emplace_back(mensagem("Encerre a transação com COMMIT ou ROLLBACK antes de checar.", "End the transaction with COMMIT or ROLLBACK before checking."));
         return t;
     }
+    conferirArmazenamento(execConn_);
     // Sem as tabelas do início o teste de estado só daria um erro de catálogo.
     conferirRebanho();
     if (!tabelasPerdidas_.empty()) {

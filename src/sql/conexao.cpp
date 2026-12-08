@@ -205,12 +205,34 @@ Resultado converter(PGresult* res, PGconn* conn) {
     return saida;
 }
 
+namespace {
+std::string mensagemDeInterrupcao(MotivoInterrupcao motivo) {
+    std::string inicio;
+    switch (motivo) {
+        case MotivoInterrupcao::jogador:
+            inicio = mensagem("Envio interrompido.", "Submission interrupted.");
+            break;
+        case MotivoInterrupcao::prazo:
+            inicio = mensagem("O envio excedeu o prazo do laboratório.", "The submission exceeded the lab deadline.");
+            break;
+        case MotivoInterrupcao::armazenamento: {
+            const auto mib = std::to_string(limiteArmazenamentoBancada / (1024 * 1024));
+            inicio = mensagem("A bancada excedeu o limite de " + mib + " MiB de armazenamento.",
+                              "The workbench exceeded the " + mib + " MiB storage limit.");
+            break;
+        }
+        case MotivoInterrupcao::medicao:
+            inicio = mensagem("O laboratório não conseguiu medir o armazenamento da bancada.",
+                              "The lab could not measure workbench storage.");
+            break;
+    }
+    return inicio + mensagem(" Reabra a bancada para retomar o histórico salvo.",
+                            " Reopen the console to resume saved work.");
+}
+}
+
 EnvioInterrompido::EnvioInterrompido(MotivoInterrupcao motivo)
-    : std::runtime_error(motivo == MotivoInterrupcao::jogador
-        ? mensagem("Envio interrompido. Reabra a bancada para retomar o histórico salvo.",
-                   "Submission interrupted. Reopen the console to resume saved work.")
-        : mensagem("O envio excedeu o prazo do laboratório. Reabra a bancada para retomar o histórico salvo.",
-                   "The submission exceeded the lab deadline. Reopen the console to resume saved work.")), motivo_(motivo) {}
+    : std::runtime_error(mensagemDeInterrupcao(motivo)), motivo_(motivo) {}
 
 LeitorResultados::LeitorResultados(Conexao& conn, std::string_view sql, ProtocoloSql protocolo,
                                    std::span<const std::string_view> parametros)
@@ -493,11 +515,14 @@ Conexao conectarExecutor(std::string_view dsn, std::string_view papel, bool some
         " AND session_user = $1 AND current_user = $1"
         " AND NOT pg_has_role('pastor', 'MEMBER')"
         " AND NOT has_database_privilege(current_database(), 'CREATE')"
-        " AND NOT has_schema_privilege('public', 'CREATE');",
+        " AND NOT has_schema_privilege('public', 'CREATE')"
+        " AND NOT EXISTS (SELECT FROM pg_proc p WHERE p.pronamespace = 'pg_catalog'::regnamespace"
+        "   AND p.proname IN ('lo_creat','lo_create','lo_from_bytea','lo_import','lo_put','lowrite','lo_truncate','lo_truncate64')"
+        "   AND has_function_privilege(p.oid, 'EXECUTE'));",
         parametros);
     if (!check.erro.empty() || check.linhas.empty() || check.linhas.front().front() != Celula{"t"}) {
-        throw std::runtime_error(mensagem("Falha ao validar a fronteira do papel executor da bancada.",
-                                          "Failed to validate the workbench executor role boundary."));
+        throw std::runtime_error(mensagem("Falha ao validar as permissões do papel da bancada. Confira a configuração de db/guard.sql.",
+                                          "Failed to validate the workbench role permissions. Check the db/guard.sql setup."));
     }
     std::string sessao = "SET statement_timeout = '4s'; SET lock_timeout = '2s'; SET work_mem = '4MB'; "
                          "SET idle_in_transaction_session_timeout = '5min';";
