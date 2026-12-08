@@ -54,5 +54,19 @@
   "arquivos_grandes": 2,
   "fitness_ok": 7,
   "fitness_total": 7
+ },
+ {
+  "data": "2026-12-08",
+  "commit": "a33b9a8",
+  "funcoes": 1024,
+  "nloc": 19168,
+  "ccn_medio": 4.91,
+  "ccn_max": 92,
+  "acima_ccn": 52,
+  "acima_linhas": 15,
+  "acima_parametros": 7,
+  "arquivos_grandes": 2,
+  "fitness_ok": 7,
+  "fitness_total": 7
  }
 ]

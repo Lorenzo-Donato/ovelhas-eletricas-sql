@@ -238,7 +238,7 @@ SELECT EXISTS (SELECT FROM keys WHERE contype = 'p' AND cols = ARRAY['id'])
        AS "Preserve a chave primária do cadastro",
        EXISTS (SELECT FROM keys WHERE contype = 'u' AND cols = ARRAY['notebook'])
        AS "Imponha unicidade em notebook",
-       EXISTS (SELECT FROM keys WHERE contype = 'u' AND cols = ARRAY['badge','district'])
+       EXISTS (SELECT FROM keys WHERE contype = 'u' AND cols = ARRAY(SELECT x FROM unnest(ARRAY['badge','district']) AS x ORDER BY x COLLATE "C"))
        AS "Imponha unicidade no par bairro e crachá",
        (SELECT COUNT(*) FROM registry) = 3 AND NOT EXISTS (
            SELECT * FROM expected EXCEPT ALL SELECT id, district, badge, notebook FROM registry)
@@ -251,7 +251,7 @@ INSERT INTO radio_channels SELECT DISTINCT r.id, c.channel FROM radios r CROSS J
      R"SQL(WITH expected(radio_id, channel) AS (VALUES (1,'AM'),(1,'FM'),(2,'FM'),(2,'SW'))
 SELECT EXISTS (SELECT FROM pg_constraint c WHERE c.conrelid = 'radio_channels'::regclass AND c.contype = 'p'
     AND ARRAY(SELECT a.attname::text FROM pg_attribute a
-              WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) ORDER BY a.attname) = ARRAY['channel','radio_id'])
+              WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) ORDER BY a.attname) = ARRAY(SELECT x FROM unnest(ARRAY['channel','radio_id']) AS x ORDER BY x COLLATE "C"))
     AS "Identifique cada par rádio e canal",
     EXISTS (SELECT FROM pg_constraint c
             JOIN pg_attribute a ON a.attrelid = c.conrelid AND c.conkey = ARRAY[a.attnum]
@@ -345,7 +345,7 @@ SELECT
   EXISTS (SELECT FROM pg_constraint c WHERE c.conrelid = to_regclass('probe_assignments') AND c.contype = 'p'
           AND ARRAY(SELECT a.attname::text FROM pg_attribute a
                     WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) ORDER BY a.attname)
-              = ARRAY['channel','probe'])
+              = ARRAY(SELECT x FROM unnest(ARRAY['channel','probe']) AS x ORDER BY x COLLATE "C"))
   AS "Imponha (probe, channel) como chave de probe_assignments",
   EXISTS (SELECT FROM pg_constraint c
           WHERE c.conrelid = to_regclass('probe_assignments') AND c.confrelid = to_regclass('orbit_channels')
@@ -354,7 +354,7 @@ SELECT
                       FROM unnest(c.conkey, c.confkey) AS k(src, dst)
                       JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.src
                       JOIN pg_attribute b ON b.attrelid = c.confrelid AND b.attnum = k.dst ORDER BY a.attname)
-                = ARRAY['channel=channel','orbit=orbit'])
+                = ARRAY(SELECT x FROM unnest(ARRAY['channel=channel','orbit=orbit']) AS x ORDER BY x COLLATE "C"))
   AS "Garanta que (orbit, channel) exista em orbit_channels",
   (SELECT COUNT(*) FROM probe_assignments) = 4
   AND NOT EXISTS (SELECT * FROM expected EXCEPT ALL SELECT probe, channel, orbit FROM probe_assignments)

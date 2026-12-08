@@ -71,6 +71,11 @@
       "data": "2026-12-08",
       "titulo": "Kotlin entrou nas métricas",
       "detalhe": "TerminalContextParser.parse tem CCN 92, ElectricSheepBannerView.onDraw tem 207 linhas e MainActivity.kt tem cerca de 2000 linhas. Todos ficaram na catraca."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "Verificações com ARRAY ordenado dependiam da língua",
+      "detalhe": "As checagens do Gênesis comparavam ARRAY(... ORDER BY attname) com um literal já ordenado em inglês. Com os nomes em português a ordem mudava. O literal agora é ordenado no próprio SQL (COLLATE \"C\"), o que vale para qualquer idioma."
     }
   ],
   "direcoes": [
@@ -183,8 +188,8 @@
       },
       {
         "titulo": "Gênesis com identificadores em PT",
-        "estado": "a fazer",
-        "onde": ""
+        "estado": "em PR",
+        "onde": "genesis-em-pt"
       },
       {
         "titulo": "Hub do pós-jogo",
