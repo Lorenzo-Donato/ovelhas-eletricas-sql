@@ -69,6 +69,8 @@ public:
     int etapasDeLeviataVencidas = 0;
     int etapasDeHorizonteVencidas = 0;
     int etapasDaApoteoseVencidas = 0;
+    int etapasDoDevoradorVencidas = 0;
+    bool devoradorSemForcaBruta = false;
     bool viuPrefacio = false;
     Final final = Final::nenhum;
     Dificuldade dificuldade = Dificuldade::normal;
@@ -97,6 +99,7 @@ public:
     int sinais() const;
     int resolvidosNoDistrito(int distrito, Grau grau) const;
     bool coliseuAberto() const;
+    bool devoradorLiberado() const;
     bool grauDoColiseuLiberado(int distrito, int grau) const;
     int vitoriasNoColiseu(int grau) const;
     int consultasResolvidas() const;

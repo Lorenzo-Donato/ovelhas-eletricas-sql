@@ -51,7 +51,7 @@ target_link_libraries(campanha PUBLIC idioma)
 
 add_library(laboratorio_sql STATIC
     src/sql/conexao.cpp src/sql/laboratorio.cpp src/sql/validacao.cpp src/sql/cronos.cpp
-    src/sql/linhas.cpp src/sql/tokenizacao.cpp src/sql/sugestao.cpp)
+    src/sql/desempenho.cpp src/sql/linhas.cpp src/sql/tokenizacao.cpp src/sql/sugestao.cpp)
 target_link_libraries(laboratorio_sql PUBLIC idioma PostgreSQL::PostgreSQL)
 if(WIN32)
     target_link_libraries(laboratorio_sql PRIVATE ws2_32)
@@ -81,7 +81,7 @@ add_executable(ovelhas src/main.cpp
     src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/sala_console.cpp src/jogo/painel.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp
     src/jogo/revisao.cpp src/jogo/chefe.cpp
     src/jogo/encontro.cpp src/jogo/lobo.cpp src/jogo/coliseu.cpp src/jogo/pontes.cpp src/jogo/genesis.cpp src/jogo/cronos.cpp
-    src/jogo/leviata.cpp src/jogo/horizonte.cpp src/jogo/apoteose.cpp src/jogo/cenas.cpp src/jogo/segredos.cpp)
+    src/jogo/leviata.cpp src/jogo/horizonte.cpp src/jogo/apoteose.cpp src/jogo/devorador.cpp src/jogo/cenas.cpp src/jogo/segredos.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
 if(WIN32)
     # O pacote do Windows sobe o PostgreSQL de runtime\postgresql para a sessão.

@@ -14,6 +14,9 @@ std::vector<std::string> saltoDaOvelha();
 // O retrato de cada chefe, mostrado ao abrir o confronto.
 std::string_view arteDoChefe(int distrito);
 
+// O retrato do chefe secreto de desempenho (O Devorador de Milissegundos).
+std::string_view arteDoDevorador();
+
 // Um lobo vestido com a lã de uma ovelha, mostrado quando a infiltração é detectada.
 std::string_view arteDoLobo();
 

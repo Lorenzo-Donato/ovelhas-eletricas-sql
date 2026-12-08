@@ -5,6 +5,7 @@
 #include "campanha/guia.hpp"
 #include "i18n/identificadores.hpp"
 #include "i18n/idioma.hpp"
+#include "sql/desempenho.hpp"
 #include "sql/linhas.hpp"
 #include "sql/limites.hpp"
 #include "sql/sugestao.hpp"
@@ -111,7 +112,7 @@ void migrarVersaoTres() {
     std::stringstream regravado;
     escreverJornada(regravado, j);
     const auto reaberto = lerJornada(regravado);
-    conferir(regravado.str().starts_with("ovelhas-12\n") && reaberto.selecao == primeiraNova
+    conferir(regravado.str().starts_with("ovelhas-13\n") && reaberto.selecao == primeiraNova
                  && reaberto.consultasResolvidas() == 9,
              "O save atualizado deve manter sessões da Bancada de Bolso.");
 }
@@ -873,12 +874,46 @@ void matrizDependenciasPedagogicas() {
     mudarIdioma(Idioma::portugues);
 }
 
+void desbloquearDevoradorESave() {
+    Jornada j;
+    for (int s = 0; s < totalSalas; ++s) {
+        j.stats({s, Grau::vigilia}).conferir(true);
+    }
+    for (int d = 0; d < totalDistritos; ++d) {
+        j.etapasVencidas[d] = etapasPorChefe[d];
+    }
+    j.abrigoDoFarol = Abrigo::crista;
+    conferir(!j.devoradorLiberado(), "Apenas a Vigília do Farol não deve abrir O Devorador de Milissegundos.");
+
+    for (int s = (totalDistritos - 1) * salasPorDistrito; s < totalSalas; ++s) {
+        j.stats({s, Grau::eco}).conferir(true);
+        j.stats({s, Grau::aurora}).conferir(true);
+    }
+    conferir(j.devoradorLiberado(), "Concluir os 3 graus de P, Q e R mais o Deus Astronauta deve abrir o Devorador.");
+    j.etapasDoDevoradorVencidas = etapasDoDevorador;
+    j.devoradorSemForcaBruta = true;
+
+    std::stringstream salvo;
+    escreverJornada(salvo, j);
+    const auto reaberto = lerJornada(salvo);
+    conferir(reaberto.etapasDoDevoradorVencidas == etapasDoDevorador && reaberto.devoradorSemForcaBruta,
+             "O save v13 deve preservar o progresso e a vitória limpa contra O Devorador de Milissegundos.");
+
+    const auto lista = conquistas(reaberto);
+    const auto achou = [&](std::string_view nome) {
+        return std::ranges::any_of(lista, [&](const Conquista& c) { return c.nome == nome && c.obtida(); });
+    };
+    conferir(achou("Caçador de Milissegundos") && achou("Otimização sem força bruta"),
+             "Vencer o Devorador sem força bruta deve conceder ambas as conquistas.");
+}
+
 int main() {
     try {
         fechosProprios();
         desenharArte();
         ajudasDeAprendizado();
         matrizDependenciasPedagogicas();
+        desbloquearDevoradorESave();
         exercitarTokenizador();
         esquemaEmIngles();
         migrarLegado();
