@@ -15,6 +15,8 @@ struct Consulta {
     std::string_view dica;
     std::string_view solucao;
     std::vector<std::string_view> tecnicas;
+    std::string_view exemploDidatico = {};
+    std::string_view explicacaoDoModelo = {};
 };
 
 Missao desafio(Consulta consulta);

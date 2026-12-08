@@ -121,6 +121,9 @@ Cena confronto(Partida& p) {
     }
     j.irParaProxima();
     p.salvar();
+    if (!jaTinhaFinal && j.concluiuVigilia()) {
+        cenaDoDistrito(p, indice);
+    }
     encerrarConfronto(p, indice, !jaTinhaFinal && j.concluiuVigilia());
     return Cena::mapa;
 }

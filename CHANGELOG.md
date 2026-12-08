@@ -1,5 +1,11 @@
 # Changelog
 
+## Ciência dos Sonhos 3.0 · Memórias da Vigília
+
+- Chefes e lobos apresentam lições e exemplos bilíngues antes do objetivo no modo Normal. As dicas do Caderno mostram número e título das fichas sugeridas.
+- O Caderno SQL aceita busca por termo ou número. A revisão de uma sala vencida pode mostrar o último envio e comparar seu esqueleto com o modelo.
+- O mapa abre seis memórias da Vigília. A cena do Farol é exibida após a vitória contra o último chefe.
+
 ## Ciência dos Sonhos 3.0 · Cidade dos Sonhos
 
 - Gênesis avança do Jardim à Cidade, ao Pântano, à Catedral e ao Deus da Redundância. Os objetivos trabalham fecho, chaves candidatas, decomposição e reconstrução de registros.
