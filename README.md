@@ -1,6 +1,6 @@
 # Ovelhas Elétricas Sonham com SQL?
 
-[![CI](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/actions/workflows/ci.yml/badge.svg)](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/actions/workflows/ci.yml)
+[![testes](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/actions/workflows/testes.yml/badge.svg)](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/actions/workflows/testes.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)
 ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-336791.svg)
@@ -49,7 +49,7 @@ Consulte o esquema pelo próprio SQL quando precisar. As mudanças no banco cont
 
 Em todos os modos, as Auroras **E, F, N e O** são investigações. Cada caso usa a técnica da sua sala: um `LEFT JOIN` acha os crachás que passaram sem autorização (E), `COUNT(DISTINCT …)` conta testemunhas independentes (F), uma CTE reúne quem entrou durante o incidente (N) e `ROW_NUMBER` escolhe o último relato elegível (O). No Normal, cada caso traz uma lição, prévia das tabelas com `/dados`, dicas graduais e uma solução de referência com `/modelo`. No Pesadelo, um terceiro dossiê é gerado a partir da semente da jornada.
 
-O **Eco A** soma dias a uma `DATE` para calcular a próxima revisão no Pasto, ainda sem `WHERE`. O **Eco D** usa `NOW()` para conferir prazos na Estação, inclusive quem vence no instante da consulta. Na investigação **Aurora O**, use o fuso do registro para comparar um `TIMESTAMP` local com depoimentos em `TIMESTAMPTZ`. Depois da Vigília, **Q11** retoma as janelas de tempo em um relatório por hora.
+O **Eco C** soma dias a uma `DATE` para calcular a próxima revisão no Pasto e mostra que a conta com uma data ausente também fica `NULL`. O **Eco D** usa `NOW()` para conferir prazos na Estação, inclusive quem vence no instante da consulta. Na investigação **Aurora O**, use o fuso do registro para comparar um `TIMESTAMP` local com depoimentos em `TIMESTAMPTZ`. Depois da Vigília, **Q11** retoma as janelas de tempo em um relatório por hora.
 
 ## Modo Pesadelo
 
@@ -65,7 +65,7 @@ Os nomes das tabelas, as colunas e os valores dos chefes acompanham o idioma da 
 
 ## Coliseu dos sonhos
 
-Ao vencer o sexto chefe, o mapa libera o coliseu. Digite `coliseu` (ou `colosseum`) no mapa para ver os seis chefes, o melhor grau vencido em cada um e o que falta para o próximo. Digite `N` ou `N G` para lutar, por exemplo `3 2` para o chefe da Estação no grau II.
+Ao vencer o sexto chefe, o mapa libera o coliseu. Digite `coliseu` (ou `colosseum`) no mapa para ver os seis chefes, o melhor grau vencido em cada um (★☆☆ a ★★★) e o que falta para o próximo. Digite `N` ou `N G` para lutar, por exemplo `3 2` para o chefe da Estação no grau II.
 
 | Grau | Para liberar | Como muda a luta |
 | --- | --- | --- |
@@ -97,7 +97,7 @@ Nos Casos do Farol, você monta um feed com visibilidade e paginação por curso
 
 ### Bancada de Bolso
 
-De Q9 a Q15, você recupera etiquetas com expressões regulares, calcula taxas sem perder precisão, preenche horas sem registro, cruza listas, distingue subtotais de valores nulos, compara leituras vizinhas e localiza duplicatas. Saves anteriores mantêm os casos concluídos.
+Ao lado da fita, Íris deixa uma gaveta com sete recados curtos que o Farol não conseguiu ler. Eles abrem junto com o Arquivo, em qualquer ordem, como aquecimento antes ou entre os casos da fita. De Q9 a Q15, você recupera etiquetas com expressões regulares, calcula taxas sem perder precisão, preenche horas sem registro, cruza listas, distingue subtotais de valores nulos, compara leituras vizinhas e localiza duplicatas. Saves antigos também encontram a gaveta inteira aberta.
 
 ## Ovelhas Elétricas CTF
 
@@ -223,7 +223,7 @@ Digite `revisao` no menu, no mapa ou em QUERIES. Quando uma tentativa falha, o d
 
 | Distrito | O que você pratica | Chefe |
 | --- | --- | --- |
-| Pasto de Espera | Projeção, `CASE`, filtros, ordenação, empates, `NULL`, `COALESCE` e `NULLIF` | A Ovelha Anômala |
+| Pasto de Espera | Projeção, `DISTINCT`, `CASE`, filtros, `LIKE` e `BETWEEN`, ordenação, empates, `NULL`, `COALESCE` e `NULLIF` | A Ovelha Anômala |
 | Estação das Pontes | Joins, autojunção, junção externa, anti-join, agregações e contagem distinta | O Pastor de Três Cabeças |
 | Oficina de Lã | Chaves, `CHECK`, `DEFAULT`, colunas geradas, `CASCADE`, validação de constraints e DML com `RETURNING` | A Tesoura de Íris |
 | Arquivo do Vigia | Upsert condicional, privilégios por coluna, views, transações e isolamento | O Arquivista |

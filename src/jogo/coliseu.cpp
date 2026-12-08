@@ -18,6 +18,17 @@ std::string_view nomeDoGrauColiseu(int grau) {
     }
 }
 
+}
+
+std::string estrelasDoColiseu(int vencido) {
+    std::string estrelas;
+    for (int grau = 1; grau <= grausDoColiseu; ++grau) {
+        estrelas += grau <= vencido ? "★" : "☆";
+    }
+    return estrelas;
+}
+
+namespace {
 std::string romano(int grau) {
     static constexpr std::string_view numeros[] = {"-", "I", "II", "III"};
     return std::string(numeros[grau]);
@@ -49,7 +60,7 @@ void painel(const Partida& p) {
                               "Grade II · No safety net: no hints, solutions or previews. Grade III · Three lives: every rejected attempt costs one."));
     for (int d = 0; d < totalDistritos; ++d) {
         std::cout << "  [" << d + 1 << "] " << chefeDoDistrito(d).nome << " · " << distrito(d).nome
-                  << texto(" · melhor grau ", " · best grade ") << romano(j.coliseu[d]) << '\n';
+                  << " · " << estrelasDoColiseu(j.coliseu[d]) << '\n';
         const int proximo = j.coliseu[d] + 1;
         if (proximo <= grausDoColiseu) {
             std::cout << "      " << (j.grauDoColiseuLiberado(d, proximo)

@@ -38,15 +38,27 @@ void outraForma(const Partida& p, const Missao& m, const Rascunho& r) {
               << p.terminal.cor(m.exemplo, "2") << '\n';
 }
 
+// O Bolso é aquecimento livre: a cena vem quando a última consulta dele cai, em qualquer ordem.
+bool bolsoCompleto(const Jornada& jornada) {
+    for (int sala = totalSalas + totalQueriesOriginais; sala < totalSalas + totalQueries; ++sala) {
+        if (!jornada.resolveu({sala, Grau::vigilia})) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // Cenas curtas na primeira vez que o jogador fecha um marco do Arquivo de Ecos.
 void marcosDeQueries(const Partida& p, LicaoId id) {
     if (p.jornada.stats(id).acertos != 1) {
         return;
     }
     if (id.sala == totalSalas + totalQueriesOriginais - 1) {
-        p.terminal.pulso(texto("Casos do Farol concluídos", "Lighthouse cases complete"));
+        p.terminal.pulso(texto("A fita do Farol foi decifrada", "The Lighthouse tape is decoded"));
+        p.terminal.paragrafo(texto("Cobre rebobina a fita até o fim. «O painel inteiro numa consulta só.» Se ainda houver recados na gaveta de Íris, eles continuam esperando.",
+                                 "Cobre rewinds the tape to the end. “The whole panel in a single query.” If any reports are left in Íris's drawer, they're still waiting."));
     }
-    if (id.sala == totalSalas + totalQueries - 1) {
+    if (id.sala >= totalSalas + totalQueriesOriginais && bolsoCompleto(p.jornada)) {
         p.terminal.pulso(texto("Bancada de Bolso concluída", "Pocket Workshop complete"));
     }
     if (p.jornada.consultasResolvidas() == totalQueries) {

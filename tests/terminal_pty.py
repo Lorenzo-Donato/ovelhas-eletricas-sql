@@ -328,7 +328,36 @@ def jogar_eco_a(programa, pasta, conexao):
         console.enviar("ir A 2")
         console.esperar("pasto> ")
         console.enviar("e")
-        console.esperar("Uma view é uma consulta guardada com um nome.")
+        console.esperar("DISTINCT logo depois de SELECT descarta as linhas repetidas")
+        console.esperar("sql> ")
+        # Sem DISTINCT, os setores repetidos não passam.
+        console.enviar("SELECT setor_id FROM ovelhas;")
+        console.esperar("sql> ")
+        for _ in range(4):
+            console.enviar("/dica")
+            console.esperar("sql> ")
+        console.enviar("/dica")
+        console.esperar("DISTINCT junta")
+        console.esperar("sql> ")
+        console.enviar("SELECT DISTINCT setor_id FROM ovelhas;")
+        console.esperar("Sinal restaurado")
+        console.esperar("pasto> ")
+        console.enviar("sair")
+        console.esperar("próxima vigília")
+    finally:
+        console.fechar()
+
+    # As views do Pasto: agenda_revisoes no Eco C. A jornada antiga abre as três salas.
+    save.write_text("ovelhas-1\n3\n-\n")
+    console = Console(programa, ambiente)
+    try:
+        console.esperar("estação> ")
+        console.enviar("continuar")
+        console.esperar("pasto> ")
+        console.enviar("ir C 2")
+        console.esperar("pasto> ")
+        console.enviar("e")
+        console.esperar("agenda_revisoes é uma view")
         console.esperar("sql> ")
         console.enviar("/dados")
         console.esperar("Relações disponíveis")
@@ -341,29 +370,14 @@ def jogar_eco_a(programa, pasta, conexao):
         console.esperar("dia_revisao")
         console.esperar("date")
         console.esperar("sql> ")
-        console.enviar("SELECT nome, carga + 5, dia_revisao + 7 FROM ovelhas;")
+        console.enviar("SELECT nome, dia_revisao + 7 FROM ovelhas;")
         console.esperar('column "dia_revisao" does not exist')
         console.esperar("tem a coluna dia_revisao")
         console.esperar("sql> ")
-        console.enviar("/dica")
-        console.esperar("retorno = 2142-05-21")
+        console.enviar("SELECT DATE '2142-05-18' + 7, NULL IS NULL;")
+        console.esperar("2142-05-25")
         console.esperar("sql> ")
-        console.enviar("/dica")
-        console.esperar("Um cálculo produz 22")
-        console.esperar("sql> ")
-        console.enviar("/dica")
-        console.esperar("Comece pelo nome da view em FROM")
-        console.esperar("sql> ")
-        console.enviar("/dica")
-        console.esperar("Formato da solução")
-        console.esperar("sql> ")
-        console.enviar("/dica")
-        console.esperar("FROM escolhe a agenda")
-        console.esperar("sql> ")
-        console.enviar("SELECT 20 + 2 AS teste, DATE '2142-05-18' + 3 AS retorno;")
-        console.esperar("2142-05-21")
-        console.esperar("sql> ")
-        console.enviar("SELECT ag.nome, ag.carga + 5, ag.dia_revisao + 7 FROM agenda_revisoes ag ORDER BY ag.dia_r\t;")
+        console.enviar("SELECT ag.nome, ag.dia_revisao + 7, ag.dia_revisao IS NULL FROM agenda_revisoes ag ORDER BY ag.dia_r\t;")
         console.esperar("Sinal restaurado")
         console.esperar("pasto> ")
         console.enviar("sair")
@@ -372,7 +386,7 @@ def jogar_eco_a(programa, pasta, conexao):
         console.fechar()
 
     ingles = subprocess.run(
-        [programa], input=("continue\ngo A 2\ne\n/relations\n/schema review_schedule\n"
+        [programa], input=("continue\ngo C 2\ne\n/relations\n/schema review_schedule\n"
                            "/data review_schedule\nSELECT review_date FROM sheep;\n/explanation\n/quit\n"),
         env=dict(ambiente, OVE_LANG="en"), text=True, capture_output=True, timeout=10, check=True,
     ).stdout

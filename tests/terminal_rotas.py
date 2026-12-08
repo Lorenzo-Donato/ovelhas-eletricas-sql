@@ -24,12 +24,11 @@ def testar_vigilia(pasta, idioma, dificuldade, tunel):
     censo = "SELECT nome, carga FROM ovelhas;" if pt else "SELECT name, charge FROM sheep;"
     comandos = ["ctf\n", f"{abertura}\n{dificuldade + 1}\ne\n", censo + "\n"]
     if not tunel:
-        eco = ("SELECT nome, carga+5, dia_revisao+7 FROM agenda_revisoes;" if pt
-               else "SELECT name, charge+5, review_date+7 FROM review_schedule;")
+        eco = "SELECT DISTINCT setor_id FROM ovelhas;" if pt else "SELECT DISTINCT sector_id FROM sheep;"
         aurora = ("SELECT nome, carga, CASE WHEN carga>=80 THEN 'prioridade' ELSE 'rotina' END FROM ovelhas;" if pt
                   else "SELECT name, charge, CASE WHEN charge>=80 THEN 'priority' ELSE 'routine' END FROM sheep;")
         comandos += [
-            "ir A 2\ne\n/dados agenda_revisoes\n/dica\n" if pt else "go A 2\ne\n/data review_schedule\n/hint\n",
+            "ir A 2\ne\n/dados\n/dica\n" if pt else "go A 2\ne\n/data\n/hint\n",
             eco + "\n",
             "ir A 3\ne\n" if pt else "go A 3\ne\n",
             aurora + "\n",
@@ -70,11 +69,11 @@ def testar_vigilia(pasta, idioma, dificuldade, tunel):
     assert cab[10:] == [str(2 if tunel else 1), *map(str, CHEFES)], (save.name, cab)
     assert encontro[2:] == list(map(str, LOBOS.values())), (save.name, encontro)
     if not tunel:
-        licao = "Uma view é uma consulta guardada" if pt else "A view is a saved query"
+        licao = "DISTINCT logo depois de SELECT" if pt else "DISTINCT right after SELECT"
         caso = "CASE produz um valor" if pt else "CASE produces a value"
         if dificuldade == 0:
             assert licao in saida and caso in saida, (save.name, saida[:9000])
-            eco_inicio = saida.index("A próxima revisão" if pt else "The next review")
+            eco_inicio = saida.index("Quem responde de cada setor" if pt else "Who answers from each sector")
             objetivo = "Seu objetivo" if pt else "Your objective"
             assert eco_inicio < saida.index(licao) < saida.index(objetivo, eco_inicio)
         else:
@@ -134,9 +133,9 @@ def testar_duas_trilhas(save, idioma, dificuldade):
     comandos.append("quit\n")
     saida = executar(save, "".join(comandos), qa=True, idioma=idioma, timeout=30)
     pt = idioma == "pt"
-    for trecho in (("Resolva a consulta anterior primeiro.", "Casos do Farol concluídos",
+    for trecho in (("Resolva a consulta anterior primeiro.", "A fita do Farol foi decifrada",
                     "Bancada de Bolso concluída", "Todas as consultas do Farol foram validadas.") if pt else
-                   ("Solve the previous query first.", "Lighthouse cases complete",
+                   ("Solve the previous query first.", "The Lighthouse tape is decoded",
                     "Pocket Workshop complete", "All Lighthouse queries have been validated.")):
         assert trecho in saida, (trecho, saida[-7000:])
     assert saida.count("Sinal restaurado" if pt else "Signal restored") == 15, (save.name, saida[-7000:])

@@ -29,9 +29,11 @@ constexpr Faixa queries{
     totalSalas, totalQueries, 'q',
     {"Ovelhas Elétricas QUERIES", "Electric Sheep QUERIES"},
     {"Arquivo de Ecos", "Echo Archive"},
-    totalQueriesOriginais, {"Bancada de Bolso", "Pocket Workshop"},
-    {"Cobre entrega uma fita da última vigília. Ela reúne recados, amizades e cartões esquecidos. Oito acende a mesa do Arquivo de Ecos.",
-     "Cobre hands you a tape from the last vigil. It holds messages, friendships and forgotten study cards. Oito switches on the Echo Archive desk."},
+    totalQueriesOriginais, {"Bancada de Bolso · aquecimento livre, em qualquer ordem", "Pocket Workshop · free warm-up, any order"},
+    {"Cobre entrega uma fita da última vigília. Ela reúne recados, amizades e cartões esquecidos. Oito acende a mesa do Arquivo de Ecos. "
+     "Ao lado, Íris deixa uma gaveta aberta com sete recados curtos para aquecer antes da fita.",
+     "Cobre hands you a tape from the last vigil. It holds messages, friendships and forgotten study cards. Oito switches on the Echo Archive desk. "
+     "Beside it, Íris leaves a drawer open with seven short reports to warm up on before the tape."},
     {"Resolva a consulta anterior primeiro.", "Solve the previous query first."},
     &Jornada::consultasResolvidas,
 };

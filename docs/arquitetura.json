@@ -1,10 +1,10 @@
 {
- "gerado_em": "2026-12-08 17:07",
+ "gerado_em": "2026-12-08 17:48",
  "resumo": {
   "arquivos_cpp": 158,
-  "linhas_cpp": 22720,
-  "funcoes_cpp": 833,
-  "cc_media": 5.03,
+  "linhas_cpp": 22787,
+  "funcoes_cpp": 837,
+  "cc_media": 5.01,
   "god_functions": 41,
   "violacoes_camada": 0,
   "ciclos": 0,
@@ -735,7 +735,7 @@
    "nome": "pastoEmIngles",
    "arquivo": "src/campanha/ingles/pasto.cpp",
    "linha": 3,
-   "linhas": 68,
+   "linhas": 75,
    "cc": 1,
    "parametros": 0,
    "linguagem": "C++",
@@ -1052,19 +1052,29 @@
    "chave": "src/campanha/pasto.cpp::pastoBase"
   },
   {
-   "nome": "revisaoDoDia",
+   "nome": "setoresAcordados",
    "arquivo": "src/campanha/pasto_ecos.cpp",
-   "linha": 6,
-   "linhas": 27,
+   "linha": 7,
+   "linhas": 16,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
-   "chave": "src/campanha/pasto_ecos.cpp::revisaoDoDia"
+   "chave": "src/campanha/pasto_ecos.cpp::setoresAcordados"
+  },
+  {
+   "nome": "bilhetesDaLinha",
+   "arquivo": "src/campanha/pasto_ecos.cpp",
+   "linha": 24,
+   "linhas": 24,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/campanha/pasto_ecos.cpp::bilhetesDaLinha"
   },
   {
    "nome": "assentoAMais",
    "arquivo": "src/campanha/pasto_ecos.cpp",
-   "linha": 34,
+   "linha": 49,
    "linhas": 26,
    "cc": 1,
    "parametros": 1,
@@ -1072,9 +1082,19 @@
    "chave": "src/campanha/pasto_ecos.cpp::assentoAMais"
   },
   {
+   "nome": "revisaoAusente",
+   "arquivo": "src/campanha/pasto_ecos.cpp",
+   "linha": 77,
+   "linhas": 25,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/campanha/pasto_ecos.cpp::revisaoAusente"
+  },
+  {
    "nome": "sonhosEmBranco",
    "arquivo": "src/campanha/pasto_ecos.cpp",
-   "linha": 61,
+   "linha": 103,
    "linhas": 13,
    "cc": 1,
    "parametros": 1,
@@ -1084,8 +1104,8 @@
   {
    "nome": "pastoExtras",
    "arquivo": "src/campanha/pasto_ecos.cpp",
-   "linha": 76,
-   "linhas": 30,
+   "linha": 118,
+   "linhas": 17,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
@@ -1354,7 +1374,7 @@
   {
    "nome": "dicionarioValido",
    "arquivo": "src/i18n/dicionario.hpp",
-   "linha": 148,
+   "linha": 151,
    "linhas": 15,
    "cc": 8,
    "parametros": 0,
@@ -1752,9 +1772,19 @@
    "chave": "src/jogo/coliseu.cpp::nomeDoGrauColiseu"
   },
   {
+   "nome": "estrelasDoColiseu",
+   "arquivo": "src/jogo/coliseu.cpp",
+   "linha": 23,
+   "linhas": 7,
+   "cc": 3,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/coliseu.cpp::estrelasDoColiseu"
+  },
+  {
    "nome": "romano",
    "arquivo": "src/jogo/coliseu.cpp",
-   "linha": 21,
+   "linha": 32,
    "linhas": 4,
    "cc": 1,
    "parametros": 1,
@@ -1764,7 +1794,7 @@
   {
    "nome": "requisito",
    "arquivo": "src/jogo/coliseu.cpp",
-   "linha": 27,
+   "linha": 38,
    "linhas": 15,
    "cc": 6,
    "parametros": 3,
@@ -1774,7 +1804,7 @@
   {
    "nome": "painel",
    "arquivo": "src/jogo/coliseu.cpp",
-   "linha": 43,
+   "linha": 54,
    "linhas": 20,
    "cc": 4,
    "parametros": 1,
@@ -1784,7 +1814,7 @@
   {
    "nome": "interpretar",
    "arquivo": "src/jogo/coliseu.cpp",
-   "linha": 69,
+   "linha": 80,
    "linhas": 25,
    "cc": 10,
    "parametros": 2,
@@ -1794,7 +1824,7 @@
   {
    "nome": "dificuldadeDoGrau",
    "arquivo": "src/jogo/coliseu.cpp",
-   "linha": 95,
+   "linha": 106,
    "linhas": 6,
    "cc": 4,
    "parametros": 2,
@@ -1804,7 +1834,7 @@
   {
    "nome": "lutar",
    "arquivo": "src/jogo/coliseu.cpp",
-   "linha": 103,
+   "linha": 114,
    "linhas": 35,
    "cc": 6,
    "parametros": 3,
@@ -1814,7 +1844,7 @@
   {
    "nome": "vencer",
    "arquivo": "src/jogo/coliseu.cpp",
-   "linha": 139,
+   "linha": 150,
    "linhas": 13,
    "cc": 4,
    "parametros": 3,
@@ -1824,7 +1854,7 @@
   {
    "nome": "coliseu",
    "arquivo": "src/jogo/coliseu.cpp",
-   "linha": 154,
+   "linha": 165,
    "linhas": 43,
    "cc": 20,
    "parametros": 1,
@@ -2105,7 +2135,7 @@
    "nome": "distritos",
    "arquivo": "src/jogo/estatisticas.cpp",
    "linha": 66,
-   "linhas": 15,
+   "linhas": 14,
    "cc": 5,
    "parametros": 1,
    "linguagem": "C++",
@@ -2114,7 +2144,7 @@
   {
    "nome": "salas",
    "arquivo": "src/jogo/estatisticas.cpp",
-   "linha": 82,
+   "linha": 81,
    "linhas": 16,
    "cc": 4,
    "parametros": 1,
@@ -2124,7 +2154,7 @@
   {
    "nome": "resumo",
    "arquivo": "src/jogo/estatisticas.cpp",
-   "linha": 99,
+   "linha": 98,
    "linhas": 32,
    "cc": 4,
    "parametros": 1,
@@ -2134,7 +2164,7 @@
   {
    "nome": "detalharGrau",
    "arquivo": "src/jogo/estatisticas.cpp",
-   "linha": 132,
+   "linha": 131,
    "linhas": 11,
    "cc": 2,
    "parametros": 3,
@@ -2144,7 +2174,7 @@
   {
    "nome": "detalhar",
    "arquivo": "src/jogo/estatisticas.cpp",
-   "linha": 144,
+   "linha": 143,
    "linhas": 15,
    "cc": 3,
    "parametros": 2,
@@ -2154,7 +2184,7 @@
   {
    "nome": "salaDaEstatistica",
    "arquivo": "src/jogo/estatisticas.cpp",
-   "linha": 160,
+   "linha": 159,
    "linhas": 16,
    "cc": 11,
    "parametros": 1,
@@ -2164,7 +2194,7 @@
   {
    "nome": "estatisticas",
    "arquivo": "src/jogo/estatisticas.cpp",
-   "linha": 178,
+   "linha": 177,
    "linhas": 21,
    "cc": 13,
    "parametros": 1,
@@ -2174,7 +2204,7 @@
   {
    "nome": "listarConquistas",
    "arquivo": "src/jogo/estatisticas.cpp",
-   "linha": 200,
+   "linha": 199,
    "linhas": 15,
    "cc": 3,
    "parametros": 1,
@@ -2704,7 +2734,7 @@
   {
    "nome": "faixaDe",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 50,
+   "linha": 52,
    "linhas": 3,
    "cc": 2,
    "parametros": 1,
@@ -2714,7 +2744,7 @@
   {
    "nome": "resolvidas",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 54,
+   "linha": 56,
    "linhas": 3,
    "cc": 1,
    "parametros": 2,
@@ -2724,7 +2754,7 @@
   {
    "nome": "intervalo",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 58,
+   "linha": 60,
    "linhas": 4,
    "cc": 1,
    "parametros": 1,
@@ -2734,7 +2764,7 @@
   {
    "nome": "desenhar",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 63,
+   "linha": 65,
    "linhas": 26,
    "cc": 10,
    "parametros": 2,
@@ -2744,7 +2774,7 @@
   {
    "nome": "numeroNaFaixa",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 90,
+   "linha": 92,
    "linhas": 15,
    "cc": 7,
    "parametros": 2,
@@ -2754,7 +2784,7 @@
   {
    "nome": "selecionar",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 106,
+   "linha": 108,
    "linhas": 13,
    "cc": 2,
    "parametros": 3,
@@ -2764,7 +2794,7 @@
   {
    "nome": "primeiraPendente",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 120,
+   "linha": 122,
    "linhas": 8,
    "cc": 3,
    "parametros": 4,
@@ -2774,7 +2804,7 @@
   {
    "nome": "abrir",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 129,
+   "linha": 131,
    "linhas": 30,
    "cc": 6,
    "parametros": 2,
@@ -2784,7 +2814,7 @@
   {
    "nome": "ajuda",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 160,
+   "linha": 162,
    "linhas": 13,
    "cc": 2,
    "parametros": 1,
@@ -2794,7 +2824,7 @@
   {
    "nome": "trocarPara",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 174,
+   "linha": 176,
    "linhas": 6,
    "cc": 2,
    "parametros": 2,
@@ -2802,129 +2832,129 @@
    "chave": "src/jogo/mapa_expansao.cpp::trocarPara"
   },
   {
-   "nome": "lambda@182",
+   "nome": "lambda@184",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 182,
+   "linha": 184,
    "linhas": 5,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
-   "chave": "src/jogo/mapa_expansao.cpp::lambda@182"
-  },
-  {
-   "nome": "lambda@187",
-   "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 187,
-   "linhas": 1,
-   "cc": 1,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa_expansao.cpp::lambda@187"
-  },
-  {
-   "nome": "lambda@188",
-   "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 188,
-   "linhas": 1,
-   "cc": 1,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa_expansao.cpp::lambda@188"
+   "chave": "src/jogo/mapa_expansao.cpp::lambda@184"
   },
   {
    "nome": "lambda@189",
    "arquivo": "src/jogo/mapa_expansao.cpp",
    "linha": 189,
-   "linhas": 5,
+   "linhas": 1,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
    "chave": "src/jogo/mapa_expansao.cpp::lambda@189"
   },
   {
-   "nome": "lambda@194",
+   "nome": "lambda@190",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 194,
+   "linha": 190,
+   "linhas": 1,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa_expansao.cpp::lambda@190"
+  },
+  {
+   "nome": "lambda@191",
+   "arquivo": "src/jogo/mapa_expansao.cpp",
+   "linha": 191,
+   "linhas": 5,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa_expansao.cpp::lambda@191"
+  },
+  {
+   "nome": "lambda@196",
+   "arquivo": "src/jogo/mapa_expansao.cpp",
+   "linha": 196,
    "linhas": 9,
    "cc": 5,
    "parametros": 1,
    "linguagem": "C++",
-   "chave": "src/jogo/mapa_expansao.cpp::lambda@194"
-  },
-  {
-   "nome": "lambda@203",
-   "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 203,
-   "linhas": 1,
-   "cc": 1,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa_expansao.cpp::lambda@203"
-  },
-  {
-   "nome": "lambda@204",
-   "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 204,
-   "linhas": 1,
-   "cc": 1,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa_expansao.cpp::lambda@204"
+   "chave": "src/jogo/mapa_expansao.cpp::lambda@196"
   },
   {
    "nome": "lambda@205",
    "arquivo": "src/jogo/mapa_expansao.cpp",
    "linha": 205,
-   "linhas": 4,
+   "linhas": 1,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
    "chave": "src/jogo/mapa_expansao.cpp::lambda@205"
   },
   {
-   "nome": "lambda@209",
+   "nome": "lambda@206",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 209,
+   "linha": 206,
+   "linhas": 1,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa_expansao.cpp::lambda@206"
+  },
+  {
+   "nome": "lambda@207",
+   "arquivo": "src/jogo/mapa_expansao.cpp",
+   "linha": 207,
    "linhas": 4,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
-   "chave": "src/jogo/mapa_expansao.cpp::lambda@209"
+   "chave": "src/jogo/mapa_expansao.cpp::lambda@207"
   },
   {
-   "nome": "lambda@213",
+   "nome": "lambda@211",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 213,
-   "linhas": 5,
-   "cc": 1,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa_expansao.cpp::lambda@213"
-  },
-  {
-   "nome": "lambda@218",
-   "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 218,
+   "linha": 211,
    "linhas": 4,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
-   "chave": "src/jogo/mapa_expansao.cpp::lambda@218"
+   "chave": "src/jogo/mapa_expansao.cpp::lambda@211"
   },
   {
-   "nome": "lambda@223",
+   "nome": "lambda@215",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 223,
+   "linha": 215,
    "linhas": 5,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
-   "chave": "src/jogo/mapa_expansao.cpp::lambda@223"
+   "chave": "src/jogo/mapa_expansao.cpp::lambda@215"
+  },
+  {
+   "nome": "lambda@220",
+   "arquivo": "src/jogo/mapa_expansao.cpp",
+   "linha": 220,
+   "linhas": 4,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa_expansao.cpp::lambda@220"
+  },
+  {
+   "nome": "lambda@225",
+   "arquivo": "src/jogo/mapa_expansao.cpp",
+   "linha": 225,
+   "linhas": 5,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa_expansao.cpp::lambda@225"
   },
   {
    "nome": "abrirQueries",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 231,
+   "linha": 233,
    "linhas": 3,
    "cc": 1,
    "parametros": 1,
@@ -2934,7 +2964,7 @@
   {
    "nome": "abrirCtf",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 235,
+   "linha": 237,
    "linhas": 3,
    "cc": 1,
    "parametros": 1,
@@ -2944,7 +2974,7 @@
   {
    "nome": "mapaExpansao",
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linha": 239,
+   "linha": 241,
    "linhas": 29,
    "cc": 15,
    "parametros": 1,
@@ -3472,11 +3502,21 @@
    "chave": "src/jogo/sala.cpp::outraForma"
   },
   {
-   "nome": "marcosDeQueries",
+   "nome": "bolsoCompleto",
    "arquivo": "src/jogo/sala.cpp",
    "linha": 42,
-   "linhas": 16,
-   "cc": 5,
+   "linhas": 8,
+   "cc": 3,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/sala.cpp::bolsoCompleto"
+  },
+  {
+   "nome": "marcosDeQueries",
+   "arquivo": "src/jogo/sala.cpp",
+   "linha": 52,
+   "linhas": 18,
+   "cc": 6,
    "parametros": 2,
    "linguagem": "C++",
    "chave": "src/jogo/sala.cpp::marcosDeQueries"
@@ -3484,7 +3524,7 @@
   {
    "nome": "marcosDoCtf",
    "arquivo": "src/jogo/sala.cpp",
-   "linha": 60,
+   "linha": 72,
    "linhas": 25,
    "cc": 7,
    "parametros": 2,
@@ -3494,7 +3534,7 @@
   {
    "nome": "marcosDaCampanha",
    "arquivo": "src/jogo/sala.cpp",
-   "linha": 86,
+   "linha": 98,
    "linhas": 23,
    "cc": 12,
    "parametros": 2,
@@ -3504,7 +3544,7 @@
   {
    "nome": "restaurar",
    "arquivo": "src/jogo/sala.cpp",
-   "linha": 110,
+   "linha": 122,
    "linhas": 29,
    "cc": 9,
    "parametros": 2,
@@ -3514,7 +3554,7 @@
   {
    "nome": "interagir",
    "arquivo": "src/jogo/sala.cpp",
-   "linha": 140,
+   "linha": 152,
    "linhas": 64,
    "cc": 21,
    "parametros": 2,
@@ -3524,7 +3564,7 @@
   {
    "nome": "sala",
    "arquivo": "src/jogo/sala.cpp",
-   "linha": 206,
+   "linha": 218,
    "linhas": 18,
    "cc": 4,
    "parametros": 1,
@@ -4825,7 +4865,7 @@
    "nome": "Jornada::liberada",
    "arquivo": "src/motor/jornada.cpp",
    "linha": 49,
-   "linhas": 20,
+   "linhas": 22,
    "cc": 13,
    "parametros": 1,
    "linguagem": "C++",
@@ -4834,7 +4874,7 @@
   {
    "nome": "Jornada::resolveu",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 70,
+   "linha": 72,
    "linhas": 3,
    "cc": 1,
    "parametros": 1,
@@ -4844,7 +4884,7 @@
   {
    "nome": "Jornada::historia",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 74,
+   "linha": 76,
    "linhas": 7,
    "cc": 3,
    "parametros": 0,
@@ -4854,7 +4894,7 @@
   {
    "nome": "Jornada::concluiuVigilia",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 82,
+   "linha": 84,
    "linhas": 3,
    "cc": 3,
    "parametros": 0,
@@ -4864,7 +4904,7 @@
   {
    "nome": "Jornada::chefeLiberado",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 86,
+   "linha": 88,
    "linhas": 3,
    "cc": 1,
    "parametros": 1,
@@ -4874,7 +4914,7 @@
   {
    "nome": "Jornada::venceuChefe",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 90,
+   "linha": 92,
    "linhas": 3,
    "cc": 1,
    "parametros": 1,
@@ -4884,7 +4924,7 @@
   {
    "nome": "Jornada::chefesVencidos",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 94,
+   "linha": 96,
    "linhas": 7,
    "cc": 2,
    "parametros": 0,
@@ -4894,7 +4934,7 @@
   {
    "nome": "Jornada::chefeQueBloqueia",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 102,
+   "linha": 104,
    "linhas": 8,
    "cc": 4,
    "parametros": 0,
@@ -4904,7 +4944,7 @@
   {
    "nome": "Jornada::loboLiberado",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 111,
+   "linha": 113,
    "linhas": 3,
    "cc": 1,
    "parametros": 1,
@@ -4914,7 +4954,7 @@
   {
    "nome": "Jornada::pegouLobo",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 115,
+   "linha": 117,
    "linhas": 3,
    "cc": 1,
    "parametros": 1,
@@ -4924,7 +4964,7 @@
   {
    "nome": "Jornada::lobosPegos",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 119,
+   "linha": 121,
    "linhas": 7,
    "cc": 2,
    "parametros": 0,
@@ -4934,7 +4974,7 @@
   {
    "nome": "Jornada::dispensarLobosSoltos",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 127,
+   "linha": 129,
    "linhas": 5,
    "cc": 3,
    "parametros": 0,
@@ -4944,7 +4984,7 @@
   {
    "nome": "Jornada::loboSolto",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 133,
+   "linha": 135,
    "linhas": 8,
    "cc": 4,
    "parametros": 0,
@@ -4954,7 +4994,7 @@
   {
    "nome": "Jornada::loboBloqueiaChefe",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 142,
+   "linha": 144,
    "linhas": 4,
    "cc": 3,
    "parametros": 1,
@@ -4964,7 +5004,7 @@
   {
    "nome": "Jornada::loboBloqueiaSala",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 147,
+   "linha": 149,
    "linhas": 3,
    "cc": 4,
    "parametros": 1,
@@ -4974,7 +5014,7 @@
   {
    "nome": "Jornada::sinais",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 151,
+   "linha": 153,
    "linhas": 7,
    "cc": 2,
    "parametros": 0,
@@ -4984,7 +5024,7 @@
   {
    "nome": "Jornada::resolvidosNoDistrito",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 159,
+   "linha": 161,
    "linhas": 7,
    "cc": 2,
    "parametros": 2,
@@ -4994,7 +5034,7 @@
   {
    "nome": "Jornada::coliseuAberto",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 167,
+   "linha": 169,
    "linhas": 3,
    "cc": 1,
    "parametros": 0,
@@ -5004,7 +5044,7 @@
   {
    "nome": "Jornada::devoradorLiberado",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 171,
+   "linha": 173,
    "linhas": 7,
    "cc": 4,
    "parametros": 0,
@@ -5014,7 +5054,7 @@
   {
    "nome": "Jornada::grauDoColiseuLiberado",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 179,
+   "linha": 181,
    "linhas": 11,
    "cc": 8,
    "parametros": 2,
@@ -5024,7 +5064,7 @@
   {
    "nome": "Jornada::vitoriasNoColiseu",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 191,
+   "linha": 193,
    "linhas": 3,
    "cc": 1,
    "parametros": 1,
@@ -5034,7 +5074,7 @@
   {
    "nome": "Jornada::consultasResolvidas",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 195,
+   "linha": 197,
    "linhas": 3,
    "cc": 1,
    "parametros": 0,
@@ -5044,7 +5084,7 @@
   {
    "nome": "Jornada::bandeirasResolvidas",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 199,
+   "linha": 201,
    "linhas": 3,
    "cc": 1,
    "parametros": 0,
@@ -5054,7 +5094,7 @@
   {
    "nome": "Jornada::revisoes",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 203,
+   "linha": 205,
    "linhas": 14,
    "cc": 6,
    "parametros": 0,
@@ -5064,7 +5104,7 @@
   {
    "nome": "Jornada::irParaProxima",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 218,
+   "linha": 220,
    "linhas": 6,
    "cc": 2,
    "parametros": 0,
@@ -5074,7 +5114,7 @@
   {
    "nome": "escolher",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 229,
+   "linha": 231,
    "linhas": 9,
    "cc": 3,
    "parametros": 4,
@@ -5084,7 +5124,7 @@
   {
    "nome": "Jornada::stats#1",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 240,
+   "linha": 242,
    "linhas": 3,
    "cc": 1,
    "parametros": 1,
@@ -5094,7 +5134,7 @@
   {
    "nome": "Jornada::stats#2",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 244,
+   "linha": 246,
    "linhas": 3,
    "cc": 1,
    "parametros": 1,
@@ -5104,7 +5144,7 @@
   {
    "nome": "Jornada::bancada#1",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 248,
+   "linha": 250,
    "linhas": 3,
    "cc": 1,
    "parametros": 1,
@@ -5114,7 +5154,7 @@
   {
    "nome": "Jornada::bancada#2",
    "arquivo": "src/motor/jornada.cpp",
-   "linha": 252,
+   "linha": 254,
    "linhas": 3,
    "cc": 1,
    "parametros": 1,
@@ -9692,7 +9732,7 @@
   {
    "nome": "Escolha",
    "arquivo": "src/jogo/coliseu.cpp",
-   "linha": 64,
+   "linha": 75,
    "linhas": 4,
    "metodos": 0,
    "campos": 2
@@ -10565,7 +10605,7 @@
   },
   {
    "arquivo": "src/campanha/ingles/pasto.cpp",
-   "linhas": 71,
+   "linhas": 78,
    "modulo": "campanha"
   },
   {
@@ -10635,7 +10675,7 @@
   },
   {
    "arquivo": "src/campanha/pasto_ecos.cpp",
-   "linhas": 106,
+   "linhas": 135,
    "modulo": "campanha"
   },
   {
@@ -10730,7 +10770,7 @@
   },
   {
    "arquivo": "src/i18n/dicionario.hpp",
-   "linhas": 165,
+   "linhas": 168,
    "modulo": "i18n"
   },
   {
@@ -10780,7 +10820,7 @@
   },
   {
    "arquivo": "src/jogo/coliseu.cpp",
-   "linhas": 197,
+   "linhas": 208,
    "modulo": "jogo"
   },
   {
@@ -10815,7 +10855,7 @@
   },
   {
    "arquivo": "src/jogo/estatisticas.cpp",
-   "linhas": 215,
+   "linhas": 214,
    "modulo": "jogo"
   },
   {
@@ -10850,7 +10890,7 @@
   },
   {
    "arquivo": "src/jogo/mapa_expansao.cpp",
-   "linhas": 268,
+   "linhas": 270,
    "modulo": "jogo"
   },
   {
@@ -10875,7 +10915,7 @@
   },
   {
    "arquivo": "src/jogo/partida.hpp",
-   "linhas": 71,
+   "linhas": 73,
    "modulo": "jogo"
   },
   {
@@ -10900,7 +10940,7 @@
   },
   {
    "arquivo": "src/jogo/sala.cpp",
-   "linhas": 224,
+   "linhas": 236,
    "modulo": "jogo"
   },
   {
@@ -10980,7 +11020,7 @@
   },
   {
    "arquivo": "src/motor/jornada.cpp",
-   "linhas": 255,
+   "linhas": 257,
    "modulo": "motor"
   },
   {
@@ -11238,7 +11278,7 @@
   {
    "nome": "campanha",
    "arquivos": 63,
-   "linhas": 7256,
+   "linhas": 7292,
    "ca": 2,
    "ce": 2,
    "dependencias": {
@@ -11250,7 +11290,7 @@
   {
    "nome": "i18n",
    "arquivos": 9,
-   "linhas": 689,
+   "linhas": 692,
    "ca": 6,
    "ce": 1,
    "dependencias": {
@@ -11261,7 +11301,7 @@
   {
    "nome": "jogo",
    "arquivos": 33,
-   "linhas": 5439,
+   "linhas": 5465,
    "ca": 1,
    "ce": 6,
    "dependencias": {
@@ -11291,7 +11331,7 @@
   {
    "nome": "motor",
    "arquivos": 16,
-   "linhas": 2072,
+   "linhas": 2074,
    "ca": 2,
    "ce": 4,
    "dependencias": {

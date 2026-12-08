@@ -29,7 +29,7 @@ Cada sala tem a missão da Vigília, um Eco e uma Aurora. A promessa implícita 
 |---|---|---|---|
 | E1 | Estação E (Eco) | Repete a técnica da Vigília (`LEFT JOIN` + `COALESCE`); só troca o lado da tabela. Ensina pouco além da própria sala. | média |
 | E2 | Estação F | O Eco usa `FILTER (WHERE …)`, sintaxe mais rara que a da Aurora (`SUM`/`AVG`/`HAVING`). A escada fica invertida. | média |
-| E3 | Pasto C (Eco) | `COALESCE` / `IS NULL` quase igual à Vigília. | baixa |
+| E3 | Pasto C (Eco) | ~~`COALESCE` / `IS NULL` quase igual à Vigília.~~ Agora soma dias a uma `DATE` e encontra a ausência com `IS NULL`. | resolvida |
 
 Sugestões:
 
@@ -113,7 +113,7 @@ As quatro Auroras antigas dessas salas ficavam escondidas atrás das investigaç
 
 | Chefe | Objetivos e salas cobradas |
 |---|---|
-| Pasto | `IS NULL` (C), `ORDER BY … LIMIT` (B), `SELECT` (A) |
+| Pasto | `IS NULL` com `DATE` (C), `LIKE` / `BETWEEN` (B), `DISTINCT` (A) |
 | Estação | `JOIN` com `DISTINCT` (D), anti-join com `LEFT JOIN` (E), `GROUP BY … HAVING` (F) |
 | Oficina | `CREATE TABLE` com chave e `CHECK` (G), chave estrangeira com `ALTER TABLE` (H), `INSERT … SELECT` e `UPDATE … FROM` (I) |
 | Arquivo | `GRANT`/`REVOKE` (K), ensaio com `ROLLBACK` (L), envio com `COMMIT` e diário com `ON CONFLICT` (J) |
@@ -127,12 +127,12 @@ Antes, a Oficina não pedia DDL, o Arquivo não pedia `ON CONFLICT` e o Farol n�
 ## 8. Prioridades
 
 1. ~~Temas próprios para cada extra (PT e EN), com teste.~~ Feito: `src/campanha/temas.cpp` guarda o tema de cada Eco e Aurora nas duas línguas, e `temasProprios` em `tests/jornada.cpp` falha se algum repetir o tema da Vigília.
-2. ~~Dicas de chefe que apontam a ficha do Caderno.~~ Ver seção 9.
+2. ~~Dicas de chefe que apontam a ficha do Caderno.~~ Feito: as dicas da Estação, do Arquivo e do Farol, e a do primeiro lobo, citam a ficha pelo título (DISTINCT, Subconsulta escalar, UNION, EXISTS e NOT EXISTS).
 3. ~~Inverter Eco e Aurora da Estação F (E2).~~ Feito na seção 7.
-4. `DISTINCT` e `LIKE` como Ecos do Pasto.
-5. ~~Reescrever o Eco da Estação E (E1)~~ (feito na seção 7) e o Eco do Pasto C (E3).
+4. ~~`DISTINCT` e `LIKE` como Ecos do Pasto.~~ Feito: o Eco A pede `SELECT DISTINCT setor_id` e o Eco B filtra bilhetes com `LIKE 'T1-%'` e `BETWEEN`. O `/dados` passou a listar views.
+5. ~~Reescrever o Eco da Estação E (E1) e o Eco do Pasto C (E3).~~ E1 na seção 7. E3: o Eco C soma dias a uma `DATE`, mostra que a conta com `NULL` fica `NULL` e explica por que `= NULL` nunca é verdadeiro.
 6. ~~Narrativa do CTE no Subsolo.~~ A investigação de N trata cada CTE como uma camada de evidência.
-7. ~~Reposicionar o Bolso de QUERIES.~~ As duas trilhas abrem juntas.
+7. ~~Reposicionar o Bolso de QUERIES.~~ Feito: Q9–Q15 abrem junto com o Arquivo, em qualquer ordem, como aquecimento livre. Q8 continua sendo o clímax da fita.
 
 ## 9. Operação Aurora 2.4
 
@@ -140,8 +140,8 @@ A matriz distingue a primeira introdução no percurso de um requisito de soluç
 
 | Técnica | Primeira apresentação | Primeiro exercício | Primeiro chefe | Prática posterior | Caderno |
 |---|---|---|---|---|---|
-| `DISTINCT` | D, linhas repetidas após `JOIN` | Ficha 14. A Estação exige uma linha por setor | Pastor, rotas autorizadas | E/F Aurora, Q15 | 14 |
-| `LIKE` / `ILIKE` | B, prefixos de nomes | Ficha 15, opcional | — | Q9 trabalha padrões com regex | 15 |
+| `DISTINCT` | Pasto, Eco A (setores sem repetição) | Pasto Eco A. Ficha 14. A Estação exige uma linha por setor | Pastor, rotas autorizadas | E/F Aurora, Q15 | 14 |
+| `LIKE` / `ILIKE` | B, prefixos de nomes | Pasto Eco B, bilhetes `LIKE 'T1-%'`. Ficha 15 | — | Q9 trabalha padrões com regex | 15 |
 | `IN` / `NOT IN` | E, presença em uma lista e `NULL` | Primeiro lobo, quarentena, na solução de referência | — | Oficina I Aurora, conjuntos da Ficha 17 | 17 |
 | Subconsultas | B Aurora usa uma tabela derivada. F introduz a escalar | B Aurora, limite antes do desempate. Ficha 16, escalar | Farol, alternativas para encontrar fraquezas | Q8, subconsulta lateral | 16 |
 | `EXISTS` / `NOT EXISTS` | E, existência e anti-join | Oficina I Aurora pede `NOT EXISTS` | Pastor, alternativa no objetivo de setores expostos | Primeiro lobo e Q5 | 17 |
@@ -161,7 +161,7 @@ Em **Setores expostos**, o objetivo devolve `sector_id` e `head_id` dos setores 
 
 Em **Dois testes para um sino** e **Marca na escada**, o painel apresenta os valores reais, separando alterações pendentes de estado confirmado. Nenhuma leitura automática ocupa o intervalo entre `BEGIN` e `SET TRANSACTION`. Para ver por que a ordem importa, consulte [SET TRANSACTION no PostgreSQL](https://www.postgresql.org/docs/17/sql-set-transaction.html).
 
-As próximas revisões pedagógicas incluem exercícios próprios de `DISTINCT` e padrões no Pasto, substituição ou ajuste do Eco de C, prática obrigatória de semijunção na Estação, explicações adicionais em outros chefes, e a auditoria manual de dificuldade e narrativa das 54 missões.
+Os exercícios próprios de `DISTINCT` e de padrões no Pasto e o novo Eco de C já entraram (seção 8). As próximas revisões pedagógicas incluem prática obrigatória de semijunção na Estação, explicações adicionais em outros chefes, e a auditoria manual de dificuldade e narrativa das 54 missões.
 
 ## 10. Da patrulha à recursão
 
