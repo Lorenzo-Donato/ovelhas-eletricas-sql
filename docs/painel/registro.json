@@ -56,13 +56,18 @@
       "data": "2026-12-08",
       "titulo": "A main foi reescrita e o PR 56 perdeu a base",
       "detalhe": "Não há ancestral comum com o histórico antigo; os itens do PR 56 precisam ser portados à mão para a 3.x."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "Quatro god functions desmontadas",
+      "detalhe": "As quatro maiores funções de lógica do executável e do terminal saíram da catraca; a maior CCN agora é Terminal::Edicao::ler, do Windows."
     }
   ],
   "direcoes": [
     {
       "titulo": "Desmontar as god functions em ordem de CCN",
       "estado": "em andamento",
-      "detalhe": "analisarPrefixo, aplicarSegredo, abrirBancadaLivreCronos e abrirDevorador primeiro. Apertar a catraca a cada redução."
+      "detalhe": "Feito: analisarPrefixo (120 → funções ≤ 15), aplicarSegredo (66 → tabela de segredos), abrirBancadaLivreCronos (51 → ConsoleCronos) e abrirDevorador (48 → FaseDoDevorador). Próximos: Terminal::Edicao::ler (Windows, 77), BatalhaDevorador::avaliar (36), lerInstrucaoSql (33), lerJornada (30)."
     },
     {
       "titulo": "Console de bancada compartilhado",
@@ -178,8 +183,8 @@
       },
       {
         "titulo": "Desmontar funções longas do C++",
-        "estado": "a fazer",
-        "onde": ""
+        "estado": "em PR",
+        "onde": "desmontar-god-functions"
       },
       {
         "titulo": "Portar o PR 56 para a 3.x",
