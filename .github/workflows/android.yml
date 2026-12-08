@@ -1,0 +1,166 @@
+name: Android APK
+
+on:
+  push:
+    branches: [mobile]
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'empacotar/android*'
+      - 'src/terminal/entrada_android.cpp'
+      - 'src/terminal/editor_externo.cpp'
+      - 'CMakeLists.txt'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+    inputs:
+      abis:
+        description: 'ABIs Android separadas por vírgula (ex.: arm64-v8a ou arm64-v8a,x86_64)'
+        required: false
+        default: 'arm64-v8a'
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar dependências de build
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq patchelf bison flex zip unzip perl ninja-build
+
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Garantir SDK 35, Build-Tools 35 e NDK
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKMGR="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMGR" --licenses >/dev/null || true
+          "$SDKMGR" --install "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" >/dev/null
+          if [[ -n "${ANDROID_NDK_LATEST_HOME:-}" && -d "$ANDROID_NDK_LATEST_HOME" ]]; then
+            NDK="$ANDROID_NDK_LATEST_HOME"
+          elif [[ -n "${ANDROID_NDK_HOME:-}" && -d "$ANDROID_NDK_HOME" ]]; then
+            NDK="$ANDROID_NDK_HOME"
+          else
+            NDK="$(ls -d "$SDK"/ndk/* 2>/dev/null | sort -V | tail -1 || true)"
+          fi
+          if [[ -z "$NDK" || ! -d "$NDK" ]]; then
+            "$SDKMGR" --install "ndk;27.2.12479018" >/dev/null
+            NDK="$SDK/ndk/27.2.12479018"
+          fi
+          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK" >> "$GITHUB_ENV"
+          echo "Usando SDK=$SDK e NDK=$NDK"
+
+      - name: Compilar PostgreSQL 17, libandroid-shmem e motor C++ para Android
+        run: |
+          IFS=',' read -r -a ABIS <<< "${{ inputs.abis || 'arm64-v8a' }}"
+          bash empacotar/android.sh "${ABIS[@]}"
+
+      - name: Preparar keystore de assinatura do APK
+        run: |
+          KEYSTORE="$RUNNER_TEMP/ovelhas-release.jks"
+          if [[ -n "${{ secrets.OVE_ANDROID_KEYSTORE_B64 }}" ]]; then
+            echo "${{ secrets.OVE_ANDROID_KEYSTORE_B64 }}" | base64 -d > "$KEYSTORE"
+            KEY_PASS="${{ secrets.OVE_ANDROID_KEYSTORE_PASSWORD }}"
+            KEY_ALIAS="${{ secrets.OVE_ANDROID_KEY_ALIAS }}"
+            ALIAS_PASS="${{ secrets.OVE_ANDROID_KEY_PASSWORD }}"
+          else
+            KEY_PASS="ovelhas-local-release"
+            KEY_ALIAS="ovelhas"
+            ALIAS_PASS="ovelhas-local-release"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE" \
+              -storetype PKCS12 \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KEY_PASS" -keypass "$ALIAS_PASS" \
+              -dname "CN=Ovelhas Eletricas SQL, OU=Mobile, O=Lorenzo Donato, L=Brasil, C=BR"
+          fi
+          echo "OVE_ANDROID_KEYSTORE=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "OVE_ANDROID_KEYSTORE_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+          echo "OVE_ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "OVE_ANDROID_KEY_PASSWORD=$ALIAS_PASS" >> "$GITHUB_ENV"
+
+      - name: Montar e assinar APK Release com Gradle
+        working-directory: android
+        run: |
+          gradle assembleRelease --no-daemon -Povelhas.abis="${{ inputs.abis || 'arm64-v8a' }}"
+
+      - name: Auditar assinatura, segurança (zero permissões) e conteúdo ELF do APK
+        run: |
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          mkdir -p dist
+          APK="dist/ovelhas-eletricas-android.apk"
+          cp "$APK_SRC" "$APK"
+
+          echo "==> 1. Verificando assinatura APK (v1/v2/v3)"
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
+
+          echo "==> 2. Auditando permissões (exige ZERO permissões)"
+          PERMS="$("$BT/aapt2" dump permissions "$APK")"
+          echo "$PERMS"
+          if echo "$PERMS" | grep -qiE 'uses-permission|INTERNET'; then
+            echo "ERRO DE SEGURANÇA: o APK declarou permissões inesperadas!" >&2
+            exit 1
+          fi
+
+          echo "==> 3. Verificando hardening no AndroidManifest.xml"
+          MANIFEST="$("$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml)"
+          echo "$MANIFEST" | grep -q 'allowBackup.*=false'
+          echo "$MANIFEST" | grep -q 'usesCleartextTraffic.*=false'
+          echo "$MANIFEST" | grep -q 'extractNativeLibs.*=true'
+
+          echo "==> 4. Verificando binários nativos e pgshare.zip dentro do APK"
+          INSPECT="$(mktemp -d)"
+          unzip -q "$APK" -d "$INSPECT"
+          for bin in libovelhas.so libpostgres.so libinitdb.so libpg_ctl.so libpsql.so libpq.so libplpgsql.so libandroid-shmem.so libpty_bridge.so; do
+            test -f "$INSPECT/lib/arm64-v8a/$bin"
+            readelf -h "$INSPECT/lib/arm64-v8a/$bin" | grep -q 'AArch64'
+          done
+          unzip -l "$INSPECT/assets/pgshare.zip" | grep -q 'bootstrap.sql'
+          unzip -l "$INSPECT/assets/pgshare.zip" | grep -q 'db/guard.sql'
+          rm -rf "$INSPECT"
+
+          (cd dist && sha256sum ovelhas-eletricas-android.apk > SHA256SUMS.txt)
+          ls -lh dist/
+          cat dist/SHA256SUMS.txt
+
+      - name: Publicar APK assinado como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: ovelhas-eletricas-android-apk
+          path: |
+            dist/ovelhas-eletricas-android.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+  desktop-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar dependências desktop
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake g++ libpq-dev libedit-dev
+      - name: Compilar e testar sem regressões no desktop
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure -R jornada
