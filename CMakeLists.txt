@@ -108,7 +108,10 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/terminal_pty.py" "$<TARGET_FILE:ovelhas>")
             add_test(NAME terminal_dificil COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/terminal_dificil.py" "$<TARGET_FILE:ovelhas>")
+            add_test(NAME terminal_rotas COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/terminal_rotas.py" "$<TARGET_FILE:ovelhas>")
             set_tests_properties(terminal_pty terminal_dificil PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
+            set_tests_properties(terminal_rotas PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
         endif()
     endif()
 endif()

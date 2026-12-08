@@ -18,6 +18,8 @@ constexpr int chaveTravaSlotExec = 20311;
 constexpr int chaveTravaSlotSec = 20312;
 constexpr int chaveTravaSeguranca = 20320;
 
+void ignorarAvisoInterno(void*, const PGresult*) noexcept {}
+
 bool mencionaPapelDeTreino(std::string_view trecho) {
     return trecho.find("vigia") != trecho.npos || trecho.find("guard") != trecho.npos
         || trecho.find("has_table_privilege") != trecho.npos
@@ -145,6 +147,8 @@ Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao, bool er
                          std::string_view dadosProcedurais)
     : dsn_(conexao), missao_(missao), perfil_(perfilDaMissao(missao)), errosDetalhados_(errosDetalhados),
       prepConn_(conectar(conexao)), execConn_(nullptr, PQfinish), valConn_(nullptr, PQfinish) {
+    // Só a sessão em que o jogador envia SQL publica os avisos no terminal.
+    PQsetNoticeReceiver(prepConn_.get(), ignorarAvisoInterno, nullptr);
     prepPid_ = PQbackendPID(prepConn_.get());
     const auto sufixo = std::chrono::steady_clock::now().time_since_epoch().count();
     esquema_ = "ov_" + std::to_string(prepPid_) + "_" + std::to_string(sufixo);
@@ -382,6 +386,7 @@ Resultado Laboratorio::consultaExecutor(std::string_view sql) {
 Conexao& Laboratorio::conexaoValidacao() {
     if (!valConn_ || PQstatus(valConn_.get()) != CONNECTION_OK) {
         valConn_ = conectarExecutor(dsn_, papelValidador_, true);
+        PQsetNoticeReceiver(valConn_.get(), ignorarAvisoInterno, nullptr);
         valPid_ = PQbackendPID(valConn_.get());
         if (!errosDetalhados_) {
             PQsetErrorVerbosity(valConn_.get(), PQERRORS_TERSE);
@@ -392,6 +397,7 @@ Conexao& Laboratorio::conexaoValidacao() {
 
 Conexao Laboratorio::abrirConexaoChecagem() const {
     auto conn = conectarExecutor(dsn_, papelExecutor_, false);
+    PQsetNoticeReceiver(conn.get(), ignorarAvisoInterno, nullptr);
     if (!errosDetalhados_) {
         PQsetErrorVerbosity(conn.get(), PQERRORS_TERSE);
     }

@@ -35,8 +35,14 @@ void vencerChefes(Jornada& j, int ate) {
 }
 
 void dispensarLobosAte(Jornada& j, int salasConcluidas) {
-    while (j.lobosLegados < totalLobos && salasParaLobo(j.lobosLegados) <= salasConcluidas) {
-        ++j.lobosLegados;
+    for (int lobo = j.lobosLegados; lobo < totalLobos && salasParaLobo(lobo) <= salasConcluidas; ++lobo) {
+        auto& etapas = j.etapasDosLobos.at(lobo);
+        // Só uma sequência inicial sem progresso pode ser dispensada como legado.
+        if (lobo == j.lobosLegados && etapas == 0) {
+            ++j.lobosLegados;
+        } else {
+            etapas = etapasPorLobo.at(lobo);
+        }
     }
 }
 
@@ -49,7 +55,7 @@ void limparEncontros(Jornada& j) {
 void concluirVigilia(Jornada& j) {
     resolverSalas(j, totalSalas);
     vencerChefes(j, totalDistritos);
-    j.lobosLegados = totalLobos;
+    dispensarLobosAte(j, totalSalas);
     limparEncontros(j);
 }
 
@@ -156,13 +162,15 @@ bool aplicarSegredo(Partida& p, std::string_view argumento) {
             const int salas = salasParaLobo(*n - 1);
             resolverSalas(j, salas);
             vencerChefes(j, salas / salasPorDistrito - (salas % salasPorDistrito == 0 ? 1 : 0));
-            j.lobosLegados = *n - 1;
+            j.lobosLegados = std::min(j.lobosLegados, *n - 1);
+            dispensarLobosAte(j, salas - 1);
             j.etapasDosLobos[static_cast<std::size_t>(*n - 1)] = 0;
             limparEncontros(j);
             j.selecao = {salas - 1, Grau::vigilia};
         }
     } else if (acao == "lobos" || acao == "wolves") {
         concluirVigilia(j);
+        j.lobosLegados = 0;
         j.etapasDosLobos = etapasPorLobo;
     } else if (acao == "pontes" || acao == "bridges") {
         resolverSalas(j, 2 * salasPorDistrito);
@@ -211,6 +219,7 @@ bool aplicarSegredo(Partida& p, std::string_view argumento) {
         resolverGraus(j, true, true);
         resolverExpansao(j, totalSalas, totalQueries, totalQueries);
         resolverExpansao(j, inicioCtf, totalCtf, totalCtf);
+        j.lobosLegados = 0;
         j.etapasDosLobos = etapasPorLobo;
         j.coliseu.fill(grausDoColiseu);
         if (j.final == Final::nenhum) {
