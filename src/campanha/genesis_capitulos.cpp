@@ -12,7 +12,7 @@ struct LicaoGenesis {
     std::string_view recompensa;
 };
 
-constexpr std::array<LicaoGenesis, 7> pt{{
+constexpr std::array<LicaoGenesis, 10> pt{{
     {"O fecho da Cidade",
      "A → B diz que conhecer A determina B. A dependência composta {A, B} → C só vale quando os dois atributos já são conhecidos. Por exemplo, com A → B e {A, B} → C, o fecho de {A} cresce de {A} para {A, B} e depois para {A, B, C}. Em SQL, ARRAY['A','B'] <@ ARRAY['A','B','C'] retorna true porque todos os elementos da esquerda estão à direita.",
      "Liste em uma coluna o fecho dos atributos de start_attributes sob as regras em dependencies. Cada regra exige todos os atributos do array source e acrescenta target. Inclua os atributos iniciais, mostre cada atributo uma vez e ordene pelo nome.",
@@ -48,6 +48,21 @@ constexpr std::array<LicaoGenesis, 7> pt{{
      "Em deliveries, forme as projeções (route, courier), (route, permit) e (courier, permit). Liste os trios (route, courier, permit) que as três projeções permitem, mas que deliveries não registra. Ordene pelas três colunas.",
      "Junte os dois primeiros pares pela rota e o terceiro por entregador e autorização. Use EXCEPT para remover os trios existentes.",
      "Íris identifica quais entregas precisam manter o vínculo entre os três atributos."},
+    {"Divisão na álgebra relacional",
+     "Na álgebra relacional, seleção (σ) vira WHERE, projeção (π) vira SELECT DISTINCT e diferença (−) vira EXCEPT. A divisão relacional (R ÷ S) encontra cada entidade ligada a TODOS os elementos de S: uma estação só entra se não existir nenhum protocolo obrigatório em required_protocols que falte para ela. Apenas contar protocolos em station_protocols falha quando a estação tem protocolos extras fora de required_protocols.",
+     "Liste cada station em station_protocols que possui todos os protocolos listados em required_protocols (protocolos extras são permitidos). Mostre cada estação uma vez e ordene por station.",
+     "Use duplo NOT EXISTS (não existe protocolo obrigatório ausente para aquela estação) ou junte station_protocols com required_protocols e use GROUP BY station HAVING COUNT(DISTINCT protocol) = (SELECT COUNT(*) FROM required_protocols).",
+     "A divisão relacional separa cobertura completa de simples volume de linhas."},
+    {"Escolha da decomposição: 3FN vs BCNF",
+     "No Arquivo de Íris, vimos que a decomposição BCNF de (probe, channel, orbit) perdeu a imposição de (probe, channel) → orbit. Quando a aplicação precisa garantir as duas dependências (orbit → channel e (probe, channel) → orbit) só com restrições do banco, uma decomposição 3FN com chave estrangeira composta preserva ambas sem perda de dados: orbit_channels(orbit PK, channel NOT NULL, UNIQUE (orbit, channel)) impõe orbit → channel, e probe_assignments(probe, channel, orbit) com PK (probe, channel) e FK (orbit, channel) → orbit_channels(orbit, channel) impõe as duas regras.",
+     "Migre raw_assignments para orbit_channels(orbit text PRIMARY KEY, channel text NOT NULL, UNIQUE (orbit, channel)) e probe_assignments(probe text NOT NULL, channel text NOT NULL, orbit text NOT NULL, PRIMARY KEY (probe, channel), FOREIGN KEY (orbit, channel) REFERENCES orbit_channels(orbit, channel)). Migre todos os registros e rode /checar.",
+     "Insira primeiro os pares distintos (orbit, channel) em orbit_channels e depois todos os registros em probe_assignments.",
+     "Íris escolhe 3FN com chave estrangeira composta: ambas as dependências ficam garantidas no próprio SGBD."},
+    {"Desnormalização controlada",
+     "Desnormalizar é trocar custo de escrita por leitura mais rápida, nunca aceitar deriva entre tabelas. Mantenha ledger_entries como fonte de verdade normalizada e atualize a tabela de resumo sector_totals(sector text PRIMARY KEY, total_charge integer NOT NULL) automaticamente com um trigger AFTER INSERT OR UPDATE OR DELETE ON ledger_entries FOR EACH STATEMENT. A função de trigger (RETURNS trigger LANGUAGE plpgsql) pode recalcular sector_totals com DELETE FROM sector_totals; INSERT INTO sector_totals SELECT sector, SUM(charge) FROM ledger_entries GROUP BY sector; RETURN NULL;.",
+     "Crie sector_totals(sector text PRIMARY KEY, total_charge integer NOT NULL), popule-a com os totais atuais de ledger_entries e instale um trigger em ledger_entries que mantenha sector_totals idêntica a SELECT sector, SUM(charge) FROM ledger_entries GROUP BY sector após qualquer INSERT, UPDATE ou DELETE. Rode /checar.",
+     "Crie a tabela sector_totals, faça o INSERT inicial agrupado por sector, defina uma função RETURNS trigger que reconstrua sector_totals e associe-a com CREATE TRIGGER ... AFTER INSERT OR UPDATE OR DELETE ON ledger_entries FOR EACH STATEMENT EXECUTE FUNCTION ....",
+     "O resumo acelerado acompanha cada inserção, troca de setor e remoção sem perder consistência com o livro-razão."},
 }};
 
 constexpr std::array<LicaoGenesis, pt.size()> en{{
@@ -86,6 +101,21 @@ constexpr std::array<LicaoGenesis, pt.size()> en{{
      "From deliveries, project (route, courier), (route, permit), and (courier, permit). List the (route, courier, permit) triples licensed by all three projections and missing from deliveries. Sort by all three columns.",
      "Join the first two pairs on route and the third on both courier and permit. Use EXCEPT to remove existing triples.",
      "Iris identifies which deliveries need to keep the link between all three attributes."},
+    {"Division in relational algebra",
+     "In relational algebra, selection (σ) maps to WHERE, projection (π) to SELECT DISTINCT, and difference (−) to EXCEPT. Relational division (R ÷ S) finds every entity paired with ALL elements of S: a station qualifies only when no protocol in required_protocols is missing for it. Simply counting rows in station_protocols fails when a station carries extra protocols outside required_protocols.",
+     "List every station in station_protocols that implements all protocols in required_protocols (extra protocols are allowed). Return each station once and sort by station.",
+     "Use double NOT EXISTS (no required protocol is missing for that station) or join station_protocols with required_protocols and use GROUP BY station HAVING COUNT(DISTINCT protocol) = (SELECT COUNT(*) FROM required_protocols).",
+     "Relational division distinguishes complete coverage from raw row counts."},
+    {"Choosing a decomposition: 3NF vs BCNF",
+     "In Iris's archive, splitting (probe, channel, orbit) into BCNF lost local enforcement of (probe, channel) → orbit. When the system must enforce both orbit → channel and (probe, channel) → orbit with database constraints alone, a dependency-preserving 3NF design with a composite foreign key keeps both rules losslessly: orbit_channels(orbit PK, channel NOT NULL, UNIQUE (orbit, channel)) enforces orbit → channel, and probe_assignments(probe, channel, orbit) with PK (probe, channel) and FK (orbit, channel) → orbit_channels(orbit, channel) enforces both.",
+     "Migrate raw_assignments into orbit_channels(orbit text PRIMARY KEY, channel text NOT NULL, UNIQUE (orbit, channel)) and probe_assignments(probe text NOT NULL, channel text NOT NULL, orbit text NOT NULL, PRIMARY KEY (probe, channel), FOREIGN KEY (orbit, channel) REFERENCES orbit_channels(orbit, channel)). Migrate all records and run /check.",
+     "Insert distinct (orbit, channel) pairs into orbit_channels first, then insert every row into probe_assignments.",
+     "Iris chooses 3NF with a composite foreign key so the DBMS enforces both dependencies directly."},
+    {"Controlled denormalization",
+     "Denormalization trades write maintenance for faster reads, never accepting silent drift. Keep ledger_entries as the normalized source of truth and maintain a summary table sector_totals(sector text PRIMARY KEY, total_charge integer NOT NULL) automatically with an AFTER INSERT OR UPDATE OR DELETE ON ledger_entries FOR EACH STATEMENT trigger. A trigger function (RETURNS trigger LANGUAGE plpgsql) can refresh sector_totals with DELETE FROM sector_totals; INSERT INTO sector_totals SELECT sector, SUM(charge) FROM ledger_entries GROUP BY sector; RETURN NULL;.",
+     "Create sector_totals(sector text PRIMARY KEY, total_charge integer NOT NULL), load it with the current totals from ledger_entries, and install a trigger on ledger_entries that keeps sector_totals identical to SELECT sector, SUM(charge) FROM ledger_entries GROUP BY sector after any INSERT, UPDATE, or DELETE. Run /check.",
+     "Create sector_totals, run the initial grouped INSERT, define a RETURNS trigger function that refreshes sector_totals, and attach it with CREATE TRIGGER ... AFTER INSERT OR UPDATE OR DELETE ON ledger_entries FOR EACH STATEMENT EXECUTE FUNCTION ....",
+     "The read summary stays synchronized across inserts, sector moves, and deletes without drifting from the ledger."},
 }};
 
 struct ExerciciosGenesis {
@@ -143,6 +173,38 @@ INSERT INTO deliveries VALUES ('A','X','red'),('A','Y','blue'),('B','X','blue'),
 const std::string entregasAlternativo = std::string(criarEntregas) + R"SQL(
 INSERT INTO deliveries VALUES ('Lake','M','silver'),('Lake','N','gold'),('Hill','M','gold'),
  ('Hill','N','gold'),('Town','P','bronze'),('Town','Q','bronze');
+)SQL";
+
+constexpr auto criarProtocolos = R"SQL(
+CREATE TABLE required_protocols(protocol text PRIMARY KEY);
+CREATE TABLE station_protocols(station text, protocol text, PRIMARY KEY(station, protocol));
+)SQL";
+const std::string protocolosPrincipal = std::string(criarProtocolos) + R"SQL(
+INSERT INTO required_protocols VALUES ('pulse'),('beacon'),('clock');
+INSERT INTO station_protocols VALUES
+ ('Alpha','pulse'),('Alpha','beacon'),('Alpha','clock'),('Alpha','extra'),
+ ('Beta','pulse'),('Beta','beacon'),
+ ('Gamma','pulse'),('Gamma','beacon'),('Gamma','clock'),
+ ('Delta','extra'),('Delta','pulse'),('Delta','beacon');
+)SQL";
+const std::string protocolosAlternativo = std::string(criarProtocolos) + R"SQL(
+INSERT INTO required_protocols VALUES ('sync'),('quorum');
+INSERT INTO station_protocols VALUES
+ ('East','sync'),('East','quorum'),
+ ('West','sync'),('West','archive'),
+ ('North','sync'),('North','quorum'),('North','archive'),
+ ('South','quorum');
+)SQL";
+
+constexpr auto criarAtribuicoes = R"SQL(
+CREATE TABLE raw_assignments(probe text NOT NULL, channel text NOT NULL, orbit text NOT NULL, PRIMARY KEY(probe, channel));
+INSERT INTO raw_assignments VALUES
+ ('p1','red','o1'),('p1','blue','o3'),('p2','red','o2'),('p2','blue','o3');
+)SQL";
+
+constexpr auto criarRazao = R"SQL(
+CREATE TABLE ledger_entries(id integer PRIMARY KEY, sector text NOT NULL, charge integer NOT NULL);
+INSERT INTO ledger_entries VALUES (1,'North',10),(2,'North',15),(3,'South',20);
 )SQL";
 
 const std::array<ExerciciosGenesis, pt.size()> exercicios{{
@@ -249,6 +311,109 @@ JOIN courier_permit USING (courier, permit)
 EXCEPT
 SELECT route, courier, permit FROM deliveries
 ORDER BY route, courier, permit;)SQL", {}, entregasAlternativo},
+    {"  required_protocols(protocol) · station_protocols(station, protocol)", protocolosPrincipal,
+     R"SQL(SELECT s.station
+FROM (SELECT DISTINCT station FROM station_protocols) AS s
+WHERE NOT EXISTS (
+    SELECT 1 FROM required_protocols r
+    WHERE NOT EXISTS (
+        SELECT 1 FROM station_protocols sp
+        WHERE sp.station = s.station AND sp.protocol = r.protocol
+    )
+)
+ORDER BY s.station;)SQL", {}, protocolosAlternativo},
+    {"  raw_assignments(probe, channel, orbit)", criarAtribuicoes,
+     R"SQL(CREATE TABLE orbit_channels(orbit text PRIMARY KEY, channel text NOT NULL, UNIQUE (orbit, channel));
+CREATE TABLE probe_assignments(
+    probe text NOT NULL,
+    channel text NOT NULL,
+    orbit text NOT NULL,
+    PRIMARY KEY (probe, channel),
+    FOREIGN KEY (orbit, channel) REFERENCES orbit_channels(orbit, channel)
+);
+INSERT INTO orbit_channels SELECT DISTINCT orbit, channel FROM raw_assignments;
+INSERT INTO probe_assignments SELECT probe, channel, orbit FROM raw_assignments;)SQL",
+     R"SQL(WITH expected(probe, channel, orbit) AS (
+    VALUES ('p1','red','o1'),('p1','blue','o3'),('p2','red','o2'),('p2','blue','o3')
+)
+SELECT
+  EXISTS (SELECT FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND c.conkey = ARRAY[a.attnum]
+          WHERE c.conrelid = to_regclass('orbit_channels') AND c.contype = 'p' AND a.attname = 'orbit')
+  AND EXISTS (SELECT FROM pg_attribute WHERE attrelid = to_regclass('orbit_channels')
+              AND attname = 'channel' AND attnotnull AND atttypid = 'text'::regtype)
+  AS "Defina orbit_channels com chave em orbit",
+  EXISTS (SELECT FROM pg_constraint c WHERE c.conrelid = to_regclass('probe_assignments') AND c.contype = 'p'
+          AND ARRAY(SELECT a.attname::text FROM pg_attribute a
+                    WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) ORDER BY a.attname)
+              = ARRAY['channel','probe'])
+  AS "Imponha (probe, channel) como chave de probe_assignments",
+  EXISTS (SELECT FROM pg_constraint c
+          WHERE c.conrelid = to_regclass('probe_assignments') AND c.confrelid = to_regclass('orbit_channels')
+            AND c.contype = 'f' AND c.convalidated
+            AND ARRAY(SELECT a.attname::text || '=' || b.attname::text
+                      FROM unnest(c.conkey, c.confkey) AS k(src, dst)
+                      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.src
+                      JOIN pg_attribute b ON b.attrelid = c.confrelid AND b.attnum = k.dst ORDER BY a.attname)
+                = ARRAY['channel=channel','orbit=orbit'])
+  AS "Garanta que (orbit, channel) exista em orbit_channels",
+  (SELECT COUNT(*) FROM probe_assignments) = 4
+  AND NOT EXISTS (SELECT * FROM expected EXCEPT ALL SELECT probe, channel, orbit FROM probe_assignments)
+  AS "Migre todos os pares sem perdas";)SQL"},
+    {"  ledger_entries(id, sector, charge)", criarRazao,
+     R"SQL(CREATE TABLE sector_totals(sector text PRIMARY KEY, total_charge integer NOT NULL);
+INSERT INTO sector_totals SELECT sector, SUM(charge)::integer FROM ledger_entries GROUP BY sector;
+CREATE FUNCTION sync_sector_totals() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    DELETE FROM sector_totals;
+    INSERT INTO sector_totals SELECT sector, SUM(charge)::integer FROM ledger_entries GROUP BY sector;
+    RETURN NULL;
+END;
+$$;
+CREATE TRIGGER trg_sync_sector_totals
+AFTER INSERT OR UPDATE OR DELETE ON ledger_entries
+FOR EACH STATEMENT EXECUTE FUNCTION sync_sector_totals();)SQL",
+     R"SQL(CREATE FUNCTION pg_temp.resumo_confere() RETURNS boolean LANGUAGE sql AS $$
+    SELECT NOT EXISTS (
+        (SELECT sector, SUM(charge)::integer AS total_charge FROM ledger_entries GROUP BY sector
+         EXCEPT ALL SELECT sector, total_charge FROM sector_totals)
+        UNION ALL
+        (SELECT sector, total_charge FROM sector_totals
+         EXCEPT ALL SELECT sector, SUM(charge)::integer AS total_charge FROM ledger_entries GROUP BY sector)
+    );
+$$;
+CREATE FUNCTION pg_temp.provar_resumo() RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT pg_temp.resumo_confere() THEN
+        RETURN false;
+    END IF;
+    INSERT INTO ledger_entries VALUES (901, 'East', 30);
+    IF NOT pg_temp.resumo_confere() THEN
+        RETURN false;
+    END IF;
+    UPDATE ledger_entries SET charge = 45 WHERE id = 901;
+    IF NOT pg_temp.resumo_confere() THEN
+        RETURN false;
+    END IF;
+    UPDATE ledger_entries SET sector = 'North' WHERE id = 901;
+    IF NOT pg_temp.resumo_confere() THEN
+        RETURN false;
+    END IF;
+    DELETE FROM ledger_entries WHERE id = 3;
+    RETURN pg_temp.resumo_confere();
+END;
+$$;
+SELECT
+  EXISTS (SELECT FROM pg_class WHERE oid = to_regclass('sector_totals') AND relkind = 'r')
+  AND EXISTS (SELECT FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND c.conkey = ARRAY[a.attnum]
+              WHERE c.conrelid = to_regclass('sector_totals') AND c.contype = 'p' AND a.attname = 'sector')
+  AND EXISTS (SELECT FROM pg_attribute WHERE attrelid = to_regclass('sector_totals')
+              AND attname = 'total_charge' AND attnotnull AND atttypid = 'integer'::regtype)
+  AS "Crie a tabela sector_totals com chave em sector",
+  (SELECT COUNT(*) FROM ledger_entries) = 3
+  AND pg_temp.resumo_confere()
+  AS "Mantenha ledger_entries e popule os totais iniciais",
+  pg_temp.provar_resumo()
+  AS "Sincronize sector_totals após INSERT, UPDATE e DELETE";)SQL"},
 }};
 }
 

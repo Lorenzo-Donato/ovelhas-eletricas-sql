@@ -20,8 +20,10 @@ constexpr std::array capitulos{
     Capitulo{6, "Gênesis · Catedral", "Genesis · Cathedral", "Catedral restaurada", "Cathedral restored"},
     Capitulo{etapasFundamentaisGenesis, "Gênesis · Deus da Redundância", "Genesis · God of Redundancy",
         "Gênesis concluído · Cronos disponível", "Genesis complete · Cronos available"},
-    Capitulo{etapasDeGenesis, "Gênesis · Arquivo de Íris", "Genesis · Iris's archive",
+    Capitulo{9, "Gênesis · Arquivo de Íris", "Genesis · Iris's archive",
         "Arquivo de Íris restaurado", "Iris's archive restored"},
+    Capitulo{etapasDeGenesis, "Gênesis · Oficina de Modelos", "Genesis · Model Workshop",
+        "Oficina de Modelos concluída", "Model Workshop complete"},
 };
 }
 
