@@ -36,7 +36,8 @@ std::string tituloContinuar(const Partida& p) {
 std::vector<Opcao> opcoes(const Partida& p) {
     const bool ativa = p.saves.atual().existe();
     const bool temJornadas = ativa || !p.saves.listar().empty();
-    const bool vigiliaConcluida = p.jornada.concluiuVigilia();
+    const bool vigiliaAtiva = p.jornada.concluiuVigilia();
+    const auto jornadaLiberadora = vigiliaAtiva ? std::nullopt : p.saves.jornadaComVigiliaConcluida();
     std::vector<Opcao> lista;
     if (ativa) {
         lista.push_back({"continuar", tituloContinuar(p)});
@@ -45,18 +46,21 @@ std::vector<Opcao> opcoes(const Partida& p) {
     if (temJornadas) {
         lista.push_back({"carregar", mensagem("Carregar jornada", "Load journey")});
     }
-    // QUERIES e CTF abrem pela mesma regra (Jornada::concluiuVigilia); o rótulo só a nomeia.
-    const auto fechado = vigiliaConcluida ? std::string{}
-        : mensagem(" [fechado: ", " [locked: ") + std::to_string(totalSalas)
-            + mensagem(" salas da Vigília + chefe do Farol]", " Vigil rooms + Lighthouse boss]");
     if (ativa) {
         lista.push_back({"estatisticas", mensagem("Estatísticas", "Stats")});
-        auto titulo = mensagem("Ovelhas Elétricas QUERIES", "Electric Sheep QUERIES");
-        titulo += fechado;
-        lista.push_back({"queries", std::move(titulo)});
     }
+    lista.push_back({"criativo", mensagem("Pasto Livre · Modo Criativo", "Free Pasture · Creative Mode")});
+    // QUERIES e CTF aparecem sempre de forma transparente e obedecem à mesma regra (inclusive entre jornadas salvas).
+    const auto estadoExpansao = vigiliaAtiva ? std::string{}
+        : jornadaLiberadora
+            ? mensagem(" [aberto via Jornada ", " [unlocked via Journey ") + std::to_string(*jornadaLiberadora) + "]"
+            : mensagem(" [fechado: ", " [locked: ") + std::to_string(totalSalas)
+                + mensagem(" salas da Vigília + chefe do Farol]", " Vigil rooms + Lighthouse boss]");
+    auto tituloQueries = mensagem("Ovelhas Elétricas QUERIES", "Electric Sheep QUERIES");
+    tituloQueries += estadoExpansao;
+    lista.push_back({"queries", std::move(tituloQueries)});
     auto ctf = mensagem("Ovelhas Elétricas Security / CTF", "Electric Sheep Security / CTF");
-    ctf += fechado;
+    ctf += estadoExpansao;
     lista.push_back({"ctf", std::move(ctf)});
     lista.push_back({"prefacio", mensagem("Prefácio", "Prologue")});
     if (ativa) {
@@ -222,8 +226,15 @@ std::optional<Cena> naoSai(void (*acao)(Partida&), Partida& p) {
 
 constexpr ComandoDeCena comandosDoMenu[] = {
     {"idioma|language", [](Partida& p) { return naoSai(escolherIdioma, p); }},
+    {"criativo|pasto livre|livre|creative|sandbox", [](Partida& p) -> std::optional<Cena> {
+        return abrirPastoLivre(p).value_or(Cena::menu);
+    }},
     {"queries", [](Partida& p) -> std::optional<Cena> { return abrirQueries(p) ? Cena::mapa : Cena::menu; }},
     {"ctf", [](Partida& p) -> std::optional<Cena> { return abrirCtf(p) ? Cena::mapa : Cena::menu; }},
+    {"limpar|/limpar|clear|/clear", [](Partida& p) -> std::optional<Cena> {
+        p.terminal.limpar();
+        return std::nullopt;
+    }},
     {"continuar|continue", [](Partida& p) -> std::optional<Cena> {
         return p.saves.atual().existe() ? continuar(p) : novoJogo(p);
     }},

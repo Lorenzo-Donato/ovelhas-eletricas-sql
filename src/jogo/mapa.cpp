@@ -1,5 +1,6 @@
 #include "jogo/comandos.hpp"
 #include "campanha/apoteose.hpp"
+#include "campanha/arte.hpp"
 #include "campanha/genesis.hpp"
 #include "campanha/leviata.hpp"
 #include "motor/horizonte.hpp"
@@ -210,8 +211,9 @@ void ajuda(bool dificil) {
                        "  genesis abre a campanha de modelagem depois da Vigília.\n"
                        "  lobo caça o lobo disfarçado de ovelha, quando houver um solto.\n"
                        "  ir A 2 seleciona o Eco da sala A; e entra nele.\n"
-                       "  m redesenha o mapa. atlas lista as salas. memorias revê as cenas dos distritos. revisao abre as revisões.\n"
-                       "  estatisticas abre os números.\n"
+                       "  m redesenha o mapa. limpar limpa a tela. cena repete a arte do distrito. atlas lista as salas.\n"
+                       "  criativo abre o Pasto Livre (bancada livre e desafios customizados).\n"
+                       "  memorias revê as cenas dos distritos. revisao abre as revisões. estatisticas abre os números.\n"
                        "  modo vi ou modo emacs ajusta a edição de linha. epilogo volta ao rádio.\n"
                        "  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n",
                        "\n  w/a/s/d moves on the map. e or Enter opens the room.\n"
@@ -222,8 +224,9 @@ void ajuda(bool dificil) {
                        "  genesis opens the modeling campaign after the Vigil.\n"
                        "  wolf hunts the wolf disguised as a sheep, when one is loose.\n"
                        "  go A 2 selects Echo in room A; e enters it.\n"
-                       "  m redraws the map. atlas lists rooms. memories replays district scenes. review opens spaced reviews.\n"
-                       "  stats shows your results.\n"
+                       "  m redraws the map. clear clears the screen. scene replays district art. atlas lists rooms.\n"
+                       "  creative opens Free Pasture (free SQL workbench and custom challenges).\n"
+                       "  memories replays district scenes. review opens spaced reviews. stats shows your results.\n"
                        "  mode vi or mode emacs changes line editing. epilogue returns to the radio.\n"
                        "  save records your journey. menu goes to the station. quit exits.\n");
     std::cout << texto("  conversar ouve o personagem.", "  talk speaks to the character.");
@@ -317,6 +320,19 @@ constexpr ComandoDeCena comandosDoMapa[] = {
     {"horizonte|horizon", abrirHorizonte},
     {"apoteose|apotheosis", abrirApoteose},
     {"devorador|devourer", abrirDevorador},
+    {"criativo|livre|creative|sandbox", abrirPastoLivre},
+    {"limpar|/limpar|clear|/clear", [](Partida& p) -> std::optional<Cena> {
+        p.terminal.limpar();
+        desenhar(p);
+        return std::nullopt;
+    }},
+    {"cena|/cena|scene|/scene", [](Partida& p) -> std::optional<Cena> {
+        const int d = p.jornada.selecao.sala / salasPorDistrito;
+        const auto& local = distrito(d);
+        p.terminal.titulo(local.nome);
+        p.terminal.animar(revelar(semMargens(local.arte)), 30, "36");
+        return std::nullopt;
+    }},
     {"pontes|bridges", [](Partida& p) -> std::optional<Cena> {
         if (!pontesLiberadas(p.jornada)) {
             p.terminal.paragrafo(texto("Restaure a Estação das Pontes e vença seu chefe para enfrentar a Hidra Cartesiana.",
