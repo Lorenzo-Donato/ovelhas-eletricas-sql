@@ -14,7 +14,9 @@ inline constexpr int etapasDoDevorador = 4;
 struct MedicaoDesempenho {
     bool valida = false;
     double tempoMs = 0.0;
-    std::int64_t blocosLidos = 0;       // Shared Hit Blocks + Shared Read Blocks
+    std::int64_t blocosCache = 0;       // Shared Hit Blocks (buffer cache)
+    std::int64_t blocosDisco = 0;       // Shared Read Blocks (armazenamento)
+    std::int64_t blocosLidos = 0;       // Total acessado: Shared Hit + Shared Read
     std::int64_t blocosModificados = 0; // Shared Dirtied Blocks
     std::int64_t blocosEscritos = 0;    // Shared Written Blocks
     std::string plano;

@@ -22,6 +22,38 @@ int numeroDoArquivo(const std::filesystem::path& caminho) {
     }
     return numero;
 }
+
+bool arquivoDeJornadaValido(const std::filesystem::path& caminho) {
+    try {
+        if (!std::filesystem::is_regular_file(caminho)) {
+            return false;
+        }
+        constexpr std::uintmax_t limiteArquivo = 64 * 1024 * 1024;
+        if (std::filesystem::file_size(caminho) > limiteArquivo) {
+            return false;
+        }
+        std::ifstream entrada(caminho, std::ios::binary);
+        if (!entrada) {
+            return false;
+        }
+        (void)lerJornada(entrada);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+void preservarIndiceCorrompido(const std::filesystem::path& indice, const std::filesystem::path& pasta) {
+    std::error_code ec;
+    for (int n = 1; n < 1000; ++n) {
+        auto destino = pasta / (n == 1 ? std::string("atual.corrompido")
+                                       : "atual.corrompido-" + std::to_string(n));
+        if (!std::filesystem::exists(destino, ec)) {
+            std::filesystem::rename(indice, destino, ec);
+            return;
+        }
+    }
+}
 }
 
 Jornadas::Jornadas(const std::filesystem::path& caminho)
@@ -41,22 +73,38 @@ Jornadas::Jornadas(const std::filesystem::path& caminho)
         valido = false;
     }
     if (!valido) {
-        // Recupera automaticamente quando o índice 'atual' está corrompido ou aponta para uma jornada inexistente.
-        std::error_code ec;
-        std::filesystem::rename(indice, pasta_ / "atual.corrompido", ec);
-        if (ec) {
-            std::filesystem::remove(indice, ec);
-        }
+        // Preserva o índice corrompido (sem sobrescrever backups anteriores) e seleciona
+        // automaticamente a jornada candidata mais recente que passe na validação integral.
+        preservarIndiceCorrompido(indice, pasta_);
         const auto disponiveis = listar();
-        numero = disponiveis.empty() ? 1 : disponiveis.back();
+        int escolhida = 0;
+        int ignoradasCorrompidas = 0;
+        for (auto it = disponiveis.rbegin(); it != disponiveis.rend(); ++it) {
+            const int candidato = *it;
+            const auto arquivo = candidato == 1 ? principal_.caminho() : caminhoDe(candidato);
+            if (arquivoDeJornadaValido(arquivo)) {
+                escolhida = candidato;
+                break;
+            }
+            ++ignoradasCorrompidas;
+        }
+        numero = escolhida > 0 ? escolhida : 1;
         if (numero > 1) {
             outra_ = std::make_unique<ArquivoDeJornada>(caminhoDe(numero));
             try { marcarAtiva(numero); } catch (...) {}
         }
         numero_ = numero;
         avisoRecuperacao_ = mensagem(
-            "O índice da jornada ativa estava corrompido e foi recuperado automaticamente para a Jornada " + std::to_string(numero_) + ".",
-            "The active journey index was corrupted and was automatically recovered to Journey " + std::to_string(numero_) + ".");
+            "O índice da jornada ativa estava corrompido (preservado em atual.corrompido) e foi recuperado para a Jornada "
+                + std::to_string(numero_)
+                + (ignoradasCorrompidas > 0
+                    ? " (" + std::to_string(ignoradasCorrompidas) + " save(s) corrompido(s) preservado(s) em disco sem exclusão)."
+                    : "."),
+            "The active journey index was corrupted (preserved as atual.corrompido) and recovered to Journey "
+                + std::to_string(numero_)
+                + (ignoradasCorrompidas > 0
+                    ? " (" + std::to_string(ignoradasCorrompidas) + " corrupted save(s) preserved on disk)."
+                    : "."));
         return;
     }
     if (numero > 1) {

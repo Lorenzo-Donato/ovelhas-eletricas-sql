@@ -150,7 +150,7 @@ Em `apoteose`, use PostgreSQL para reconstruir as leituras confirmadas da Cidade
 ### O Devorador de Milissegundos e Pasto Livre
 
 - **O Devorador de Milissegundos (`devorador` no mapa):** chefe secreto de otimização desbloqueado após vencer o Deus Astronauta e concluir Vigília, Eco e Aurora das salas P, Q e R. Em quatro fases com dezenas de milhares de registros, a vitória depende do plano real (`EXPLAIN (ANALYZE, BUFFERS)`) e da redução efetiva de milissegundos — incluindo uma fase final onde vencer exige *remover* índices parasitas.
-- **Pasto Livre (`pasto` no menu ou mapa):** laboratório criativo (sandbox não oficial) para criar tabelas, testar consultas livres e montar desafios `.ovdesafio` com enunciado, seed e solução validados no PostgreSQL com o mesmo isolamento de papéis sem privilégios administrativos da campanha oficial.
+- **Pasto Livre (`pasto` no menu ou mapa):** laboratório criativo (sandbox não oficial) para criar tabelas, testar consultas livres e montar desafios `.ovdesafio` com enunciado, seed e solução validados no PostgreSQL com o mesmo isolamento de papéis sem privilégios administrativos da campanha oficial. Desafios personalizados são validados contra **um único conjunto de dados** (o seed informado), podendo aceitar soluções coincidentemente corretas naquele conjunto.
 
 ## Controles
 
@@ -248,7 +248,7 @@ O teste da jornada roda localmente. Para incluir as 78 soluções de sala, de QU
 
 ## Licença e contribuição
 
-Este projeto é distribuído sob a **[Licença MIT](LICENSE)**. Contribuições via Pull Request são bem-vindas — veja [CONTRIBUTING.md](CONTRIBUTING.md) e o [modelo de ameaças](docs/seguranca.md) antes de abrir seu PR.
+Este projeto é distribuído sob a **[Licença MIT](LICENSE)**. Veja o histórico de versões em [CHANGELOG.md](CHANGELOG.md). Contribuições via Pull Request são bem-vindas — veja [CONTRIBUTING.md](CONTRIBUTING.md) e o [modelo de ameaças](docs/seguranca.md) antes de abrir seu PR.
 
 ## Quick start in English
 

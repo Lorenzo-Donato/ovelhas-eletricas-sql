@@ -118,6 +118,36 @@ def testar_pesadelo_e_revisao(pasta):
     assert reaberto[5].split()[-1] == "1"
 
 
+    # Testa validadores CLI oficiais (--validar-save / --validar-desafio) sem precisar de banco.
+    save_truncado = Path(pasta) / "truncado.save"
+    save_truncado.write_text("ovelhas-14\n0 0 0 1 0\n")
+    ok_save = subprocess.run([sys.argv[1], "--validar-save", str(save)], text=True, capture_output=True, timeout=5)
+    assert ok_save.returncode == 0, ok_save.stderr
+    bad_save = subprocess.run([sys.argv[1], "--validar-save", str(save_truncado)], text=True, capture_output=True, timeout=5)
+    assert bad_save.returncode != 0, "Save truncado com cabeçalho ovelhas-14 deve ser rejeitado por --validar-save"
+
+    def bloco(chave, valor):
+        raw = valor.encode("utf-8")
+        return f"{chave} {len(raw)}\n{valor}\n"
+
+    desafio_ok = Path(pasta) / "ok.ovdesafio"
+    desafio_ok.write_text(
+        "ovelhas-custom-1\n"
+        + bloco("id", "teste-cli")
+        + bloco("titulo", "Teste CLI")
+        + bloco("objetivo", "Liste tudo.")
+        + bloco("seed", "CREATE TABLE t(id int);")
+        + bloco("solucao", "SELECT id FROM t;")
+        + bloco("dica", "Use SELECT.")
+        + bloco("ordem", "0"),
+        encoding="utf-8",
+    )
+    desafio_ruim = Path(pasta) / "ruim.ovdesafio"
+    desafio_ruim.write_text("ovelhas-custom-1\ntitulo 999\nTruncado\n", encoding="utf-8")
+    assert subprocess.run([sys.argv[1], "--validar-desafio", str(desafio_ok)], capture_output=True, timeout=5).returncode == 0
+    assert subprocess.run([sys.argv[1], "--validar-desafio", str(desafio_ruim)], capture_output=True, timeout=5).returncode != 0
+
+
 def testar_console_expandido_e_paginacao(pasta):
     saida = jogar(pasta, 0, True, (
         "continue\n"

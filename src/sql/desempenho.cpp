@@ -329,7 +329,7 @@ FaseDevoradorInfo infoFaseDevorador(int fase) {
          "«Enquanto você varre cinquenta mil linhas uma por uma, eu devoro metade do rebanho.»",
          "A tabela rebanho_largo(id, setor_id, carga, nome, nota) tem 50.000 registros (apenas 20 ovelhas ameaçadas no setor 42 com carga < 10). "
          "A consulta filtra igualdade em setor_id e intervalo em carga, mas hoje obriga o PostgreSQL a ler a tabela inteira (Seq Scan).",
-         "Crie um índice B-tree composto eficiente em rebanho_largo para localizar as 20 ovelhas ameaçadas sem Seq Scan e cortar >= 85% dos blocos lidos sem alterar os dados. Use /plano para inspecionar e /atacar (ou /checar) para medir.",
+         "Crie um índice B-tree composto eficiente em rebanho_largo para localizar as 20 ovelhas ameaçadas sem Seq Scan e cortar >= 85% dos blocos acessados sem alterar os dados. Use /plano para inspecionar e /atacar (ou /checar) para medir.",
          "Coloque primeiro a coluna de igualdade (setor_id) e depois a de intervalo (carga): CREATE INDEX ... ON rebanho_largo (setor_id, carga);",
          "rebanho_largo", consultaFase0, false},
         {"A Ovelha Invisível e o Espelho Distorcido",
@@ -345,7 +345,7 @@ FaseDevoradorInfo infoFaseDevorador(int fase) {
          "«Cada ida à tabela principal custa caro. Responda sem abrir o cofre pesado do payload.»",
          "telemetria_larga(id, setor_id, hora, carga, payload) tem 45.000 linhas com um payload pesado em cada registro. "
          "Um índice apenas em (setor_id, hora) ainda obriga o PostgreSQL a visitar a heap para buscar carga.",
-         "Crie um índice de cobertura em telemetria_larga para que o PostgreSQL escolha Index Only Scan na consulta alvo e corte >= 75% dos blocos lidos. Rode /atacar.",
+         "Crie um índice de cobertura em telemetria_larga para que o PostgreSQL escolha Index Only Scan na consulta alvo e corte >= 75% dos blocos acessados. Rode /atacar.",
          "Inclua carga no índice para cobrir todas as colunas da consulta: CREATE INDEX ... ON telemetria_larga (setor_id, hora) INCLUDE (carga);",
          "telemetria_larga", consultaFase2, false},
         {"O Parasita dos Índices",
@@ -363,7 +363,7 @@ FaseDevoradorInfo infoFaseDevorador(int fase) {
          "\"While you scan fifty thousand rows one by one, I devour half the flock.\"",
          "rebanho_largo(id, setor_id, carga, nome, nota) holds 50,000 rows (only 20 threatened sheep in sector 42 with carga < 10). "
          "The query filters equality on setor_id and a range on carga, forcing a full table Seq Scan.",
-         "Create an effective composite B-tree index on rebanho_largo to find the 20 threatened sheep without Seq Scan and cut >= 85% of buffer reads without altering data. Use /plan to inspect and /attack (or /check) to benchmark.",
+         "Create an effective composite B-tree index on rebanho_largo to find the 20 threatened sheep without Seq Scan and cut >= 85% of buffer accesses without altering data. Use /plan to inspect and /attack (or /check) to benchmark.",
          "Put the equality column first (setor_id) and the range column second (carga): CREATE INDEX ... ON rebanho_largo (setor_id, carga);",
          "rebanho_largo", consultaFase0, false},
         {"The Invisible Sheep & Distorted Mirror",
@@ -459,8 +459,10 @@ MedicaoDesempenho BatalhaDevorador::analisarPlanoJson(std::string_view json, std
         const auto n = plano->campo(chave) ? plano->campo(chave)->comoNumero() : std::nullopt;
         return n ? static_cast<std::int64_t>(std::llround(*n)) : 0;
     };
-    // Métricas separadas: lidos (hit + read), modificados (dirtied) e escritos (written), sem dupla contagem.
-    m.blocosLidos = lerInt("Shared Hit Blocks") + lerInt("Shared Read Blocks");
+    // Métricas separadas: cache (hit), armazenamento (read), total acessado, modificados (dirtied) e escritos (written).
+    m.blocosCache = lerInt("Shared Hit Blocks");
+    m.blocosDisco = lerInt("Shared Read Blocks");
+    m.blocosLidos = m.blocosCache + m.blocosDisco;
     m.blocosModificados = lerInt("Shared Dirtied Blocks");
     m.blocosEscritos = lerInt("Shared Written Blocks");
 
@@ -502,9 +504,11 @@ MedicaoDesempenho BatalhaDevorador::medirConsulta(pg::Conexao& conn, std::string
 
     const int rodadas = emRollback ? 3 : 5;
     std::vector<double> tempos;
-    std::vector<std::int64_t> lidos, modificados, escritos;
+    std::vector<std::int64_t> cache, disco, lidos, modificados, escritos;
     MedicaoDesempenho ultimo;
     tempos.reserve(static_cast<std::size_t>(rodadas));
+    cache.reserve(static_cast<std::size_t>(rodadas));
+    disco.reserve(static_cast<std::size_t>(rodadas));
     lidos.reserve(static_cast<std::size_t>(rodadas));
     modificados.reserve(static_cast<std::size_t>(rodadas));
     escritos.reserve(static_cast<std::size_t>(rodadas));
@@ -515,6 +519,8 @@ MedicaoDesempenho BatalhaDevorador::medirConsulta(pg::Conexao& conn, std::string
             return {};
         }
         tempos.push_back(ultimo.tempoMs);
+        cache.push_back(ultimo.blocosCache);
+        disco.push_back(ultimo.blocosDisco);
         lidos.push_back(ultimo.blocosLidos);
         modificados.push_back(ultimo.blocosModificados);
         escritos.push_back(ultimo.blocosEscritos);
@@ -523,6 +529,8 @@ MedicaoDesempenho BatalhaDevorador::medirConsulta(pg::Conexao& conn, std::string
         pg::exigir(conn, "VACUUM " + std::string(info_.tabela) + ";");
     }
     ultimo.tempoMs = mediana(std::move(tempos));
+    ultimo.blocosCache = medianaInt(std::move(cache));
+    ultimo.blocosDisco = medianaInt(std::move(disco));
     ultimo.blocosLidos = medianaInt(std::move(lidos));
     ultimo.blocosModificados = medianaInt(std::move(modificados));
     ultimo.blocosEscritos = medianaInt(std::move(escritos));
@@ -703,14 +711,14 @@ AvaliacaoDevorador BatalhaDevorador::avaliar() {
         const int metaPct = static_cast<int>(std::llround(metaReducao * 100.0));
         if (av.reducaoBlocos < metaReducao && av.aceleracao < 3.0) {
             av.motivos.push_back(
-                mensagem("O ganho de desempenho ainda é insuficiente (reduza blocos lidos em >= " + std::to_string(metaPct) + "% ou acelere >= 3x).",
-                         "Performance gain is still insufficient (cut buffer reads by >= " + std::to_string(metaPct) + "% or speed up >= 3x)."));
+                mensagem("O ganho de desempenho ainda é insuficiente (reduza blocos acessados em >= " + std::to_string(metaPct) + "% ou acelere >= 3x).",
+                         "Performance gain is still insufficient (cut buffer accesses by >= " + std::to_string(metaPct) + "% or speed up >= 3x)."));
         }
     } else {
         const std::int64_t tetoBlocosLeitura = std::max<std::int64_t>(leituraBase_.blocosLidos * 2, 40);
         if (av.leituraAtual.usaSeqScan || !av.leituraAtual.usaIndice || av.leituraAtual.blocosLidos > tetoBlocosLeitura) {
-            av.motivos.push_back(mensagem("A leitura crítica perdeu desempenho! Mantenha um índice útil em (setor_id, hora) sem degradar blocos lidos.",
-                                          "The critical read degraded! Keep one useful index on (setor_id, hora) without increasing buffer reads."));
+            av.motivos.push_back(mensagem("A leitura crítica perdeu desempenho! Mantenha um índice útil em (setor_id, hora) sem degradar blocos acessados.",
+                                          "The critical read degraded! Keep one useful index on (setor_id, hora) without increasing buffer accesses."));
         }
         if (av.indicesUsuario > 1) {
             av.motivos.push_back(mensagem("Ainda há índices parasitas sobrando (deixe no máximo 1 índice de usuário além da PK).",

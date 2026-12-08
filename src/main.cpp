@@ -1,10 +1,14 @@
 #include "jogo/partida.hpp"
 #include "i18n/idioma.hpp"
+#include "motor/pasto_livre.hpp"
 #include "sql/laboratorio.hpp"
 
 #include <clocale>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string_view>
 #include <utility>
 
@@ -34,6 +38,59 @@ void esperarAntesDeFechar() {
 #else
 void esperarAntesDeFechar() {}
 #endif
+
+int validarArquivoSaveCli(const std::filesystem::path& caminho) {
+    try {
+        if (!std::filesystem::is_regular_file(caminho)) {
+            std::cerr << texto("Arquivo de save não encontrado.\n", "Save file not found.\n");
+            return 1;
+        }
+        constexpr std::uintmax_t limiteArquivo = 64 * 1024 * 1024;
+        if (std::filesystem::file_size(caminho) > limiteArquivo) {
+            std::cerr << texto("O arquivo de save ultrapassa 64 MiB.\n", "Save file exceeds 64 MiB.\n");
+            return 1;
+        }
+        std::ifstream entrada(caminho, std::ios::binary);
+        if (!entrada) {
+            std::cerr << texto("Não foi possível abrir o arquivo de save.\n", "Could not open save file.\n");
+            return 1;
+        }
+        (void)lerJornada(entrada);
+        return 0;
+    } catch (const std::exception& erro) {
+        std::cerr << limpo(erro.what()) << '\n';
+        return 1;
+    }
+}
+
+int validarArquivoDesafioCli(const std::filesystem::path& caminho) {
+    try {
+        if (!std::filesystem::is_regular_file(caminho)) {
+            std::cerr << texto("Arquivo de desafio não encontrado.\n", "Challenge file not found.\n");
+            return 1;
+        }
+        if (std::filesystem::file_size(caminho) > limiteArquivoDesafioCustom) {
+            std::cerr << texto("Desafio personalizado excede 128 KiB.\n", "Custom challenge exceeds 128 KiB.\n");
+            return 1;
+        }
+        std::ifstream entrada(caminho, std::ios::binary);
+        if (!entrada) {
+            std::cerr << texto("Não foi possível abrir o arquivo de desafio.\n", "Could not open challenge file.\n");
+            return 1;
+        }
+        std::ostringstream buffer;
+        buffer << entrada.rdbuf();
+        const auto desafio = desserializarDesafioCustom(buffer.str());
+        if (desafio.titulo.empty() || desafio.objetivo.empty() || desafio.seed.empty() || desafio.solucao.empty()) {
+            std::cerr << texto("Desafio personalizado incompleto.\n", "Incomplete custom challenge.\n");
+            return 1;
+        }
+        return 0;
+    } catch (const std::exception& erro) {
+        std::cerr << limpo(erro.what()) << '\n';
+        return 1;
+    }
+}
 }
 
 int main(int argc, char* argv[]) {
@@ -64,6 +121,10 @@ int main(int argc, char* argv[]) {
         }
         if (arg == "--sem-animacao") {
             animar = false;
+        } else if (arg == "--validar-save" && i + 1 < argc) {
+            return validarArquivoSaveCli(argv[++i]);
+        } else if (arg == "--validar-desafio" && i + 1 < argc) {
+            return validarArquivoDesafioCli(argv[++i]);
         } else {
             std::cerr << texto("Opção desconhecida. Use --help.\n", "Unknown option. Use --help.\n");
             return 2;

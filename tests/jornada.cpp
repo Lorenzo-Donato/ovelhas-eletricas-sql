@@ -1011,7 +1011,7 @@ void conferirPastoLivreEComandos() {
     conferir(!altAnti.empty() && altAnti.front().tradeOff.find("NOT IN") != std::string::npos,
              "analisarAlternativasSql deve detalhar o trade-off de anti-junção (NOT EXISTS vs LEFT JOIN vs NOT IN).");
     const auto altBasica = analisarAlternativasSql("SELECT nome FROM ovelhas;", "SELECT nome FROM ovelhas;", true);
-    conferir(!altBasica.empty(), "analisarAlternativasSql deve fornecer explicação mesmo em consultas simples.");
+    conferir(altBasica.empty(), "analisarAlternativasSql não deve atribuir estratégia artificial quando nenhum padrão conhecido aparece.");
     mudarIdioma(Idioma::ingles);
     const auto altEn = analisarAlternativasSql(
         "WITH cte AS (SELECT id FROM o) SELECT id FROM cte UNION SELECT id FROM p;",
@@ -1091,6 +1091,22 @@ void conferirCodeFreeze() {
             Jornadas recuperadaFaltante(caminhoBase);
             conferir(recuperadaFaltante.numero() == 2 && !recuperadaFaltante.avisoRecuperacao().empty(),
                      "Jornadas deve recuperar quando o índice aponta para uma jornada ausente.");
+        }
+
+        // Coexistência de jornadas válidas (1, 2) e corrompida mais recente (3.save):
+        // deve pular a 3.save corrompida, preservá-la em disco e escolher a 2.save válida.
+        {
+            std::ofstream corrompida3(pastaJornadas / "3.save", std::ios::trunc);
+            corrompida3 << "ovelhas-14\nDADOS TRUNCADOS\n";
+            std::ofstream atualRuim(pastaJornadas / "atual", std::ios::trunc);
+            atualRuim << "nao-eh-numero\n";
+        }
+        {
+            Jornadas recuperadaMista(caminhoBase);
+            conferir(recuperadaMista.numero() == 2 && !recuperadaMista.avisoRecuperacao().empty()
+                         && std::filesystem::exists(pastaJornadas / "3.save")
+                         && std::filesystem::exists(pastaJornadas / "atual.corrompido-2"),
+                     "Recuperação deve ignorar jornada candidata corrompida, preservá-la e selecionar a válida mais recente.");
         }
         std::filesystem::remove_all(tmp, ec);
     }
