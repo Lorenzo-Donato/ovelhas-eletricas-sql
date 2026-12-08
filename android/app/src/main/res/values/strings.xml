@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ovelhas Elétricas SQL</string>
+    <string name="status_starting">Starting offline PostgreSQL 17…</string>
+    <string name="status_ready">PostgreSQL 17 offline · ready</string>
+    <string name="status_stopped">Session ended</string>
+    <string name="status_error">Startup error</string>
+    <string name="input_hint">Type SQL or command…</string>
+    <string name="send_button">Send</string>
+    <string name="restart_title">Restart session?</string>
+    <string name="restart_message">Your saved progress (.ovelhas-save) is preserved. The offline PostgreSQL session will restart cleanly.</string>
+    <string name="restart_confirm">Restart</string>
+    <string name="cancel">Cancel</string>
+</resources>

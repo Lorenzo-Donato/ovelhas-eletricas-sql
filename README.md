@@ -17,7 +17,7 @@ Baixe o pacote do seu sistema na [página de releases](https://github.com/Lorenz
 
 - **Windows 10 e 11:** extraia `ovelhas-eletricas-windows-x64.zip` e dê dois cliques em `jogar.cmd`.
 - **Linux x86-64 e WSL:** extraia `ovelhas-eletricas-linux-x86_64.tar.gz` e rode `./jogar.sh` na pasta. Requer glibc 2.28 ou superior (Debian 10, Ubuntu 18.10, Fedora 29 e posteriores).
-- **Android (arm64-v8a):** baixe `ovelhas-eletricas-android.apk` na release da branch protegida [`mobile`](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/tree/mobile) — roda PostgreSQL 17 100% offline, sem nenhuma permissão de sistema.
+- **Android (arm64-v8a):** baixe `ovelhas-eletricas-android.apk` nas releases `mobile-v*`. O app fica em [`android/`](android) e é compilado pelo workflow `android.yml` — roda PostgreSQL 17 100% offline, sem nenhuma permissão de sistema.
 
 O jogo cria um banco temporário só para a sessão, acessível apenas pelo próprio computador, e o apaga ao sair, mesmo se a janela for fechada no X. No Linux, o progresso fica em `.ovelhas-save`, na pasta do jogo. No Windows, fica em `%LOCALAPPDATA%\OvelhasEletricas`, então uma versão nova extraída em outra pasta continua a mesma jornada. No console do Windows, as setas editam a linha, ↑ e ↓ percorrem o histórico, Tab completa atalhos e palavras-chave SQL, Esc limpa a linha e Ctrl-C a descarta. Use `--sem-animacao` (ou `OVE_ANIMACAO=0`) para desligar as animações. Os pacotes incluem as licenças do PostgreSQL e das bibliotecas que acompanham o jogo.
 
@@ -49,7 +49,7 @@ Consulte o esquema pelo próprio SQL quando precisar. As mudanças no banco cont
 
 Em todos os modos, as Auroras **E, F, N e O** são investigações. Cada caso usa a técnica da sua sala: um `LEFT JOIN` acha os crachás que passaram sem autorização (E), `COUNT(DISTINCT …)` conta testemunhas independentes (F), uma CTE reúne quem entrou durante o incidente (N) e `ROW_NUMBER` escolhe o último relato elegível (O). No Normal, cada caso traz uma lição, prévia das tabelas com `/dados`, dicas graduais e uma solução de referência com `/modelo`. No Pesadelo, um terceiro dossiê é gerado a partir da semente da jornada.
 
-O **Eco A** soma dias a uma `DATE` para calcular a próxima revisão no Pasto, ainda sem `WHERE`. O **Eco D** usa `NOW()` para conferir prazos na Estação, inclusive quem vence no instante da consulta. Na investigação **Aurora O**, use o fuso do registro para comparar um `TIMESTAMP` local com depoimentos em `TIMESTAMPTZ`. Depois da Vigília, **Q11** retoma as janelas de tempo em um relatório por hora.
+O **Eco C** soma dias a uma `DATE` para calcular a próxima revisão no Pasto e mostra que a conta com uma data ausente também fica `NULL`. O **Eco D** usa `NOW()` para conferir prazos na Estação, inclusive quem vence no instante da consulta. Na investigação **Aurora O**, use o fuso do registro para comparar um `TIMESTAMP` local com depoimentos em `TIMESTAMPTZ`. Depois da Vigília, **Q11** retoma as janelas de tempo em um relatório por hora.
 
 ## Modo Pesadelo
 

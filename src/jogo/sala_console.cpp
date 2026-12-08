@@ -82,23 +82,25 @@ std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, b
 }
 
 namespace {
-void ajudaNormal(const Missao& missao, bool breve) {
-    std::cout << '\n' << (missao.consulta
-        ? mensagem("  Envie a consulta para verificar (não há uma única forma certa: qualquer SQL equivalente que devolva o resultado exato passa).",
-                   "  Submit a query to check it (there is no single right way: any equivalent SQL returning the exact result passes).")
-        : mensagem("  Envie SQL e use /checar para verificar o estado (qualquer roteiro que atinja o estado exato pedido é aceito).",
-                   "  Run SQL and use /check to verify the database state (any script reaching the exact required state is accepted)."))
-              << texto("\n  ↑↓ histórico · Tab completa · /dados · /dica · /editor · /voltar", "\n  ↑↓ history · Tab completes · /data · /hint · /editor · /back");
+void ajudaNormal(const Terminal& terminal, const Missao& missao, bool breve) {
+    std::cout << '\n';
+    terminal.paragrafo(missao.consulta
+        ? texto("Envie a consulta para verificar (não há uma única forma certa: qualquer SQL equivalente que devolva o resultado exato passa).",
+                "Submit a query to check it (there is no single right way: any equivalent SQL returning the exact result passes).")
+        : texto("Envie SQL e use /checar para verificar o estado (qualquer roteiro que atinja o estado exato pedido é aceito).",
+                "Run SQL and use /check to verify the database state (any script reaching the exact required state is accepted)."), 2);
+    std::string atalhos(texto("↑↓ histórico · Tab completa · /dados · /dica · /editor · /voltar", "↑↓ history · Tab completes · /data · /hint · /editor · /back"));
     if (missao.preencher) {
-        std::cout << texto(" · /preencher", " · /fill");
+        atalhos += texto(" · /preencher", " · /fill");
     }
     if (missao.exemplo.starts_with("EXPLAIN ")) {
-        std::cout << texto(" · /plano", " · /plan");
+        atalhos += texto(" · /plano", " · /plan");
     }
     if (missao.painel != PainelPedagogico::nenhum) {
-        std::cout << texto(" · /painel", " · /board");
+        atalhos += texto(" · /painel", " · /board");
     }
-    std::cout << texto(" · /guia", " · /guide") << '\n';
+    atalhos += texto(" · /guia", " · /guide");
+    terminal.paragrafo(atalhos, 2);
     if (breve) {
         std::cout << texto("  /comandos abre a lista da sala.\n", "  /help lists the room commands.\n");
         return;
@@ -125,14 +127,14 @@ void ajudaNormal(const Missao& missao, bool breve) {
                       "  /reset restores the data, /save saves the session, and /menu returns to the station.\n");
 }
 
-void instrucoes(const Missao& missao) {
+void instrucoes(const Terminal& terminal, const Missao& missao) {
     std::cout << '\n' << (missao.consulta
         ? texto("  Envie uma consulta de leitura por vez. A validação é automática.\n",
                 "  Submit one read-only query at a time. It is checked automatically.\n")
         : texto("  Execute o SQL e use /checar para validar.\n",
                 "  Run your SQL and use /check to validate.\n"));
-    std::cout << texto("  Para olhar os dados, use SELECT * FROM tabela; para ver as colunas, consulte information_schema.columns com WHERE table_schema = current_schema().\n",
-                       "  To look at the data, use SELECT * FROM table; to list columns, query information_schema.columns WHERE table_schema = current_schema().\n");
+    terminal.paragrafo(texto("Para olhar os dados, use SELECT * FROM tabela; para ver as colunas, consulte information_schema.columns com WHERE table_schema = current_schema().",
+                             "To look at the data, use SELECT * FROM table; to list columns, query information_schema.columns WHERE table_schema = current_schema()."), 2);
 }
 
 void requisitos(const Missao& missao) {
@@ -164,16 +166,16 @@ void naoValidou() {
 }
 
 void ajudaDaSala(const Partida& p, const Missao& missao, bool breve) {
-    std::cout << (p.envioSql == EnvioSql::delimitado
-        ? texto("  Entrada psql · ; envia · /entrada auto troca o modo\n",
-                "  psql input · ; submits · /input auto switches mode\n")
-        : texto("  Entrada automática · uma linha completa pode executar ao pressionar Enter · /entrada psql espera ;\n",
-                "  Automatic input · Enter can submit a complete line · /input psql waits for ;\n"));
+    p.terminal.paragrafo(p.envioSql == EnvioSql::delimitado
+        ? texto("Entrada psql · ; envia · /entrada auto troca o modo",
+                "psql input · ; submits · /input auto switches mode")
+        : texto("Entrada automática · uma linha completa pode executar ao pressionar Enter · /entrada psql espera ;",
+                "Automatic input · Enter can submit a complete line · /input psql waits for ;"), 2);
     if (!p.semAjudas()) {
-        ajudaNormal(missao, breve);
+        ajudaNormal(p.terminal, missao, breve);
         return;
     }
-    instrucoes(missao);
+    instrucoes(p.terminal, missao);
     if (breve) {
         std::cout << texto("  /conversar ouve o personagem. /comandos lista os controles.\n",
                            "  /talk speaks to the character. /help lists the controls.\n");
@@ -256,7 +258,7 @@ FluxoSala mostrarChecagem(Partida& p, const Missao& missao, const Tentativa& ten
     if (!p.semAjudas()) {
         mostrarTentativa(p.terminal, tentativa);
     } else if (missao.consulta) {
-        instrucoes(missao);
+        instrucoes(p.terminal, missao);
     } else if (!tentativa.venceu) {
         naoValidou();
     }

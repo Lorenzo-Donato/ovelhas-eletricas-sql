@@ -386,7 +386,7 @@ def svg_linhas(historico: list[dict], series: list[tuple[str, str, str]]) -> str
     for i, h in enumerate(historico):
         if i in (0, n - 1) or n <= 8:
             x = margem + (largura - 2 * margem) * i / (n - 1)
-            partes.append(f"<text x='{x:.1f}' y='{altura - 12}' text-anchor='middle' class='rot'>{esc(h['data'][5:])}</text>")
+            partes.append(f"<text x='{x:.1f}' y='{altura - 12}' text-anchor='middle' class='rot'>{esc(h['commit'])}</text>")
     partes.append("</svg>")
     legenda = "".join(f"<span><i style='background:{c}'></i>{esc(nm)} (último: {historico[-1].get(k, 0)})</span>"
                       for k, nm, c in series)
@@ -794,7 +794,7 @@ def main() -> int:
     commit = git("rev-parse", "--short", "HEAD") or "sem-git"
     hoje = dt.date.today().isoformat()
     ponto = {"data": hoje, "commit": commit, **resumo_numerico(m, fit)}
-    historico = [h for h in historico if h.get("data") != hoje] + [ponto]
+    historico = [h for h in historico if h.get("commit") != commit] + [ponto]  # um ponto por commit
     HISTORICO.write_text(json.dumps(historico, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
     carimbo = f"{hoje} · commit {commit}"

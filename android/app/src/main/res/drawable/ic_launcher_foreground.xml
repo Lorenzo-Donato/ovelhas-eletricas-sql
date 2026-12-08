@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Borda de monitor fósforo -->
+    <path
+        android:fillColor="#0F172A"
+        android:strokeColor="#2EF2A5"
+        android:strokeWidth="3"
+        android:pathData="M24,26L84,26A6,6 0 0,1 90,32L90,76A6,6 0 0,1 84,82L24,82A6,6 0 0,1 18,76L18,32A6,6 0 0,1 24,26Z" />
+    <!-- Nuvem/lã estilizada da ovelha elétrica -->
+    <path
+        android:fillColor="#2EF2A5"
+        android:pathData="M42,42A9,9 0 1,1 56,38A8,8 0 1,1 68,45A7,7 0 1,1 64,58L41,58A7,7 0 1,1 42,42Z" />
+    <!-- Cabeça e orelha da ovelha -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M67,46L76,46A4,4 0 0,1 80,50L80,55A4,4 0 0,1 76,59L67,59Z" />
+    <path
+        android:fillColor="#0B1220"
+        android:pathData="M74,50A1.6,1.6 0 1,1 74,53.2A1.6,1.6 0 1,1 74,50Z" />
+    <!-- Prompt SQL `>_` -->
+    <path
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M30,66L37,71L30,76" />
+    <path
+        android:strokeColor="#FBBF24"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M43,76L56,76" />
+</vector>

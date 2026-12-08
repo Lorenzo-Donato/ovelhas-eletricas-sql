@@ -1,34 +1,132 @@
 {
   "solid": [
-    {"principio": "S · Responsabilidade única", "estado": "As bibliotecas separam bem conteúdo, banco, terminal e regras. Dentro delas há acúmulo: Laboratorio tem 43 métodos e cerca de 900 NLOC; analisarPrefixo (CCN 120) mistura léxico, contexto e sugestão; as telas abrirDevorador, abrirBancadaLivreCronos e executarBancadaLivre repetem cada uma seu próprio laço de console.", "direcao": "Extrair um console de bancada comum (leitura, /reset, /limpar, /cena) e quebrar analisarPrefixo em etapas puras. Dividir Laboratorio entre preparação, execução e julgamento."},
-    {"principio": "O · Aberto/fechado", "estado": "Conteúdo novo entra como dado (Missao, fichas, .ovdesafio) sem mexer no motor. Já as telas do pós-jogo são listadas à mão no mapa e no rodapé.", "direcao": "Registrar cada modo do pós-jogo numa tabela (nome, condição de liberação, função de entrada), para que o hub cresça sem editar o mapa."},
-    {"principio": "L · Substituição de Liskov", "estado": "Quase não há herança: o código prefere structs e funções livres. Não há violação conhecida.", "direcao": "Manter. Se surgir polimorfismo (por exemplo, perfis de bancada), preferir variantes ou tabelas de funções."},
-    {"principio": "I · Segregação de interfaces", "estado": "laboratorio.hpp é o cabeçalho que mais gente inclui fora do núcleo e expõe tudo do Laboratorio para quem só precisa de uma parte.", "direcao": "Separar cabeçalhos por papel quando o Laboratorio for dividido."},
-    {"principio": "D · Inversão de dependência", "estado": "O motor depende de laboratorio_sql concreto (libpq). Por isso os testes de regra precisam de PostgreSQL real.", "direcao": "Aceito por enquanto: o jogo é um laboratório de PostgreSQL real (ADR 0005). Rever só se surgir um modo offline sem banco."},
-    {"principio": "Coesão e acoplamento", "estado": "Depois do ADR 0019 o grafo de módulos é um DAG com instabilidade crescendo de nucleo (0) a ovelhas (1), como pede o SDP. Os literais /reset, /limpar e /clear aparecem em 5 arquivos: conascência de significado entre as bancadas.", "direcao": "Constantes de comando num só lugar e console de bancada compartilhado."}
+    {
+      "principio": "S · Responsabilidade única",
+      "estado": "As bibliotecas separam bem conteúdo, banco, terminal e regras. Dentro delas há acúmulo: Laboratorio tem 43 métodos e cerca de 900 NLOC; analisarPrefixo (CCN 120) mistura léxico, contexto e sugestão; as telas abrirDevorador, abrirBancadaLivreCronos e executarBancadaLivre repetem cada uma seu próprio laço de console.",
+      "direcao": "Extrair um console de bancada comum (leitura, /reset, /limpar, /cena) e quebrar analisarPrefixo em etapas puras. Dividir Laboratorio entre preparação, execução e julgamento."
+    },
+    {
+      "principio": "O · Aberto/fechado",
+      "estado": "Conteúdo novo entra como dado (Missao, fichas, .ovdesafio) sem mexer no motor. Já as telas do pós-jogo são listadas à mão no mapa e no rodapé.",
+      "direcao": "Registrar cada modo do pós-jogo numa tabela (nome, condição de liberação, função de entrada), para que o hub cresça sem editar o mapa."
+    },
+    {
+      "principio": "L · Substituição de Liskov",
+      "estado": "Quase não há herança: o código prefere structs e funções livres. Não há violação conhecida.",
+      "direcao": "Manter. Se surgir polimorfismo (por exemplo, perfis de bancada), preferir variantes ou tabelas de funções."
+    },
+    {
+      "principio": "I · Segregação de interfaces",
+      "estado": "laboratorio.hpp é o cabeçalho que mais gente inclui fora do núcleo e expõe tudo do Laboratorio para quem só precisa de uma parte.",
+      "direcao": "Separar cabeçalhos por papel quando o Laboratorio for dividido."
+    },
+    {
+      "principio": "D · Inversão de dependência",
+      "estado": "O motor depende de laboratorio_sql concreto (libpq). Por isso os testes de regra precisam de PostgreSQL real.",
+      "direcao": "Aceito por enquanto: o jogo é um laboratório de PostgreSQL real (ADR 0005). Rever só se surgir um modo offline sem banco."
+    },
+    {
+      "principio": "Coesão e acoplamento",
+      "estado": "Depois do ADR 0019 o grafo de módulos é um DAG com instabilidade crescendo de nucleo (0) a ovelhas (1), como pede o SDP. Os literais /reset, /limpar e /clear aparecem em 5 arquivos: conascência de significado entre as bancadas.",
+      "direcao": "Constantes de comando num só lugar e console de bancada compartilhado."
+    }
   ],
   "descobertas": [
-    {"data": "2026-12-08", "titulo": "As camadas do ADR 0003 não eram mais verdade", "detalhe": "16 inclusões no sentido errado e dois ciclos entre módulos, todos por cabeçalhos de vocabulário. Resolvido com src/nucleo (ADR 0019)."},
-    {"data": "2026-12-08", "titulo": "47 funções com complexidade ciclomática acima de 15", "detalhe": "As piores: analisarPrefixo 120, Terminal::Edicao::ler (Windows) 77, aplicarSegredo 66, abrirBancadaLivreCronos 51, abrirDevorador 48. Todas ficaram travadas na catraca."},
-    {"data": "2026-12-08", "titulo": "Laboratorio é uma god class", "detalhe": "43 métodos e cerca de 900 NLOC espalhados por laboratorio.cpp, validacao.cpp e outros."},
-    {"data": "2026-12-08", "titulo": "Três bancadas com laço de console próprio", "detalhe": "Cronos, Devorador e Pasto Livre repetem leitura de SQL e os comandos /reset, /limpar e /clear."},
-    {"data": "2026-12-08", "titulo": "A main foi reescrita e o PR 56 perdeu a base", "detalhe": "Não há ancestral comum com o histórico antigo; os itens do PR 56 precisam ser portados à mão para a 3.x."}
+    {
+      "data": "2026-12-08",
+      "titulo": "As camadas do ADR 0003 não eram mais verdade",
+      "detalhe": "16 inclusões no sentido errado e dois ciclos entre módulos, todos por cabeçalhos de vocabulário. Resolvido com src/nucleo (ADR 0019)."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "47 funções com complexidade ciclomática acima de 15",
+      "detalhe": "As piores: analisarPrefixo 120, Terminal::Edicao::ler (Windows) 77, aplicarSegredo 66, abrirBancadaLivreCronos 51, abrirDevorador 48. Todas ficaram travadas na catraca."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "Laboratorio é uma god class",
+      "detalhe": "43 métodos e cerca de 900 NLOC espalhados por laboratorio.cpp, validacao.cpp e outros."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "Três bancadas com laço de console próprio",
+      "detalhe": "Cronos, Devorador e Pasto Livre repetem leitura de SQL e os comandos /reset, /limpar e /clear."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "A main foi reescrita e o PR 56 perdeu a base",
+      "detalhe": "Não há ancestral comum com o histórico antigo; os itens do PR 56 precisam ser portados à mão para a 3.x."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "Quatro god functions desmontadas",
+      "detalhe": "As quatro maiores funções de lógica do executável e do terminal saíram da catraca; a maior CCN agora é Terminal::Edicao::ler, do Windows."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "Terminal::paragrafo tratava \\n como letra",
+      "detalhe": "Lições com 'Experimente esta consulta.\\nSELECT ...' quebravam no meio. Agora cada linha é um parágrafo."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "Kotlin entrou nas métricas",
+      "detalhe": "TerminalContextParser.parse tem CCN 92, ElectricSheepBannerView.onDraw tem 207 linhas e MainActivity.kt tem cerca de 2000 linhas. Todos ficaram na catraca."
+    }
   ],
   "direcoes": [
-    {"titulo": "Desmontar as god functions em ordem de CCN", "estado": "em andamento", "detalhe": "analisarPrefixo, aplicarSegredo, abrirBancadaLivreCronos e abrirDevorador primeiro. Apertar a catraca a cada redução."},
-    {"titulo": "Console de bancada compartilhado", "estado": "proposto", "detalhe": "Uma só leitura de SQL com comandos de bancada, usada por Cronos, Devorador e Pasto Livre."},
-    {"titulo": "Hub do pós-jogo", "estado": "em andamento", "detalhe": "Trocar as 8 linhas do rodapé do mapa por um destino só."},
-    {"titulo": "Android dentro da main", "estado": "proposto", "detalhe": "As mudanças no código compartilhado já são protegidas por ANDROID; uma branch só evita deriva."}
+    {
+      "titulo": "Desmontar as god functions em ordem de CCN",
+      "estado": "em andamento",
+      "detalhe": "Feito: analisarPrefixo (120 → funções ≤ 15), aplicarSegredo (66 → tabela de segredos), abrirBancadaLivreCronos (51 → ConsoleCronos) e abrirDevorador (48 → FaseDoDevorador). Próximos: Terminal::Edicao::ler (Windows, 77), BatalhaDevorador::avaliar (36), lerInstrucaoSql (33), lerJornada (30)."
+    },
+    {
+      "titulo": "Console de bancada compartilhado",
+      "estado": "proposto",
+      "detalhe": "Uma só leitura de SQL com comandos de bancada, usada por Cronos, Devorador e Pasto Livre."
+    },
+    {
+      "titulo": "Hub do pós-jogo",
+      "estado": "em PR",
+      "detalhe": "Comando trilhas: uma tabela de modos (src/jogo/trilhas.cpp) no lugar das 8 linhas do rodapé do mapa."
+    },
+    {
+      "titulo": "Android dentro da main",
+      "estado": "em PR",
+      "detalhe": "Branch mobile mesclada na main (ADR 0020); android.yml roda em PRs, main, mobile e tags mobile-v*."
+    }
   ],
   "politicas": [
-    {"titulo": "Painéis e relatórios do agente são em HTML, não em Markdown", "detalhe": "Métricas, gráficos, decisões e progresso ficam em docs/painel/*.html, regenerados por ferramentas/painel/gerar.py."},
-    {"titulo": "Fitness tests no CI", "detalhe": "Camadas, ciclos, SDP e catraca de complexidade, tamanho, parâmetros e arquivos (ADR 0019)."},
-    {"titulo": "Textos de PR e commit na voz impessoal", "detalhe": "Exemplo: “O hub do pós-jogo foi implementado”."},
-    {"titulo": "O baralho Anki nunca é versionado"},
-    {"titulo": "Todo save antigo continua abrindo"},
-    {"titulo": "Tag e release só com o OK do Lorenzo"},
-    {"titulo": "Comentários no GitHub só quando pedidos"},
-    {"titulo": "main e mobile são protegidas: tudo entra por PR"}
+    {
+      "titulo": "Painéis e relatórios do agente são em HTML, não em Markdown",
+      "detalhe": "Métricas, gráficos, decisões e progresso ficam em docs/painel/*.html, regenerados por ferramentas/painel/gerar.py."
+    },
+    {
+      "titulo": "Fitness tests no CI",
+      "detalhe": "Camadas, ciclos, SDP e catraca de complexidade, tamanho, parâmetros e arquivos (ADR 0019)."
+    },
+    {
+      "titulo": "Textos de PR e commit na voz impessoal",
+      "detalhe": "Exemplo: “O hub do pós-jogo foi implementado”."
+    },
+    {
+      "titulo": "O baralho Anki nunca é versionado"
+    },
+    {
+      "titulo": "Todo save antigo continua abrindo"
+    },
+    {
+      "titulo": "Tag e release só com o OK do Lorenzo"
+    },
+    {
+      "titulo": "Comentários no GitHub só quando pedidos"
+    },
+    {
+      "titulo": "main e mobile são protegidas: tudo entra por PR"
+    },
+    {
+      "titulo": "Sem Co-Authored-By do Claude nos commits",
+      "detalhe": "A main reescrita não tem nenhum; os commits novos seguem assim."
+    }
   ],
   "ovelhas": {
     "versao": "v3.0.2",
@@ -46,30 +144,110 @@
       "Laboratório criativo": "Pasto Livre (.ovdesafio)"
     },
     "plataformas": [
-      {"titulo": "Linux x86-64 e WSL", "estado": "v3.0.2", "detalhe": "Pacote com PostgreSQL 17 embutido, glibc 2.28+."},
-      {"titulo": "Windows 10 e 11", "estado": "v3.0.2", "detalhe": "jogar.cmd, PostgreSQL embutido, save em %LOCALAPPDATA%."},
-      {"titulo": "Android arm64-v8a", "estado": "mobile-v3.0.3", "detalhe": "APK offline com PostgreSQL 17, publicado pela branch mobile."},
-      {"titulo": "Docker", "estado": "compose", "detalhe": "docker compose run --build --rm jogo"}
+      {
+        "titulo": "Linux x86-64 e WSL",
+        "estado": "v3.0.2",
+        "detalhe": "Pacote com PostgreSQL 17 embutido, glibc 2.28+."
+      },
+      {
+        "titulo": "Windows 10 e 11",
+        "estado": "v3.0.2",
+        "detalhe": "jogar.cmd, PostgreSQL embutido, save em %LOCALAPPDATA%."
+      },
+      {
+        "titulo": "Android arm64-v8a",
+        "estado": "mobile-v3.0.3",
+        "detalhe": "APK offline com PostgreSQL 17, código em android/ na main (ADR 0020), publicado pelas tags mobile-v*."
+      },
+      {
+        "titulo": "Docker",
+        "estado": "compose",
+        "detalhe": "docker compose run --build --rm jogo"
+      }
     ],
     "trabalho": [
-      {"titulo": "Painel HTML de arquitetura e de progresso + fitness tests", "estado": "em PR", "onde": "painel-arquitetura"},
-      {"titulo": "Badge de CI apontando para testes.yml", "estado": "em PR", "onde": "painel-arquitetura"},
-      {"titulo": "Quebra da linha “Envie a consulta” e Gênesis em PT", "estado": "a fazer", "onde": ""},
-      {"titulo": "Hub do pós-jogo", "estado": "a fazer", "onde": ""},
-      {"titulo": "Desmontar funções longas do C++", "estado": "a fazer", "onde": ""},
-      {"titulo": "Portar o PR 56 para a 3.x", "estado": "a fazer", "onde": ""},
-      {"titulo": "Android na main e MainActivity dividido", "estado": "a fazer", "onde": ""}
+      {
+        "titulo": "Painel HTML de arquitetura e de progresso + fitness tests",
+        "estado": "em PR",
+        "onde": "painel-arquitetura"
+      },
+      {
+        "titulo": "Badge de CI apontando para testes.yml",
+        "estado": "em PR",
+        "onde": "painel-arquitetura"
+      },
+      {
+        "titulo": "Quebra das linhas longas da sala",
+        "estado": "em PR",
+        "onde": "ajustes-sala-genesis"
+      },
+      {
+        "titulo": "Gênesis com identificadores em PT",
+        "estado": "a fazer",
+        "onde": ""
+      },
+      {
+        "titulo": "Hub do pós-jogo",
+        "estado": "em PR",
+        "onde": "ajustes-sala-genesis"
+      },
+      {
+        "titulo": "Desmontar funções longas do C++",
+        "estado": "em PR",
+        "onde": "desmontar-god-functions"
+      },
+      {
+        "titulo": "Portar o PR 56 para a 3.x",
+        "estado": "em PR",
+        "onde": "portar-pr56"
+      },
+      {
+        "titulo": "Android na main (ADR 0020)",
+        "estado": "em PR",
+        "onde": "android-na-main"
+      },
+      {
+        "titulo": "Dividir MainActivity.kt",
+        "estado": "a fazer",
+        "onde": ""
+      }
     ],
     "pendencias": [
-      {"titulo": "PR 56 (sobras e pendências) sem base comum com a main", "estado": "a portar"},
-      {"titulo": "README ainda descreve “Eco A soma dias”", "estado": "vem com o port do PR 56"},
-      {"titulo": "Branch coliseu-extras no GitHub e main local do PC", "estado": "aguarda o Lorenzo"},
-      {"titulo": "MainActivity.kt com cerca de 2000 linhas", "estado": "a dividir"}
+      {
+        "titulo": "Branch coliseu-extras no GitHub e main local do PC",
+        "estado": "aguarda o Lorenzo"
+      },
+      {
+        "titulo": "MainActivity.kt com cerca de 2000 linhas",
+        "estado": "a dividir"
+      },
+      {
+        "titulo": "Jogo sem --version; CHANGELOG põe a mobile 3.0.3 dentro da 3.0.2",
+        "estado": "a fazer"
+      },
+      {
+        "titulo": "Windows: senha temporária da sessão passa ao psql pela linha de comando",
+        "estado": "a fazer",
+        "detalhe": "Risco baixo, só local; dá para passar por arquivo ou stdin."
+      }
     ],
     "diario": [
-      {"data": "2026-12-08", "titulo": "Main reescrita para a 3.x, releases v3.0.0 a v3.0.2 e mobile-v3.0.0 a v3.0.3"},
-      {"data": "2026-12-08", "titulo": "Revisão completa da 3.x: 7/7 testes passando, 8 achados registrados"},
-      {"data": "2026-12-08", "titulo": "Painel HTML criado; política de HTML no lugar de Markdown adotada"}
+      {
+        "data": "2026-12-08",
+        "titulo": "Main reescrita para a 3.x, releases v3.0.0 a v3.0.2 e mobile-v3.0.0 a v3.0.3"
+      },
+      {
+        "data": "2026-12-08",
+        "titulo": "Revisão completa da 3.x: 7/7 testes passando, 8 achados registrados"
+      },
+      {
+        "data": "2026-12-08",
+        "titulo": "Painel HTML criado; política de HTML no lugar de Markdown adotada"
+      },
+      {
+        "data": "2026-12-08",
+        "titulo": "PR 56 portado para a 3.x: estrelas no coliseu, Ecos do Pasto (DISTINCT, LIKE/BETWEEN, DATE/NULL), dicas citando o Caderno, /modelo com linha em branco"
+      }
     ]
   }
 }

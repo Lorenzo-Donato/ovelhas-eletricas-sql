@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
+#include <memory>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -117,24 +119,170 @@ void desenharHudAvaliacao(Terminal& terminal, const BatalhaDevorador& batalha, c
                                  "\"Still too slow, Shepherd. The clock shows no mercy.\""), 2);
     }
 }
+void erroVermelho(const Terminal& terminal, std::string_view erro) {
+    std::cout << "  " << terminal.cor(limpo(erro), "1;91") << '\n';
 }
 
-std::optional<Cena> abrirDevorador(Partida& p) {
-    if (!p.jornada.devoradorLiberado()) {
-        const int v = p.jornada.resolvidosNoDistrito(totalDistritos - 1, Grau::vigilia);
-        const int e = p.jornada.resolvidosNoDistrito(totalDistritos - 1, Grau::eco);
-        const int a = p.jornada.resolvidosNoDistrito(totalDistritos - 1, Grau::aurora);
-        p.terminal.paragrafo(
-            mensagem("O Devorador de Milissegundos é um chefe secreto do Farol. "
-                     "Vença O Deus Astronauta e conclua os 3 graus (Vigília, Eco e Aurora) das salas P, Q e R para acordá-lo. "
-                     "Progresso atual no Farol: ",
-                     "The Millisecond Devourer is a secret Lighthouse boss. "
-                     "Defeat The Astronaut God and clear all 3 tiers (Vigil, Echo, Dawn) of rooms P, Q, and R to wake it. "
-                     "Current Lighthouse progress: ")
-            + std::to_string(v + e + a) + "/9.");
-        return std::nullopt;
+// Mostra uma tabela de apoio (índices, esquema, amostra, plano) sem derrubar a batalha.
+template <typename Consulta>
+void mostrarApoio(const Terminal& terminal, Consulta consulta) {
+    try {
+        const Resultado res = consulta();
+        if (!res.erro.empty()) {
+            erroVermelho(terminal, res.erro);
+        } else {
+            tabela(terminal, res);
+        }
+    } catch (const std::exception& erro) {
+        erroVermelho(terminal, erro.what());
+    }
+}
+
+bool umDe(std::string_view s, std::initializer_list<std::string_view> opcoes) {
+    return std::ranges::find(opcoes, s) != opcoes.end();
+}
+
+struct Corrida {
+    int fase;
+    bool limpa;
+};
+
+enum class Acao { continuar, naoEraComando, venceu, reiniciar, voltar, sair };
+
+// Uma fase do Devorador: lê comandos e SQL até vencer, reiniciar ou sair.
+class FaseDoDevorador {
+public:
+    FaseDoDevorador(Partida& p, BatalhaDevorador& batalha, Corrida& corrida)
+        : p_(p), batalha_(batalha), corrida_(corrida) {}
+
+    Acao jogar() {
+        while (true) {
+            const auto entrada = p_.terminal.ler(texto("devorador> ", "devourer> "), Canal::sql);
+            if (!entrada) {
+                return Acao::sair;
+            }
+            const auto linha = aparar(*entrada);
+            if (linha.empty()) {
+                continue;
+            }
+            auto acao = comando(minusculas(linha));
+            if (acao == Acao::naoEraComando) {
+                executar(linha);
+                acao = Acao::continuar;
+            }
+            if (acao != Acao::continuar) {
+                return acao;
+            }
+        }
     }
 
+private:
+    Acao comando(const std::string& baixa) {
+        auto& t = p_.terminal;
+        if (umDe(baixa, {"/voltar", "/back", "/sair", "/quit"})) {
+            return Acao::voltar;
+        }
+        if (baixa == "/reset") {
+            return Acao::reiniciar;
+        }
+        if (umDe(baixa, {"/atacar", "/attack", "/checar", "/check"})) {
+            return atacar();
+        }
+        if (umDe(baixa, {"/limpar", "/clear"})) {
+            t.limpar();
+            desenharHudInicial(t, batalha_);
+        } else if (umDe(baixa, {"/dica", "/hint"})) {
+            dica();
+        } else if (umDe(baixa, {"/indices", "/indexes"})) {
+            mostrarApoio(t, [&] { return batalha_.listarIndices(); });
+        } else if (umDe(baixa, {"/esquema", "/schema"})) {
+            mostrarApoio(t, [&] { return batalha_.esquemaTabela(); });
+        } else if (umDe(baixa, {"/dados", "/data"})) {
+            mostrarApoio(t, [&] { return batalha_.amostraTabela(); });
+        } else if (umDe(baixa, {"/plano", "/plan"})) {
+            mostrarApoio(t, [&] { return batalha_.explicarAlvo(); });
+        } else {
+            return Acao::naoEraComando;
+        }
+        return Acao::continuar;
+    }
+
+    void dica() const {
+        if (p_.semAjudas()) {
+            avisarSemAjuda(p_);
+        } else {
+            p_.terminal.paragrafo(batalha_.info().dica, 2);
+        }
+    }
+
+    Acao atacar() {
+        try {
+            p_.terminal.pulso(batalha_.info().focaEscrita
+                ? texto("Executando benchmark real de escrita (aquecimento + 3 rodadas em ROLLBACK + leitura crítica)",
+                        "Running live write benchmark (warmup + 3 rolled-back runs + critical read)")
+                : texto("Executando benchmark real (aquecimento + 5 rodadas)",
+                        "Running live benchmark (warmup + 5 runs)"));
+            const auto av = batalha_.avaliar();
+            desenharHudAvaliacao(p_.terminal, batalha_, av);
+            if (!av.venceu) {
+                return Acao::continuar;
+            }
+            registrarVitoria(av.semForcaBruta);
+            return Acao::venceu;
+        } catch (const std::exception& erro) {
+            erroVermelho(p_.terminal, erro.what());
+            return Acao::continuar;
+        }
+    }
+
+    void registrarVitoria(bool semForcaBruta) {
+        auto& j = p_.jornada;
+        corrida_.limpa = corrida_.limpa && semForcaBruta;
+        ++corrida_.fase;
+        j.etapasDoDevoradorVencidas = std::max(j.etapasDoDevoradorVencidas, corrida_.fase);
+        if (corrida_.fase == etapasDoDevorador && corrida_.limpa) {
+            j.devoradorSemForcaBruta = true;
+        }
+        p_.salvar();
+        p_.terminal.pulso(mensagem("Fase superada (", "Phase cleared (")
+                          + std::to_string(corrida_.fase) + "/" + std::to_string(etapasDoDevorador) + ")");
+    }
+
+    void executar(const std::string& linha) {
+        try {
+            const auto res = batalha_.executarSql(linha);
+            if (!res.erro.empty()) {
+                erroVermelho(p_.terminal, res.erro);
+            } else if (!res.colunas.empty()) {
+                tabela(p_.terminal, res);
+            } else if (!res.comando.empty()) {
+                std::cout << "  " << p_.terminal.cor(res.comando, "1;92") << '\n';
+            }
+        } catch (const std::exception& erro) {
+            erroVermelho(p_.terminal, erro.what());
+        }
+    }
+
+    Partida& p_;
+    BatalhaDevorador& batalha_;
+    Corrida& corrida_;
+};
+
+void avisarDevoradorTrancado(const Partida& p) {
+    const int v = p.jornada.resolvidosNoDistrito(totalDistritos - 1, Grau::vigilia);
+    const int e = p.jornada.resolvidosNoDistrito(totalDistritos - 1, Grau::eco);
+    const int a = p.jornada.resolvidosNoDistrito(totalDistritos - 1, Grau::aurora);
+    p.terminal.paragrafo(
+        mensagem("O Devorador de Milissegundos é um chefe secreto do Farol. "
+                 "Vença O Deus Astronauta e conclua os 3 graus (Vigília, Eco e Aurora) das salas P, Q e R para acordá-lo. "
+                 "Progresso atual no Farol: ",
+                 "The Millisecond Devourer is a secret Lighthouse boss. "
+                 "Defeat The Astronaut God and clear all 3 tiers (Vigil, Echo, Dawn) of rooms P, Q, and R to wake it. "
+                 "Current Lighthouse progress: ")
+        + std::to_string(v + e + a) + "/9.");
+}
+
+void apresentarDevorador(const Partida& p, bool revanche) {
     p.terminal.titulo(texto("CHEFE SECRETO · O DEVORADOR DE MILISSEGUNDOS",
                             "SECRET BOSS · THE MILLISECOND DEVOURER"));
     p.terminal.animar(revelar(arteDoDevorador()), 45, "1;95");
@@ -145,149 +293,32 @@ std::optional<Cena> abrirDevorador(Partida& p) {
         "All nine Lighthouse signals lit at once. Between ticks of the transmitter, "
         "an entity woven from full table scans opens its clockwork jaws:\n"
         "\"While you look for a single sheep, I devour thousands.\""));
-
-    const bool revanche = p.jornada.etapasDoDevoradorVencidas >= etapasDoDevorador;
-    int faseAtual = revanche ? 0 : p.jornada.etapasDoDevoradorVencidas;
-    bool corridaLimpa = (faseAtual == 0);
-
     if (revanche) {
         p.terminal.paragrafo(texto(
             "Você já derrotou O Devorador de Milissegundos antes. Esta revanche começa da Fase 1/4 — ótima chance para conquistar Otimização sem força bruta.",
             "You already defeated The Millisecond Devourer. This rematch starts from Phase 1/4 — a clean chance to earn Optimization without brute force."));
     }
+}
 
-    while (faseAtual < etapasDoDevorador) {
-        std::unique_ptr<BatalhaDevorador> batalha;
-        try {
-            p.terminal.pulso(mensagem("Preparando tabela e medindo linha de base real (Fase ",
-                                      "Seeding table and measuring live baseline (Phase ")
-                             + std::to_string(faseAtual + 1) + "/" + std::to_string(etapasDoDevorador) + ")");
-            batalha = std::make_unique<BatalhaDevorador>(p.conexao, faseAtual);
-        } catch (const std::exception& erro) {
-            std::cerr << "  " << limpo(erro.what()) << '\n';
-            return Cena::mapa;
-        }
-
+std::unique_ptr<BatalhaDevorador> prepararBatalha(Partida& p, int fase) {
+    try {
+        p.terminal.pulso(mensagem("Preparando tabela e medindo linha de base real (Fase ",
+                                  "Seeding table and measuring live baseline (Phase ")
+                         + std::to_string(fase + 1) + "/" + std::to_string(etapasDoDevorador) + ")");
+        auto batalha = std::make_unique<BatalhaDevorador>(p.conexao, fase);
         desenharHudInicial(p.terminal, *batalha);
         if (!p.semAjudas()) {
             std::cout << "  " << p.terminal.cor(texto("Use /dica se quiser orientação nesta fase.",
                                                       "Use /hint if you want guidance for this phase."), "2") << '\n';
         }
-
-        bool venceuFase = false;
-        while (!venceuFase) {
-            const auto entrada = p.terminal.ler(
-                texto("devorador> ", "devourer> "), Canal::sql);
-            if (!entrada) {
-                return Cena::sair;
-            }
-            const auto linha = aparar(*entrada);
-            if (linha.empty()) {
-                continue;
-            }
-            const auto baixa = minusculas(linha);
-            if (baixa == "/voltar" || baixa == "/back" || baixa == "/sair" || baixa == "/quit") {
-                return Cena::mapa;
-            }
-            if (baixa == "/limpar" || baixa == "/clear") {
-                p.terminal.limpar();
-                desenharHudInicial(p.terminal, *batalha);
-                continue;
-            }
-            if (baixa == "/reset") {
-                break;
-            }
-            if (baixa == "/dica" || baixa == "/hint") {
-                if (p.semAjudas()) {
-                    avisarSemAjuda(p);
-                } else {
-                    p.terminal.paragrafo(batalha->info().dica, 2);
-                }
-                continue;
-            }
-            if (baixa == "/indices" || baixa == "/indexes") {
-                try {
-                    tabela(p.terminal, batalha->listarIndices());
-                } catch (const std::exception& erro) {
-                    std::cout << "  " << p.terminal.cor(limpo(erro.what()), "1;91") << '\n';
-                }
-                continue;
-            }
-            if (baixa == "/esquema" || baixa == "/schema") {
-                try {
-                    tabela(p.terminal, batalha->esquemaTabela());
-                } catch (const std::exception& erro) {
-                    std::cout << "  " << p.terminal.cor(limpo(erro.what()), "1;91") << '\n';
-                }
-                continue;
-            }
-            if (baixa == "/dados" || baixa == "/data") {
-                try {
-                    tabela(p.terminal, batalha->amostraTabela());
-                } catch (const std::exception& erro) {
-                    std::cout << "  " << p.terminal.cor(limpo(erro.what()), "1;91") << '\n';
-                }
-                continue;
-            }
-            if (baixa == "/plano" || baixa == "/plan") {
-                try {
-                    const auto plano = batalha->explicarAlvo();
-                    if (!plano.erro.empty()) {
-                        std::cout << "  " << p.terminal.cor(limpo(plano.erro), "1;91") << '\n';
-                    } else {
-                        tabela(p.terminal, plano);
-                    }
-                } catch (const std::exception& erro) {
-                    std::cout << "  " << p.terminal.cor(limpo(erro.what()), "1;91") << '\n';
-                }
-                continue;
-            }
-            if (baixa == "/atacar" || baixa == "/attack" || baixa == "/checar" || baixa == "/check") {
-                try {
-                    p.terminal.pulso(batalha->info().focaEscrita
-                        ? texto("Executando benchmark real de escrita (aquecimento + 3 rodadas em ROLLBACK + leitura crítica)",
-                                "Running live write benchmark (warmup + 3 rolled-back runs + critical read)")
-                        : texto("Executando benchmark real (aquecimento + 5 rodadas)",
-                                "Running live benchmark (warmup + 5 runs)"));
-                    const auto av = batalha->avaliar();
-                    desenharHudAvaliacao(p.terminal, *batalha, av);
-                    if (av.venceu) {
-                        if (!av.semForcaBruta) {
-                            corridaLimpa = false;
-                        }
-                        venceuFase = true;
-                        ++faseAtual;
-                        if (faseAtual > p.jornada.etapasDoDevoradorVencidas) {
-                            p.jornada.etapasDoDevoradorVencidas = faseAtual;
-                        }
-                        if (faseAtual == etapasDoDevorador && corridaLimpa) {
-                            p.jornada.devoradorSemForcaBruta = true;
-                        }
-                        p.salvar();
-                        p.terminal.pulso(mensagem("Fase superada (", "Phase cleared (")
-                                         + std::to_string(faseAtual) + "/" + std::to_string(etapasDoDevorador) + ")");
-                    }
-                } catch (const std::exception& erro) {
-                    std::cout << "  " << p.terminal.cor(limpo(erro.what()), "1;91") << '\n';
-                }
-                continue;
-            }
-
-            try {
-                const auto res = batalha->executarSql(linha);
-                if (!res.erro.empty()) {
-                    std::cout << "  " << p.terminal.cor(limpo(res.erro), "1;91") << '\n';
-                } else if (!res.colunas.empty()) {
-                    tabela(p.terminal, res);
-                } else if (!res.comando.empty()) {
-                    std::cout << "  " << p.terminal.cor(res.comando, "1;92") << '\n';
-                }
-            } catch (const std::exception& erro) {
-                std::cout << "  " << p.terminal.cor(limpo(erro.what()), "1;91") << '\n';
-            }
-        }
+        return batalha;
+    } catch (const std::exception& erro) {
+        std::cerr << "  " << limpo(erro.what()) << '\n';
+        return nullptr;
     }
+}
 
+void celebrarDevorador(const Partida& p) {
     p.terminal.animar(dissolver(arteDoDevorador()), 55, "1;92");
     p.terminal.pulso(texto("O Devorador de Milissegundos foi silenciado!", "The Millisecond Devourer has been silenced!"));
     p.terminal.paragrafo(texto(
@@ -295,5 +326,31 @@ std::optional<Cena> abrirDevorador(Partida& p) {
         "sem varreduras cegas, sem índices parasitas.",
         "The clockwork jaws halt with a crisp click. The entire flock answers in fractions of a millisecond — "
         "no blind scans, no parasitic indexes."));
+}
+}
+
+std::optional<Cena> abrirDevorador(Partida& p) {
+    if (!p.jornada.devoradorLiberado()) {
+        avisarDevoradorTrancado(p);
+        return std::nullopt;
+    }
+    const bool revanche = p.jornada.etapasDoDevoradorVencidas >= etapasDoDevorador;
+    apresentarDevorador(p, revanche);
+    Corrida corrida{revanche ? 0 : p.jornada.etapasDoDevoradorVencidas, false};
+    corrida.limpa = corrida.fase == 0;
+    while (corrida.fase < etapasDoDevorador) {
+        const auto batalha = prepararBatalha(p, corrida.fase);
+        if (!batalha) {
+            return Cena::mapa;
+        }
+        const auto fim = FaseDoDevorador(p, *batalha, corrida).jogar();
+        if (fim == Acao::voltar) {
+            return Cena::mapa;
+        }
+        if (fim == Acao::sair) {
+            return Cena::sair;
+        }
+    }
+    celebrarDevorador(p);
     return Cena::mapa;
 }

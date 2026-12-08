@@ -23,6 +23,7 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido, as alternati
 | [0017](0017-prazo-e-cancelamento-da-bancada.md) | Limitar a espera e reconstruir bancadas interrompidas | aceito |
 | [0018](0018-separacao-de-papeis-e-isolamento-de-bancadas.md) | Separação de identidades entre preparador, executor e validador | aceito |
 | [0019](0019-nucleo-e-fitness-tests.md) | Separar o vocabulário comum em `src/nucleo` e vigiar a arquitetura com fitness tests | proposto |
+| [0020](0020-android-na-main.md) | Manter o app Android na main | proposto |
 
 ## Como propor um novo
 

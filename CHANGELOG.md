@@ -2,6 +2,22 @@
 
 Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam registradas aqui.
 
+## [Não lançado]
+
+### Arquitetura
+- Painéis HTML de arquitetura e de progresso (`docs/painel/`), gerados por `ferramentas/painel/gerar.py`, e fitness tests de arquitetura no ctest (teste `arquitetura`, ADR 0019).
+- Camada `src/nucleo` para os cabeçalhos de vocabulário, eliminando 16 inclusões no sentido errado e dois ciclos entre módulos.
+- As quatro maiores god functions foram desmontadas: `analisarPrefixo`, `aplicarSegredo`, `abrirBancadaLivreCronos` e `abrirDevorador`.
+
+### Jogo
+- Hub do pós-jogo (`trilhas`) no lugar do rodapé de oito linhas do mapa.
+- Ecos do Pasto: A pede `DISTINCT`, B pede `LIKE` com `BETWEEN` na view `bilhetes_trem` e C combina `DATE`, `NULL` e `IS NULL`.
+- O coliseu e o caderno de estatísticas mostram o melhor grau em estrelas.
+- Dicas de chefes e do primeiro lobo citam a ficha do Caderno pelo título.
+- As linhas de ajuda da sala e as lições com quebras explícitas passaram a respeitar a largura do terminal.
+- `/modelo` separa o SQL da explicação com uma linha em branco.
+- Badge de CI do README corrigido para `testes.yml`.
+
 ## [3.0.2] — 2026-12-08 (Consolidação Final pré-Code Freeze)
 
 ### Motor compartilhado (Desktop e Mobile)

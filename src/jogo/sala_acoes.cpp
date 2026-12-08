@@ -122,7 +122,8 @@ FluxoSala seguir() {
 }
 
 void mostrarModelo(Partida& p, const Missao& m) {
-    std::cout << '\n' << m.exemplo << '\n';
+    // Uma linha em branco separa o SQL da explicação, para que copiar o modelo não leve o texto junto.
+    std::cout << '\n' << m.exemplo << "\n\n";
     p.terminal.paragrafo(m.explicacaoDoModelo.empty() ? m.dica : m.explicacaoDoModelo);
 }
 
