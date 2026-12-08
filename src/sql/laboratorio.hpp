@@ -34,6 +34,7 @@ public:
     std::string_view papelExecutor() const { return papelExecutor_; }
     pg::Conexao abrirSessaoDaBancada() const;
     bool conectado() const;
+    bool stringsConformes() const;
     PGTransactionStatusType estadoDaTransacao() const;
     std::string statusTransacao() const;
 
