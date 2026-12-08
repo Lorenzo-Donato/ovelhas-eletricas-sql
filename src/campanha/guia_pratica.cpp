@@ -347,7 +347,7 @@ std::span<const FichaSql> fichasDePraticaSql() {
               "Liste label e a data local das leituras em que wall_time, interpretado no fuso station_zone, representa o mesmo instante de recorded_at. Ordene por label.",
               "Compare (wall_time AT TIME ZONE station_zone) com recorded_at. Na saída, use wall_time::date para preservar o dia da estação."),
         ficha(cte, "CTE com WITH · nomear as etapas da consulta",
-              "Uma CTE (Common Table Expression) define uma tabela temporária nomeada com WITH nome AS (SELECT ...) que existe apenas durante aquela instrução SQL e pode ser lida no FROM da consulta principal ou de outra CTE seguinte. "
+              "Uma CTE (Common Table Expression) define uma relação nomeada com WITH nome AS (SELECT ...) válida apenas durante aquela instrução SQL (diferente de CREATE TEMP TABLE) e que pode ser lida no FROM da consulta principal ou de outra CTE seguinte. "
               "Sobre stations(id, name) e signals(station_id, label, charge), o exemplo (r) cria a CTE strong contendo apenas sinais com carga >= 60 e depois lista seus rótulos. "
               "No exercício, encadeie CTEs para primeiro filtrar/contar sinais por station_id (1 linha por estação) e só depois fazer LEFT JOIN em stations com COALESCE(..., 0), mantendo estações sem leitura.",
               "Mostre name e o número de leituras com carga conhecida para cada estação, inclusive estações com zero. Use WITH e ordene por name. Ignore leituras sem uma estação cadastrada.",
@@ -448,7 +448,7 @@ std::span<const FichaSql> fichasDePraticaSql() {
               "List label and the local date of readings where wall_time, interpreted in station_zone, represents the same instant as recorded_at. Sort by label.",
               "Compare (wall_time AT TIME ZONE station_zone) with recorded_at. Return wall_time::date to preserve the station's local day."),
         ficha(cte, "CTEs with WITH · name the steps of a query",
-              "A CTE (Common Table Expression) defines a named temporary result via WITH name AS (SELECT ...) that exists only for that statement and can be read in the main FROM or by later CTEs. "
+              "A CTE (Common Table Expression) defines a named relation via WITH name AS (SELECT ...) valid only for that statement (distinct from CREATE TEMP TABLE) and readable in the main FROM or by later CTEs. "
               "Over stations(id, name) and signals(station_id, label, charge), the example (r) builds a CTE named strong with signals having charge >= 60 and lists their labels. "
               "In the exercise, chain CTEs to filter and count known charges per station_id (1 row per station) before LEFT JOINing onto stations with COALESCE(..., 0) so stations with zero readings still appear.",
               "Show name and the number of readings with a known charge for every station, including stations with zero. Use WITH and sort by name. Skip readings without a registered station.",

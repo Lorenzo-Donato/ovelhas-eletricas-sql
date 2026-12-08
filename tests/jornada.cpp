@@ -847,21 +847,27 @@ void matrizDependenciasPedagogicas() {
                  "Aurora B deve possuir exemplo independente de tabela derivada e explicação do modelo.");
 
         const auto fichas = fichasSql();
-        conferir(fichas.size() == 25, "O Caderno SQL deve oferecer 25 fichas nos dois idiomas.");
-        for (const auto& f : fichas) {
+        const auto praticas = fichasDePraticaSql();
+        conferir(fichas.size() == 9 && praticas.size() == 16 && fichas.size() + praticas.size() == 25,
+                 "O Caderno SQL deve oferecer 25 fichas (9 de referência + 16 práticas) nos dois idiomas.");
+        const auto conferirFicha = [](const FichaSql& f) {
             conferir(!f.titulo.empty() && !f.ideia.empty() && !f.exemplo.empty(),
                      "Toda ficha do Caderno SQL deve ter título, conceito e exemplo.");
             conferir(f.ideia.find("tabela temporária") == std::string_view::npos
                          && f.ideia.find("temporary table") == std::string_view::npos
                          && f.ideia.find("erro de sintaxe") == std::string_view::npos,
                      "As fichas do Caderno SQL não devem confundir CTE com tabela temporária nem WHERE COUNT(*) com erro de sintaxe.");
+        };
+        for (const auto& f : fichas) {
+            conferirFicha(f);
         }
-        const auto praticas = fichasDePraticaSql();
-        conferir(praticas.size() == 16, "O Caderno SQL deve oferecer 16 práticas executáveis nos dois idiomas.");
         for (const auto& pr : praticas) {
+            conferirFicha(pr);
             const auto missaoPratica = pr.prepararMissao(true);
-            conferir(!missaoPratica.objetivo.empty() && !missaoPratica.exemplo.empty() && !missaoPratica.seed.empty(),
-                     "Toda prática do Caderno SQL deve ter objetivo, exemplo e conjunto de dados.");
+            conferir(!pr.objetivo.empty() && !pr.dica.empty()
+                         && !missaoPratica.exemplo.empty() && !missaoPratica.seed.empty()
+                         && !missaoPratica.seedAlternativo.empty(),
+                     "Toda prática do Caderno SQL deve ter objetivo, dica, exemplo e dois conjuntos de dados.");
         }
     }
     mudarIdioma(Idioma::portugues);
