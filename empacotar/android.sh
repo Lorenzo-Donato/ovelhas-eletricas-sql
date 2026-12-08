@@ -109,7 +109,6 @@ for abi in "${abis[@]}"; do
 
     # Compila libandroid-shmem.so (alinhamento 16 KB para Android 15/16).
     "$cc" -O2 -fPIC -shared \
-        -D__ANDROID_API__="$api" \
         -I"$shmem_src" \
         -Wl,-soname,libandroid-shmem.so \
         -Wl,-z,max-page-size=16384 \
@@ -126,7 +125,7 @@ for abi in "${abis[@]}"; do
         export AR="$ar"
         export RANLIB="$ranlib"
         export STRIP="$strip_bin"
-        export CPPFLAGS="-I$shmem_prefix/include -D__ANDROID_API__=$api"
+        export CPPFLAGS="-I$shmem_prefix/include"
         export CFLAGS="-O2 -fPIC"
         export LDFLAGS="-L$shmem_prefix/lib -Wl,-z,max-page-size=16384"
         export USE_UNNAMED_POSIX_SEMAPHORES=1

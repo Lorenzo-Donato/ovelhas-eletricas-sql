@@ -308,7 +308,7 @@ def patch_libandroid_shmem(shmem_dir: pathlib.Path) -> None:
         (
             'static const char *ashv_tmpdir(void) {\n'
             '\tconst char *dir = getenv("TMPDIR");\n'
-            '\treturn (dir && dir[0] != \'\\0\') ? dir : _PATH_TMP;\n'
+            '\treturn (dir && dir[0] != \'\\0\') ? dir : "/tmp";\n'
             '}\n'
             '#define ANDROID_SHMEM_SOCKNAME "/ovelhas-shm-%u-%08x"\n'
         ),
@@ -317,16 +317,20 @@ def patch_libandroid_shmem(shmem_dir: pathlib.Path) -> None:
 
     # 2. Inclui getuid() nos nomes de socket abstrato para isolar por UID.
     texto = shmem_c.read_text(encoding="utf-8")
-    texto = re.sub(
-        r'sprintf\(&addr\.sun_path\[1\],\s*ANDROID_SHMEM_SOCKNAME,\s*([^)]+)\);',
+    texto, n_sock = re.subn(
+        r'sprintf\(&addr\.sun_path\[1\],\s*ANDROID_SHMEM_SOCKNAME,\s*([^;]+)\);',
         r'snprintf(&addr.sun_path[1], sizeof(addr.sun_path) - 1, ANDROID_SHMEM_SOCKNAME, (unsigned)getuid(), \1);',
         texto,
     )
-    texto = re.sub(
+    if n_sock < 2:
+        raise RuntimeError(f"Esperava ao menos 2 chamadas ANDROID_SHMEM_SOCKNAME em shmem.c, achou {n_sock}")
+    texto, n_buf = re.subn(
         r'sprintf\(buf,\s*ANDROID_SHMEM_SOCKNAME\s*"-%d",\s*ashv_local_socket_id,\s*idx\);',
         'snprintf(buf, sizeof(buf), ANDROID_SHMEM_SOCKNAME "-%d", (unsigned)getuid(), ashv_local_socket_id, idx);',
         texto,
     )
+    if n_buf != 1:
+        raise RuntimeError(f"Esperava 1 chamada sprintf(buf, ANDROID_SHMEM_SOCKNAME ...) em shmem.c, achou {n_buf}")
     if 'sprintf(symlink_path, ASHV_KEY_SYMLINK_PATH, key);' not in texto:
         raise RuntimeError("ASHV_KEY_SYMLINK_PATH não encontrado em shmem.c")
     texto = texto.replace(
