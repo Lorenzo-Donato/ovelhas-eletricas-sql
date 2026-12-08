@@ -9,6 +9,11 @@ val abisConfiguradas = (project.findProperty("ovelhas.abis") as String?)
     ?.filter { it.isNotEmpty() }
     ?: listOf("arm64-v8a")
 
+val versaoCodigo = (project.findProperty("ovelhas.versionCode") as String?)
+    ?.trim()
+    ?.toIntOrNull()
+    ?: 301
+
 val keystorePath = System.getenv("OVE_ANDROID_KEYSTORE")
 val keystorePass = System.getenv("OVE_ANDROID_KEYSTORE_PASSWORD")
 val keyAliasEnv = System.getenv("OVE_ANDROID_KEY_ALIAS")
@@ -22,8 +27,8 @@ android {
         applicationId = "io.github.lorenzodonato.ovelhaseletricas"
         minSdk = 26
         targetSdk = 35
-        versionCode = 300
-        versionName = "3.0.0"
+        versionCode = versaoCodigo
+        versionName = "3.0.1"
 
         ndk {
             abiFilters += abisConfiguradas
