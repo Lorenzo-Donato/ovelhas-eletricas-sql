@@ -1,15 +1,23 @@
 # Ovelhas Elétricas Sonham com SQL?
 
+[![CI](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/actions/workflows/ci.yml/badge.svg)](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)
+![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-336791.svg)
+
 Às cinco da manhã, o sino congela no meio da primeira batida. Oito acorda com o som preso na lã e encontra o rebanho inteiro sonhando junto. Você assume o turno e segue com ela até o Farol. Nas tabelas estão os caminhos que ainda funcionam e as mensagens de quem quer acordar.
 
-Um RPG de terminal em português e inglês, escrito em C++20, com PostgreSQL 17, **18 salas, 54 desafios de sala, seis chefes, seis lobos disfarçados**, **15 consultas de pós-jogo** e **9 desafios de CTF**. A primeira passagem por cada sala, **Vigília**, conta a história. Apure a técnica no **Eco** e encare o desafio de **Aurora** depois. Os dois graus extras de uma sala ficam disponíveis conforme você conclui o anterior.
+Um RPG de terminal open source em português e inglês, escrito em C++20, com PostgreSQL 17 embutido, **18 salas, 54 desafios de sala, seis chefes de distrito, seis lobos disfarçados**, **15 consultas de pós-jogo**, **9 desafios de CTF**, **trilha científica 3.0** (Gênesis, Cronos, Leviatã, Horizonte e Apoteose), o chefe secreto de performance **O Devorador de Milissegundos** e o laboratório criativo **Pasto Livre**. A primeira passagem por cada sala, **Vigília**, conta a história. Apure a técnica no **Eco** e encare o desafio de **Aurora** depois. Os dois graus extras de uma sala ficam disponíveis conforme você conclui o anterior.
+
+> O jogo valida resultados de forma rígida no PostgreSQL real, mas incentiva **expressividade**: não existe uma única consulta certa. Ao vencer um exercício, use `/explicacao` para comparar abordagens alternativas e seus trade-offs, e consulte o guia de [Boas Práticas SQL](docs/boas-praticas-sql.md) (ou `[B]` dentro do `guia`).
 
 ## Jogar
 
-Baixe o pacote do seu sistema na [página de releases](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/releases). Os dois pacotes trazem o jogo compilado e um PostgreSQL próprio, então não é preciso instalar nada.
+Baixe o pacote do seu sistema na [página de releases](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/releases). Os pacotes trazem o jogo compilado e um PostgreSQL 17 próprio — não é preciso instalar nada.
 
 - **Windows 10 e 11:** extraia `ovelhas-eletricas-windows-x64.zip` e dê dois cliques em `jogar.cmd`.
 - **Linux x86-64 e WSL:** extraia `ovelhas-eletricas-linux-x86_64.tar.gz` e rode `./jogar.sh` na pasta. Requer glibc 2.28 ou superior (Debian 10, Ubuntu 18.10, Fedora 29 e posteriores).
+- **Android (arm64-v8a):** baixe `ovelhas-eletricas-android.apk` na release da branch protegida [`mobile`](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/tree/mobile) — roda PostgreSQL 17 100% offline, sem nenhuma permissão de sistema.
 
 O jogo cria um banco temporário só para a sessão, acessível apenas pelo próprio computador, e o apaga ao sair, mesmo se a janela for fechada no X. No Linux, o progresso fica em `.ovelhas-save`, na pasta do jogo. No Windows, fica em `%LOCALAPPDATA%\OvelhasEletricas`, então uma versão nova extraída em outra pasta continua a mesma jornada. No console do Windows, as setas editam a linha, ↑ e ↓ percorrem o histórico, Tab completa atalhos e palavras-chave SQL, Esc limpa a linha e Ctrl-C a descarta. Use `--sem-animacao` (ou `OVE_ANIMACAO=0`) para desligar as animações. Os pacotes incluem as licenças do PostgreSQL e das bibliotecas que acompanham o jogo.
 
@@ -97,9 +105,9 @@ De Q9 a Q15, você recupera etiquetas com expressões regulares, calcula taxas s
 
 Cada desafio de CTF cria um esquema de treino descartável e reserva um papel executor para a bancada. Ao sair, o jogo fecha a transação aberta e remove os esquemas. Se uma interrupção deixar esquemas órfãos, a abertura de uma nova bancada aciona a limpeza.
 
-### Caderno SQL de Bolso
+### Caderno SQL de Bolso e Boas Práticas SQL
 
-No modo Normal, digite `guia` no menu ou no mapa, ou `/guia` em uma sala. As 25 fichas explicam o papel de cada tabela, coluna e cláusula em exemplos executáveis com `r` (incluindo curingas `%` e `_` vs `?`, `LEFT JOIN` em `ON` vs `WHERE`, expressões regulares, CTEs, fan-out e chaves compostas). Nas fichas 10–25, pressione `p` para resolver um exercício no PostgreSQL e ver o resultado da validação em dois conjuntos de dados. Use `/dados` para inspecionar as tabelas e `/dica` para uma pista. A prática fica disponível desde o menu inicial e roda separadamente das estatísticas da jornada.
+No modo Normal, digite `guia` no menu ou no mapa, ou `/guia` em uma sala. Além das 25 fichas executáveis com `r` e praticáveis com `p`, a entrada **`[B]` (`guia b` / `guide style`)** abre a folha de **Boas Práticas SQL** — também disponível em [docs/boas-praticas-sql.md](docs/boas-praticas-sql.md) — com convenções de legibilidade (`MAIÚSCULAS` em palavras-chave, `snake_case` em identificadores, quebras de linha, aliases claros e consultas amigáveis ao planejador). As 25 fichas explicam o papel de cada tabela, coluna e cláusula em exemplos executáveis com `r` (incluindo curingas `%` e `_` vs `?`, `LEFT JOIN` em `ON` vs `WHERE`, expressões regulares, CTEs, fan-out e chaves compostas). Nas fichas 10–25, pressione `p` para resolver um exercício no PostgreSQL e ver o resultado da validação em dois conjuntos de dados. Use `/dados` para inspecionar as tabelas e `/dica` para uma pista. A prática fica disponível desde o menu inicial e roda separadamente das estatísticas da jornada.
 
 | Fichas | Prática |
 | --- | --- |
@@ -139,6 +147,11 @@ Depois da simulação, volte a Horizonte para trabalhar com documentos JSONB e c
 
 Em `apoteose`, use PostgreSQL para reconstruir as leituras confirmadas da Cidade dos Sonhos e reaplicar o pacote de recuperação. Os exercícios SQL liberam a conquista Pastor da Eternidade. A defesa final pede que você justifique as decisões de quórum, ordem de versões e repetição segura.
 
+### O Devorador de Milissegundos e Pasto Livre
+
+- **O Devorador de Milissegundos (`devorador` no mapa):** chefe secreto de otimização desbloqueado após vencer o Deus Astronauta e concluir Vigília, Eco e Aurora das salas P, Q e R. Em quatro fases com dezenas de milhares de registros, a vitória depende do plano real (`EXPLAIN (ANALYZE, BUFFERS)`) e da redução efetiva de milissegundos — incluindo uma fase final onde vencer exige *remover* índices parasitas.
+- **Pasto Livre (`pasto` no menu ou mapa):** laboratório criativo (sandbox não oficial) para criar tabelas, testar consultas livres e montar desafios `.ovdesafio` com enunciado, seed e solução validados no PostgreSQL com o mesmo isolamento de papéis sem privilégios administrativos da campanha oficial.
+
 ## Controles
 
 | Onde | Comando | O que faz |
@@ -162,7 +175,8 @@ Em `apoteose`, use PostgreSQL para reconstruir as leituras confirmadas da Cidade
 | Sala | `/editor`, `/guardar`, `/rodar`, `/limpar` | Abre o editor SQL interno. Em `rascunho>`, cole um roteiro com pontos e vírgulas. `/limpar` esvazia o conteúdo do editor antes de colar uma versão nova |
 | Sala | `/relacoes`, `/esquema nome`, `/dados nome` | Lista as relações da bancada, inspeciona suas colunas e chaves ou acrescenta uma amostra de até oito linhas |
 | Sala | `/dados`, `/dados tudo`, `/conversar`, `/dica`, `/modelo` | Mostra os dados da missão ou de todas as relações, ouve o personagem ou consulta uma pista ou solução |
-| Sala vencida | `/explicacao` | Revisa como o jogo conferiu o resultado e mostra o modelo quando a dificuldade permite |
+| Sala | `/limpar`, `/cena` | Limpa o excesso de texto da tela mantendo o contexto da sala, ou reapresenta a cena e a arte da lição |
+| Sala vencida | `/explicacao` | Revisa como o jogo conferiu o resultado, compara soluções alternativas e trade-offs, e mostra o modelo quando a dificuldade permite |
 | Sala | `/dica` de novo | No Normal, cinco pistas avançam do conceito ao modelo explicado. Quando há material relacionado, a primeira indica as fichas do Caderno |
 | Sala | `/painel` (`/board` em inglês) | Exibe as cargas no Arquivo L e Subsolo M ou o rebanho na Tesoura de Íris, no modo Normal |
 | Sala | SQL em várias linhas | Uma instrução em aberto (`SELECT nome,`) continua no prompt `...>`. Termine com `;`, linha vazia ou `/rodar`. Ctrl-C descarta a instrução |
@@ -199,7 +213,7 @@ A jornada é salva automaticamente. Ela guarda a sala e o grau selecionados, os 
 
 **Novo jogo** escolhe a dificuldade e começa uma jornada separada a partir do prefácio. Use **Carregar jornada** para voltar a uma partida anterior. **Continuar** retoma a última selecionada. **Apagar save** remove a jornada ativa após a confirmação com `APAGAR`.
 
-A primeira jornada fica em `.ovelhas-save`, e as adicionais ficam em `.ovelhas-save.jornadas/`. Defina `OVE_SAVE` para usar outro caminho base. O formato `ovelhas-12` guarda o progresso de Gênesis até Apoteose. Saves antigos mantêm as salas concluídas, o final escolhido e os objetivos do Jardim. O caderno marca os primeiros acertos daquela versão como **legado**.
+A primeira jornada fica em `.ovelhas-save`, e as adicionais ficam em `.ovelhas-save.jornadas/`. Defina `OVE_SAVE` para usar outro caminho base. O formato `ovelhas-14` guarda o progresso completo da versão 3.0 (incluindo Gênesis até Apoteose, o Devorador e o idioma de cada bancada em aberto). Saves antigos (`ovelhas-1` a `ovelhas-13`) continuam abrindo normalmente. O caderno marca os primeiros acertos daquela versão como **legado**.
 
 ### Revisão espaçada
 
@@ -231,6 +245,10 @@ ctest --test-dir build --output-on-failure
 Para repetir a comparação de balanceamento com o banco de testes configurado, rode `./build/teste_pesadelo 256 0 1 --sondas` e `./build/teste_pesadelo 256 0 2 --sondas`. A saída mostra a faixa de linhas, os resultados vazios, os resultados distintos e quantas respostas incompletas seriam identificadas nas missões selecionadas. Omita `--sondas` para percorrer as 42 consultas a cada semente.
 
 O teste da jornada roda localmente. Para incluir as 78 soluções de sala, de QUERIES e de CTF, os 20 objetivos dos chefes e os 13 dos lobos nos dois idiomas e, em Unix com Python 3, os testes de terminal, defina `OVE_TEST_DB` com a conexão de um banco descartável preparado por `bootstrap.sql`. O launcher e o Compose preparam o papel `guard`. Em um banco de treino existente configurado diretamente com `OVE_DB`, aplique `db/guard.sql` com a conta administradora.
+
+## Licença e contribuição
+
+Este projeto é distribuído sob a **[Licença MIT](LICENSE)**. Contribuições via Pull Request são bem-vindas — veja [CONTRIBUTING.md](CONTRIBUTING.md) e o [modelo de ameaças](docs/seguranca.md) antes de abrir seu PR.
 
 ## Quick start in English
 

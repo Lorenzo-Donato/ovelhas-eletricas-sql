@@ -31,10 +31,33 @@ Jornadas::Jornadas(const std::filesystem::path& caminho)
     if (!std::filesystem::exists(indice)) {
         return;
     }
-    std::ifstream entrada(indice);
     int numero = 0;
-    if (!(entrada >> numero) || numero < 1 || !(entrada >> std::ws).eof()) {
-        throw std::runtime_error(mensagem("Não foi possível ler o número da jornada ativa.", "Could not read the active journey number."));
+    bool valido = false;
+    {
+        std::ifstream entrada(indice);
+        valido = static_cast<bool>(entrada >> numero) && numero >= 1 && (entrada >> std::ws).eof();
+    }
+    if (valido && numero > 1 && !std::filesystem::exists(caminhoDe(numero))) {
+        valido = false;
+    }
+    if (!valido) {
+        // Recupera automaticamente quando o índice 'atual' está corrompido ou aponta para uma jornada inexistente.
+        std::error_code ec;
+        std::filesystem::rename(indice, pasta_ / "atual.corrompido", ec);
+        if (ec) {
+            std::filesystem::remove(indice, ec);
+        }
+        const auto disponiveis = listar();
+        numero = disponiveis.empty() ? 1 : disponiveis.back();
+        if (numero > 1) {
+            outra_ = std::make_unique<ArquivoDeJornada>(caminhoDe(numero));
+            try { marcarAtiva(numero); } catch (...) {}
+        }
+        numero_ = numero;
+        avisoRecuperacao_ = mensagem(
+            "O índice da jornada ativa estava corrompido e foi recuperado automaticamente para a Jornada " + std::to_string(numero_) + ".",
+            "The active journey index was corrupted and was automatically recovered to Journey " + std::to_string(numero_) + ".");
+        return;
     }
     if (numero > 1) {
         outra_ = std::make_unique<ArquivoDeJornada>(caminhoDe(numero));

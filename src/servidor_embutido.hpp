@@ -31,4 +31,6 @@ private:
     std::filesystem::path dados_;
     std::string conexao_;
     void* trava_ = nullptr;
+    bool diretorioCriado_ = false;
+    bool iniciado_ = false;
 };

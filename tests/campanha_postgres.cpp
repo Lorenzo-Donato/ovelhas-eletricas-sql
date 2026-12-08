@@ -1536,6 +1536,111 @@ bool conferirPastoLivre(const char* conexao) {
     return true;
 }
 
+bool conferirCodeFreezePostgres(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+
+    // 1. P0: Isolamento estrito de seeds e soluções personalizadas (nunca executam como pastor).
+    {
+        for (const std::string_view seedMalicioso : {
+                 "SET ROLE pastor; CREATE TABLE t(id int);",
+                 "CREATE SCHEMA esquema_invasor_custom;",
+                 "CREATE TABLE public.invasao_custom(id int);",
+             }) {
+            DesafioCustom ataque;
+            ataque.titulo = "Ataque Seed";
+            ataque.objetivo = "Tenta escalar privilégios no seed.";
+            ataque.seed = std::string(seedMalicioso);
+            ataque.solucao = "SELECT 1;";
+            if (validarDesafioCustom(conexao, ataque).valido) {
+                std::cerr << "validarDesafioCustom não pode aceitar seed privilegiado: " << seedMalicioso << '\n';
+                return false;
+            }
+        }
+
+        // Mesmo uma função criada no seed e chamada pela solução não pode observar privilégios de pastor.
+        DesafioCustom sonda;
+        sonda.titulo = "Sonda Privilegio";
+        sonda.objetivo = "Confirma que nem o seed nem a solução rodam como pastor.";
+        sonda.seed =
+            "CREATE TABLE registro_papel(quem text, eh_pastor boolean);"
+            "INSERT INTO registro_papel VALUES (current_user, pg_has_role(current_user, 'pastor', 'MEMBER'));";
+        sonda.solucao =
+            "SELECT eh_pastor OR pg_has_role(current_user, 'pastor', 'MEMBER') AS privilegiado FROM registro_papel;";
+        const auto validado = validarDesafioCustom(conexao, sonda);
+        if (!validado.valido || validado.previa.linhas != std::vector<Linha>{{"f"}}) {
+            std::cerr << "Seed e solução personalizados jamais podem executar com privilégio de pastor.\n";
+            return false;
+        }
+    }
+
+    // 2. P1: Preservar semântica do SQL durante a retomada (sem reescrever literais/$$...$$ em saves modernos).
+    {
+        mudarIdioma(Idioma::ingles);
+        Jornada jornada;
+        const LicaoId reparos{8, Grau::vigilia};
+        {
+            BancadaSql b(conexao, jornada, reparos);
+            b.enviar("CREATE TABLE notas_replay(t text); INSERT INTO notas_replay VALUES ($$pasto$$);");
+        }
+        if (jornada.bancada(reparos).idioma != IdiomaBancada::ingles) {
+            std::cerr << "A bancada moderna deve gravar o idioma em que o SQL foi escrito.\n";
+            return false;
+        }
+        {
+            BancadaSql retomadaEn(conexao, jornada, reparos);
+            if (retomadaEn.resumoRetomada().idiomaDiferente) {
+                std::cerr << "Retomar no mesmo idioma não deve sinalizar divergência.\n";
+                return false;
+            }
+            const auto leitura = retomadaEn.laboratorio().executar("SELECT t FROM notas_replay;");
+            if (leitura.resultados.empty() || leitura.resultados.front().linhas != std::vector<Linha>{{"pasto"}}) {
+                std::cerr << "Retomada moderna não deve traduzir literais ou dollar-quoted strings.\n";
+                return false;
+            }
+        }
+        mudarIdioma(Idioma::portugues);
+        {
+            BancadaSql retomadaPt(conexao, jornada, reparos);
+            if (!retomadaPt.resumoRetomada().idiomaDiferente) {
+                std::cerr << "Retomar bancada salva em outro idioma deve sinalizar idiomaDiferente.\n";
+                return false;
+            }
+        }
+    }
+
+    // 3. P1: Sincronizar checkpoints pedagógicos (comandos_) com o histórico quando uma transação implícita falha.
+    {
+        mudarIdioma(Idioma::portugues);
+        Jornada jornada;
+        const LicaoId reparos{8, Grau::vigilia};
+        BancadaSql b(conexao, jornada, reparos);
+        // Transação implícita com erro no segundo comando: o INSERT é revertido pelo PostgreSQL e não pode contar passo.
+        b.enviar("INSERT INTO reparos VALUES ('reserva', 'fila'); SELECT coluna_inexistente;");
+        if (!jornada.bancada(reparos).comandos.empty()) {
+            std::cerr << "Transação implícita revertida por erro não deve entrar no histórico da bancada.\n";
+            return false;
+        }
+        // Apenas UPDATE + DELETE sem o INSERT revertido não pode aprovar nem marcar passo INSERT.
+        b.enviar("UPDATE reparos SET status = 'pronto' WHERE item = 'sino'; DELETE FROM reparos WHERE item = 'simulado';");
+        const auto checagemSemInsert = b.checar();
+        if (checagemSemInsert.venceu) {
+            std::cerr << "O passo INSERT revertido por erro não pode ser contado como concluído.\n";
+            return false;
+        }
+        // Já uma transação explícita BEGIN...ROLLBACK (sem erro) deve continuar registrando seus passos pedagógicos.
+        const LicaoId painel{11, Grau::vigilia};
+        BancadaSql bPainel(conexao, jornada, painel);
+        bPainel.enviar("BEGIN; UPDATE painel SET carga = 99 WHERE circuito = 'sino'; ROLLBACK;");
+        bPainel.enviar("BEGIN; UPDATE painel SET carga = 35 WHERE circuito = 'sino'; UPDATE painel SET carga = 45 WHERE circuito = 'ponte'; COMMIT;");
+        if (!bPainel.checar().venceu) {
+            std::cerr << "Transações explícitas BEGIN...ROLLBACK bem-sucedidas devem continuar contabilizando passos.\n";
+            return false;
+        }
+    }
+
+    return true;
+}
+
 }
 
 int main() {
@@ -1577,10 +1682,11 @@ int main() {
     const bool cronos = conferirCronos(conexao);
     const bool devorador = conferirDevorador(conexao);
     const bool pastoLivre = conferirPastoLivre(conexao);
+    const bool codeFreeze = conferirCodeFreezePostgres(conexao);
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
         && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
         && oficinaEmIngles && guia && conjuntos && pontes && jardim && apoteose && exemplosDidaticos && inspecao && prazo
         && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos
-        && permissoesPorPerfil && armazenamento && configuracoesParser && retomadaRoteiros && cronos && devorador && pastoLivre ? 0 : 1;
+        && permissoesPorPerfil && armazenamento && configuracoesParser && retomadaRoteiros && cronos && devorador && pastoLivre && codeFreeze ? 0 : 1;
 }

@@ -174,11 +174,13 @@ Laboratorio::Laboratorio(std::string_view conexao, const Missao& missao, bool er
 
         if (missao_.consulta) {
             prepararConjunto(esquema_, {}, {});
-            prepararConjunto(esquema_ + "_eco", missao_.seedAlternativo,
-                             mensagem("Bateu com os dados que você vê, mas errou num segundo conjunto com outros valores. "
-                                      "Confira os limites (> ou >=), empates e NULL, e não dependa de ids ou nomes específicos.",
-                                      "It matched the data you can see but failed on a second dataset with different values. "
-                                      "Check boundaries (> or >=), ties and NULL, and don't rely on specific ids or names."));
+            if (!missao_.naoConfiavel || !missao_.seedAlternativo.empty()) {
+                prepararConjunto(esquema_ + "_eco", missao_.seedAlternativo,
+                                 mensagem("Bateu com os dados que você vê, mas errou num segundo conjunto com outros valores. "
+                                          "Confira os limites (> ou >=), empates e NULL, e não dependa de ids ou nomes específicos.",
+                                          "It matched the data you can see but failed on a second dataset with different values. "
+                                          "Check boundaries (> or >=), ties and NULL, and don't rely on specific ids or names."));
+            }
             if (!dadosProcedurais.empty()) {
                 prepararConjunto(esquema_ + "_sonho", dadosProcedurais,
                                  mensagem("A lógica divergiu no conjunto procedural.", "The logic differed on the procedural dataset."));
@@ -272,6 +274,39 @@ void Laboratorio::prepararConjunto(std::string esquema, std::string_view seed, s
 void Laboratorio::criarEsquemaPrincipal(std::string_view seed) {
     const auto esquemaId = identificadorSql(prepConn_, esquema_);
     const auto execId = identificadorSql(prepConn_, papelExecutor_);
+    if (missao_.naoConfiavel) {
+        // Conteúdo não confiável (ex.: desafios personalizados .ovdesafio): nunca executa como pastor.
+        // O esquema é populado numa conexão restrita do papel executor (com timeouts, sem privilégios
+        // administrativos e sujeita às cotas de armazenamento e objetos) e depois fechado para leitura.
+        exigir(prepConn_, "BEGIN; CREATE SCHEMA " + esquemaId + ";"
+                          " REVOKE ALL ON SCHEMA " + esquemaId + " FROM PUBLIC;"
+                          " GRANT USAGE, CREATE ON SCHEMA " + esquemaId + " TO " + execId + ";"
+                          " COMMIT;");
+        if (!seed.empty()) {
+            auto seedConn = conectarExecutor(dsn_, papelExecutor_, false);
+            PQsetNoticeReceiver(seedConn.get(), ignorarAvisoInterno, nullptr);
+            const auto esquemaSeedId = identificadorSql(seedConn, esquema_);
+            exigir(seedConn, "SET search_path TO " + esquemaSeedId + ", pg_temp;");
+            LeitorResultados leitor(seedConn, seed, ProtocoloSql::roteiro);
+            while (auto res = leitor.proximo()) {
+                if (!res->erro.empty()) {
+                    throw std::runtime_error(res->erro);
+                }
+            }
+            if (PQtransactionStatus(seedConn.get()) != PQTRANS_IDLE) {
+                fixo(seedConn, "ROLLBACK;");
+                throw std::runtime_error(mensagem("O SQL de preparo deixou uma transação aberta.",
+                                                  "Setup SQL left an open transaction."));
+            }
+            conferirLimites(seedConn);
+        }
+        if (missao_.consulta) {
+            exigir(prepConn_, "BEGIN; REVOKE CREATE ON SCHEMA " + esquemaId + " FROM " + execId + ";"
+                              " GRANT USAGE ON SCHEMA " + esquemaId + " TO " + execId + ";"
+                              " COMMIT;");
+        }
+        return;
+    }
     if (missao_.consulta) {
         exigir(prepConn_, "BEGIN; CREATE SCHEMA " + esquemaId + ";"
                           " REVOKE ALL ON SCHEMA " + esquemaId + " FROM PUBLIC;"
@@ -309,6 +344,33 @@ void Laboratorio::criarEsquemaPrincipal(std::string_view seed) {
 
 void Laboratorio::criarEsquemaValidacao(const std::string& esquema, std::string_view seed) {
     const auto esquemaId = identificadorSql(prepConn_, esquema);
+    if (missao_.naoConfiavel) {
+        const auto execId = identificadorSql(prepConn_, papelExecutor_);
+        exigir(prepConn_, "BEGIN; CREATE SCHEMA " + esquemaId + ";"
+                          " REVOKE ALL ON SCHEMA " + esquemaId + " FROM PUBLIC;"
+                          " GRANT USAGE, CREATE ON SCHEMA " + esquemaId + " TO " + execId + ";"
+                          " COMMIT;");
+        if (!seed.empty()) {
+            auto seedConn = conectarExecutor(dsn_, papelExecutor_, false);
+            PQsetNoticeReceiver(seedConn.get(), ignorarAvisoInterno, nullptr);
+            const auto esquemaSeedId = identificadorSql(seedConn, esquema);
+            exigir(seedConn, "SET search_path TO " + esquemaSeedId + ", pg_temp;");
+            LeitorResultados leitor(seedConn, seed, ProtocoloSql::roteiro);
+            while (auto res = leitor.proximo()) {
+                if (!res->erro.empty()) {
+                    throw std::runtime_error(res->erro);
+                }
+            }
+            if (PQtransactionStatus(seedConn.get()) != PQTRANS_IDLE) {
+                fixo(seedConn, "ROLLBACK;");
+                throw std::runtime_error(mensagem("O SQL de preparo deixou uma transação aberta.",
+                                                  "Setup SQL left an open transaction."));
+            }
+            conferirLimites(seedConn);
+        }
+        exigir(prepConn_, "REVOKE ALL ON SCHEMA " + esquemaId + " FROM " + execId + ";");
+        return;
+    }
     exigir(prepConn_, "BEGIN; CREATE SCHEMA " + esquemaId + ";"
                       " REVOKE ALL ON SCHEMA " + esquemaId + " FROM PUBLIC;"
                       " SET LOCAL search_path TO " + esquemaId + ", pg_temp;");
@@ -355,6 +417,9 @@ void Laboratorio::limpar() noexcept {
 }
 
 Resultado Laboratorio::consultaReferencia(std::string_view sql, const std::string& esquema) {
+    if (missao_.naoConfiavel) {
+        return consultaValidacao(sql, esquema);
+    }
     const auto esquemaId = identificadorSql(prepConn_, esquema);
     const auto inicio = fixo(prepConn_, "BEGIN READ ONLY; SET LOCAL search_path TO " + esquemaId + ", pg_temp;");
     if (!inicio.erro.empty()) {

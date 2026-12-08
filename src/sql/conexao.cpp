@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <charconv>
+#include <cstdlib>
 #include <cstring>
 #include <utility>
 #include <vector>
@@ -501,8 +502,10 @@ Conexao conectar(std::string_view dsn) {
 Conexao conectarExecutor(std::string_view dsn, std::string_view papel, bool somenteLeitura) {
     const std::string alvo(dsn);
     const std::string usuario(papel);
+    const char* senhaEnv = std::getenv("OVE_EXEC_PASSWORD");
+    const char* senhaExec = (senhaEnv && *senhaEnv) ? senhaEnv : "ovelhas-exec-local";
     const char* chaves[] = {"dbname", "user", "password", "connect_timeout", "client_encoding", nullptr};
-    const char* valores[] = {alvo.c_str(), usuario.c_str(), "ovelhas-exec-local", "5", "UTF8", nullptr};
+    const char* valores[] = {alvo.c_str(), usuario.c_str(), senhaExec, "5", "UTF8", nullptr};
     Conexao conn(PQconnectdbParams(chaves, valores, 1), PQfinish);
     if (PQstatus(conn.get()) != CONNECTION_OK) {
         throw std::runtime_error(limparMensagemPg(PQerrorMessage(conn.get())));
