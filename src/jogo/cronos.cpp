@@ -15,7 +15,7 @@ struct LicaoCronos {
     char resposta;
 };
 
-constexpr std::array<LicaoCronos, 4> pt{{
+constexpr std::array<LicaoCronos, etapasDeCronos> pt{{
     {"O turno que voltou", "A reserva começa com carga 20. A abre uma transação e muda a carga para 35. B lê antes de A executar ROLLBACK. Depois do ROLLBACK, B lê de novo. Quais valores B vai observar?",
      "[1] 35 e 20\n[2] 20 e 20\n[3] 35 e 35",
      "O rollback desfaz a alteração inteira. Antes dele, a própria sessão A já vê a mudança, mas B só vê o valor confirmado.", '2'},
@@ -28,6 +28,12 @@ constexpr std::array<LicaoCronos, 4> pt{{
     {"Gêmeos do Impasse", "A atualiza a estação 1, e B atualiza a estação 2. Sem confirmar, A pede a linha de B e B pede a de A. Nenhuma sessão pode liberar sua primeira linha enquanto espera. Como o PostgreSQL resolve esse ciclo?",
      "[1] As duas alterações cruzadas são confirmadas\n[2] Uma transação é abortada com 40P01\n[3] As sessões sempre esperam até alguém intervir",
      "O PostgreSQL quebra o ciclo abortando uma transação. A vítima pode variar. Adquirir bloqueios na mesma ordem evita este ciclo, e aplicações podem precisar repetir uma transação abortada.", '2'},
+    {"Quatro níveis, duas leituras", "Em cada nível, A lê carga 20 enquanto B ainda prepara a alteração para 35. B confirma, e A repete a leitura sem encerrar sua própria transação. Em quais níveis a segunda leitura vê 35?",
+     "[1] READ UNCOMMITTED e READ COMMITTED\n[2] REPEATABLE READ e SERIALIZABLE\n[3] Todos os quatro níveis",
+     "No PostgreSQL, READ UNCOMMITTED funciona como READ COMMITTED. Os dois usam um snapshot por instrução. REPEATABLE READ e SERIALIZABLE mantêm o snapshot da transação neste experimento.", '1'},
+    {"Uma reserva precisa ficar", "A regra exige que pelo menos uma estação permaneça ativa. Em transações SERIALIZABLE, A e B contam duas estações. Cada sessão tenta desligar uma estação diferente. A confirma primeiro. O que B deve fazer se receber SQLSTATE 40001?",
+     "[1] Reenviar apenas COMMIT\n[2] Reenviar apenas UPDATE\n[3] Abrir nova transação, contar de novo e decidir com o estado atualizado",
+     "O PostgreSQL detecta que as duas decisões juntas não correspondem a uma execução em série. A repetição refaz a leitura e mantém a última estação ativa.", '3'},
 }};
 
 constexpr std::array<LicaoCronos, pt.size()> en{{
@@ -43,11 +49,17 @@ constexpr std::array<LicaoCronos, pt.size()> en{{
     {"The deadlocked twins", "A updates station 1 and B updates station 2. Before committing, A asks for B's row and B asks for A's row. Neither can release its first row while it waits. How does PostgreSQL break this cycle?",
      "[1] Both crossed updates commit\n[2] One transaction is aborted with 40P01\n[3] Both sessions always wait for manual intervention",
      "PostgreSQL breaks the cycle by aborting one transaction. The victim can vary. Taking locks in the same order avoids this cycle, and applications may need to retry a rolled-back transaction.", '2'},
+    {"Four levels, two reads", "At each isolation level, A reads charge 20 while B is preparing the change to 35. B commits, then A reads again without ending its transaction. At which levels does the second read show 35?",
+     "[1] READ UNCOMMITTED and READ COMMITTED\n[2] REPEATABLE READ and SERIALIZABLE\n[3] All four levels",
+     "In PostgreSQL, READ UNCOMMITTED behaves like READ COMMITTED. Both take a snapshot per statement. REPEATABLE READ and SERIALIZABLE keep the transaction snapshot in this experiment.", '1'},
+    {"Keep one reserve online", "At least one station must stay active. In SERIALIZABLE transactions, A and B both count two stations. They try to shut down different stations. A commits first. What should B do if it receives SQLSTATE 40001?",
+     "[1] Retry only COMMIT\n[2] Retry only UPDATE\n[3] Open a new transaction, count again, and decide using the current state",
+     "PostgreSQL detects that the two decisions cannot both succeed in any serial order. The retry reads again and keeps the last station online.", '3'},
 }};
 }
 
 std::optional<Cena> abrirCronos(Partida& p) {
-    if (p.jornada.etapasDeGenesisVencidas != etapasDeGenesis) {
+    if (p.jornada.etapasDeGenesisVencidas < etapasFundamentaisGenesis) {
         p.terminal.paragrafo(texto("Conclua Gênesis para abrir Cronos.", "Complete Genesis to unlock Cronos."));
         return std::nullopt;
     }
@@ -84,6 +96,10 @@ std::optional<Cena> abrirCronos(Partida& p) {
             ++etapas;
             p.salvar();
             p.terminal.pulso(texto("Previsão confirmada", "Prediction confirmed"));
+            if (etapas == etapasFundamentaisCronos) {
+                p.terminal.paragrafo(texto("Leviatã disponível. Você pode continuar com os dois experimentos avançados ou voltar ao mapa.",
+                                          "Leviathan is available. Continue with two advanced experiments or return to the map."));
+            }
         } else {
             p.terminal.paragrafo(texto("Use a observação das duas sessões e tente novamente.", "Use what you observed in the two sessions and try again."));
         }

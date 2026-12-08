@@ -125,11 +125,11 @@ void desenhar(const Partida& p) {
                            "  queries opens the Echo Archive · ctf opens the Flag Board · colosseum fights the bosses again.\n");
         std::cout << texto("  genesis abre a campanha de modelagem (", "  genesis opens the modeling campaign (")
                   << j.etapasDeGenesisVencidas << '/' << etapasDeGenesis << ").\n";
-        if (j.etapasDeGenesisVencidas == etapasDeGenesis) {
+        if (j.etapasDeGenesisVencidas >= etapasFundamentaisGenesis) {
             std::cout << texto("  cronos abre os experimentos com duas sessões (", "  cronos opens the two-session experiments (")
                       << j.etapasDeCronosVencidas << '/' << etapasDeCronos << ").\n";
         }
-        if (j.etapasDeCronosVencidas == etapasDeCronos) {
+        if (j.etapasDeCronosVencidas >= etapasFundamentaisCronos) {
             std::cout << texto("  leviata abre o arquivo de índices (", "  leviata opens the index archive (")
                       << j.etapasDeLeviataVencidas << '/' << etapasDeLeviata << ").\n";
         }

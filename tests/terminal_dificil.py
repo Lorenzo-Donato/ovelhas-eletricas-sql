@@ -266,8 +266,10 @@ def testar_jardim(pasta):
 
     restante = executar(save, (
         "continue\ncronos\ngenesis\n"
-        "WITH RECURSIVE c(attr) AS (SELECT attr FROM start_attributes UNION "
-        "SELECT d.target FROM dependencies d JOIN c ON c.attr=d.source) SELECT attr FROM c ORDER BY attr;\n"
+        "WITH RECURSIVE c(attrs) AS (SELECT ARRAY(SELECT attr FROM start_attributes ORDER BY attr) UNION "
+        "SELECT ARRAY(SELECT DISTINCT v FROM unnest(c.attrs || ARRAY(SELECT target FROM dependencies "
+        "WHERE source <@ c.attrs)) AS u(v) ORDER BY v) FROM c) "
+        "SELECT DISTINCT unnest(attrs) AS attr FROM c ORDER BY attr;\n"
         "ALTER TABLE registry ADD UNIQUE (notebook), ADD UNIQUE (district, badge);\n/check\ngenesis\n"
         "CREATE TABLE radio_channels(radio_id integer REFERENCES radios(id), channel text, PRIMARY KEY(radio_id,channel));\n"
         "INSERT INTO radio_channels SELECT DISTINCT id, unnest(channels) FROM radios;\n/check\ngenesis\n"
@@ -284,8 +286,8 @@ def testar_jardim(pasta):
     assert "Use what you observed in the two sessions and try again." in restante, restante
     assert save.read_text().splitlines()[4].startswith("genesis deus-relatorio cronos 1 leviata 0 ")
 
-    cronos = executar(save, "continue\ncronos\n1\n3\n2\nquit\n")
-    for trecho in ("The shepherd of two realities", "55P03", "40P01", "Cronos complete"):
+    cronos = executar(save, "continue\ncronos\n1\n3\n2\n\nquit\n")
+    for trecho in ("The shepherd of two realities", "55P03", "40P01", "Leviathan is available"):
         assert trecho in cronos, (trecho, cronos[-3800:])
     assert save.read_text().splitlines()[4].startswith("genesis deus-relatorio cronos 4 leviata 0 ")
 
@@ -297,6 +299,26 @@ def testar_jardim(pasta):
     for trecho in ("Use a B-tree with station followed by recorded_at", "Original plan", "Current plan", "Leviathan's archive restored"):
         assert trecho in leviata, (trecho, leviata[-5000:])
     assert save.read_text().splitlines()[4].startswith("genesis deus-relatorio cronos 4 leviata 2 ")
+
+    cronos_avancado = executar(save, "continue\ncronos\n2\n1\n3\nquit\n")
+    for trecho in ("Four levels, two reads", "READ UNCOMMITTED", "READ COMMITTED", "REPEATABLE READ",
+                   "SERIALIZABLE", "try again", "40001", "keeps the last station online", "Cronos complete"):
+        assert trecho in cronos_avancado, (trecho, cronos_avancado[-6000:])
+    assert save.read_text().splitlines()[4].startswith("genesis deus-relatorio cronos 6 leviata 2 ")
+
+    arquivo = executar(save, (
+        "continue\ngenesis\n"
+        "SELECT DISTINCT p.probe, c.channel FROM probe_orbits p JOIN orbit_channels c USING (orbit) "
+        "WHERE EXISTS (SELECT FROM probe_orbits p2 JOIN orbit_channels c2 USING (orbit) "
+        "WHERE p2.probe=p.probe AND c2.channel=c.channel AND p2.orbit<>p.orbit) ORDER BY p.probe, c.channel;\n"
+        "SELECT DISTINCT d.route, d.courier, r.permit FROM deliveries d JOIN deliveries r ON r.route=d.route "
+        "WHERE EXISTS (SELECT FROM deliveries cp WHERE cp.courier=d.courier AND cp.permit=r.permit) "
+        "AND NOT EXISTS (SELECT FROM deliveries old WHERE (old.route,old.courier,old.permit)="
+        "(d.route,d.courier,r.permit)) ORDER BY d.route,d.courier,r.permit;\nquit\n"
+    ))
+    for trecho in ("The rule the decomposition lost", "The third link", "Iris's archive restored"):
+        assert trecho in arquivo, (trecho, arquivo[-6000:])
+    assert save.read_text().splitlines()[4].startswith("genesis arquivo-5fn cronos 6 leviata 2 ")
 
     final = executar(save, (
         "continue\napotheosis\nhorizon\n2\n1\n3\napotheosis\n"
@@ -311,7 +333,7 @@ def testar_jardim(pasta):
     for trecho in ("Complete Horizon to unlock Apotheosis.", "Local simulation with three replicas", "Horizon complete",
                    "City of Dreams restored", "Shepherd of Eternity"):
         assert trecho in final, (trecho, final[-5000:])
-    assert save.read_text().splitlines()[4] == "genesis deus-relatorio cronos 4 leviata 2 horizonte 3 apoteose 2"
+    assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 2 horizonte 3 apoteose 2"
 
 
 if __name__ == "__main__":
