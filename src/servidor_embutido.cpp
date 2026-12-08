@@ -245,6 +245,7 @@ std::unique_ptr<ServidorEmbutido> ServidorEmbutido::iniciarSePossivel() {
         throw falha("Não foi possível configurar credenciais temporárias da sessão.",
                     "Could not configure temporary session credentials.", registro);
     }
+    _wputenv_s(L"OVE_EXEC_PASSWORD", senhaExecW.c_str());
     SetEnvironmentVariableW(L"OVE_EXEC_PASSWORD", senhaExecW.c_str());
     servidor->conexao_ = "host=127.0.0.1 port=" + std::to_string(porta)
         + " dbname=sonhos_sql user=pastor password=" + asciiDeWstring(senhaPastorW);
@@ -275,6 +276,7 @@ ServidorEmbutido::~ServidorEmbutido() {
         fs::remove(base_ / "senha.tmp", erro);
         fs::remove_all(dados_, erro);
     }
+    _wputenv_s(L"OVE_EXEC_PASSWORD", L"");
     SetEnvironmentVariableW(L"OVE_EXEC_PASSWORD", nullptr);
     if (trava_) {
         CloseHandle(trava_);
