@@ -20,4 +20,4 @@ cd android
 gradle assembleRelease
 ```
 
-O APK assinado sai em `android/app/build/outputs/apk/release/`. No GitHub Actions, o workflow `.github/workflows/android.yml` compila, assina e verifica o APK automaticamente na branch `mobile`.
+O APK assinado sai em `android/app/build/outputs/apk/release/`. No GitHub Actions, o workflow `.github/workflows/android.yml` compila, assina e verifica o APK automaticamente em pushes na `main` e nas tags `mobile-v*`.
