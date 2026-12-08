@@ -204,6 +204,11 @@ for abi in "${abis[@]}"; do
         patchelf --replace-needed libpq.so.5 libpq.so "$jni_dir/libovelhas.so"
     fi
 
+    # Garante $ORIGIN no RUNPATH para que o linker Android ache libpq.so/libandroid-shmem.so mesmo sem LD_LIBRARY_PATH.
+    for elf in "$jni_dir/"*.so; do
+        patchelf --set-rpath '$ORIGIN' "$elf" || true
+    done
+
     # Remove símbolos de debug (preservando .dynsym de libpostgres.so para módulos carregáveis).
     "$strip_bin" --strip-debug "$jni_dir/"*.so || true
 

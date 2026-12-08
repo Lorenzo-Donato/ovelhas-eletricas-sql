@@ -1,6 +1,7 @@
 package io.github.lorenzodonato.ovelhaseletricas
 
 import android.content.Context
+import android.os.Build
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.BufferedReader
@@ -245,7 +246,13 @@ class PostgresRuntime(private val context: Context) {
         val stampFile = File(shareDir, ".extract-stamp")
         val expectedStamp = buildString {
             val pkg = context.packageManager.getPackageInfo(context.packageName, 0)
-            append(pkg.longVersionCode)
+            val version = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pkg.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                pkg.versionCode.toLong()
+            }
+            append(version)
             append(':')
             append(pkg.lastUpdateTime)
         }

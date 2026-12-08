@@ -151,6 +151,95 @@ jobs:
             dist/SHA256SUMS.txt
           if-no-files-found: error
 
+  android-emulator-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Habilitar KVM para emulador Android x86_64
+        run: |
+          if [[ -e /dev/kvm ]]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+
+      - name: Instalar dependências de build
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq patchelf bison flex zip unzip perl ninja-build
+
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Garantir SDK 35, Build-Tools 35 e NDK
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKMGR="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMGR" --licenses >/dev/null || true
+          "$SDKMGR" --install "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" >/dev/null
+          NDK="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-$(ls -d "$SDK"/ndk/* 2>/dev/null | sort -V | tail -1)}}"
+          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK" >> "$GITHUB_ENV"
+
+      - name: Compilar artefatos x86_64 para teste real no emulador Android
+        run: bash empacotar/android.sh x86_64
+
+      - name: Montar APK de teste x86_64
+        working-directory: android
+        run: gradle assembleDebug --no-daemon -Povelhas.abis=x86_64
+
+      - name: Rodar APK em emulador Android real (API 34) e verificar PostgreSQL 17 + jogo
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            set -euo pipefail
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -c
+            adb shell am start -W -n io.github.lorenzodonato.ovelhaseletricas/.MainActivity
+            pronto=false
+            for i in $(seq 1 45); do
+              sleep 2
+              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+              ui="$(adb shell cat /sdcard/ui.xml 2>/dev/null || true)"
+              if echo "$ui" | grep -qiE 'pronto|ready'; then
+                if echo "$ui" | grep -qiE 'nova jornada|new journey|sonham com sql|dream in sql|pasto|pasture'; then
+                  echo "==> App iniciou PostgreSQL 17 e abriu o jogo com sucesso na iteração $i!"
+                  pronto=true
+                  break
+                fi
+              fi
+              if echo "$ui" | grep -qiE '\[ERRO\]|Erro ao iniciar|Startup error'; then
+                echo "==> ERRO detectado na tela do app:" >&2
+                echo "$ui" >&2
+                adb logcat -d -t 200 >&2
+                exit 1
+              fi
+            done
+            if [[ "$pronto" != true ]]; then
+              echo "==> Timeout aguardando o jogo iniciar no emulador." >&2
+              adb shell cat /sdcard/ui.xml 2>/dev/null >&2 || true
+              adb logcat -d -t 200 >&2
+              exit 1
+            fi
+            echo "==> Trecho da tela do terminal no emulador:"
+            adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -iE 'PostgreSQL|vigília|Ovelhas|jornada|menu|pasto|1\)' | head -20 || true
+
   desktop-check:
     runs-on: ubuntu-latest
     steps:
