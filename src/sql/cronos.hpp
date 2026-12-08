@@ -4,7 +4,8 @@
 
 #include <string_view>
 
-enum class ExperimentoCronos { rollback, visibilidade, bloqueio, impasse };
-inline constexpr int etapasDeCronos = 4;
+enum class ExperimentoCronos { rollback, visibilidade, bloqueio, impasse, isolamento, serializacao, total };
+inline constexpr int etapasFundamentaisCronos = static_cast<int>(ExperimentoCronos::isolamento);
+inline constexpr int etapasDeCronos = static_cast<int>(ExperimentoCronos::total);
 
 Resultado executarExperimentoCronos(std::string_view conexao, ExperimentoCronos experimento);

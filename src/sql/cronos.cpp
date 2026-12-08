@@ -2,6 +2,7 @@
 #include "i18n/idioma.hpp"
 #include "sql/laboratorio.hpp"
 
+#include <array>
 #include <stdexcept>
 
 namespace {
@@ -15,6 +16,66 @@ void exigirObservacao(bool correta) {
         throw std::runtime_error(mensagem("O PostgreSQL retornou um estado inesperado para esta demonstração.",
                                          "PostgreSQL returned an unexpected state for this demonstration."));
     }
+}
+
+void compararIsolamento(pg::Conexao& a, pg::Conexao& b, Resultado& saida) {
+    struct Nivel {
+        std::string_view nome;
+        std::string_view segundaLeitura;
+    };
+    constexpr std::array niveis{
+        Nivel{"READ UNCOMMITTED", "35"}, Nivel{"READ COMMITTED", "35"},
+        Nivel{"REPEATABLE READ", "20"}, Nivel{"SERIALIZABLE", "20"},
+    };
+    saida.colunas = {mensagem("Isolamento de A", "Isolation of A"),
+                    mensagem("Antes do COMMIT de B", "Before B commits"),
+                    mensagem("Depois do COMMIT de B", "After B commits")};
+    for (const auto& nivel : niveis) {
+        pg::exigir(b, "UPDATE reserves SET charge = 20 WHERE station = 1;");
+        pg::exigir(a, "BEGIN ISOLATION LEVEL " + std::string(nivel.nome) + ";");
+        pg::exigir(b, "BEGIN; UPDATE reserves SET charge = 35 WHERE station = 1;");
+        const auto antes = carga(a);
+        pg::exigir(b, "COMMIT;");
+        const auto depois = carga(a);
+        pg::exigir(a, "COMMIT;");
+        exigirObservacao(antes == "20" && depois == nivel.segundaLeitura);
+        saida.linhas.push_back({std::string(nivel.nome), antes, depois});
+    }
+}
+
+void repetirAposSerializacao(pg::Conexao& a, pg::Conexao& b, Resultado& saida) {
+    constexpr auto iniciar = "BEGIN ISOLATION LEVEL SERIALIZABLE;";
+    constexpr auto contar = "SELECT COUNT(*) FROM reserves WHERE charge > 0;";
+    constexpr auto desligarB = "UPDATE reserves SET charge = 0 WHERE station = 2;";
+    const auto ativas = [&](pg::Conexao& sessao) {
+        return pg::exigir(sessao, contar).linhas.at(0).at(0).value();
+    };
+    pg::exigir(a, iniciar);
+    pg::exigir(b, iniciar);
+    const auto antesA = ativas(a);
+    const auto antesB = ativas(b);
+    pg::exigir(a, "UPDATE reserves SET charge = 0 WHERE station = 1; COMMIT;");
+    auto tentativa = pg::consultar(b, desligarB);
+    if (tentativa.erro.empty()) {
+        tentativa = pg::consultar(b, "COMMIT;");
+    }
+    exigirObservacao(antesA == "2" && antesB == "2" && tentativa.codigo == "40001");
+    if (PQtransactionStatus(b.get()) == PQTRANS_INERROR) {
+        pg::exigir(b, "ROLLBACK;");
+    }
+    // A repetição abre outro snapshot e refaz a decisão inteira.
+    pg::exigir(b, iniciar);
+    const auto novaLeitura = ativas(b);
+    if (novaLeitura == "2") {
+        pg::exigir(b, desligarB);
+    }
+    pg::exigir(b, "COMMIT;");
+    const auto final = ativas(a);
+    exigirObservacao(novaLeitura == "1" && final == "1");
+    saida.linhas = {{"A", "SELECT COUNT", antesA}, {"B", "SELECT COUNT", antesB},
+                   {"A", "UPDATE + COMMIT", "OK"}, {"B", "UPDATE + COMMIT", tentativa.codigo},
+                   {"B", "BEGIN + SELECT COUNT", novaLeitura}, {"B", "COMMIT", "OK"},
+                   {"A", "SELECT COUNT", final}};
 }
 }
 
@@ -82,6 +143,14 @@ Resultado executarExperimentoCronos(std::string_view conexao, ExperimentoCronos 
                             {"B", "UPDATE station = 1", perdeuB ? "40P01" : "OK"}};
             break;
         }
+        case ExperimentoCronos::isolamento:
+            compararIsolamento(a, b, saida);
+            break;
+        case ExperimentoCronos::serializacao:
+            repetirAposSerializacao(a, b, saida);
+            break;
+        case ExperimentoCronos::total:
+            throw std::out_of_range("Experimento Cronos");
     }
     saida.total = static_cast<int>(saida.linhas.size());
     return saida;

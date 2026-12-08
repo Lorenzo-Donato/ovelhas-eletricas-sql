@@ -1,5 +1,11 @@
 # Changelog
 
+## Ciência dos Sonhos 3.0 · Modelagem e isolamento
+
+- Dois experimentos opcionais com PostgreSQL comparam os quatro níveis de isolamento e repetem uma transação rejeitada com `40001`. Leviatã segue disponível após os quatro experimentos iniciais.
+- A Cidade de Gênesis ensina o fecho de dependências compostas e valida regras que exigem vários atributos.
+- O Arquivo de Íris ganha exercícios de BCNF, preservação de dependências e 5FN depois do Deus da Redundância.
+
 ## Ciência dos Sonhos 3.0 · Memórias da Vigília
 
 - Chefes e lobos apresentam lições e exemplos bilíngues antes do objetivo no modo Normal. As dicas do Caderno mostram número e título das fichas sugeridas.

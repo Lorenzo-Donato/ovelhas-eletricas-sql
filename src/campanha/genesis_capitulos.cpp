@@ -12,11 +12,11 @@ struct LicaoGenesis {
     std::string_view recompensa;
 };
 
-constexpr std::array<LicaoGenesis, 5> pt{{
+constexpr std::array<LicaoGenesis, 7> pt{{
     {"O fecho da Cidade",
-     "A dependência A → B diz que conhecer A determina B. O fecho de um conjunto contém seus atributos iniciais e tudo que eles determinam. Se A determina B e B determina C, o fecho de A contém A, B e C. Se B também determina A, o conjunto de atributos continua o mesmo. Numa CTE recursiva, UNION descarta atributos já encontrados, encerrando a busca mesmo com ciclos.",
-     "Liste em uma coluna os atributos do fecho de start_attributes pelas dependências de uma coluna em dependencies. Inclua os atributos iniciais, mostre cada atributo uma vez e ordene pelo nome.",
-     "Na âncora, leia start_attributes. No passo recursivo, encontre dependências cujo source já está no fecho e acrescente target. Use UNION entre as duas etapas.",
+     "A → B diz que conhecer A determina B. A dependência composta {A, B} → C só vale quando os dois atributos já são conhecidos. Por exemplo, com A → B e {A, B} → C, o fecho de {A} cresce de {A} para {A, B} e depois para {A, B, C}. Em SQL, ARRAY['A','B'] <@ ARRAY['A','B','C'] retorna true porque todos os elementos da esquerda estão à direita.",
+     "Liste em uma coluna o fecho dos atributos de start_attributes sob as regras em dependencies. Cada regra exige todos os atributos do array source e acrescenta target. Inclua os atributos iniciais, mostre cada atributo uma vez e ordene pelo nome.",
+     "Na âncora, forme o array dos atributos iniciais. Em cada passo, use source <@ attrs, acrescente os alvos e ordene os atributos distintos. UNION encerra a recursão quando o array não cresce. Use UNNEST no maior conjunto para devolver uma linha por atributo.",
      "Cobre separa o que uma inscrição determina do que precisa ser registrado ao lado dela."},
     {"Dois nomes para o mesmo registro",
      "Uma chave candidata determina toda a linha e perde essa propriedade se você tirar qualquer uma de suas colunas. Uma delas pode virar PRIMARY KEY. As demais continuam sendo candidatas e podem ser impostas por UNIQUE em colunas obrigatórias. Nesta Cidade, o crachá se repete entre bairros. Dentro de cada bairro ele é único.",
@@ -38,13 +38,23 @@ constexpr std::array<LicaoGenesis, 5> pt{{
      "Em dispatches, liste os rebanhos para os quais juntar as duas projeções por flock criaria pelo menos um trio (flock, beacon, watch) ausente de dispatches. Mostre cada flock uma vez e ordene pelo código.",
      "Monte as duas projeções com DISTINCT e junte por flock. Compare os trios produzidos aos originais com EXCEPT ou NOT EXISTS.",
      "O Deus só pode apagar vínculos quando consegue reconstruir os fatos. Os rebanhos marcados recuperam seus registros."},
+    {"A regra que a decomposição perdeu",
+     "Na forma normal de Boyce–Codd (BCNF), todo determinante de uma dependência não trivial é uma superchave. Em (probe, channel, orbit), a órbita determina o canal, mas várias sondas usam a mesma órbita. Separar orbit_channels e probe_orbits elimina esse problema e preserva a junção dos dados originais. As duas tabelas, porém, podem admitir novos pares que violam (probe, channel) → orbit.",
+     "Junte as duas tabelas e liste os pares (probe, channel) com mais de uma órbita distinta. Ordene por sonda e canal.",
+     "Use JOIN pela coluna orbit, depois GROUP BY probe, channel e HAVING COUNT(DISTINCT orbit) > 1.",
+     "Íris comprovou que a junção sem perda e a preservação de dependências são garantias diferentes."},
+    {"O terceiro vínculo",
+     "A 5FN considera dependências de junção que podem envolver três ou mais projeções. Considere entregas (route, courier, permit). A regra proposta diz que qualquer trio é válido quando seus três pares existem. Se a junção dos pares inventa uma entrega, este conjunto refuta a regra. Um conjunto sem linhas extras ainda precisa da regra de negócio para justificar a decomposição.",
+     "Em deliveries, forme as projeções (route, courier), (route, permit) e (courier, permit). Liste os trios (route, courier, permit) que as três projeções permitem, mas que deliveries não registra. Ordene pelas três colunas.",
+     "Junte os dois primeiros pares pela rota e o terceiro por entregador e autorização. Use EXCEPT para remover os trios existentes.",
+     "Íris identifica quais entregas precisam manter o vínculo entre os três atributos."},
 }};
 
-constexpr std::array<LicaoGenesis, 5> en{{
+constexpr std::array<LicaoGenesis, pt.size()> en{{
     {"The city's closure",
-     "The dependency A → B says knowing A determines B. A set's closure includes its starting attributes and everything they determine. If A determines B and B determines C, the closure of A contains A, B and C. A cycle back to A adds no new attribute. In a recursive CTE, UNION removes duplicates and stops the search when there is nothing new to add.",
-     "List the closure of start_attributes under the single-column dependencies in dependencies. Include the starting attributes, return each attribute once, and sort by name.",
-     "Read start_attributes in the anchor. In the recursive step, find dependencies whose source is already in the closure and add target. Use UNION between the steps.",
+     "A → B says knowing A determines B. The composite dependency {A, B} → C requires both attributes. Given A → B and {A, B} → C, the closure of {A} grows to {A, B} and then to {A, B, C}. In SQL, ARRAY['A','B'] <@ ARRAY['A','B','C'] returns true because every element on the left is on the right.",
+     "List the closure of start_attributes under the rules in dependencies. Each rule requires every attribute in the source array and adds target. Include the starting attributes, return each attribute once, and sort by name.",
+     "Start with an array of initial attributes. In each step, use source <@ attrs, add the targets, then sort the distinct attributes. UNION stops the recursion when the array stops growing. Use UNNEST on the largest set to return one row per attribute.",
      "Cobre separates the facts an inscription determines from those that must be recorded separately."},
     {"Two names for the same record",
      "A candidate key determines the entire row, and every column in the key is necessary. One candidate can become the PRIMARY KEY. Use UNIQUE over required columns to enforce the other candidates. In this city a badge number can repeat across districts. Within a district it is unique.",
@@ -66,6 +76,16 @@ constexpr std::array<LicaoGenesis, 5> en{{
      "From dispatches, list the flocks where joining those projections by flock would produce at least one (flock, beacon, watch) triple absent from dispatches. Return each flock once and sort by code.",
      "Build both projections with DISTINCT and join them by flock. Compare the generated triples with the original triples using EXCEPT or NOT EXISTS.",
      "The God may erase a link only when it can rebuild the facts. The flagged flocks get their records back."},
+    {"The rule the decomposition lost",
+     "In Boyce–Codd normal form (BCNF), every determinant of a nontrivial dependency is a superkey. In (probe, channel, orbit), an orbit determines the channel, but several probes share an orbit. Splitting the data into orbit_channels and probe_orbits fixes that issue and preserves the join of the original data. The two tables can still accept new pairs that violate (probe, channel) → orbit.",
+     "Join the two tables and list each (probe, channel) pair with more than one distinct orbit. Sort by probe and channel.",
+     "JOIN on orbit, then use GROUP BY probe, channel and HAVING COUNT(DISTINCT orbit) > 1.",
+     "Iris showed that a lossless join and dependency preservation are different guarantees."},
+    {"The third link",
+     "Fifth normal form considers join dependencies that can involve three or more projections. Consider deliveries (route, courier, permit). The proposed rule says a delivery is valid whenever its three pairs exist. If joining the pairs invents a delivery, this dataset disproves the rule. A dataset with no extra rows still needs the business rule to justify the decomposition.",
+     "From deliveries, project (route, courier), (route, permit), and (courier, permit). List the (route, courier, permit) triples licensed by all three projections and missing from deliveries. Sort by all three columns.",
+     "Join the first two pairs on route and the third on both courier and permit. Use EXCEPT to remove existing triples.",
+     "Iris identifies which deliveries need to keep the link between all three attributes."},
 }};
 
 struct ExerciciosGenesis {
@@ -78,16 +98,16 @@ struct ExerciciosGenesis {
 
 constexpr auto inicioFecho = R"SQL(
 CREATE TABLE start_attributes(attr text PRIMARY KEY);
-CREATE TABLE dependencies(source text, target text, PRIMARY KEY(source,target));
+CREATE TABLE dependencies(source text[], target text, PRIMARY KEY(source,target));
 )SQL";
 // O primeiro conjunto contém um ciclo e um ramo desconectado. O segundo começa em mais de um atributo.
 const std::string fechoPrincipal = std::string(inicioFecho) + R"SQL(
 INSERT INTO start_attributes VALUES ('A');
-INSERT INTO dependencies VALUES ('A','B'),('B','C'),('C','A'),('C','D'),('X','Z');
+INSERT INTO dependencies VALUES ('{A}','B'),('{A,B}','C'),('{C}','A'),('{B,C}','D'),('{A,X}','Z'),('{X}','Y');
 )SQL";
 const std::string fechoAlternativo = std::string(inicioFecho) + R"SQL(
 INSERT INTO start_attributes VALUES ('P'),('T'),('Q');
-INSERT INTO dependencies VALUES ('P','R'),('R','Q'),('Q','S'),('V','W');
+INSERT INTO dependencies VALUES ('{P,Q}','R'),('{R,T}','S'),('{S}','Q'),('{P,V}','W');
 )SQL";
 
 constexpr auto criarDespachos = R"SQL(CREATE TABLE dispatches(flock text, beacon text, watch text, PRIMARY KEY(flock,beacon,watch));
@@ -101,15 +121,48 @@ INSERT INTO dispatches VALUES ('V','sun','dawn'),('V','sun','noon'),('V','moon',
  ('X','sun','dawn'),('X','sun','noon'),('Y','sun','dawn'),('Y','moon','noon'),('Y','sun','dusk');
 )SQL";
 
+constexpr auto criarOrbitas = R"SQL(
+CREATE TABLE orbit_channels(orbit text PRIMARY KEY, channel text NOT NULL);
+CREATE TABLE probe_orbits(probe text, orbit text REFERENCES orbit_channels(orbit), PRIMARY KEY(probe,orbit));
+)SQL";
+const std::string orbitasPrincipal = std::string(criarOrbitas) + R"SQL(
+INSERT INTO orbit_channels VALUES ('o1','red'),('o2','red'),('o3','blue');
+INSERT INTO probe_orbits VALUES ('p1','o1'),('p1','o2'),('p1','o3'),('p2','o1'),('p2','o3');
+)SQL";
+const std::string orbitasAlternativo = std::string(criarOrbitas) + R"SQL(
+INSERT INTO orbit_channels VALUES ('o4','green'),('o5','yellow'),('o6','yellow'),('o7','green');
+INSERT INTO probe_orbits VALUES ('p3','o4'),('p3','o7'),('p4','o5'),('p4','o6'),('p5','o4'),('p5','o5');
+)SQL";
+
+constexpr auto criarEntregas = R"SQL(
+CREATE TABLE deliveries(route text, courier text, permit text, PRIMARY KEY(route,courier,permit));
+)SQL";
+const std::string entregasPrincipal = std::string(criarEntregas) + R"SQL(
+INSERT INTO deliveries VALUES ('A','X','red'),('A','Y','blue'),('B','X','blue'),('A','Y','green');
+)SQL";
+const std::string entregasAlternativo = std::string(criarEntregas) + R"SQL(
+INSERT INTO deliveries VALUES ('Lake','M','silver'),('Lake','N','gold'),('Hill','M','gold'),
+ ('Hill','N','gold'),('Town','P','bronze'),('Town','Q','bronze');
+)SQL";
+
 const std::array<ExerciciosGenesis, pt.size()> exercicios{{
-    {"  start_attributes(attr) · dependencies(source, target)",
+    {"  start_attributes(attr) · dependencies(source text[], target text)",
      fechoPrincipal,
-     R"SQL(WITH RECURSIVE closure(attr) AS (
-    SELECT attr FROM start_attributes
+     R"SQL(WITH RECURSIVE closure(attrs) AS (
+    SELECT ARRAY(SELECT attr FROM start_attributes ORDER BY attr)
     UNION
-    SELECT d.target FROM dependencies d JOIN closure c ON c.attr = d.source
+    SELECT ARRAY(
+        SELECT DISTINCT attr
+        FROM unnest(c.attrs || ARRAY(
+            SELECT target FROM dependencies WHERE source <@ c.attrs
+        )) AS new_attrs(attr)
+        ORDER BY attr
+    )
+    FROM closure c
 )
-SELECT attr FROM closure ORDER BY attr;)SQL", {}, fechoAlternativo},
+SELECT unnest(attrs) AS attr
+FROM (SELECT attrs FROM closure ORDER BY cardinality(attrs) DESC LIMIT 1) AS complete
+ORDER BY attr;)SQL", {}, fechoAlternativo},
     {"  registry(id, district, badge, notebook)",
      R"SQL(CREATE TABLE registry(id integer PRIMARY KEY, district text NOT NULL, badge integer NOT NULL, notebook text NOT NULL);
 INSERT INTO registry VALUES (1,'N',11,'a'),(2,'S',11,'b'),(3,'S',20,'c');)SQL",
@@ -180,6 +233,22 @@ SELECT EXISTS (SELECT FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c
             EXCEPT SELECT flock, beacon, watch FROM dispatches
         )
 SELECT DISTINCT flock FROM spurious ORDER BY flock;)SQL", {}, despachosAlternativo},
+    {"  orbit_channels(orbit, channel) · probe_orbits(probe, orbit)", orbitasPrincipal,
+     R"SQL(SELECT probe, channel
+FROM probe_orbits JOIN orbit_channels USING (orbit)
+GROUP BY probe, channel
+HAVING COUNT(DISTINCT orbit) > 1
+ORDER BY probe, channel;)SQL", {}, orbitasAlternativo},
+    {"  deliveries(route, courier, permit)", entregasPrincipal,
+     R"SQL(WITH route_courier AS (SELECT DISTINCT route, courier FROM deliveries),
+     route_permit AS (SELECT DISTINCT route, permit FROM deliveries),
+     courier_permit AS (SELECT DISTINCT courier, permit FROM deliveries)
+SELECT route, courier, permit
+FROM route_courier JOIN route_permit USING (route)
+JOIN courier_permit USING (courier, permit)
+EXCEPT
+SELECT route, courier, permit FROM deliveries
+ORDER BY route, courier, permit;)SQL", {}, entregasAlternativo},
 }};
 }
 

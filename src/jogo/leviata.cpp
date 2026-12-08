@@ -3,7 +3,7 @@
 #include "sql/cronos.hpp"
 
 std::optional<Cena> abrirLeviata(Partida& p) {
-    if (p.jornada.etapasDeCronosVencidas != etapasDeCronos) {
+    if (p.jornada.etapasDeCronosVencidas < etapasFundamentaisCronos) {
         p.terminal.paragrafo(texto("Conclua Cronos para abrir Leviatã.", "Complete Cronos to unlock Leviathan."));
         return std::nullopt;
     }
