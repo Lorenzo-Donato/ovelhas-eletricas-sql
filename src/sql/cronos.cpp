@@ -476,11 +476,7 @@ bool BancadaCronos::cancelar(SessaoCronos sessao) {
     const std::string pidStr = std::to_string(pid);
     const std::string_view params[] = {pidStr};
     const auto r = pg::consultarParametros(controle, "SELECT pg_catalog.pg_cancel_backend($1::integer);", params);
-    const bool pediu = r.erro.empty() && !r.linhas.empty() && r.linhas.front().front() == Celula{"t"};
-    if (ocupadas_[idx]) {
-        (void)tentarColetar(sessao, 750);
-    }
-    return pediu;
+    return r.erro.empty() && !r.linhas.empty() && r.linhas.front().front() == Celula{"t"};
 }
 
 Resultado BancadaCronos::inspecionarBloqueios() {
@@ -509,6 +505,7 @@ void BancadaCronos::reiniciar() {
     for (const auto s : {SessaoCronos::a, SessaoCronos::b}) {
         if (emExecucao(s)) {
             (void)cancelar(s);
+            (void)tentarColetar(s, 300);
         }
     }
     sessoes_[0].reset();
