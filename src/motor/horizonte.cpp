@@ -57,3 +57,29 @@ std::size_t particaoDe(std::size_t chave, std::size_t particoes) {
     }
     return chave % particoes;
 }
+
+CargaConcorrente escreverCarga(std::span<const CargaConcorrente> lidas, std::size_t escritor, int carga) {
+    CargaConcorrente nova{{}, carga};
+    for (const auto& registro : lidas) {
+        for (std::size_t i = 0; i < nova.conhecida.size(); ++i) {
+            nova.conhecida[i] = std::max(nova.conhecida[i], registro.conhecida[i]);
+        }
+    }
+    ++nova.conhecida.at(escritor);
+    return nova;
+}
+
+std::vector<CargaConcorrente> reconciliarCargas(std::span<const CargaConcorrente> recebidas) {
+    std::vector<CargaConcorrente> atuais;
+    for (const auto& registro : recebidas) {
+        const bool superado = std::ranges::any_of(recebidas, [&](const auto& outro) {
+            return outro.conhecida != registro.conhecida
+                && outro.conhecida[0] >= registro.conhecida[0] && outro.conhecida[1] >= registro.conhecida[1];
+        });
+        if (!superado && std::ranges::find(atuais, registro) == atuais.end()) {
+            atuais.push_back(registro);
+        }
+    }
+    std::ranges::sort(atuais);
+    return atuais;
+}

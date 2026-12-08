@@ -94,7 +94,7 @@ std::vector<Conquista> conquistas(const Jornada& j) {
          j.vitoriasNoColiseu(2), totalDistritos},
         {texto("Pastor da Eternidade", "Shepherd of Eternity"),
          texto("Restaure a Cidade dos Sonhos em Apoteose.", "Restore the City of Dreams in Apotheosis."),
-         j.etapasDaApoteoseVencidas, etapasDaApoteose},
+         std::min(j.etapasDaApoteoseVencidas, etapasSqlApoteose), etapasSqlApoteose},
     };
 }
 

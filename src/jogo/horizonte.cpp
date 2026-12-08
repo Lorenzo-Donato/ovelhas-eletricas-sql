@@ -24,6 +24,9 @@ constexpr std::array<Previsao, etapasDeHorizonte> pt{{
     {"O endereço do rebanho",
      "Uma réplica guarda uma cópia do mesmo dado. Particionar distribui chaves diferentes entre grupos. Nesta demonstração, a partição é o resto da divisão da chave pela quantidade de partições, começando em zero. Para onde vai a chave 7 com 2 e com 4 partições?\n[1] 0 e 0\n[2] 1 e 1\n[3] 1 e 3",
      "Mudar o número de partições muda o destino de algumas chaves. Uma migração de partições precisa saber quais registros mover e quando leitores podem usar o novo mapeamento.", '3'},
+    {"Dois autores, duas versões",
+     "Nesta simulação, A e B aceitam escritas locais enquanto estão separados. A registra carga 35 com relógio [1,0]. B registra 50 com [0,1]. Cada posição conta as escritas conhecidas de A e de B. Uma versão pode substituir outra quando conhece pelo menos o mesmo número de escritas de cada autor e a supera em algum deles. O que acontece quando C recebe as duas versões?\n[1] Conserva apenas 35\n[2] Conserva as duas até a resolução\n[3] Conserva apenas 50",
+     "Cada versão conhece uma escrita que a outra desconhece. O simulador conserva as duas. Depois de ler ambas e escolher 50, A publica [2,1]. Essa versão inclui o histórico das duas escritas e pode substituí-las.", '2'},
 }};
 
 constexpr std::array<Previsao, etapasDeHorizonte> en{{
@@ -36,12 +39,30 @@ constexpr std::array<Previsao, etapasDeHorizonte> en{{
     {"The flock's address",
      "Replication keeps copies of the same data. Partitioning distributes different keys across groups. Here, a key's partition is the remainder when dividing by the number of partitions, starting from zero. Where does key 7 go with 2 and with 4 partitions?\n[1] 0 and 0\n[2] 1 and 1\n[3] 1 and 3",
      "Changing the partition count moves some keys. A partition migration needs to track which records move and when readers can use the new mapping.", '3'},
+    {"Two writers, two versions",
+     "In this simulation, A and B accept local writes while partitioned. A records charge 35 with clock [1,0]. B records 50 with [0,1]. Each position counts the known writes from A and B. One version can replace another if it knows at least as many writes from each writer and more from at least one. What happens when C receives both versions?\n[1] It keeps only 35\n[2] It keeps both until resolution\n[3] It keeps only 50",
+     "Each version knows about a write the other has not seen. The simulator retains both. After reading both and choosing 50, A publishes [2,1]. That version includes both histories and can replace them.", '2'},
 }};
+
+std::string mostrarCarga(const CargaConcorrente& registro) {
+    return "[" + std::to_string(registro.conhecida[0]) + "," + std::to_string(registro.conhecida[1])
+        + "] · " + std::to_string(registro.carga);
+}
 
 Resultado observar(int etapa) {
     Resultado r;
     r.colunas = {mensagem("Observação", "Observation"), mensagem("Resultado", "Result")};
-    if (etapa == 2) {
+    if (etapa == etapasFundamentaisHorizonte) {
+        const auto a = escreverCarga({}, 0, 35);
+        const auto b = escreverCarga({}, 1, 50);
+        const auto emC = reconciliarCargas(std::array{a, b, a});
+        const auto resolvida = escreverCarga(emC, 0, 50);
+        const auto convergente = reconciliarCargas(std::array{a, resolvida, b});
+        r.linhas = {{mensagem("Escrita em A", "Write on A"), mostrarCarga(a)},
+                    {mensagem("Escrita em B", "Write on B"), mostrarCarga(b)},
+                    {mensagem("Versões em C", "Versions on C"), std::to_string(emC.size())},
+                    {mensagem("C após a resolução", "C after resolution"), mostrarCarga(convergente.at(0))}};
+    } else if (etapa == 2) {
         r.linhas = {{mensagem("Chave 7 com 2 partições", "Key 7 with 2 partitions"), std::to_string(particaoDe(7, 2))},
                     {mensagem("Chave 7 com 4 partições", "Key 7 with 4 partitions"), std::to_string(particaoDe(7, 4))}};
     } else {
@@ -80,7 +101,7 @@ std::optional<Cena> abrirHorizonte(Partida& p) {
         return std::nullopt;
     }
     const auto& previsoes = idiomaAtual() == Idioma::portugues ? pt : en;
-    p.terminal.paragrafo(texto("Simulação local com três réplicas e um único escritor.", "Local simulation with three replicas and one writer."));
+    p.terminal.paragrafo(texto("Simulação local com três réplicas.", "Local simulation with three replicas."));
     while (etapas < etapasDeHorizonte) {
         const auto& previsao = previsoes.at(etapas);
         p.terminal.titulo(previsao.titulo);
@@ -102,6 +123,10 @@ std::optional<Cena> abrirHorizonte(Partida& p) {
             ++etapas;
             p.salvar();
             p.terminal.pulso(texto("Previsão confirmada", "Prediction confirmed"));
+            if (etapas == etapasFundamentaisHorizonte) {
+                p.terminal.paragrafo(texto("Apoteose disponível. Você pode praticar a conciliação entre dois escritores ou voltar ao mapa.",
+                                          "Apotheosis is available. Try two-writer reconciliation or return to the map."));
+            }
         }
     }
     p.terminal.pulso(texto("Horizonte concluído", "Horizon complete"));
