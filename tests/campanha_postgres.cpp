@@ -1315,7 +1315,42 @@ bool conferirCronos(const char* conexao) {
             return false;
         }
     }
-    return true;
+
+    // Bancada livre manual A/B: testa MVCC, lock_timeout (55P03), SAVEPOINT/25P02 e reset.
+    BancadaCronos bancada(conexao);
+    const auto aIni = bancada.executar(SessaoCronos::a, "BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT charge FROM reserves WHERE station = 1;");
+    const auto bUpd = bancada.executar(SessaoCronos::b, "UPDATE reserves SET charge = 35 WHERE station = 1;");
+    const auto aDurante = bancada.executar(SessaoCronos::a, "SELECT charge FROM reserves WHERE station = 1;");
+    const auto aApos = bancada.executar(SessaoCronos::a, "COMMIT; SELECT charge FROM reserves WHERE station = 1;");
+    if (!aIni.erro.empty() || !bUpd.erro.empty() || !aDurante.erro.empty() || !aApos.erro.empty()
+        || aIni.linhas != std::vector<Linha>{{"20"}}
+        || aDurante.linhas != std::vector<Linha>{{"20"}}
+        || aApos.linhas != std::vector<Linha>{{"35"}}
+        || bancada.estado(SessaoCronos::a) != "idle") {
+        std::cerr << "Bancada livre A/B de Cronos falhou no cenário MVCC.\n";
+        return false;
+    }
+
+    bancada.reiniciar();
+    bancada.executar(SessaoCronos::a, "BEGIN; UPDATE reserves SET charge = 55 WHERE station = 1;");
+    const auto bLock = bancada.executar(SessaoCronos::b, "SET lock_timeout = '150ms'; UPDATE reserves SET charge = 70 WHERE station = 1;");
+    if (bLock.codigo != "55P03" || bancada.estado(SessaoCronos::a) != "tx") {
+        std::cerr << "Bancada livre A/B de Cronos deveria relatar 55P03 sob lock_timeout (" << bLock.codigo << ").\n";
+        return false;
+    }
+    bancada.executar(SessaoCronos::a, "SAVEPOINT p1;");
+    const auto aDup = bancada.executar(SessaoCronos::a, "INSERT INTO reserves VALUES (1, 99);");
+    const auto aAbort = bancada.executar(SessaoCronos::a, "SELECT charge FROM reserves WHERE station = 1;");
+    if (aDup.codigo != "23505" || aAbort.codigo != "25P02" || bancada.estado(SessaoCronos::a) != "erro!") {
+        std::cerr << "Bancada livre A/B de Cronos deveria expor estado abortado (25P02).\n";
+        return false;
+    }
+    bancada.reiniciar();
+    const auto restaurado = bancada.executar(SessaoCronos::b, "SELECT charge FROM reserves ORDER BY station;");
+    return restaurado.erro.empty()
+        && restaurado.linhas == std::vector<Linha>{{"20"}, {"40"}}
+        && bancada.estado(SessaoCronos::a) == "idle"
+        && bancada.estado(SessaoCronos::b) == "idle";
 }
 
 }

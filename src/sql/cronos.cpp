@@ -1,6 +1,7 @@
 #include "sql/cronos.hpp"
 #include "i18n/idioma.hpp"
 #include "sql/laboratorio.hpp"
+#include "sql/limites.hpp"
 
 #include <array>
 #include <chrono>
@@ -220,4 +221,76 @@ Resultado executarExperimentoCronos(std::string_view conexao, ExperimentoCronos 
     }
     saida.total = static_cast<int>(saida.linhas.size());
     return saida;
+}
+
+Missao BancadaCronos::missaoBase() {
+    Missao missao;
+    missao.perfil = PerfilLaboratorio::transacoes;
+    missao.seed = "CREATE TABLE reserves(station integer PRIMARY KEY, charge integer NOT NULL);"
+                  "INSERT INTO reserves VALUES (1,20),(2,40);";
+    return missao;
+}
+
+BancadaCronos::BancadaCronos(std::string_view conexao)
+    : missao_(missaoBase()),
+      laboratorio_(conexao, missao_),
+      sessaoA_(laboratorio_.abrirSessaoDaBancada()),
+      sessaoB_(laboratorio_.abrirSessaoDaBancada()) {}
+
+pg::Conexao& BancadaCronos::conexaoDa(SessaoCronos sessao) {
+    return sessao == SessaoCronos::a ? sessaoA_ : sessaoB_;
+}
+
+const pg::Conexao& BancadaCronos::conexaoDa(SessaoCronos sessao) const {
+    return sessao == SessaoCronos::a ? sessaoA_ : sessaoB_;
+}
+
+bool BancadaCronos::conectada(SessaoCronos sessao) const {
+    const auto& conn = conexaoDa(sessao);
+    return conn && PQstatus(conn.get()) == CONNECTION_OK;
+}
+
+void BancadaCronos::garantirConexao(SessaoCronos sessao) {
+    auto& conn = conexaoDa(sessao);
+    if (!conn || PQstatus(conn.get()) != CONNECTION_OK) {
+        conn = laboratorio_.abrirSessaoDaBancada();
+    }
+}
+
+std::string BancadaCronos::estado(SessaoCronos sessao) const {
+    const auto& conn = conexaoDa(sessao);
+    if (!conn || PQstatus(conn.get()) != CONNECTION_OK) {
+        return "off";
+    }
+    switch (PQtransactionStatus(conn.get())) {
+        case PQTRANS_IDLE:
+            return "idle";
+        case PQTRANS_INTRANS:
+            return "tx";
+        case PQTRANS_INERROR:
+            return mensagem("erro!", "aborted!");
+        default:
+            return "?";
+    }
+}
+
+Resultado BancadaCronos::executar(SessaoCronos sessao, std::string_view sql) {
+    if (sql.size() > limiteSql) {
+        Resultado r;
+        r.erro = mensagem("A instrução excede o limite de 64 KiB.", "Statement exceeds the 64 KiB limit.");
+        return r;
+    }
+    garantirConexao(sessao);
+    return pg::fixo(conexaoDa(sessao), sql);
+}
+
+void BancadaCronos::reiniciar() {
+    for (const auto s : {SessaoCronos::a, SessaoCronos::b}) {
+        garantirConexao(s);
+        const auto status = PQtransactionStatus(conexaoDa(s).get());
+        if (status == PQTRANS_INTRANS || status == PQTRANS_INERROR) {
+            pg::exigir(conexaoDa(s), "ROLLBACK;");
+        }
+    }
+    pg::exigir(sessaoA_, "DELETE FROM reserves; INSERT INTO reserves VALUES (1,20),(2,40);");
 }

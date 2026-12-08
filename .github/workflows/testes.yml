@@ -99,3 +99,19 @@ jobs:
           cd build-san
           ctest --output-on-failure --no-tests=error --timeout 300 -E terminal_rotas 2>&1 | tee ctest-san.log
           if grep -q "Not Run\|Skipped" ctest-san.log; then echo "::error::Algum teste com sanitizers foi pulado."; exit 1; fi
+
+  recuperacao-wal:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Instalar servidor PostgreSQL descartável
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql
+
+      - name: Executar teste real de recuperação WAL após queda imediata
+        shell: bash
+        run: |
+          PG_BIN="$(dirname "$(ls /usr/lib/postgresql/*/bin/initdb | sort -V | tail -1)")"
+          export PATH="$PG_BIN:$PATH"
+          bash tests/recuperacao_wal.sh
