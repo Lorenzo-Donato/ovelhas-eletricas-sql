@@ -178,18 +178,18 @@
     "trabalho": [
       {
         "titulo": "Painel HTML de arquitetura e de progresso + fitness tests",
-        "estado": "em PR",
-        "onde": "painel-arquitetura"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Badge de CI apontando para testes.yml",
-        "estado": "em PR",
-        "onde": "painel-arquitetura"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Quebra das linhas longas da sala",
-        "estado": "em PR",
-        "onde": "ajustes-sala-genesis"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Gênesis com identificadores em PT",
@@ -198,23 +198,23 @@
       },
       {
         "titulo": "Hub do pós-jogo",
-        "estado": "em PR",
-        "onde": "ajustes-sala-genesis"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Desmontar funções longas do C++",
-        "estado": "em PR",
-        "onde": "desmontar-god-functions"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Portar o PR 56 para a 3.x",
-        "estado": "em PR",
-        "onde": "portar-pr56"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Android na main (ADR 0020)",
-        "estado": "em PR",
-        "onde": "android-sobre-a-main"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Dividir MainActivity.kt",
