@@ -17,9 +17,12 @@ class PostgresRuntime(private val context: Context) {
     private val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
     private val shareDir = File(context.filesDir, "pgshare")
     private val saveDir = File(context.filesDir, "save")
-    private val sockDir = File(context.cacheDir, "pgsock")
-    private val tmpDir = File(context.cacheDir, "tmp")
-    private val dataDir = File(context.cacheDir, "pgdata")
+    // O cluster é recriado a cada partida, mas não pode ficar em cacheDir: o Android apaga o cache
+    // quando quer, inclusive enquanto o initdb roda. noBackupFilesDir é privado, não é limpo pelo
+    // sistema e fica fora do backup, como o allowBackup="false" já pede.
+    private val sockDir = File(context.noBackupFilesDir, "pgsock")
+    private val tmpDir = File(context.noBackupFilesDir, "tmp")
+    private val dataDir = File(context.noBackupFilesDir, "pgdata")
 
     @Volatile
     private var pgProcess: Process? = null
@@ -102,6 +105,8 @@ class PostgresRuntime(private val context: Context) {
             checkNotCancelled(isCancelled)
             onProgress("Preparando diretórios privados (0700)…")
             ensurePrivateDir(saveDir)
+            // Versões anteriores montavam o cluster em cacheDir; o que sobrou lá não serve mais.
+            for (legado in listOf("pgsock", "tmp", "pgdata")) File(context.cacheDir, legado).deleteRecursively()
             recreatePrivateDir(sockDir)
             recreatePrivateDir(tmpDir)
             recreatePrivateDir(dataDir)

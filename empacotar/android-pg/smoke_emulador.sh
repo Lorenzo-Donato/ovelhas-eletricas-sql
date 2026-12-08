@@ -39,8 +39,8 @@ if [[ "$pronto" != true ]]; then
 fi
 
 echo "==> Verificando socket Unix privado 0700 do PostgreSQL 17"
-adb shell run-as "$pkg" ls -ld cache/pgsock
-adb shell run-as "$pkg" ls -la cache/pgsock | grep -q '\.s\.PGSQL\.5432'
+adb shell run-as "$pkg" ls -ld no_backup/pgsock
+adb shell run-as "$pkg" ls -la no_backup/pgsock | grep -q '\.s\.PGSQL\.5432'
 
 echo "==> Verificando que nenhuma porta TCP 5432 (0x1538) foi aberta"
 if adb shell cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | awk '{print $2}' | grep -qi ':1538$'; then
@@ -83,5 +83,5 @@ if [[ "$retomou" != true ]]; then
     exit 1
 fi
 
-adb shell run-as "$pkg" ls -la cache/pgsock | grep -q '\.s\.PGSQL\.5432'
+adb shell run-as "$pkg" ls -la no_backup/pgsock | grep -q '\.s\.PGSQL\.5432'
 echo "==> Smoke test completo + force-stop recovery no emulador Android PASSOU!"

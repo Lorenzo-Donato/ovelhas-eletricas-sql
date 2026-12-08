@@ -5,7 +5,7 @@ Aplicativo Android autocontido com **PostgreSQL 17 embutido** e o motor completo
 ## Segurança
 
 - **Zero permissões no `AndroidManifest.xml`**: o app não pede `INTERNET`, armazenamento externo, contatos, câmera nem qualquer permissão perigosa.
-- **Socket Unix privado (`0700`)**: o PostgreSQL 17 sobe com `listen_addresses = ''` e `unix_socket_permissions = 0700` dentro do diretório privado do app (`cacheDir/pgsock`). Nenhuma porta TCP é aberta.
+- **Socket Unix privado (`0700`)**: o PostgreSQL 17 sobe com `listen_addresses = ''` e `unix_socket_permissions = 0700` dentro do diretório privado do app (`noBackupFilesDir/pgsock`). Nenhuma porta TCP é aberta.
 - **Memória compartilhada isolada por UID**: a `libandroid-shmem` compilada no pacote valida `SO_PEERCRED` (`cred.uid == geteuid()`) e grava chaves apenas no `TMPDIR` privado (`0700`).
 - **Isolamento de papéis do laboratório**: os mesmos papéis e limites de `bootstrap.sql` e `db/guard.sql` (`pastor`, `ovelhas_exec_1..16`, `ovelhas_sec_1..4`, `ovelhas_val_1..16`, `vigia`, `guard`, limite de 64 MiB e `statement_timeout`) são aplicados e validados na conexão.
 - **Sem backup externo nem tráfego em texto claro**: `allowBackup="false"`, `usesCleartextTraffic="false"` e somente `MainActivity` exportada como ponto de entrada.
