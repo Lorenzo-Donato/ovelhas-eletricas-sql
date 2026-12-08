@@ -1,12 +1,12 @@
 [
  {
   "data": "2026-12-08",
-  "commit": "3237fe5",
-  "funcoes": 757,
-  "nloc": 15380,
-  "ccn_medio": 5.43,
+  "commit": "89c921d",
+  "funcoes": 767,
+  "nloc": 15441,
+  "ccn_medio": 5.4,
   "ccn_max": 120,
-  "acima_ccn": 47,
+  "acima_ccn": 46,
   "acima_linhas": 13,
   "acima_parametros": 3,
   "arquivos_grandes": 1,

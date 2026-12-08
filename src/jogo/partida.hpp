@@ -56,6 +56,10 @@ std::optional<Cena> abrirHorizonte(Partida& partida);
 std::optional<Cena> abrirApoteose(Partida& partida);
 std::optional<Cena> abrirDevorador(Partida& partida);
 std::optional<Cena> abrirPastoLivre(Partida& partida);
+// Hub do pós-jogo (src/jogo/trilhas.cpp): uma tabela de modos no lugar do rodapé longo do mapa.
+std::optional<Cena> abrirTrilhas(Partida& partida);
+void rodapeDasTrilhas(const Partida& partida);
+bool pontesLiberadas(const Jornada& jornada);
 bool abrirRevisao(Partida& partida);
 void guiaSql(Partida& partida, std::string_view inicial = {});
 void logo(const Terminal& terminal);
