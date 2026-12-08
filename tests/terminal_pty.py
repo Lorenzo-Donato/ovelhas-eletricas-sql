@@ -54,28 +54,35 @@ def jogar(programa, pasta, conexao):
     try:
         for item in (
             "[1] Novo jogo",
-            "[2] Ovelhas Elétricas Security / CTF [fechado: 18 salas da Vigília + chefe do Farol]",
-            "[3] Prefácio", "[4] Idioma / Language", "[5] Sair",
+            "[2] Pasto Livre · Modo Criativo",
+            "[3] Ovelhas Elétricas QUERIES [fechado: 18 salas da Vigília + chefe do Farol]",
+            "[4] Ovelhas Elétricas Security / CTF [fechado: 18 salas da Vigília + chefe do Farol]",
+            "[5] Prefácio", "[6] Idioma / Language", "[7] Sair",
         ):
             console.esperar(item)
         console.esperar("estação> ")
-        console.enviar("2")
+        console.enviar("4")
         console.esperar("Ovelhas Elétricas CTF abre ao concluir a Vigília. Salas restantes: 18.")
         console.esperar("estação> ")
-        assert not save.exists(), "Consultar o CTF bloqueado não deve criar uma jornada"
-        console.enviar("4")
+        console.enviar("3")
+        console.esperar("Ovelhas Elétricas QUERIES abre ao concluir a Vigília. Salas restantes: 18.")
+        console.esperar("estação> ")
+        assert not save.exists(), "Consultar QUERIES/CTF bloqueados não deve criar uma jornada"
+        console.enviar("6")
         console.esperar("[2] English")
         console.esperar("  > ")
         console.enviar("2")
         console.esperar("[1] New game")
-        console.esperar("[2] Electric Sheep Security / CTF [locked: 18 Vigil rooms + Lighthouse boss]")
+        console.esperar("[2] Free Pasture · Creative Mode")
+        console.esperar("[3] Electric Sheep QUERIES [locked: 18 Vigil rooms + Lighthouse boss]")
+        console.esperar("[4] Electric Sheep Security / CTF [locked: 18 Vigil rooms + Lighthouse boss]")
         console.esperar("station> ")
         console.enviar("guide")
         console.esperar("SQL Pocket Notebook")
         console.esperar("guide> ")
         console.enviar("back")
         console.esperar("station> ")
-        console.enviar("4")
+        console.enviar("6")
         console.esperar("[1] Português")
         console.esperar("  > ")
         console.enviar("1")
@@ -622,7 +629,7 @@ if __name__ == "__main__":
         farol = subprocess.run(
             [sys.argv[1]], text=True, capture_output=True, check=True, timeout=10, env=env,
             input=(
-                "9\n2\nqueries\ncontinue\ne\n"
+                "10\n2\nqueries\ncontinue\ne\n"
                 "WITH RECURSIVE pontos(p) AS (VALUES ('lighthouse'::text) UNION "
                 "SELECT e.destination FROM links e JOIN pontos p ON e.origin=p.p) SELECT p FROM pontos;\n"
                 "boss\ne\nwolf\n"
@@ -662,13 +669,14 @@ if __name__ == "__main__":
         farol_pt = subprocess.run(
             [sys.argv[1]], text=True, capture_output=True, check=True, timeout=10, env=dict(env, OVE_LANG="pt"),
             input=(
-                "continuar\n/dados\n"
+                "continuar\n/limpar\n/cena\n/dados\n"
                 "SELECT ar.peca FROM armadura ar JOIN controle_abrigo sc ON sc.rota=ar.lado "
                 "LEFT JOIN escudos sh ON sh.peca=ar.peca WHERE sh.peca IS NULL;\n/sair\n"
             ),
         )
         for linha in (
-            "[6] Ovelhas Elétricas Security / CTF [fechado: 18 salas da Vigília + chefe do Farol]",
+            "[6] Ovelhas Elétricas QUERIES [fechado: 18 salas da Vigília + chefe do Farol]",
+            "[7] Ovelhas Elétricas Security / CTF [fechado: 18 salas da Vigília + chefe do Farol]",
             "Objetivo 2/5", "Objetivo 3/5", "controle_abrigo(id, rota)", "dobradica",
         ):
             assert linha in farol_pt.stdout, farol_pt.stdout
@@ -700,5 +708,6 @@ if __name__ == "__main__":
             check=True, timeout=10, env=env,
         )
         assert "The Vigil Station" in reaberta.stdout, reaberta.stdout
-        assert "[6] Electric Sheep Security / CTF\n" in reaberta.stdout, reaberta.stdout
+        assert "[6] Electric Sheep QUERIES\n" in reaberta.stdout, reaberta.stdout
+        assert "[7] Electric Sheep Security / CTF\n" in reaberta.stdout, reaberta.stdout
         assert "Q2 / QUERIES · The page after the signal" in reaberta.stdout, reaberta.stdout
