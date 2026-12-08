@@ -68,6 +68,7 @@ struct Terminal::Edicao {
     HANDLE saida = GetStdHandle(STD_OUTPUT_HANDLE);
     std::array<std::vector<std::string>, 4> historicos;
     ProvedorCatalogo catalogo;
+    ProvedorStringsConformes stringsConformes;
 
     std::vector<std::string>& historico(Canal canal) {
         return historicos.at(static_cast<std::size_t>(canal));
@@ -238,7 +239,9 @@ struct Terminal::Edicao {
                 case VK_TAB:
                     if (podeCompletar) {
                         const auto atual = catalogo ? catalogo() : std::vector<TabelaCatalogo>{};
-                        const auto resto = complemento(estreito(std::wstring_view(buffer).substr(0, cursor)), canal, atual);
+                        const bool conformes = stringsConformes ? stringsConformes() : true;
+                        const auto resto = complemento(estreito(std::wstring_view(buffer).substr(0, cursor)),
+                                                       canal, atual, conformes);
                         if (resto.empty()) {
                             escrever(L"");
                         } else {
@@ -296,9 +299,10 @@ void Terminal::modoVi(bool) {
     // O editor de linha do Windows tem um só modo de edição.
 }
 
-void Terminal::definirCatalogo(ProvedorCatalogo catalogo) {
+void Terminal::definirCatalogo(ProvedorCatalogo catalogo, ProvedorStringsConformes stringsConformes) {
     if (edicao_) {
         edicao_->catalogo = std::move(catalogo);
+        edicao_->stringsConformes = std::move(stringsConformes);
     }
 }
 

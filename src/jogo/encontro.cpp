@@ -19,12 +19,14 @@ bool gastarVidas(const Partida& p, const Encontro& e, std::uint32_t recusasAntes
 
 FluxoSala jogarEtapa(Partida& p, const Encontro& e, const Missao& missao, BancadaSql& b, const Estatistica& stats) {
     EscopoCatalogo escopoCatalogo(
-        p.terminal, p.semAjudas() ? ProvedorCatalogo{} : ProvedorCatalogo{[&] { return b.laboratorio().catalogo(); }});
+        p.terminal, p.semAjudas() ? ProvedorCatalogo{} : ProvedorCatalogo{[&] { return b.laboratorio().catalogo(); }},
+        [&] { return b.laboratorio().stringsConformes(); });
     const auto titulo = mensagem("Objetivo ", "Objective ") + std::to_string(e.etapa + 1) + '/'
         + std::to_string(e.total) + " · " + std::string(missao.titulo);
     apresentarSala(p, b, titulo);
     while (const auto entrada = lerInstrucaoSql(p.terminal, p.envioSql, !p.semAjudas(),
-                                                b.laboratorio().statusTransacao())) {
+                                                b.laboratorio().statusTransacao(),
+                                                b.laboratorio().stringsConformes())) {
         try {
             const auto recusasAntes = stats.tentativas - stats.acertos;
             const auto fluxo = acaoSala(p, b, aparar(*entrada), titulo);

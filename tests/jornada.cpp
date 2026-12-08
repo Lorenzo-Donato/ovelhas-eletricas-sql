@@ -408,6 +408,18 @@ void exercitarTokenizador() {
     conferir(palavras("SELECT 1 /* fora /* dentro */ ; fim */;") == palavras("SELECT 1;")
              && esqueleto("SELECT /* fora /* dentro */ fim */1;") == esqueleto("SELECT 1;"),
              "O tokenizador deve ignorar todo o conteúdo dos comentários aninhados.");
+    // standard_conforming_strings = on (padrão) vs off: barra invertida só escapa em '...' quando off (ou em E'...').
+    conferir(estadoSql("SELECT 'a\\'b';", true) == EstadoSql::textoAberto
+             && !sqlIncompleto("SELECT 'a\\'b';", false)
+             && !sqlIncompleto("SELECT E'a\\'b';", true),
+             "standard_conforming_strings = off deve permitir escape com barra em literais simples.");
+    conferir(palavras("SELECT 'a\\'b' FROM ovelhas;", false) == std::vector<std::string>{"SELECT", "'", "FROM", "OVELHAS", ";"}
+             && esqueleto("SELECT 'a\\'b' FROM ovelhas;", false) == "SELECT '___' FROM ___;",
+             "Tokenizador e esqueleto devem respeitar standard_conforming_strings = off.");
+    const std::vector<TabelaCatalogo> catalogoEscape{{"ovelhas", {"id", "nome"}}};
+    conferir(complemento("SELECT 'a\\'b' FROM ovel", Canal::sql, catalogoEscape, false) == "has "
+             && complemento("SELECT 'a\\'b' FROM ovel", Canal::sql, catalogoEscape, true).empty(),
+             "Autocompletar deve acompanhar standard_conforming_strings ao decidir se o literal fechou.");
     constexpr std::array<std::string_view, 16> trechos{
         "SELECT ", "FROM ", "/*", "*/", "--", "\n", "'", "''", "\"",
         "E'", "\\", "$sinal$", "$$", "(", ";", "Íris 🐑"
@@ -745,6 +757,27 @@ void conferirTerminalEAutocompletar() {
     conferir(saidaErroDificil.find('^') == std::string::npos
                  && saidaErroDificil.find("Você quis dizer") == std::string::npos,
              "Nos modos Difícil e Pesadelo, o console não deve exibir ajudas extras no erro.");
+
+    Resultado erroEscape;
+    erroEscape.erro = "ERROR:  unsafe use of \\' in a string literal";
+    erroEscape.codigo = "22P06";
+    const auto saidaEscape = capturar([&] { tabela(terminal, erroEscape, true); });
+    conferir(saidaEscape.find("standard_conforming_strings") != std::string::npos,
+             "SQLSTATE 22P06 deve explicar escape de barra invertida e standard_conforming_strings.");
+
+    Resultado erroTimeout;
+    erroTimeout.erro = "ERROR:  canceling statement due to statement timeout";
+    erroTimeout.codigo = "57014";
+    const auto saidaTimeout = capturar([&] { tabela(terminal, erroTimeout, true); });
+    conferir(saidaTimeout.find("statement_timeout") != std::string::npos,
+             "SQLSTATE 57014 por tempo limite deve indicar statement_timeout.");
+
+    Resultado erroCancel;
+    erroCancel.erro = "ERROR:  canceling statement due to user request";
+    erroCancel.codigo = "57014";
+    const auto saidaCancel = capturar([&] { tabela(terminal, erroCancel, true); });
+    conferir(saidaCancel.find("cancelada pelo usuário") != std::string::npos,
+             "SQLSTATE 57014 por cancelamento deve indicar cancelamento pelo usuário.");
 }
 
 int main() {

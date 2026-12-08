@@ -137,16 +137,31 @@ void restaurar(Partida& p, BancadaSql& b) {
 
 Cena interagir(Partida& p, BancadaSql& b) {
     EscopoCatalogo escopoCatalogo(
-        p.terminal, p.semAjudas() ? ProvedorCatalogo{} : ProvedorCatalogo{[&] { return b.laboratorio().catalogo(); }});
+        p.terminal, p.semAjudas() ? ProvedorCatalogo{} : ProvedorCatalogo{[&] { return b.laboratorio().catalogo(); }},
+        [&] { return b.laboratorio().stringsConformes(); });
     if (!b.rascunho().vazio()) {
         std::cout << (p.semAjudas() ? texto("  Bancada retomada.\n", "  Console resumed.\n")
             : texto("  Bancada retomada. As setas recuperam o último envio, e /rascunho mostra a edição guardada.\n",
                     "  Console resumed. The arrow keys recall your last submission, and /draft shows your saved edit.\n"));
+        const auto& resumo = b.resumoRetomada();
+        if (resumo.comEfeitoParcial > 0 || resumo.comErro > 0) {
+            p.terminal.paragrafo(mensagem(
+                "Retomada reaplicou " + std::to_string(resumo.reaplicados) + " envio(s), sendo "
+                    + std::to_string(resumo.comErro) + " com erro ou efeito parcial. Confira o estado atual ou use /reiniciar.",
+                "Resume replayed " + std::to_string(resumo.reaplicados) + " submission(s), including "
+                    + std::to_string(resumo.comErro) + " with errors or partial effects. Inspect the current state or use /reset."), 2);
+        }
+        if (resumo.comVolateis > 0) {
+            p.terminal.paragrafo(texto(
+                "Atenção: o histórico reaplicado contém funções que variam entre execuções (como random() ou relógio); valores gerados podem diferir da sessão anterior.",
+                "Notice: the replayed history contains functions that vary across runs (such as random() or clock values); generated values may differ from the previous session."), 2);
+        }
         p.terminal.lembrar(Canal::sql, b.rascunho().ultimoEnvio);
     }
     const int historia = p.jornada.historia();
     while (const auto linha = lerInstrucaoSql(p.terminal, p.envioSql, !p.semAjudas(),
-                                              b.laboratorio().statusTransacao())) {
+                                              b.laboratorio().statusTransacao(),
+                                              b.laboratorio().stringsConformes())) {
         FluxoSala fluxo = FluxoSala::seguir;
         try {
             fluxo = acaoSala(p, b, aparar(*linha));

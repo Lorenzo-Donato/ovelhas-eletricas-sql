@@ -69,14 +69,16 @@ void praticar(Partida& p, const FichaSql& ficha) {
     try {
         const auto missao = ficha.prepararMissao(true);
         Laboratorio laboratorio(p.conexao, missao);
-        EscopoCatalogo escopoCatalogo(p.terminal, [&] { return laboratorio.catalogo(); });
+        EscopoCatalogo escopoCatalogo(p.terminal, [&] { return laboratorio.catalogo(); },
+                                      [&] { return laboratorio.stringsConformes(); });
         p.terminal.titulo(ficha.titulo);
         p.terminal.paragrafo(ficha.objetivo);
         std::cout << texto("  Envie SQL com ; no fim ou uma linha vazia. /dados inspeciona as tabelas.\n"
                            "  /dica dá uma pista. /modelo mostra a solução. /voltar retorna ao caderno.\n",
                            "  Finish SQL with ; or an empty line. /data inspects the tables.\n"
                            "  /hint offers a clue. /solution shows a solution. /back returns to the notebook.\n");
-        while (const auto linha = lerInstrucaoSql(p.terminal, EnvioSql::pratica)) {
+        while (const auto linha = lerInstrucaoSql(p.terminal, EnvioSql::pratica, true, {},
+                                                  laboratorio.stringsConformes())) {
             const auto sql = aparar(*linha);
             if (sql.empty()) {
                 continue;

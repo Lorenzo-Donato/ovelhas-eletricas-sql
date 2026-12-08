@@ -3,7 +3,15 @@
 #include "motor/jornada.hpp"
 #include "sql/laboratorio.hpp"
 
+#include <cstddef>
 #include <memory>
+
+struct ResumoRetomada {
+    std::size_t reaplicados = 0;
+    std::size_t comEfeitoParcial = 0;
+    std::size_t comErro = 0;
+    std::size_t comVolateis = 0;
+};
 
 class BancadaSql {
 public:
@@ -20,6 +28,7 @@ public:
     Rascunho& rascunho() { return rascunho_; }
     Estatistica& estatistica() { return estatistica_; }
     Laboratorio& laboratorio() { return *laboratorio_; }
+    const ResumoRetomada& resumoRetomada() const { return resumoRetomada_; }
     // A sequência de dicas recomeça a cada entrada na bancada.
     int proximaDica() { return ++nivelDica_; }
     void guardarResultadoPaginado(Resultado resultado, std::size_t exibidas);
@@ -36,6 +45,7 @@ private:
     bool errosDetalhados_;
     std::string dadosProcedurais_;
     std::unique_ptr<Laboratorio> laboratorio_;
+    ResumoRetomada resumoRetomada_;
     int nivelDica_ = 0;
     std::optional<Resultado> ultimoResultado_;
     std::size_t cursorResultado_ = 0;

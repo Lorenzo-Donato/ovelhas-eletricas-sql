@@ -8,7 +8,7 @@
 #include <iostream>
 
 std::optional<EdicaoSql> editarEmLinhas(Terminal& terminal, std::string_view inicial,
-                                      bool (*comandoDaSala)(std::string_view)) {
+                                      bool (*comandoDaSala)(std::string_view), bool stringsConformes) {
     std::string sql(inicial);
     terminal.titulo(texto("Editor de rascunho SQL", "Built-in SQL Editor"));
     std::cout << texto("  Escreva ou cole o roteiro. Separe as instruções com ponto e vírgula.\n"
@@ -27,7 +27,7 @@ std::optional<EdicaoSql> editarEmLinhas(Terminal& terminal, std::string_view ini
         }
         terminal.lembrar(Canal::editor, *linha);
         const auto comando = minusculas(aparar(*linha));
-        if (comando.starts_with('/') && lexico::saldoDeParenteses(sql)) {
+        if (comando.starts_with('/') && lexico::saldoDeParenteses(sql, stringsConformes)) {
             if (comando == "/rodar" || comando == "/guardar" || comando == "/run" || comando == "/keep") {
                 return EdicaoSql{std::move(sql), comando == "/rodar" || comando == "/run"};
             }

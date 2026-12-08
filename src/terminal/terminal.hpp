@@ -12,6 +12,7 @@
 
 enum class Canal { mapa, sql, campo, editor };
 using ProvedorCatalogo = std::function<std::vector<TabelaCatalogo>()>;
+using ProvedorStringsConformes = std::function<bool()>;
 
 class Terminal {
 public:
@@ -27,7 +28,7 @@ public:
     void lembrar(Canal canal, std::string_view linha);
     void esquecer();
     void modoVi(bool ativo);
-    void definirCatalogo(ProvedorCatalogo catalogo);
+    void definirCatalogo(ProvedorCatalogo catalogo, ProvedorStringsConformes stringsConformes = {});
 
     std::string cor(std::string_view texto, std::string_view estilo) const;
     void titulo(std::string_view texto) const;

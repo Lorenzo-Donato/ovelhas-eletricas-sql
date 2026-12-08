@@ -765,6 +765,14 @@ bool Laboratorio::conectado() const {
         && execConn_ && PQstatus(execConn_.get()) == CONNECTION_OK;
 }
 
+bool Laboratorio::stringsConformes() const {
+    if (!execConn_) {
+        return true;
+    }
+    const char* valor = PQparameterStatus(execConn_.get(), "standard_conforming_strings");
+    return !(valor && std::string_view(valor) == "off");
+}
+
 PGTransactionStatusType Laboratorio::estadoDaTransacao() const {
     return execConn_ ? PQtransactionStatus(execConn_.get()) : PQTRANS_UNKNOWN;
 }

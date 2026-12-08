@@ -12,19 +12,20 @@
 // da sala ou do editor quando a linha começa com '/', ou uma palavra-chave SQL, tabela, CTE,
 // coluna ou apelido.coluna do esquema atual. Com uma única opção, inclui o espaço final.
 std::string complemento(std::string_view prefixo, Canal canal = Canal::sql,
-                        std::span<const TabelaCatalogo> catalogo = {});
+                        std::span<const TabelaCatalogo> catalogo = {}, bool stringsConformes = true);
 
 class EscopoCatalogo {
 public:
-    EscopoCatalogo(Terminal& terminal, ProvedorCatalogo catalogo) : terminal_(terminal) {
-        if (catalogo) {
-            terminal_.definirCatalogo(std::move(catalogo));
+    EscopoCatalogo(Terminal& terminal, ProvedorCatalogo catalogo,
+                   ProvedorStringsConformes stringsConformes = {}) : terminal_(terminal) {
+        if (catalogo || stringsConformes) {
+            terminal_.definirCatalogo(std::move(catalogo), std::move(stringsConformes));
             ativo_ = true;
         }
     }
     ~EscopoCatalogo() {
         if (ativo_) {
-            terminal_.definirCatalogo({});
+            terminal_.definirCatalogo({}, {});
         }
     }
     EscopoCatalogo(const EscopoCatalogo&) = delete;

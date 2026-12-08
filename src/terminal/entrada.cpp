@@ -23,11 +23,13 @@ bool tty() {
     return isatty(STDIN_FILENO) && isatty(STDOUT_FILENO);
 }
 
-unsigned char completar(EditLine* el, Canal canal, const ProvedorCatalogo& provedor) {
+unsigned char completar(EditLine* el, Canal canal, const ProvedorCatalogo& provedor,
+                        const ProvedorStringsConformes& stringsConformes) {
     const auto* linha = el_line(el);
     const std::string_view prefixo(linha->buffer, static_cast<std::size_t>(linha->cursor - linha->buffer));
     const auto catalogo = provedor ? provedor() : std::vector<TabelaCatalogo>{};
-    const auto resto = complemento(prefixo, canal, catalogo);
+    const bool conformes = stringsConformes ? stringsConformes() : true;
+    const auto resto = complemento(prefixo, canal, catalogo, conformes);
     if (resto.empty()) {
         return CC_REFRESH_BEEP;
     }
@@ -45,6 +47,7 @@ struct Terminal::Edicao {
     std::string prompt;
     Canal canalAtual = Canal::mapa;
     ProvedorCatalogo catalogo;
+    ProvedorStringsConformes stringsConformes;
     bool cancelado = false;
     bool canceladoVazio = false;
     bool podeCompletar = true;
@@ -71,7 +74,7 @@ struct Terminal::Edicao {
                    void* eu = nullptr;
                    el_get(el, EL_CLIENTDATA, &eu);
                    auto& ed = *static_cast<Edicao*>(eu);
-                   return ed.podeCompletar ? completar(el, ed.canalAtual, ed.catalogo) : CC_NORM;
+                   return ed.podeCompletar ? completar(el, ed.canalAtual, ed.catalogo, ed.stringsConformes) : CC_NORM;
                });
         // Como no psql, Ctrl-C descarta a linha em vez de encerrar o jogo. Durante a edição
         // o terminal não gera SIGINT; a tecla chega como caractere e cai nesta função.
@@ -130,9 +133,10 @@ void Terminal::modoVi(bool ativo) {
     el_set(el, EL_BIND, "-a", "^C", "cancelar-linha", nullptr);
 }
 
-void Terminal::definirCatalogo(ProvedorCatalogo catalogo) {
+void Terminal::definirCatalogo(ProvedorCatalogo catalogo, ProvedorStringsConformes stringsConformes) {
     if (edicao_) {
         edicao_->catalogo = std::move(catalogo);
+        edicao_->stringsConformes = std::move(stringsConformes);
     }
 }
 

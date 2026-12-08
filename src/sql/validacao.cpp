@@ -69,12 +69,12 @@ std::vector<std::string_view> ausentes(const std::vector<std::string_view>& term
 }
 
 // Primeiro texto entre aspas simples com letra maiúscula, para lembrar que 'Pronto' e 'pronto' diferem.
-std::optional<std::string_view> textoComMaiuscula(std::string_view sql) {
+std::optional<std::string_view> textoComMaiuscula(std::string_view sql, bool stringsConformes) {
     for (std::size_t i = 0; i < sql.size(); ++i) {
         if (sql[i] != '\'') {
             continue;
         }
-        const auto fim = lexico::fimDoTexto(sql, i);
+        const auto fim = lexico::fimDoTexto(sql, i, stringsConformes);
         if (fim == sql.npos) {
             return std::nullopt;
         }
@@ -150,9 +150,10 @@ std::optional<std::pair<std::string, std::string>> apelidoSemVirgula(const std::
 // Palpites extras quando o resultado não bate: texto com maiúsculas que zerou o resultado
 // ou vírgula esquecida entre duas colunas.
 void palpitesDoResultado(std::vector<std::string>& pendencias, std::string_view sql,
-                         const std::vector<std::string>& tokens, const Resultado& obtido, const Resultado& esperado) {
+                         const std::vector<std::string>& tokens, const Resultado& obtido, const Resultado& esperado,
+                         bool stringsConformes) {
     if (obtido.linhas.empty() && !esperado.linhas.empty()) {
-        if (const auto literal = textoComMaiuscula(sql)) {
+        if (const auto literal = textoComMaiuscula(sql, stringsConformes)) {
             pendencias.push_back(mensagem("Nenhuma linha voltou. Textos entre aspas simples diferenciam maiúsculas: ", "No rows came back. Text in single quotes is case-sensitive: ")
                 + std::string(*literal) + mensagem(" só encontra o valor escrito exatamente assim. Confira com SELECT DISTINCT na coluna.", " only matches a value written exactly that way. Check with SELECT DISTINCT on the column."));
         }
@@ -183,7 +184,7 @@ bool pareceConsulta(std::string_view primeiro) {
 }
 
 Tentativa Laboratorio::executar(std::string_view sql) try {
-    const auto tokens = palavras(sql);
+    const auto tokens = palavras(sql, stringsConformes());
     if (tokens.empty()) {
         return {};
     }
@@ -228,7 +229,7 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
     const auto& principal = conjuntos_.front();
     if (const auto problema = comparar(r, principal.esperado, missao_.ordemImporta); !problema.empty()) {
         t.pendencias.push_back(problema);
-        palpitesDoResultado(t.pendencias, sql, tokens, r, principal.esperado);
+        palpitesDoResultado(t.pendencias, sql, tokens, r, principal.esperado, stringsConformes());
     }
     // Só vale conferir os outros conjuntos quando o principal já bateu.
     for (auto conjunto = conjuntos_.begin() + 1; t.pendencias.empty() && conjunto != conjuntos_.end(); ++conjunto) {
