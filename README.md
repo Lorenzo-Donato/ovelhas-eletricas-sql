@@ -232,9 +232,9 @@ Digite `revisao` no menu, no mapa ou em QUERIES. Quando uma tentativa falha, o d
 
 ## Estrutura e testes
 
-As decisões de arquitetura ficam em [docs/adr](docs/adr/README.md), e a revisão da curva de dificuldade, em [docs/progressao-dificuldade.md](docs/progressao-dificuldade.md).
+As decisões de arquitetura ficam em [docs/adr](docs/adr/README.md). O painel [docs/arquitetura.html](docs/arquitetura.html), gerado por `python3 tools/arquitetura.py`, mostra complexidade ciclomática, acoplamento aferente e eferente, instabilidade por módulo, god functions e conascência. O teste `arquitetura` do `ctest` barra inclusões no sentido proibido das camadas e funções novas grandes demais (ADR 0019). A revisão da curva de dificuldade, em [docs/progressao-dificuldade.md](docs/progressao-dificuldade.md).
 
-`src/campanha` contém os dados e o roteiro de cada distrito e de QUERIES. `src/i18n` mantém o idioma e as mensagens de validação. `src/sql` executa e valida SQL; `src/motor` governa o progresso, a bancada e a persistência. `src/terminal` trata entrada, edição, apresentação e animações. `src/jogo` conecta esses módulos nas telas do jogo; cada tela declara seus comandos, com os apelidos em português e inglês, numa tabela (`src/jogo/comandos.hpp`). A arte em ASCII dos distritos fica em `src/campanha/distritos.cpp`, e a da abertura, dos chefes e do final, em `src/campanha/arte.cpp`.
+`src/nucleo` guarda os cabeçalhos compartilhados por todas as camadas (modelo da missão, léxico SQL, limites). `src/campanha` contém os dados e o roteiro de cada distrito e de QUERIES. `src/i18n` mantém o idioma e as mensagens de validação. `src/sql` executa e valida SQL; `src/motor` governa o progresso, a bancada e a persistência. `src/terminal` trata entrada, edição, apresentação e animações. `src/jogo` conecta esses módulos nas telas do jogo; cada tela declara seus comandos, com os apelidos em português e inglês, numa tabela (`src/jogo/comandos.hpp`). A arte em ASCII dos distritos fica em `src/campanha/distritos.cpp`, e a da abertura, dos chefes e do final, em `src/campanha/arte.cpp`.
 
 ```sh
 cmake -S . -B build

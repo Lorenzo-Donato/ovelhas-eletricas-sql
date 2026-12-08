@@ -1,0 +1,171 @@
+{
+ "arquivos": {
+  "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/MainActivity.kt": 1998
+ },
+ "funcoes": {
+  "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/AnsiTerminalBuffer.kt::wrapLineForHandheld": {
+   "cc": 26,
+   "linhas": 95
+  },
+  "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/ElectricSheepBannerView.kt::onDraw": {
+   "cc": 46,
+   "linhas": 207
+  },
+  "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/JourneyBackup.kt::importZipArchive": {
+   "cc": 41,
+   "linhas": 151
+  },
+  "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/JourneyBackup.kt::isAllowedBackupPath": {
+   "cc": 22,
+   "linhas": 24
+  },
+  "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/MainActivity.kt::buildHandheldMapDeck": {
+   "cc": 9,
+   "linhas": 127
+  },
+  "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/MainActivity.kt::buildUi": {
+   "cc": 12,
+   "linhas": 269
+  },
+  "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/MainActivity.kt::showCommandSheet": {
+   "cc": 16,
+   "linhas": 96
+  },
+  "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/PostgresRuntime.kt::stop": {
+   "cc": 21,
+   "linhas": 63
+  },
+  "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/TerminalContextParser.kt::autocomplete": {
+   "cc": 23,
+   "linhas": 71
+  },
+  "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/TerminalContextParser.kt::parse": {
+   "cc": 96,
+   "linhas": 159
+  },
+  "src/jogo/cronos.cpp::abrirBancadaLivreCronos": {
+   "cc": 51,
+   "linhas": 126
+  },
+  "src/jogo/cronos.cpp::abrirCronos": {
+   "cc": 25,
+   "linhas": 67
+  },
+  "src/jogo/devorador.cpp::abrirDevorador": {
+   "cc": 48,
+   "linhas": 178
+  },
+  "src/jogo/mapa.cpp::desenhar": {
+   "cc": 21,
+   "linhas": 79
+  },
+  "src/jogo/mapa.cpp::mover": {
+   "cc": 21,
+   "linhas": 33
+  },
+  "src/jogo/painel.cpp::mostrarBaias": {
+   "cc": 23,
+   "linhas": 57
+  },
+  "src/jogo/pasto_livre.cpp::abrirPastoLivre": {
+   "cc": 29,
+   "linhas": 51
+  },
+  "src/jogo/pasto_livre.cpp::executarBancadaLivre": {
+   "cc": 29,
+   "linhas": 85
+  },
+  "src/jogo/pasto_livre.cpp::jogarDesafioCustom": {
+   "cc": 24,
+   "linhas": 70
+  },
+  "src/jogo/sala.cpp::interagir": {
+   "cc": 21,
+   "linhas": 64
+  },
+  "src/jogo/sala_console.cpp::lerInstrucaoSql": {
+   "cc": 33,
+   "linhas": 72
+  },
+  "src/jogo/segredos.cpp::aplicarSegredo": {
+   "cc": 66,
+   "linhas": 134
+  },
+  "src/main.cpp::main": {
+   "cc": 23,
+   "linhas": 86
+  },
+  "src/motor/bancada.cpp::BancadaSql::enviar": {
+   "cc": 21,
+   "linhas": 58
+  },
+  "src/motor/formato.cpp::lerGenesis": {
+   "cc": 27,
+   "linhas": 25
+  },
+  "src/motor/formato.cpp::lerJornada": {
+   "cc": 30,
+   "linhas": 78
+  },
+  "src/servidor_embutido.cpp::ServidorEmbutido::iniciarSePossivel": {
+   "cc": 9,
+   "linhas": 94
+  },
+  "src/sql/cronos.cpp::executarExperimentoCronos": {
+   "cc": 21,
+   "linhas": 82
+  },
+  "src/sql/desempenho.cpp::BatalhaDevorador::avaliar": {
+   "cc": 36,
+   "linhas": 114
+  },
+  "src/sql/desempenho.cpp::LeitorJson::lerNumero": {
+   "cc": 25,
+   "linhas": 24
+  },
+  "src/sql/desempenho.cpp::LeitorJson::lerValor": {
+   "cc": 27,
+   "linhas": 74
+  },
+  "src/sql/estrategias.cpp::analisarAlternativasSql": {
+   "cc": 18,
+   "linhas": 127
+  },
+  "src/sql/validacao.cpp::Laboratorio::julgarConsulta": {
+   "cc": 21,
+   "linhas": 72
+  },
+  "src/sql/validacao.cpp::Laboratorio::julgarScript": {
+   "cc": 28,
+   "linhas": 77
+  },
+  "src/terminal/completar.cpp::analisarPrefixo": {
+   "cc": 120,
+   "linhas": 235
+  },
+  "src/terminal/completar.cpp::complemento": {
+   "cc": 25,
+   "linhas": 80
+  },
+  "src/terminal/completar.cpp::completarAtalho": {
+   "cc": 23,
+   "linhas": 46
+  },
+  "src/terminal/entrada_windows.cpp::Terminal::ler#1": {
+   "cc": 77,
+   "linhas": 189
+  },
+  "src/terminal/resultado.cpp::explicarErro": {
+   "cc": 8,
+   "linhas": 106
+  },
+  "src/terminal/resultado.cpp::mostrarPosicaoErro": {
+   "cc": 25,
+   "linhas": 73
+  },
+  "src/terminal/saida.cpp::larguraPonto": {
+   "cc": 22,
+   "linhas": 13
+  }
+ }
+}

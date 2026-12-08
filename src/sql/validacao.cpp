@@ -1,10 +1,10 @@
 #include "sql/laboratorio.hpp"
 #include "i18n/idioma.hpp"
-#include "sql/limites.hpp"
+#include "nucleo/limites.hpp"
 #include "sql/linhas.hpp"
 #include "i18n/criterios.hpp"
 #include "sql/tokenizacao.hpp"
-#include "sql/lexico.hpp"
+#include "nucleo/lexico.hpp"
 #include "sql/sugestao.hpp"
 
 #include <algorithm>

@@ -12,7 +12,7 @@
 #include "sql/desempenho.hpp"
 #include "sql/estrategias.hpp"
 #include "sql/linhas.hpp"
-#include "sql/limites.hpp"
+#include "nucleo/limites.hpp"
 #include "sql/sugestao.hpp"
 #include "sql/tokenizacao.hpp"
 #include "terminal/completar.hpp"

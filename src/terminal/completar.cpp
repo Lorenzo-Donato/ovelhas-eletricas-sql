@@ -1,6 +1,6 @@
 #include "terminal/completar.hpp"
 #include "i18n/idioma.hpp"
-#include "sql/lexico.hpp"
+#include "nucleo/lexico.hpp"
 
 #include <algorithm>
 #include <array>

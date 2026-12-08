@@ -1,5 +1,5 @@
 #include "i18n/identificadores.hpp"
-#include "sql/lexico.hpp"
+#include "nucleo/lexico.hpp"
 #include "i18n/dicionario.hpp"
 #include "i18n/valores.hpp"
 

@@ -1,9 +1,9 @@
 #include "terminal/editor.hpp"
 #include "i18n/idioma.hpp"
 
-#include "campanha/modelo.hpp"
-#include "sql/lexico.hpp"
-#include "sql/limites.hpp"
+#include "nucleo/modelo.hpp"
+#include "nucleo/lexico.hpp"
+#include "nucleo/limites.hpp"
 
 #include <iostream>
 

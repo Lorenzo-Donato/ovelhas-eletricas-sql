@@ -28,4 +28,4 @@ ovelhas          executável: cenas em src/jogo  (motor + terminal_sql)
 
 ## Consequências
 
-Os testes `teste_jornada`, `teste_campanha`, `teste_chefes` e `teste_pesadelo` ligam só o que precisam. Uma inclusão que inverta o sentido (por exemplo, `campanha` incluindo cabeçalho de `src/jogo`) é um erro de arquitetura, mesmo que compile.
+Os testes `teste_jornada`, `teste_campanha`, `teste_chefes` e `teste_pesadelo` ligam só o que precisam. Uma inclusão que inverta o sentido (por exemplo, `campanha` incluindo cabeçalho de `src/jogo`) é um erro de arquitetura, mesmo que compile. Desde a [ADR 0019](0019-nucleo-compartilhado-e-fitness-tests.md), os cabeçalhos compartilhados ficam em `src/nucleo` e o teste `arquitetura` do `ctest` barra essas inversões.

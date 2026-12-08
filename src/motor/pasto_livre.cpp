@@ -1,7 +1,7 @@
 #include "motor/pasto_livre.hpp"
 #include "i18n/idioma.hpp"
 #include "sql/laboratorio.hpp"
-#include "sql/limites.hpp"
+#include "nucleo/limites.hpp"
 
 #include <algorithm>
 #include <cctype>

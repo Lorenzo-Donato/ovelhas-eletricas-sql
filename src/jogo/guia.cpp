@@ -3,7 +3,7 @@
 #include "jogo/partida.hpp"
 #include "jogo/sala_console.hpp"
 #include "sql/laboratorio.hpp"
-#include "sql/limites.hpp"
+#include "nucleo/limites.hpp"
 #include "terminal/completar.hpp"
 #include "terminal/resultado.hpp"
 

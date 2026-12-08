@@ -1,6 +1,6 @@
 #include "sql/desempenho.hpp"
 #include "i18n/idioma.hpp"
-#include "sql/limites.hpp"
+#include "nucleo/limites.hpp"
 
 #include <algorithm>
 #include <array>

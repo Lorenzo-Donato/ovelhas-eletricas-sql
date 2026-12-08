@@ -1,5 +1,5 @@
 #include "sql/tokenizacao.hpp"
-#include "sql/lexico.hpp"
+#include "nucleo/lexico.hpp"
 
 #include <algorithm>
 #include <cctype>
