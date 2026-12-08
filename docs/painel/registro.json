@@ -76,6 +76,11 @@
       "data": "2026-12-08",
       "titulo": "Verificações com ARRAY ordenado dependiam da língua",
       "detalhe": "As checagens do Gênesis comparavam ARRAY(... ORDER BY attname) com um literal já ordenado em inglês. Com os nomes em português a ordem mudava. O literal agora é ordenado no próprio SQL (COLLATE \"C\"), o que vale para qualquer idioma."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "O Kotlin do app dá para compilar e testar sem o SDK do Android",
+      "detalhe": "kotlinc 2.0.21 com o android-all da Robolectric no classpath compila o app inteiro (com um R stub). Os catálogos de chips e comandos e a paleta ficaram em Kotlin puro, então têm teste na JVM (CatalogsTest)."
     }
   ],
   "direcoes": [
@@ -173,48 +178,48 @@
     "trabalho": [
       {
         "titulo": "Painel HTML de arquitetura e de progresso + fitness tests",
-        "estado": "em PR",
-        "onde": "painel-arquitetura"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Badge de CI apontando para testes.yml",
-        "estado": "em PR",
-        "onde": "painel-arquitetura"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Quebra das linhas longas da sala",
-        "estado": "em PR",
-        "onde": "ajustes-sala-genesis"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Gênesis com identificadores em PT",
-        "estado": "em PR",
-        "onde": "genesis-em-pt"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Hub do pós-jogo",
-        "estado": "em PR",
-        "onde": "ajustes-sala-genesis"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Desmontar funções longas do C++",
-        "estado": "em PR",
-        "onde": "desmontar-god-functions"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Portar o PR 56 para a 3.x",
-        "estado": "em PR",
-        "onde": "portar-pr56"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Android na main (ADR 0020)",
-        "estado": "em PR",
-        "onde": "android-na-main"
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Dividir MainActivity.kt",
-        "estado": "a fazer",
-        "onde": ""
+        "estado": "em PR",
+        "onde": "dividir-mainactivity"
       }
     ],
     "pendencias": [
@@ -223,8 +228,8 @@
         "estado": "aguarda o Lorenzo"
       },
       {
-        "titulo": "MainActivity.kt com cerca de 2000 linhas",
-        "estado": "a dividir"
+        "titulo": "MainActivity.kt passou de 1997 para 1625 linhas",
+        "estado": "em PR"
       },
       {
         "titulo": "Jogo sem --version; CHANGELOG põe a mobile 3.0.3 dentro da 3.0.2",

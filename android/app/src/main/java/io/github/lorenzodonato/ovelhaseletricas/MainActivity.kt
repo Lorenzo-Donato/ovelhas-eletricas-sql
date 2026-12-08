@@ -8,7 +8,6 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -86,44 +85,6 @@ class MainActivity : Activity() {
 
     private val ptyLock = Any()
 
-    private inner class PtySession(val fd: Int, val pid: Int) {
-        val closing = AtomicBoolean(false)
-        private val fdClosed = AtomicBoolean(false)
-
-        @Volatile
-        var readerThread: Thread? = null
-
-        fun write(bytes: ByteArray) {
-            synchronized(ptyLock) {
-                if (fdClosed.get() || closing.get()) return
-                PtyBridge.nativeWrite(fd, bytes)
-            }
-        }
-
-        fun resize(cols: Int, rows: Int) {
-            synchronized(ptyLock) {
-                if (fdClosed.get() || closing.get()) return
-                PtyBridge.nativeResize(fd, pid, cols, rows)
-            }
-        }
-
-        fun sendInterrupt() {
-            synchronized(ptyLock) {
-                if (fdClosed.get() || closing.get()) return
-                PtyBridge.nativeWrite(fd, byteArrayOf(0x03))
-                PtyBridge.nativeSignalGroup(pid, PtyBridge.SIGINT)
-            }
-        }
-
-        fun closeFdOnce() {
-            synchronized(ptyLock) {
-                if (fdClosed.compareAndSet(false, true)) {
-                    PtyBridge.nativeCloseFd(fd)
-                }
-            }
-        }
-    }
-
     private var activeSession: PtySession? = null
 
     private var fontSizeSp: Float = 11.5f
@@ -149,15 +110,6 @@ class MainActivity : Activity() {
 
     private val commandHistory = ArrayList<String>()
     private var historyIndex: Int = -1
-
-    private data class ChipSpec(
-        val label: String,
-        val payload: String,
-        val accentColor: Int,
-        val immediate: Boolean = false,
-        val isInterrupt: Boolean = false,
-        val replacePrefix: Boolean = false,
-    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -702,139 +654,14 @@ class MainActivity : Activity() {
     private fun rebuildBuilderGrid() {
         builderGridContainer.removeAllViews()
         val chips = when (activeBuilderTab) {
-            0 -> buildSchemaChips()
-            1 -> listOf(
-                ChipSpec("SELECT", "SELECT ", COLOR_SQL_CHIP),
-                ChipSpec("DISTINCT", "DISTINCT ", COLOR_SQL_CHIP),
-                ChipSpec("FROM", "FROM ", COLOR_SQL_CHIP),
-                ChipSpec("WHERE", "WHERE ", COLOR_SQL_CHIP),
-                ChipSpec("JOIN", "JOIN ", COLOR_SQL_CHIP),
-                ChipSpec("LEFT JOIN", "LEFT JOIN ", COLOR_SQL_CHIP),
-                ChipSpec("ON", "ON ", COLOR_SQL_CHIP),
-                ChipSpec("USING", "USING (", COLOR_SQL_CHIP),
-                ChipSpec("GROUP BY", "GROUP BY ", COLOR_SQL_CHIP),
-                ChipSpec("HAVING", "HAVING ", COLOR_SQL_CHIP),
-                ChipSpec("ORDER BY", "ORDER BY ", COLOR_SQL_CHIP),
-                ChipSpec("DESC", "DESC ", COLOR_SQL_CHIP),
-                ChipSpec("LIMIT", "LIMIT ", COLOR_SQL_CHIP),
-                ChipSpec("WITH", "WITH ", COLOR_SQL_CHIP),
-                ChipSpec("AS", "AS ", COLOR_SQL_CHIP),
-                ChipSpec("UNION", "UNION ", COLOR_SQL_CHIP),
-                ChipSpec("EXCEPT", "EXCEPT ", COLOR_SQL_CHIP),
-                ChipSpec("FETCH TIES", "FETCH FIRST 1 ROW WITH TIES", COLOR_SQL_CHIP),
-            )
-            2 -> listOf(
-                ChipSpec("*", "* ", COLOR_AMBER),
-                ChipSpec(",", ", ", COLOR_AMBER),
-                ChipSpec(";", ";", COLOR_AMBER),
-                ChipSpec("(", "(", COLOR_AMBER),
-                ChipSpec(")", ")", COLOR_AMBER),
-                ChipSpec("'", "'", COLOR_AMBER),
-                ChipSpec("=", " = ", COLOR_AMBER),
-                ChipSpec("<>", " <> ", COLOR_AMBER),
-                ChipSpec("<", " < ", COLOR_AMBER),
-                ChipSpec("<=", " <= ", COLOR_AMBER),
-                ChipSpec(">", " > ", COLOR_AMBER),
-                ChipSpec(">=", " >= ", COLOR_AMBER),
-                ChipSpec("AND", "AND ", COLOR_SQL_CHIP),
-                ChipSpec("OR", "OR ", COLOR_SQL_CHIP),
-                ChipSpec("NOT", "NOT ", COLOR_SQL_CHIP),
-                ChipSpec("IS NULL", "IS NULL ", COLOR_SQL_CHIP),
-                ChipSpec("IS NOT NULL", "IS NOT NULL ", COLOR_SQL_CHIP),
-                ChipSpec("BETWEEN", "BETWEEN ", COLOR_SQL_CHIP),
-                ChipSpec("IN (", "IN (", COLOR_SQL_CHIP),
-                ChipSpec("LIKE '", "LIKE '", COLOR_SQL_CHIP),
-                ChipSpec(".", ".", COLOR_AMBER),
-            )
-            3 -> listOf(
-                ChipSpec("COUNT(*)", "COUNT(*) ", COLOR_FUNC_CHIP),
-                ChipSpec("SUM(", "SUM(", COLOR_FUNC_CHIP),
-                ChipSpec("AVG(", "AVG(", COLOR_FUNC_CHIP),
-                ChipSpec("MIN(", "MIN(", COLOR_FUNC_CHIP),
-                ChipSpec("MAX(", "MAX(", COLOR_FUNC_CHIP),
-                ChipSpec("COALESCE(", "COALESCE(", COLOR_FUNC_CHIP),
-                ChipSpec("NULLIF(", "NULLIF(", COLOR_FUNC_CHIP),
-                ChipSpec("LOWER(", "LOWER(", COLOR_FUNC_CHIP),
-                ChipSpec("BTRIM(", "BTRIM(", COLOR_FUNC_CHIP),
-                ChipSpec("CASE WHEN", "CASE WHEN ", COLOR_FUNC_CHIP),
-                ChipSpec("THEN", "THEN ", COLOR_FUNC_CHIP),
-                ChipSpec("ELSE", "ELSE ", COLOR_FUNC_CHIP),
-                ChipSpec("END", "END ", COLOR_FUNC_CHIP),
-                ChipSpec("CREATE INDEX", "CREATE INDEX ", COLOR_TABLE_CHIP),
-                ChipSpec("INCLUDE (", "INCLUDE (", COLOR_TABLE_CHIP),
-                ChipSpec("DROP INDEX", "DROP INDEX ", COLOR_DANGER_CHIP),
-                ChipSpec("EXPLAIN", "EXPLAIN (ANALYZE, BUFFERS) ", COLOR_CMD_CHIP),
-                ChipSpec("BEGIN;", "BEGIN; ", COLOR_CMD_CHIP),
-                ChipSpec("COMMIT;", "COMMIT;", COLOR_CMD_CHIP),
-                ChipSpec("ROLLBACK;", "ROLLBACK;", COLOR_DANGER_CHIP),
-            )
-            else -> buildCommandChips()
+            0 -> ChipCatalog.schema(currentContext)
+            1 -> ChipCatalog.keywords
+            2 -> ChipCatalog.operators
+            3 -> ChipCatalog.functions
+            else -> ChipCatalog.commands(currentContext.mode)
         }
 
         populateWrappedChips(builderGridContainer, chips, chipHeightDp = if (builderSizeLevel >= 1) 38 else 33)
-    }
-
-    private fun buildSchemaChips(): List<ChipSpec> {
-        val out = ArrayList<ChipSpec>()
-        for (tbl in currentContext.tables) {
-            out.add(ChipSpec("▤ $tbl", "$tbl ", COLOR_TABLE_CHIP))
-        }
-        for (col in currentContext.columns) {
-            out.add(ChipSpec(col, "$col ", COLOR_AMBER))
-        }
-        if (out.isEmpty()) {
-            out.add(ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true))
-            out.add(ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true))
-        }
-        out.add(ChipSpec("*", "* ", COLOR_SQL_CHIP))
-        out.add(ChipSpec(",", ", ", COLOR_SQL_CHIP))
-        out.add(ChipSpec("AS", "AS ", COLOR_SQL_CHIP))
-        out.add(ChipSpec(";", ";", COLOR_SQL_CHIP))
-        return out
-    }
-
-    private fun buildCommandChips(): List<ChipSpec> = when (currentContext.mode) {
-        TerminalContextParser.ScreenMode.DEVOURER -> listOf(
-            ChipSpec("/atacar", "/atacar", COLOR_PHOSPHOR, immediate = true),
-            ChipSpec("/plano", "/plano", COLOR_CMD_CHIP, immediate = true),
-            ChipSpec("/indices", "/indices", COLOR_TABLE_CHIP, immediate = true),
-            ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true),
-            ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true),
-            ChipSpec("/dica", "/dica", COLOR_AMBER, immediate = true),
-            ChipSpec("/reset", "/reset", COLOR_DANGER_CHIP, immediate = true),
-            ChipSpec("/voltar", "/voltar", COLOR_MUTED, immediate = true),
-            ChipSpec("Ctrl-C", "", COLOR_DANGER_CHIP, isInterrupt = true),
-        )
-        TerminalContextParser.ScreenMode.CRONOS -> listOf(
-            ChipSpec("a: ", "a: ", COLOR_PHOSPHOR),
-            ChipSpec("b: ", "b: ", COLOR_CMD_CHIP),
-            ChipSpec("/a", "/a", COLOR_PHOSPHOR, immediate = true),
-            ChipSpec("/b", "/b", COLOR_CMD_CHIP, immediate = true),
-            ChipSpec("/locks", "/locks", COLOR_TABLE_CHIP, immediate = true),
-            ChipSpec("/cancelar a", "/cancelar a", COLOR_DANGER_CHIP, immediate = true),
-            ChipSpec("/cancelar b", "/cancelar b", COLOR_DANGER_CHIP, immediate = true),
-            ChipSpec("/receitas", "/receitas", COLOR_AMBER, immediate = true),
-            ChipSpec("/reset", "/reset", COLOR_DANGER_CHIP, immediate = true),
-            ChipSpec("/voltar", "/voltar", COLOR_MUTED, immediate = true),
-            ChipSpec("Ctrl-C", "", COLOR_DANGER_CHIP, isInterrupt = true),
-        )
-        else -> listOf(
-            ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true),
-            ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true),
-            ChipSpec("/dica", "/dica", COLOR_AMBER, immediate = true),
-            ChipSpec("/checar", "/checar", COLOR_PHOSPHOR, immediate = true),
-            ChipSpec("/explicacao", "/explicacao", COLOR_FUNC_CHIP, immediate = true),
-            ChipSpec("/expandir", "/expandir", COLOR_CMD_CHIP, immediate = true),
-            ChipSpec("/preencher", "/preencher", COLOR_TABLE_CHIP, immediate = true),
-            ChipSpec("/plano", "/plano", COLOR_CMD_CHIP, immediate = true),
-            ChipSpec("/guia", "/guia", COLOR_CMD_CHIP, immediate = true),
-            ChipSpec("/editor", "/editor", COLOR_CMD_CHIP, immediate = true),
-            ChipSpec("/limpar", "/limpar", COLOR_AMBER, immediate = true),
-            ChipSpec("/cena", "/cena", COLOR_TABLE_CHIP, immediate = true),
-            ChipSpec("/comandos", "/comandos", COLOR_MUTED, immediate = true),
-            ChipSpec("/voltar", "/voltar", COLOR_MUTED, immediate = true),
-            ChipSpec("Ctrl-C", "", COLOR_DANGER_CHIP, isInterrupt = true),
-        )
     }
 
     private fun populateWrappedChips(container: LinearLayout, chips: List<ChipSpec>, chipHeightDp: Int = 31) {
@@ -1202,27 +1029,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildSqlCompactDeck() {
-        val chips = ArrayList<ChipSpec>()
-        chips.add(ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true))
-        chips.add(ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true))
-        chips.add(ChipSpec("/dica", "/dica", COLOR_AMBER, immediate = true))
-        chips.add(ChipSpec("/checar", "/checar", COLOR_PHOSPHOR, immediate = true))
-        chips.add(ChipSpec("/limpar", "/limpar", COLOR_AMBER, immediate = true))
-        chips.add(ChipSpec("/cena", "/cena", COLOR_TABLE_CHIP, immediate = true))
-        chips.add(ChipSpec("Ctrl-C", "", COLOR_DANGER_CHIP, isInterrupt = true))
-        for (tbl in currentContext.tables.take(2)) {
-            chips.add(ChipSpec("▤ $tbl", "$tbl ", COLOR_TABLE_CHIP))
-        }
-        for (col in currentContext.columns.take(4)) {
-            chips.add(ChipSpec(col, "$col ", COLOR_AMBER))
-        }
-        if (currentContext.tables.isEmpty()) {
-            chips.add(ChipSpec("SELECT", "SELECT ", COLOR_SQL_CHIP))
-            chips.add(ChipSpec("FROM", "FROM ", COLOR_SQL_CHIP))
-            chips.add(ChipSpec("WHERE", "WHERE ", COLOR_SQL_CHIP))
-            chips.add(ChipSpec(";", ";", COLOR_AMBER))
-        }
-        buildWrappedActionDeck(chips)
+        buildWrappedActionDeck(ChipCatalog.sqlCompact(currentContext))
     }
 
     private fun buildWrappedActionDeck(chips: List<ChipSpec>) {
@@ -1272,72 +1079,7 @@ class MainActivity : Activity() {
     }
 
     private fun showCommandSheet() {
-        val entries: List<Pair<String, String>> = when (currentContext.mode) {
-            TerminalContextParser.ScreenMode.MENU -> listOf(
-                "1" to "Continuar / Novo jogo",
-                "guia" to "Abrir o Caderno SQL (25 fichas + [B] Boas Práticas)",
-                "revisao" to "Abrir revisão espaçada",
-                "4" to "Estatísticas e conquistas",
-            )
-            TerminalContextParser.ScreenMode.MAP -> buildList {
-                add("proxima" to "Seguir a história (próxima sala / chefe / lobo)")
-                add("e" to "Entrar na sala selecionada")
-                add("1" to "Selecionar grau 1 · Vigília")
-                add("2" to "Selecionar grau 2 · Eco")
-                add("3" to "Selecionar grau 3 · Aurora")
-                add("chefe" to "Abrir confronto do chefe do distrito")
-                add("devorador" to "Chefe secreto · O Devorador de Milissegundos")
-                add("cronos" to "Cronos · Experimentos e bancada livre A/B")
-                add("genesis" to "Gênesis · Campanha de modelagem")
-                add("leviata" to "Leviatã · Índices, páginas e WAL")
-                add("horizonte" to "Horizonte · Réplicas e NoSQL")
-                add("apoteose" to "Apoteose · Cidade dos Sonhos")
-                add("queries" to "Ovelhas Elétricas QUERIES")
-                add("ctf" to "Ovelhas Elétricas Security / CTF")
-                add("criativo" to "Pasto Livre · Modo Criativo (bancada + desafios custom)")
-                add("limpar" to "Limpar a tela mantendo o mapa")
-                add("cena" to "Repetir a arte do distrito atual")
-                add("guia" to "Caderno SQL + [B] Boas Práticas SQL")
-                add("atlas" to "Atlas das salas")
-                add("conquistas" to "Ver conquistas")
-                add("menu" to "Voltar ao menu principal")
-            }
-            TerminalContextParser.ScreenMode.DEVOURER -> listOf(
-                "/atacar" to "Executar benchmark real (mediana de 5 rodadas)",
-                "/plano" to "Ver EXPLAIN (ANALYZE, BUFFERS) da consulta alvo",
-                "/indices" to "Listar índices atuais e tamanho em disco",
-                "/esquema" to "Ver colunas e tipos da tabela",
-                "/dados" to "Ver amostra de linhas da tabela",
-                "/dica" to "Ver dica da fase atual (modo Normal)",
-                "/reset" to "Reiniciar a fase atual",
-                "/voltar" to "Voltar ao mapa",
-            )
-            TerminalContextParser.ScreenMode.CRONOS -> listOf(
-                "/a" to "Alternar para Sessão A",
-                "/b" to "Alternar para Sessão B",
-                "/locks" to "Inspecionar bloqueios ativos (pg_stat_activity)",
-                "/cancelar a" to "Cancelar consulta bloqueada na Sessão A",
-                "/cancelar b" to "Cancelar consulta bloqueada na Sessão B",
-                "/receitas" to "Ver receitas prontas (MVCC, Lock, Savepoint, Write Skew, Deadlock)",
-                "/reset" to "Recriar esquema, tabela reserves e sessões A/B do zero",
-                "/voltar" to "Voltar para Cronos",
-            )
-            else -> listOf(
-                "/dados" to "Ver tabelas e amostra de linhas da sala",
-                "/esquema" to "Ver colunas, tipos e chaves das tabelas",
-                "/expandir" to "Alternar tabelas em fichas verticais (ideal no celular)",
-                "/dica" to "Pedir dica progressiva (modo Normal)",
-                "/checar" to "Validar o estado da bancada (DDL/DML/índices)",
-                "/explicacao" to "Ver outras formas de resolver e trade-offs (após concluir)",
-                "/limpar" to "Limpar a tela mantendo resumo da sala",
-                "/cena" to "Repetir a arte e a fala da lição atual",
-                "/preencher" to "Preencher lacunas do exercício (quando disponível)",
-                "/plano" to "Ver EXPLAIN da consulta de referência",
-                "/guia" to "Abrir o Caderno SQL sem sair da sala",
-                "/editor" to "Abrir editor multilinha do jogo",
-                "/voltar" to "Voltar ao mapa",
-            )
-        }
+        val entries = CommandCatalog.entries(currentContext.mode)
 
         val allEntries = entries + listOf(
             ACTION_MULTILINE_EDITOR to "Abrir editor SQL expandido (multilinha)",
@@ -1359,8 +1101,8 @@ class MainActivity : Activity() {
             .setItems(labels) { _, which ->
                 when (val cmd = allEntries[which].first) {
                     ACTION_MULTILINE_EDITOR -> showMultilineEditor()
-                    ACTION_EXPORT_SAVE -> launchExportSave()
-                    ACTION_IMPORT_SAVE -> launchImportSave()
+                    ACTION_EXPORT_SAVE -> saveTransfer.launchExport()
+                    ACTION_IMPORT_SAVE -> saveTransfer.launchImport()
                     else -> sendLineToPty(cmd)
                 }
             }
@@ -1409,118 +1151,28 @@ class MainActivity : Activity() {
             .show()
     }
 
-    @Suppress("DEPRECATION")
-    private fun launchExportSave() {
-        val saveDir = File(runtime.workDirPath)
-        if (!JourneyBackup.hasBackupableData(saveDir)) {
-            Toast.makeText(this, "Nenhuma jornada ou desafio encontrado ainda para exportar.", Toast.LENGTH_LONG).show()
-            return
-        }
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/zip"
-            putExtra(Intent.EXTRA_TITLE, "ovelhas-jornadas-backup.zip")
-        }
-        runCatching {
-            startActivityForResult(intent, REQ_EXPORT_SAVE)
-        }.onFailure {
-            Toast.makeText(this, "Não foi possível abrir o seletor de arquivos.", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun launchImportSave() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-        }
-        runCatching {
-            startActivityForResult(intent, REQ_IMPORT_SAVE)
-        }.onFailure {
-            Toast.makeText(this, "Não foi possível abrir o seletor de arquivos.", Toast.LENGTH_LONG).show()
-        }
-    }
-
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK) return
-        val uri: Uri = data?.data ?: return
-        when (requestCode) {
-            REQ_EXPORT_SAVE -> handleExportSave(uri)
-            REQ_IMPORT_SAVE -> handleImportSave(uri)
-        }
+        saveTransfer.onActivityResult(requestCode, resultCode, data)
     }
 
-    private fun handleExportSave(uri: Uri) {
-        val saveDir = File(runtime.workDirPath)
-        ptyWriteExecutor.execute {
-            val result = runCatching {
-                contentResolver.openOutputStream(uri, "wt")?.use { out ->
-                    JourneyBackup.exportToZip(saveDir, out)
-                } ?: throw IllegalStateException("Destino inacessível.")
+    private val saveTransfer: SaveTransfer by lazy {
+        SaveTransfer(this, object : SaveTransfer.Host {
+            override val saveDir: File get() = File(runtime.workDirPath)
+            override val isDestroyed: Boolean get() = destroyed.get()
+            override fun runIo(task: () -> Unit) = ptyWriteExecutor.execute(task)
+            override fun runLifecycle(task: () -> Unit) = lifecycleExecutor.execute(task)
+            override fun postUi(task: () -> Unit) {
+                uiHandler.post(task)
             }
-            uiHandler.post {
-                if (destroyed.get()) return@post
-                if (result.isSuccess) {
-                    val count = result.getOrDefault(0)
-                    Toast.makeText(
-                        this,
-                        "Backup completo exportado ($count arquivo(s): jornadas, idioma e desafios).",
-                        Toast.LENGTH_LONG,
-                    ).show()
-                } else {
-                    Toast.makeText(this, "Falha ao exportar backup: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
-                }
+            override fun engineValidator() = runtime.createEngineValidator { destroyed.get() }
+            override fun stopGameForSwap() {
+                sessionSeq.incrementAndGet()
+                stopGameProcess()
             }
-        }
-    }
-
-    private fun handleImportSave(uri: Uri) {
-        val saveDir = File(runtime.workDirPath)
-        lifecycleExecutor.execute {
-            if (destroyed.get()) return@execute
-            var gameStopped = false
-            val result = runCatching {
-                val validator = runtime.createEngineValidator { destroyed.get() }
-                contentResolver.openInputStream(uri)?.use { input ->
-                    val imported = JourneyBackup.importFromStream(
-                        saveDir = saveDir,
-                        input = input,
-                        validator = validator,
-                        beforeSwap = {
-                            sessionSeq.incrementAndGet()
-                            stopGameProcess()
-                            gameStopped = true
-                        },
-                    )
-                    PtyBridge.nativeChmod(saveDir.absolutePath, 0b111_000_000)
-                    imported
-                } ?: throw IllegalStateException("Arquivo inacessível.")
-            }
-            uiHandler.post {
-                if (destroyed.get()) return@post
-                if (result.isSuccess) {
-                    val info = result.getOrThrow()
-                    val msg = if (info.isFullArchive) {
-                        "Backup completo validado e importado (${info.fileCount} arquivo(s))! Reiniciando…"
-                    } else {
-                        "Save validado e importado! Reiniciando a sessão…"
-                    }
-                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-                    startSession()
-                } else {
-                    Toast.makeText(
-                        this,
-                        "Backup rejeitado (seus dados originais foram preservados): ${result.exceptionOrNull()?.message}",
-                        Toast.LENGTH_LONG,
-                    ).show()
-                    if (gameStopped) {
-                        startSession()
-                    }
-                }
-            }
-        }
+            override fun restartGame() = startSession()
+        })
     }
 
     private fun startSession() {
@@ -1564,7 +1216,7 @@ class MainActivity : Activity() {
                     28,
                 ) ?: throw IllegalStateException("Não foi possível criar PTY nativo para o jogo.")
 
-                val session = PtySession(fd = spawned[0], pid = spawned[1])
+                val session = PtySession(fd = spawned[0], pid = spawned[1], lock = ptyLock)
                 if (isStale()) {
                     PtyBridge.nativeSignalGroup(session.pid, PtyBridge.SIGKILL)
                     PtyBridge.nativeWaitPid(session.pid)
@@ -1965,33 +1617,9 @@ class MainActivity : Activity() {
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
 
     companion object {
-        private const val REQ_EXPORT_SAVE = 4101
-        private const val REQ_IMPORT_SAVE = 4102
         private const val PTY_READ_TIMEOUT = -2
         private const val ACTION_MULTILINE_EDITOR = "__action_multiline_editor__"
         private const val ACTION_EXPORT_SAVE = "__action_export_save__"
         private const val ACTION_IMPORT_SAVE = "__action_import_save__"
-
-        private val COLOR_CHASSIS = Color.parseColor("#0B111E")
-        private val COLOR_LCD_BG = Color.parseColor("#060B12")
-        private val COLOR_BEZEL_BORDER = Color.parseColor("#2A4163")
-        private val COLOR_HINGE = Color.parseColor("#111B2E")
-        private val COLOR_DECK_BG = Color.parseColor("#0E1626")
-        private val COLOR_DRAWER_BG = Color.parseColor("#0B1322")
-        private val COLOR_INPUT_BAR = Color.parseColor("#101A2C")
-        private val COLOR_CHIP_BG = Color.parseColor("#16233A")
-        private val COLOR_BORDER = Color.parseColor("#263A58")
-        private val COLOR_TEXT = Color.parseColor("#DCE8F5")
-        private val COLOR_TEXT_BRIGHT = Color.parseColor("#F8FAFC")
-        private val COLOR_MUTED = Color.parseColor("#879CB5")
-        private val COLOR_PHOSPHOR = Color.parseColor("#2EF2A5")
-        private val COLOR_AMBER = Color.parseColor("#FBBF24")
-        private val COLOR_ERROR = Color.parseColor("#F87171")
-        private val COLOR_SQL_CHIP = Color.parseColor("#2EF2A5")
-        private val COLOR_CMD_CHIP = Color.parseColor("#38BDF8")
-        private val COLOR_TABLE_CHIP = Color.parseColor("#C084FC")
-        private val COLOR_FUNC_CHIP = Color.parseColor("#60A5FA")
-        private val COLOR_ACTION_CHIP = Color.parseColor("#FBBF24")
-        private val COLOR_DANGER_CHIP = Color.parseColor("#F87171")
     }
 }
