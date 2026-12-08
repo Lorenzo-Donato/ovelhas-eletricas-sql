@@ -5,6 +5,7 @@
 #include "i18n/idioma.hpp"
 #include "motor/bancada.hpp"
 #include "sql/cronos.hpp"
+#include "sql/desempenho.hpp"
 #include "sql/limites.hpp"
 #include "sql/tokenizacao.hpp"
 
@@ -1353,6 +1354,70 @@ bool conferirCronos(const char* conexao) {
         && bancada.estado(SessaoCronos::b) == "idle";
 }
 
+bool conferirDevorador(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    // Fase 0: B-tree composto + rejeição de manipulação do planejador.
+    {
+        BatalhaDevorador b(conexao, 0);
+        if (b.avaliar().venceu) {
+            std::cerr << "Devorador fase 0 não pode vencer sem índice.\n";
+            return false;
+        }
+        b.executarSql("SET enable_seqscan = off;");
+        if (b.avaliar().planejadorLimpo) {
+            std::cerr << "Devorador deve detectar enable_seqscan = off.\n";
+            return false;
+        }
+        b.executarSql("RESET enable_seqscan; CREATE INDEX idx_reb_setor_carga ON rebanho_largo (setor_id, carga);");
+        const auto av = b.avaliar();
+        if (!av.venceu || !av.semForcaBruta || av.atual.usaSeqScan) {
+            std::cerr << "Devorador fase 0 deveria vencer com B-tree composto.\n";
+            return false;
+        }
+    }
+    // Fase 1: índice parcial por expressão (rejeita índice completo > 512 KiB).
+    {
+        BatalhaDevorador b(conexao, 1);
+        b.executarSql("CREATE INDEX idx_al_cheio ON alertas_farol (lower(codigo));");
+        if (b.avaliar().venceu) {
+            std::cerr << "Devorador fase 1 deve rejeitar índice completo acima de 512 KiB.\n";
+            return false;
+        }
+        b.executarSql("DROP INDEX idx_al_cheio; CREATE INDEX idx_al_parcial ON alertas_farol (lower(codigo)) WHERE estado = 'critico';");
+        const auto av = b.avaliar();
+        if (!av.venceu || !av.semForcaBruta) {
+            std::cerr << "Devorador fase 1 deveria vencer com índice parcial por expressão.\n";
+            return false;
+        }
+    }
+    // Fase 2: índice de cobertura (Index Only Scan com INCLUDE).
+    {
+        BatalhaDevorador b(conexao, 2);
+        b.executarSql("CREATE INDEX idx_tel_cobre ON telemetria_larga (setor_id, hora) INCLUDE (carga);");
+        const auto av = b.avaliar();
+        if (!av.venceu || !av.semForcaBruta || !av.atual.usaIndexOnly) {
+            std::cerr << "Devorador fase 2 deveria atingir Index Only Scan com INCLUDE.\n";
+            return false;
+        }
+    }
+    // Fase 3: Parasita dos Índices (remover redundâncias mantendo 1 índice útil).
+    {
+        BatalhaDevorador b(conexao, 3);
+        if (b.avaliar().venceu) {
+            std::cerr << "Devorador fase 3 não pode vencer com os 6 índices parasitas.\n";
+            return false;
+        }
+        b.executarSql("DROP INDEX idx_parasita_setor, idx_parasita_setor_hora_carga, "
+                      "idx_parasita_tag, idx_parasita_lower_tag, idx_parasita_hora_setor;");
+        const auto av = b.avaliar();
+        if (!av.venceu || !av.semForcaBruta || !av.leituraAtual.usaIndice) {
+            std::cerr << "Devorador fase 3 deveria vencer após remover os 5 índices parasitas.\n";
+            return false;
+        }
+    }
+    return true;
+}
+
 }
 
 int main() {
@@ -1392,10 +1457,11 @@ int main() {
     const bool configuracoesParser = conferirConfiguracoesDoParser(conexao);
     const bool retomadaRoteiros = conferirRetomadaDeRoteiros(conexao);
     const bool cronos = conferirCronos(conexao);
+    const bool devorador = conferirDevorador(conexao);
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
         && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
         && oficinaEmIngles && guia && conjuntos && pontes && jardim && apoteose && exemplosDidaticos && inspecao && prazo
         && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos
-        && permissoesPorPerfil && armazenamento && configuracoesParser && retomadaRoteiros && cronos ? 0 : 1;
+        && permissoesPorPerfil && armazenamento && configuracoesParser && retomadaRoteiros && cronos && devorador ? 0 : 1;
 }

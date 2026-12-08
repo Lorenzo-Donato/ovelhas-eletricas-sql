@@ -168,6 +168,14 @@ bool Jornada::coliseuAberto() const {
     return concluiuVigilia();
 }
 
+bool Jornada::devoradorLiberado() const {
+    constexpr int farol = totalDistritos - 1;
+    return venceuChefe(farol)
+        && resolvidosNoDistrito(farol, Grau::vigilia) == salasPorDistrito
+        && resolvidosNoDistrito(farol, Grau::eco) == salasPorDistrito
+        && resolvidosNoDistrito(farol, Grau::aurora) == salasPorDistrito;
+}
+
 bool Jornada::grauDoColiseuLiberado(int distrito, int grau) const {
     if (!coliseuAberto() || grau < 1 || grau > grausDoColiseu) {
         return false;

@@ -1,6 +1,7 @@
 #include "motor/conquistas.hpp"
 #include "campanha/apoteose.hpp"
 #include "i18n/idioma.hpp"
+#include "sql/desempenho.hpp"
 
 #include <algorithm>
 
@@ -95,6 +96,14 @@ std::vector<Conquista> conquistas(const Jornada& j) {
         {texto("Pastor da Eternidade", "Shepherd of Eternity"),
          texto("Restaure a Cidade dos Sonhos em Apoteose.", "Restore the City of Dreams in Apotheosis."),
          std::min(j.etapasDaApoteoseVencidas, etapasSqlApoteose), etapasSqlApoteose},
+        {texto("Caçador de Milissegundos", "Millisecond Hunter"),
+         texto("Derrote o chefe secreto O Devorador de Milissegundos no Farol.",
+               "Defeat the secret boss The Millisecond Devourer at the Lighthouse."),
+         std::min(j.etapasDoDevoradorVencidas, etapasDoDevorador), etapasDoDevorador},
+        {texto("Otimização sem força bruta", "Optimization without brute force"),
+         texto("Derrote O Devorador de Milissegundos sem índices desnecessários, sem alterar dados e sem forçar o planejador.",
+               "Defeat The Millisecond Devourer without redundant indexes, data edits, or planner overrides."),
+         j.devoradorSemForcaBruta ? 1 : 0, 1},
     };
 }
 
