@@ -3,7 +3,7 @@ name: Android APK
 on:
   push:
     branches: [mobile]
-    tags: ['v*-mobile']
+    tags: ['mobile-v*']
   pull_request:
     paths:
       - 'android/**'
@@ -235,7 +235,7 @@ jobs:
           ctest --test-dir build --output-on-failure -R jornada
 
   publicar-mobile:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/mobile-v')
     needs: [android-apk, android-emulator-smoke, desktop-check]
     runs-on: ubuntu-latest
     permissions:
