@@ -68,6 +68,7 @@ private:
     std::vector<TabelaCatalogo> lerCatalogo(pg::Conexao& conexao);
     std::pair<std::vector<std::string>, std::vector<std::string>> nomesDoEsquema();
     std::size_t contarObjetosNoEsquema();
+    void conferirArmazenamento(pg::Conexao& conexao);
     void sugerir(Resultado& r);
     std::vector<Resultado> script(std::string_view sql);
     // Tabelas do início que o jogador derrubou ou renomeou; devolve só as que sumiram agora.

@@ -187,6 +187,8 @@ Com libpq 17 ou posterior, o jogo solicita o cancelamento ao PostgreSQL e tenta 
 
 O bootstrap e a atualização de papéis do Compose configuram `temp_file_limit` de 64 MiB por processo do PostgreSQL para as sessões de jogo. O limite vale para arquivos de execução, como os usados em ordenações, e o PostgreSQL contabiliza tabelas temporárias à parte. O Compose limita o PostgreSQL a 1 CPU, 512 MiB e 128 processos, e o jogo a 1 CPU, 256 MiB e 64 processos. O jogo e o serviço de atualização de papéis rodam com usuários sem root e sem capacidades extras.
 
+As bancadas de escrita também têm uma cota medida de 64 MiB para tabelas, índices e demais relações próprias, incluindo as temporárias. Se um envio for recusado por armazenamento, reabra a bancada para recuperar o histórico anterior. Ao atualizar uma instância de treino que você conecta por `OVE_DB`, reaplique `db/guard.sql` com uma conta administradora.
+
 Nas missões que alteram o banco, você pode experimentar à vontade, inclusive com `DROP TABLE ... CASCADE`. Se uma tabela do início do desafio sumir, o jogo avisa que o rebanho se dispersou e indica `/reiniciar`, que restaura os dados (num chefe, o início do objetivo atual). O `/checar` não roda o teste de estado enquanto faltar alguma dessas tabelas.
 
 O laboratório local usa papéis e sessões separados para preparação, execução e validação em conjuntos reservados. Os requisitos para oferecer o jogo a vários usuários estão no [modelo de ameaças](docs/seguranca.md) e no [plano de continuidade da versão 3.0](docs/roadmap-3.0.md).
