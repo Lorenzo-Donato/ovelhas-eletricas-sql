@@ -2,6 +2,7 @@
 #include "motor/conquistas.hpp"
 #include "campanha/catalogo.hpp"
 #include "campanha/arte.hpp"
+#include "campanha/guia.hpp"
 #include "i18n/identificadores.hpp"
 #include "i18n/idioma.hpp"
 #include "sql/linhas.hpp"
@@ -788,11 +789,96 @@ void conferirTerminalEAutocompletar() {
              "SQLSTATE 57014 por cancelamento deve indicar cancelamento pelo usuário.");
 }
 
+void matrizDependenciasPedagogicas() {
+    struct Prerequisito {
+        std::string_view termo;
+        int salaIntroducao;
+    };
+    // Cada técnica obrigatória na trilha Vigília só pode ser exigida a partir da sala que a introduz.
+    constexpr Prerequisito matriz[] = {
+        {"WHERE", 1},          // B · Vigília
+        {"IS NULL", 2},        // C · Vigília
+        {"JOIN", 3},           // D · Vigília
+        {"LEFT JOIN", 4},      // E · Vigília
+        {"GROUP BY", 5},       // F · Vigília
+        {"CREATE TABLE", 6},   // G · Vigília
+        {"FOREIGN KEY", 7},    // H · Vigília
+        {"INSERT", 8},         // I · Vigília
+        {"ON CONFLICT", 9},    // J · Vigília
+        {"GRANT", 10},         // K · Vigília
+        {"BEGIN", 11},         // L · Vigília
+        {"SAVEPOINT", 12},     // M · Vigília
+        {"WITH", 13},          // N · Vigília
+        {"OVER", 14},          // O · Vigília
+        {"CREATE INDEX", 15},  // P · Vigília
+        {"WITH RECURSIVE", 17} // R · Vigília
+    };
+
+    for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
+        mudarIdioma(idioma);
+        for (int s = 0; s < totalSalas; ++s) {
+            for (const auto grau : {Grau::vigilia, Grau::eco, Grau::aurora}) {
+                const auto& m = licao({s, grau});
+                conferir(!m.titulo.empty() && !m.licao.empty() && !m.objetivo.empty()
+                             && !m.dados.empty() && !m.dica.empty() && !m.exemplo.empty(),
+                         "Toda missão da campanha deve trazer título, lição, objetivo, dados, dica e exemplo.");
+            }
+            const auto& vigilia = licao({s, Grau::vigilia});
+            for (const auto& req : matriz) {
+                if (s < req.salaIntroducao) {
+                    const auto contem = [&](const auto& lista) {
+                        return std::ranges::any_of(lista, [&](std::string_view o) { return o == req.termo; });
+                    };
+                    conferir(!contem(vigilia.termos) && !contem(vigilia.passos),
+                             "Uma técnica da matriz pedagógica foi exigida antes da sala que a ensina.");
+                }
+            }
+        }
+        for (int i = totalSalas; i < inicioCtf + totalCtf; ++i) {
+            const auto& m = licao({i, Grau::vigilia});
+            conferir(!m.titulo.empty() && !m.licao.empty() && !m.objetivo.empty()
+                         && !m.dados.empty() && !m.dica.empty() && !m.exemplo.empty(),
+                     "Toda missão de QUERIES e CTF deve trazer campos pedagógicos preenchidos.");
+        }
+
+        const auto& auroraB = licao({1, Grau::aurora});
+        conferir(!auroraB.exemploDidatico.empty() && !auroraB.explicacaoDoModelo.empty()
+                     && auroraB.exemploDidatico.find("FETCH FIRST") != std::string::npos,
+                 "Aurora B deve possuir exemplo independente de tabela derivada e explicação do modelo.");
+
+        const auto fichas = fichasSql();
+        const auto praticas = fichasDePraticaSql();
+        conferir(fichas.size() == 9 && praticas.size() == 16 && fichas.size() + praticas.size() == 25,
+                 "O Caderno SQL deve oferecer 25 fichas (9 de referência + 16 práticas) nos dois idiomas.");
+        const auto conferirFicha = [](const FichaSql& f) {
+            conferir(!f.titulo.empty() && !f.ideia.empty() && !f.exemplo.empty(),
+                     "Toda ficha do Caderno SQL deve ter título, conceito e exemplo.");
+            conferir(f.ideia.find("tabela temporária") == std::string_view::npos
+                         && f.ideia.find("temporary table") == std::string_view::npos
+                         && f.ideia.find("erro de sintaxe") == std::string_view::npos,
+                     "As fichas do Caderno SQL não devem confundir CTE com tabela temporária nem WHERE COUNT(*) com erro de sintaxe.");
+        };
+        for (const auto& f : fichas) {
+            conferirFicha(f);
+        }
+        for (const auto& pr : praticas) {
+            conferirFicha(pr);
+            const auto missaoPratica = pr.prepararMissao(true);
+            conferir(!pr.objetivo.empty() && !pr.dica.empty()
+                         && !missaoPratica.exemplo.empty() && !missaoPratica.seed.empty()
+                         && !missaoPratica.seedAlternativo.empty(),
+                     "Toda prática do Caderno SQL deve ter objetivo, dica, exemplo e dois conjuntos de dados.");
+        }
+    }
+    mudarIdioma(Idioma::portugues);
+}
+
 int main() {
     try {
         fechosProprios();
         desenharArte();
         ajudasDeAprendizado();
+        matrizDependenciasPedagogicas();
         exercitarTokenizador();
         esquemaEmIngles();
         migrarLegado();

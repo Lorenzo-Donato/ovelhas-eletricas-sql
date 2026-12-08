@@ -34,9 +34,22 @@ const DistritoIngles& pastoEmIngles() {
          "Combine awake with charge BETWEEN 40 AND 94, then order by charge, name."},
         {"Room for one more", "“If two batteries tie for the last seat, both can cross. The bridge can handle it.”",
          "FETCH FIRST 1 ROW WITH TIES keeps every row tied for first according to the ORDER BY in that query. With charges of 9, 9 and 7, sorting only by charge descending keeps both 9s. Adding the name to the inner ORDER BY breaks that tie if the names differ.\n\n"
-         "A subquery in FROM goes in parentheses and gets a name, as in FROM (SELECT ...) AS vacancies. The outer query can sort the selected rows without changing which rows passed the cutoff.",
+         "A subquery in FROM (a derived table) goes in parentheses and requires an alias, as in FROM (SELECT ...) AS vacancies. The outer query sorts the selected rows without changing which rows passed the cutoff.\n\n"
+         "Try this standalone query:\n"
+         "SELECT name, charge FROM (\n"
+         "  SELECT name, charge FROM (VALUES ('Lume', 9), ('Duna', 9), ('Nuvem', 7)) AS t(name, charge)\n"
+         "  ORDER BY charge DESC FETCH FIRST 1 ROW WITH TIES\n"
+         ") AS vacancies ORDER BY charge DESC, name;\n"
+         "The inner query selects both tied 9s (Lume and Duna) and the outer query sorts them by name (Duna, Lume).",
          "Show name and charge for the top two positions by charge, including all ties for second place. Sort output by charge descending, then name ascending.",
-         "Use a subquery ordered by charge only with FETCH FIRST 2 ROWS WITH TIES. Break ties by name in the outer query."},
+         "Use a subquery ordered by charge only with FETCH FIRST 2 ROWS WITH TIES. Break ties by name in the outer query.", {}, {}, {},
+         "SELECT name, charge FROM (\n"
+         "  SELECT name, charge FROM (VALUES ('Lume', 9), ('Duna', 9), ('Nuvem', 7)) AS t(name, charge)\n"
+         "  ORDER BY charge DESC FETCH FIRST 1 ROW WITH TIES\n"
+         ") AS vacancies ORDER BY charge DESC, name;\n"
+         "Returns Duna (9) and Lume (9): the derived table keeps the tie on charge and the outer query breaks ties by name.",
+         "The inner derived table sorts only by charge DESC with FETCH FIRST 2 ROWS WITH TIES so all ties for second place survive. "
+         "The outer query reads that named result (vacancies) and sorts by charge DESC, name without changing who made the cut."},
         {"The unnamed dream", "“My tag has no dream written on it,” Nuvem says. “Does that mean I stopped dreaming?”",
          "NULL represents an absent or unknown value. Use IS NULL in the filter: dream = NULL evaluates to unknown and does not pass WHERE. COALESCE(dream, 'no record') replaces NULL with a label in the output without changing the stored row.",
          "Show name and the text 'no record' for sheep whose dream is NULL. Use IS NULL to filter and COALESCE for the label.",
