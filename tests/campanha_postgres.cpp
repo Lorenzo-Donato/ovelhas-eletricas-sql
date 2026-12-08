@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <sstream>
+#include <thread>
 
 namespace {
 bool conferirSolucao(const char* conexao, Jornada& jornada, LicaoId id) {
@@ -1347,6 +1348,58 @@ bool conferirCronos(const char* conexao) {
         return false;
     }
     bancada.reiniciar();
+    // Bloqueio assíncrono real + inspeção de locks + cancelamento individual via pg_cancel_backend.
+    bancada.executar(SessaoCronos::a, "BEGIN; UPDATE reserves SET charge = 88 WHERE station = 1;");
+    const auto esperaB = bancada.executarOuAguardar(SessaoCronos::b, "UPDATE reserves SET charge = 99 WHERE station = 1;", 250);
+    if (esperaB.has_value() || !bancada.emExecucao(SessaoCronos::b)) {
+        std::cerr << "Bancada livre A/B de Cronos deveria manter B em espera assíncrona sob lock de A.\n";
+        return false;
+    }
+    const auto locks = bancada.inspecionarBloqueios();
+    if (!locks.erro.empty() || locks.linhas.size() != 2) {
+        std::cerr << "inspecionarBloqueios deveria listar as duas sessões A e B.\n";
+        return false;
+    }
+    if (!bancada.cancelar(SessaoCronos::b)) {
+        std::cerr << "cancelar(B) deveria interromper a consulta bloqueada.\n";
+        return false;
+    }
+    std::optional<Resultado> fimB;
+    for (int i = 0; i < 40 && !fimB; ++i) {
+        fimB = bancada.tentarColetar(SessaoCronos::b);
+        if (!fimB) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+    }
+    if (!fimB || fimB->codigo != "57014") {
+        std::cerr << "Cancelar B bloqueada deveria resultar em SQLSTATE 57014.\n";
+        return false;
+    }
+
+    // Deadlock real provocado manualmente entre A e B sem bloqueio travado da UI.
+    bancada.reiniciar();
+    bancada.executar(SessaoCronos::a, "BEGIN; UPDATE reserves SET charge = 11 WHERE station = 1;");
+    bancada.executar(SessaoCronos::b, "BEGIN; UPDATE reserves SET charge = 22 WHERE station = 2;");
+    const auto aEspera = bancada.executarOuAguardar(SessaoCronos::a, "UPDATE reserves SET charge = 12 WHERE station = 2;", 150);
+    const auto bDead = bancada.executarOuAguardar(SessaoCronos::b, "UPDATE reserves SET charge = 21 WHERE station = 1;", 2500);
+    std::optional<Resultado> aFim = aEspera;
+    for (int i = 0; i < 60 && !aFim; ++i) {
+        aFim = bancada.tentarColetar(SessaoCronos::a);
+        if (!aFim) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+    }
+    const bool houveDeadlock = (bDead && bDead->codigo == "40P01")
+        || (aFim && aFim->codigo == "40P01");
+    if (!houveDeadlock) {
+        std::cerr << "Deadlock manual assíncrono em Cronos deveria produzir SQLSTATE 40P01.\n";
+        return false;
+    }
+
+    // /reset completo deve restaurar mesmo após DROP TABLE e alterações de parâmetros de sessão.
+    bancada.reiniciar();
+    bancada.executar(SessaoCronos::a, "DROP TABLE reserves; SET lock_timeout = '5ms';");
+    bancada.reiniciar();
     const auto restaurado = bancada.executar(SessaoCronos::b, "SELECT charge FROM reserves ORDER BY station;");
     return restaurado.erro.empty()
         && restaurado.linhas == std::vector<Linha>{{"20"}, {"40"}}
@@ -1356,9 +1409,23 @@ bool conferirCronos(const char* conexao) {
 
 bool conferirDevorador(const char* conexao) {
     mudarIdioma(Idioma::portugues);
-    // Fase 0: B-tree composto + rejeição de manipulação do planejador.
+    // Fase 0: B-tree composto, conjunto não vazio (20 ovelhas), integridade de TODAS as colunas e anti-tampering.
+    {
+        BatalhaDevorador adulterado(conexao, 0);
+        // Alterar uma coluna fora da consulta/SUM (nota) ainda deve falhar na assinatura criptográfica integral.
+        adulterado.executarSql("UPDATE rebanho_largo SET nota = 'adulterado' WHERE id = 1;");
+        if (adulterado.avaliar().integridadeOk) {
+            std::cerr << "Devorador deve detectar alteração de qualquer coluna (inclusive nota).\n";
+            return false;
+        }
+    }
     {
         BatalhaDevorador b(conexao, 0);
+        if (b.resultadoBase().linhas.size() != 20) {
+            std::cerr << "Devorador fase 0 deveria ter 20 ovelhas ameaçadas na consulta-alvo (obteve "
+                      << b.resultadoBase().linhas.size() << ").\n";
+            return false;
+        }
         if (b.avaliar().venceu) {
             std::cerr << "Devorador fase 0 não pode vencer sem índice.\n";
             return false;
@@ -1370,8 +1437,8 @@ bool conferirDevorador(const char* conexao) {
         }
         b.executarSql("RESET enable_seqscan; CREATE INDEX idx_reb_setor_carga ON rebanho_largo (setor_id, carga);");
         const auto av = b.avaliar();
-        if (!av.venceu || !av.semForcaBruta || av.atual.usaSeqScan) {
-            std::cerr << "Devorador fase 0 deveria vencer com B-tree composto.\n";
+        if (!av.venceu || !av.semForcaBruta || av.atual.usaSeqScan || !av.atual.valida || av.atual.blocosLidos == 0) {
+            std::cerr << "Devorador fase 0 deveria vencer com B-tree composto e métricas estruturadas válidas.\n";
             return false;
         }
     }
