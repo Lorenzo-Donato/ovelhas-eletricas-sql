@@ -1,5 +1,7 @@
 #include "motor/arquivo.hpp"
 #include "motor/conquistas.hpp"
+#include "motor/horizonte.hpp"
+#include "campanha/apoteose.hpp"
 #include "campanha/catalogo.hpp"
 #include "campanha/arte.hpp"
 #include "campanha/guia.hpp"
@@ -791,28 +793,34 @@ void conferirTerminalEAutocompletar() {
 }
 
 void matrizDependenciasPedagogicas() {
+    enum class TipoDependencia { obrigatoria, descoberta };
     struct Prerequisito {
         std::string_view termo;
         int salaIntroducao;
+        TipoDependencia tipo;
     };
-    // Cada técnica obrigatória na trilha Vigília só pode ser exigida a partir da sala que a introduz.
+    // Técnicas obrigatórias só podem ser exigidas na Vigília a partir da sala que as introduz;
+    // técnicas de descoberta/aprofundamento entram em Eco, Aurora ou QUERIES após a base estar firmada.
     constexpr Prerequisito matriz[] = {
-        {"WHERE", 1},          // B · Vigília
-        {"IS NULL", 2},        // C · Vigília
-        {"JOIN", 3},           // D · Vigília
-        {"LEFT JOIN", 4},      // E · Vigília
-        {"GROUP BY", 5},       // F · Vigília
-        {"CREATE TABLE", 6},   // G · Vigília
-        {"FOREIGN KEY", 7},    // H · Vigília
-        {"INSERT", 8},         // I · Vigília
-        {"ON CONFLICT", 9},    // J · Vigília
-        {"GRANT", 10},         // K · Vigília
-        {"BEGIN", 11},         // L · Vigília
-        {"SAVEPOINT", 12},     // M · Vigília
-        {"WITH", 13},          // N · Vigília
-        {"OVER", 14},          // O · Vigília
-        {"CREATE INDEX", 15},  // P · Vigília
-        {"WITH RECURSIVE", 17} // R · Vigília
+        {"WHERE", 1, TipoDependencia::obrigatoria},          // B · Vigília
+        {"IS NULL", 2, TipoDependencia::obrigatoria},        // C · Vigília
+        {"JOIN", 3, TipoDependencia::obrigatoria},           // D · Vigília
+        {"LEFT JOIN", 4, TipoDependencia::obrigatoria},      // E · Vigília
+        {"GROUP BY", 5, TipoDependencia::obrigatoria},       // F · Vigília
+        {"CREATE TABLE", 6, TipoDependencia::obrigatoria},   // G · Vigília
+        {"FOREIGN KEY", 7, TipoDependencia::obrigatoria},    // H · Vigília
+        {"INSERT", 8, TipoDependencia::obrigatoria},         // I · Vigília
+        {"ON CONFLICT", 9, TipoDependencia::obrigatoria},    // J · Vigília
+        {"GRANT", 10, TipoDependencia::obrigatoria},         // K · Vigília
+        {"BEGIN", 11, TipoDependencia::obrigatoria},         // L · Vigília
+        {"SAVEPOINT", 12, TipoDependencia::obrigatoria},     // M · Vigília
+        {"WITH", 13, TipoDependencia::obrigatoria},          // N · Vigília
+        {"OVER", 14, TipoDependencia::obrigatoria},          // O · Vigília
+        {"CREATE INDEX", 15, TipoDependencia::obrigatoria},  // P · Vigília
+        {"WITH RECURSIVE", 17, TipoDependencia::obrigatoria},// R · Vigília
+        {"HAVING", 5, TipoDependencia::descoberta},          // F · Eco/Aurora
+        {"EXISTS", 4, TipoDependencia::descoberta},          // E · aprofundamento
+        {"DISTINCT", 1, TipoDependencia::descoberta},        // B · aprofundamento
     };
 
     for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
@@ -826,12 +834,19 @@ void matrizDependenciasPedagogicas() {
             }
             const auto& vigilia = licao({s, Grau::vigilia});
             for (const auto& req : matriz) {
-                if (s < req.salaIntroducao) {
+                if (req.tipo == TipoDependencia::obrigatoria && s < req.salaIntroducao) {
                     const auto contem = [&](const auto& lista) {
                         return std::ranges::any_of(lista, [&](std::string_view o) { return o == req.termo; });
                     };
                     conferir(!contem(vigilia.termos) && !contem(vigilia.passos),
-                             "Uma técnica da matriz pedagógica foi exigida antes da sala que a ensina.");
+                             "Uma técnica obrigatória da matriz pedagógica foi exigida antes da sala que a ensina.");
+                }
+                if (req.tipo == TipoDependencia::descoberta && s < req.salaIntroducao) {
+                    const auto contem = [&](const auto& lista) {
+                        return std::ranges::any_of(lista, [&](std::string_view o) { return o == req.termo; });
+                    };
+                    conferir(!contem(vigilia.termos),
+                             "Uma técnica de aprofundamento foi cobrada na Vigília antes da sala de fundação.");
                 }
             }
         }
@@ -895,7 +910,7 @@ void desbloquearDevoradorESave() {
 
     std::stringstream salvo;
     escreverJornada(salvo, j);
-    const auto reaberto = lerJornada(salvo);
+    auto reaberto = lerJornada(salvo);
     conferir(reaberto.etapasDoDevoradorVencidas == etapasDoDevorador && reaberto.devoradorSemForcaBruta,
              "O save v13 deve preservar o progresso e a vitória limpa contra O Devorador de Milissegundos.");
 
@@ -905,6 +920,21 @@ void desbloquearDevoradorESave() {
     };
     conferir(achou("Caçador de Milissegundos") && achou("Otimização sem força bruta"),
              "Vencer o Devorador sem força bruta deve conceder ambas as conquistas.");
+
+    // Pastor da Eternidade só deve fechar quando a defesa final de Apoteose também é concluída (3/3).
+    reaberto.etapasDeHorizonteVencidas = etapasFundamentaisHorizonte;
+    reaberto.etapasDaApoteoseVencidas = etapasSqlApoteose;
+    const auto listaParcial = conquistas(reaberto);
+    const auto obteveApoteose = [](const std::vector<Conquista>& l) {
+        return std::ranges::any_of(l, [](const Conquista& c) {
+            return c.nome == "Pastor da Eternidade" && c.obtida();
+        });
+    };
+    conferir(!obteveApoteose(listaParcial),
+             "Pastor da Eternidade não deve ser concedida antes da defesa final de Apoteose.");
+    reaberto.etapasDaApoteoseVencidas = etapasDaApoteose;
+    conferir(obteveApoteose(conquistas(reaberto)),
+             "Concluir as 3 etapas de Apoteose (incluindo a defesa) deve conceder Pastor da Eternidade.");
 }
 
 int main() {

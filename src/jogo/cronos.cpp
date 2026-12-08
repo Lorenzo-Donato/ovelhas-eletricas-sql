@@ -89,7 +89,13 @@ void mostrarReceitasCronos(Terminal& terminal) {
         "     a: BEGIN ISOLATION LEVEL SERIALIZABLE; SELECT COUNT(*) FROM reserves WHERE charge > 0;\n"
         "     b: BEGIN ISOLATION LEVEL SERIALIZABLE; SELECT COUNT(*) FROM reserves WHERE charge > 0;\n"
         "     a: UPDATE reserves SET charge = 0 WHERE station = 1; COMMIT;\n"
-        "     b: UPDATE reserves SET charge = 0 WHERE station = 2; COMMIT;\n",
+        "     b: UPDATE reserves SET charge = 0 WHERE station = 2; COMMIT;\n\n"
+        "  5) Provocar um DEADLOCK real (40P01) de forma assíncrona:\n"
+        "     a: BEGIN; UPDATE reserves SET charge = 35 WHERE station = 1;\n"
+        "     b: BEGIN; UPDATE reserves SET charge = 50 WHERE station = 2;\n"
+        "     a: UPDATE reserves SET charge = 45 WHERE station = 2;   (A entra em espera!)\n"
+        "     /locks                                                   (veja A bloqueada por B)\n"
+        "     b: UPDATE reserves SET charge = 25 WHERE station = 1;   (deadlock 40P01 real!)\n",
         "  1) MVCC (REPEATABLE READ):\n"
         "     a: BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT * FROM reserves ORDER BY station;\n"
         "     b: UPDATE reserves SET charge = 35 WHERE station = 1;\n"
@@ -108,7 +114,13 @@ void mostrarReceitasCronos(Terminal& terminal) {
         "     a: BEGIN ISOLATION LEVEL SERIALIZABLE; SELECT COUNT(*) FROM reserves WHERE charge > 0;\n"
         "     b: BEGIN ISOLATION LEVEL SERIALIZABLE; SELECT COUNT(*) FROM reserves WHERE charge > 0;\n"
         "     a: UPDATE reserves SET charge = 0 WHERE station = 1; COMMIT;\n"
-        "     b: UPDATE reserves SET charge = 0 WHERE station = 2; COMMIT;\n");
+        "     b: UPDATE reserves SET charge = 0 WHERE station = 2; COMMIT;\n\n"
+        "  5) Provoke a live DEADLOCK (40P01) asynchronously:\n"
+        "     a: BEGIN; UPDATE reserves SET charge = 35 WHERE station = 1;\n"
+        "     b: BEGIN; UPDATE reserves SET charge = 50 WHERE station = 2;\n"
+        "     a: UPDATE reserves SET charge = 45 WHERE station = 2;   (A waits on lock!)\n"
+        "     /locks                                                   (inspect A blocked by B)\n"
+        "     b: UPDATE reserves SET charge = 25 WHERE station = 1;   (real 40P01 deadlock!)\n");
 }
 
 void explicarCodigoCronos(Terminal& terminal, std::string_view codigo) {
@@ -132,14 +144,33 @@ bool abrirBancadaLivreCronos(Partida& p) {
         BancadaCronos bancada(p.conexao);
         p.terminal.titulo(texto("Cronos · Bancada livre (Sessões A e B)", "Cronos · Free console (Sessions A and B)"));
         p.terminal.paragrafo(texto(
-            "Duas sessões reais do PostgreSQL compartilham a tabela reserves(station, charge) inicializada com (1, 20) e (2, 40). "
-            "Digite SQL diretamente na sessão ativa ou prefixe com `a: ...` / `b: ...`. "
-            "Comandos: /a, /b, /receitas, /reset, /voltar.",
-            "Two live PostgreSQL sessions share reserves(station, charge) initialized with (1, 20) and (2, 40). "
-            "Type SQL in the active session or prefix with `a: ...` / `b: ...`. "
-            "Commands: /a, /b, /recipes, /reset, /back."));
+            "Duas sessões reais e assíncronas do PostgreSQL compartilham reserves(station, charge) inicializada com (1, 20) e (2, 40). "
+            "Digite SQL na sessão ativa ou prefixe com `a: ...` / `b: ...`. Se uma sessão ficar aguardando bloqueio, você continua livre para operar a outra ou provocar um deadlock real! "
+            "Comandos: /a, /b, /locks, /cancelar a|b, /receitas, /reset, /voltar.",
+            "Two live asynchronous PostgreSQL sessions share reserves(station, charge) initialized with (1, 20) and (2, 40). "
+            "Type SQL in the active session or prefix with `a: ...` / `b: ...`. If one session blocks on a lock, you can keep running commands in the other or trigger a real deadlock! "
+            "Commands: /a, /b, /locks, /cancel a|b, /recipes, /reset, /back."));
+        const auto exibirResultado = [&](std::string_view rotulo, const Resultado& res) {
+            if (!res.erro.empty()) {
+                std::cout << "  [" << rotulo << "] " << p.terminal.cor(limpo(res.erro), "1;91") << '\n';
+                explicarCodigoCronos(p.terminal, res.codigo);
+            } else if (!res.colunas.empty()) {
+                std::cout << "  [" << rotulo << "]\n";
+                tabela(p.terminal, res);
+            } else if (!res.comando.empty()) {
+                std::cout << "  [" << rotulo << "] " << p.terminal.cor(res.comando, "1;92") << '\n';
+            }
+        };
+        const auto drenarPendentes = [&](int esperaMs) {
+            for (const auto s : {SessaoCronos::a, SessaoCronos::b}) {
+                if (auto pronto = bancada.tentarColetar(s, esperaMs)) {
+                    exibirResultado(s == SessaoCronos::a ? "A" : "B", *pronto);
+                }
+            }
+        };
         SessaoCronos ativa = SessaoCronos::a;
         while (true) {
+            drenarPendentes(20);
             const std::string prompt = "cronos [A:" + bancada.estado(SessaoCronos::a)
                 + " | B:" + bancada.estado(SessaoCronos::b) + "] "
                 + (ativa == SessaoCronos::a ? "A> " : "B> ");
@@ -149,6 +180,7 @@ bool abrirBancadaLivreCronos(Partida& p) {
             }
             const auto linha = aparar(*entrada);
             if (linha.empty()) {
+                drenarPendentes(50);
                 continue;
             }
             const auto baixa = minusculas(linha);
@@ -163,14 +195,30 @@ bool abrirBancadaLivreCronos(Partida& p) {
                 ativa = SessaoCronos::b;
                 continue;
             }
+            if (baixa == "/locks" || baixa == "/bloqueios") {
+                try {
+                    tabela(p.terminal, bancada.inspecionarBloqueios());
+                } catch (const std::exception& erro) {
+                    std::cout << "  " << p.terminal.cor(limpo(erro.what()), "1;91") << '\n';
+                }
+                continue;
+            }
+            if (baixa == "/cancelar a" || baixa == "/cancel a" || baixa == "/cancelar b" || baixa == "/cancel b") {
+                const auto alvo = baixa.back() == 'a' ? SessaoCronos::a : SessaoCronos::b;
+                const bool ok = bancada.cancelar(alvo);
+                std::cout << "  " << (ok ? texto("Cancelamento enviado à sessão.", "Cancel request sent to session.")
+                                         : texto("Nenhuma operação ativa para cancelar.", "No active operation to cancel.")) << '\n';
+                drenarPendentes(150);
+                continue;
+            }
             if (baixa == "/receitas" || baixa == "/recipes" || baixa == "/ajuda" || baixa == "/help") {
                 mostrarReceitasCronos(p.terminal);
                 continue;
             }
             if (baixa == "/reset") {
                 bancada.reiniciar();
-                p.terminal.pulso(texto("Sessões A/B reiniciadas e reserves restaurada para (1, 20), (2, 40)",
-                                       "Sessions A/B reset and reserves restored to (1, 20), (2, 40)"));
+                p.terminal.pulso(texto("Esquema, dados, configurações e sessões A/B restaurados do zero",
+                                       "Schema, data, settings, and sessions A/B restored from scratch"));
                 continue;
             }
             SessaoCronos alvo = ativa;
@@ -187,15 +235,20 @@ bool abrirBancadaLivreCronos(Partida& p) {
                 continue;
             }
             try {
-                const auto res = bancada.executar(alvo, sql);
-                if (!res.erro.empty()) {
-                    std::cout << "  " << p.terminal.cor(limpo(res.erro), "1;91") << '\n';
-                    explicarCodigoCronos(p.terminal, res.codigo);
-                } else if (!res.colunas.empty()) {
-                    tabela(p.terminal, res);
-                } else if (!res.comando.empty()) {
-                    std::cout << "  " << p.terminal.cor(res.comando, "1;92") << '\n';
+                const auto res = bancada.executarOuAguardar(alvo, sql, 450);
+                if (!res) {
+                    const std::string nome = alvo == SessaoCronos::a ? "A" : "B";
+                    const std::string outra = alvo == SessaoCronos::a ? "B" : "A";
+                    std::cout << "  " << p.terminal.cor(
+                        mensagem("[" + nome + "] Aguardando bloqueio em segundo plano... opere a sessão " + outra
+                                 + ", inspecione com /locks ou cancele com /cancelar " + minusculas(nome) + ".",
+                                 "[" + nome + "] Waiting on lock in background... use session " + outra
+                                 + ", inspect with /locks, or cancel with /cancel " + minusculas(nome) + "."),
+                        "1;93") << '\n';
+                } else {
+                    exibirResultado(alvo == SessaoCronos::a ? "A" : "B", *res);
                 }
+                drenarPendentes(150);
             } catch (const std::exception& erro) {
                 std::cout << "  " << p.terminal.cor(limpo(erro.what()), "1;91") << '\n';
             }

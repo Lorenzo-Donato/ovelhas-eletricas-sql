@@ -1,9 +1,19 @@
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#else
+#include <poll.h>
+#endif
+
 #include "sql/cronos.hpp"
 #include "i18n/idioma.hpp"
 #include "sql/laboratorio.hpp"
 #include "sql/limites.hpp"
 
 #include <array>
+#include <cerrno>
 #include <chrono>
 #include <stdexcept>
 #include <thread>
@@ -231,18 +241,51 @@ Missao BancadaCronos::missaoBase() {
     return missao;
 }
 
+namespace {
+int aguardarSocket(int fd, short eventos, int ms) {
+    if (fd < 0) return -1;
+#ifdef _WIN32
+    WSAPOLLFD desc{static_cast<SOCKET>(fd), eventos, 0};
+    const auto r = WSAPoll(&desc, 1, ms);
+    if (r == SOCKET_ERROR && WSAGetLastError() == WSAEINTR) return 0;
+#else
+    pollfd desc{fd, eventos, 0};
+    const auto r = poll(&desc, 1, ms);
+    if (r < 0 && errno == EINTR) return 0;
+#endif
+    return r > 0 ? desc.revents : r;
+}
+}
+
 BancadaCronos::BancadaCronos(std::string_view conexao)
-    : missao_(missaoBase()),
-      laboratorio_(conexao, missao_),
-      sessaoA_(laboratorio_.abrirSessaoDaBancada()),
-      sessaoB_(laboratorio_.abrirSessaoDaBancada()) {}
+    : dsn_(conexao),
+      missao_(missaoBase()) {
+    reiniciar();
+}
+
+BancadaCronos::~BancadaCronos() {
+    for (const auto s : {SessaoCronos::a, SessaoCronos::b}) {
+        if (emExecucao(s)) {
+            (void)cancelar(s);
+        }
+    }
+    sessoes_[0].reset();
+    sessoes_[1].reset();
+}
+
+void BancadaCronos::abrirSessoes() {
+    sessoes_[0] = laboratorio_->abrirSessaoDaBancada();
+    sessoes_[1] = laboratorio_->abrirSessaoDaBancada();
+    ocupadas_ = {false, false};
+    sqlPendente_ = {};
+}
 
 pg::Conexao& BancadaCronos::conexaoDa(SessaoCronos sessao) {
-    return sessao == SessaoCronos::a ? sessaoA_ : sessaoB_;
+    return sessoes_[indice(sessao)];
 }
 
 const pg::Conexao& BancadaCronos::conexaoDa(SessaoCronos sessao) const {
-    return sessao == SessaoCronos::a ? sessaoA_ : sessaoB_;
+    return sessoes_[indice(sessao)];
 }
 
 bool BancadaCronos::conectada(SessaoCronos sessao) const {
@@ -250,14 +293,23 @@ bool BancadaCronos::conectada(SessaoCronos sessao) const {
     return conn && PQstatus(conn.get()) == CONNECTION_OK;
 }
 
+bool BancadaCronos::emExecucao(SessaoCronos sessao) const {
+    return ocupadas_[indice(sessao)];
+}
+
 void BancadaCronos::garantirConexao(SessaoCronos sessao) {
     auto& conn = conexaoDa(sessao);
     if (!conn || PQstatus(conn.get()) != CONNECTION_OK) {
-        conn = laboratorio_.abrirSessaoDaBancada();
+        conn = laboratorio_->abrirSessaoDaBancada();
+        ocupadas_[indice(sessao)] = false;
+        sqlPendente_[indice(sessao)].clear();
     }
 }
 
 std::string BancadaCronos::estado(SessaoCronos sessao) const {
+    if (emExecucao(sessao)) {
+        return mensagem("espera", "wait");
+    }
     const auto& conn = conexaoDa(sessao);
     if (!conn || PQstatus(conn.get()) != CONNECTION_OK) {
         return "off";
@@ -274,6 +326,129 @@ std::string BancadaCronos::estado(SessaoCronos sessao) const {
     }
 }
 
+Resultado BancadaCronos::coletarResultadosProntos(SessaoCronos sessao) {
+    auto& conn = conexaoDa(sessao);
+    const std::size_t idx = indice(sessao);
+    Resultado ultimo;
+    while (true) {
+        pg::Resposta res(PQgetResult(conn.get()), PQclear);
+        if (!res) {
+            break;
+        }
+        auto conv = pg::converter(res.get(), conn.get());
+        if (!conv.erro.empty()) {
+            conv.sqlOriginal = sqlPendente_[idx];
+        }
+        if (ultimo.erro.empty()) {
+            ultimo = std::move(conv);
+        }
+    }
+    ocupadas_[idx] = false;
+    sqlPendente_[idx].clear();
+    if (PQstatus(conn.get()) != CONNECTION_OK) {
+        conn.reset();
+        if (ultimo.erro.empty()) {
+            ultimo.erro = mensagem("A conexão desta sessão caiu e será recriada na próxima instrução.",
+                                   "This session connection dropped and will be recreated on the next statement.");
+        }
+        return ultimo;
+    }
+    laboratorio_->conferirLimites(conn);
+    return ultimo;
+}
+
+std::optional<Resultado> BancadaCronos::tentarColetar(SessaoCronos sessao, int esperaMs) {
+    const std::size_t idx = indice(sessao);
+    if (!ocupadas_[idx]) {
+        return std::nullopt;
+    }
+    auto& conn = conexaoDa(sessao);
+    if (!conn || PQstatus(conn.get()) != CONNECTION_OK) {
+        ocupadas_[idx] = false;
+        conn.reset();
+        Resultado r;
+        r.erro = mensagem("A conexão desta sessão foi perdida.", "This session connection was lost.");
+        return r;
+    }
+
+    const auto prazo = std::chrono::steady_clock::now() + std::chrono::milliseconds(std::max(0, esperaMs));
+    while (true) {
+        if (!PQconsumeInput(conn.get())) {
+            ocupadas_[idx] = false;
+            Resultado r;
+            r.erro = PQerrorMessage(conn.get());
+            conn.reset();
+            return r;
+        }
+        if (!PQisBusy(conn.get())) {
+            return coletarResultadosProntos(sessao);
+        }
+        const auto agora = std::chrono::steady_clock::now();
+        if (agora >= prazo) {
+            return std::nullopt;
+        }
+        const int restante = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(prazo - agora).count());
+        const int ev = aguardarSocket(PQsocket(conn.get()), POLLIN, std::clamp(restante, 1, 40));
+        if (ev < 0 || (ev & POLLNVAL)) {
+            ocupadas_[idx] = false;
+            conn.reset();
+            Resultado r;
+            r.erro = mensagem("Falha no socket da sessão.", "Session socket failure.");
+            return r;
+        }
+    }
+}
+
+std::optional<Resultado> BancadaCronos::executarOuAguardar(SessaoCronos sessao, std::string_view sql, int esperaMs) {
+    if (sql.size() > limiteSql) {
+        Resultado r;
+        r.erro = mensagem("A instrução excede o limite de 64 KiB.", "Statement exceeds the 64 KiB limit.");
+        return r;
+    }
+    const std::size_t idx = indice(sessao);
+    if (ocupadas_[idx]) {
+        if (auto pronto = tentarColetar(sessao, 20)) {
+            return pronto;
+        }
+        Resultado r;
+        r.erro = mensagem("Esta sessão já está aguardando uma operação em andamento. Use /locks ou /cancelar.",
+                          "This session already has a query in flight. Use /locks or /cancel.");
+        return r;
+    }
+    garantirConexao(sessao);
+    auto& conn = conexaoDa(sessao);
+    // Na bancada assíncrona manual, desabilitamos o lock_timeout curto padrão para permitir observar bloqueios e deadlocks reais.
+    if (PQtransactionStatus(conn.get()) == PQTRANS_IDLE) {
+        pg::exigir(conn, "SET statement_timeout = '30s'; SET lock_timeout = '0';");
+    }
+    if (PQsetnonblocking(conn.get(), 1) != 0) {
+        conn.reset();
+        throw std::runtime_error(mensagem("Não foi possível configurar a sessão assíncrona.",
+                                          "Could not configure asynchronous session."));
+    }
+    sqlPendente_[idx] = std::string(sql);
+    if (!PQsendQuery(conn.get(), sqlPendente_[idx].c_str())) {
+        Resultado r;
+        r.erro = PQerrorMessage(conn.get());
+        sqlPendente_[idx].clear();
+        return r;
+    }
+    while (true) {
+        const int flush = PQflush(conn.get());
+        if (flush == 0) break;
+        if (flush < 0) {
+            Resultado r;
+            r.erro = PQerrorMessage(conn.get());
+            conn.reset();
+            sqlPendente_[idx].clear();
+            return r;
+        }
+        (void)aguardarSocket(PQsocket(conn.get()), POLLOUT | POLLIN, 30);
+    }
+    ocupadas_[idx] = true;
+    return tentarColetar(sessao, esperaMs);
+}
+
 Resultado BancadaCronos::executar(SessaoCronos sessao, std::string_view sql) {
     if (sql.size() > limiteSql) {
         Resultado r;
@@ -281,16 +456,64 @@ Resultado BancadaCronos::executar(SessaoCronos sessao, std::string_view sql) {
         return r;
     }
     garantirConexao(sessao);
-    return pg::fixo(conexaoDa(sessao), sql);
+    auto res = pg::fixo(conexaoDa(sessao), sql);
+    laboratorio_->conferirLimites(conexaoDa(sessao));
+    return res;
+}
+
+bool BancadaCronos::cancelar(SessaoCronos sessao) {
+    const std::size_t idx = indice(sessao);
+    auto& conn = conexaoDa(sessao);
+    if (!conn) {
+        ocupadas_[idx] = false;
+        return false;
+    }
+    const int pid = PQbackendPID(conn.get());
+    if (pid <= 0) {
+        return false;
+    }
+    auto controle = pg::conectar(dsn_);
+    const std::string pidStr = std::to_string(pid);
+    const std::string_view params[] = {pidStr};
+    const auto r = pg::consultarParametros(controle, "SELECT pg_catalog.pg_cancel_backend($1::integer);", params);
+    return r.erro.empty() && !r.linhas.empty() && r.linhas.front().front() == Celula{"t"};
+}
+
+Resultado BancadaCronos::inspecionarBloqueios() {
+    auto controle = pg::conectar(dsn_);
+    const int pidA = conectada(SessaoCronos::a) ? PQbackendPID(sessoes_[0].get()) : -1;
+    const int pidB = conectada(SessaoCronos::b) ? PQbackendPID(sessoes_[1].get()) : -1;
+    const std::string sA = std::to_string(pidA);
+    const std::string sB = std::to_string(pidB);
+    const std::string_view params[] = {sA, sB};
+    return pg::consultarParametros(controle, R"SQL(
+        SELECT CASE WHEN a.pid = $1::integer THEN 'A' ELSE 'B' END AS sessao,
+               a.pid::text AS pid,
+               COALESCE(a.state, '-') AS estado,
+               COALESCE(a.wait_event_type || ':' || a.wait_event, '-') AS espera,
+               COALESCE((
+                   SELECT string_agg(CASE WHEN bp = $1::integer THEN 'A' WHEN bp = $2::integer THEN 'B' ELSE bp::text END, ',')
+                   FROM unnest(pg_catalog.pg_blocking_pids(a.pid)) AS bp
+               ), '-') AS bloqueada_por
+        FROM pg_catalog.pg_stat_activity a
+        WHERE a.pid IN ($1::integer, $2::integer)
+        ORDER BY sessao;
+    )SQL", params);
 }
 
 void BancadaCronos::reiniciar() {
     for (const auto s : {SessaoCronos::a, SessaoCronos::b}) {
-        garantirConexao(s);
-        const auto status = PQtransactionStatus(conexaoDa(s).get());
-        if (status == PQTRANS_INTRANS || status == PQTRANS_INERROR) {
-            pg::exigir(conexaoDa(s), "ROLLBACK;");
+        if (emExecucao(s)) {
+            (void)cancelar(s);
+            (void)tentarColetar(s, 300);
         }
     }
-    pg::exigir(sessaoA_, "DELETE FROM reserves; INSERT INTO reserves VALUES (1,20),(2,40);");
+    sessoes_[0].reset();
+    sessoes_[1].reset();
+    ocupadas_ = {false, false};
+    sqlPendente_ = {};
+    // Recria o esquema inteiro do zero (restaura dados, DDL/estruturas e configurações de sessão).
+    laboratorio_.reset();
+    laboratorio_ = std::make_unique<Laboratorio>(dsn_, missao_);
+    abrirSessoes();
 }
