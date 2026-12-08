@@ -71,11 +71,10 @@ void distritos(const Partida& p) {
               << (coliseu ? texto("Coliseu", "Colosseum") : "") << '\n';
     for (int d = 0; d < totalDistritos; ++d) {
         const auto fracao = [&](Grau g) { return std::to_string(j.resolvidosNoDistrito(d, g)) + "/3"; };
-        static constexpr std::string_view graus[] = {"-", "I", "II", "III"};
         std::cout << "  " << coluna(std::string(distrito(d).nome), 22) << coluna(fracao(Grau::vigilia), 9)
                   << coluna(fracao(Grau::eco), 6) << coluna(fracao(Grau::aurora), 8)
                   << coluna(j.venceuChefe(d) ? "ok" : std::to_string(j.etapasVencidas[d]) + '/' + std::to_string(etapasPorChefe[d]), 7)
-                  << (coliseu ? graus[j.coliseu[d]] : "") << '\n';
+                  << (coliseu ? estrelasDoColiseu(j.coliseu[d]) : "") << '\n';
     }
 }
 

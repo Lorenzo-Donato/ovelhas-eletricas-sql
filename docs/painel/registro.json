@@ -61,6 +61,11 @@
       "data": "2026-12-08",
       "titulo": "Quatro god functions desmontadas",
       "detalhe": "As quatro maiores funções de lógica do executável e do terminal saíram da catraca; a maior CCN agora é Terminal::Edicao::ler, do Windows."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "Terminal::paragrafo tratava \\n como letra",
+      "detalhe": "Lições com 'Experimente esta consulta.\\nSELECT ...' quebravam no meio. Agora cada linha é um parágrafo."
     }
   ],
   "direcoes": [
@@ -188,8 +193,8 @@
       },
       {
         "titulo": "Portar o PR 56 para a 3.x",
-        "estado": "a fazer",
-        "onde": ""
+        "estado": "em PR",
+        "onde": "portar-pr56"
       },
       {
         "titulo": "Android na main e MainActivity dividido",
@@ -199,20 +204,21 @@
     ],
     "pendencias": [
       {
-        "titulo": "PR 56 (sobras e pendências) sem base comum com a main",
-        "estado": "a portar"
-      },
-      {
-        "titulo": "README ainda descreve “Eco A soma dias”",
-        "estado": "vem com o port do PR 56"
-      },
-      {
         "titulo": "Branch coliseu-extras no GitHub e main local do PC",
         "estado": "aguarda o Lorenzo"
       },
       {
         "titulo": "MainActivity.kt com cerca de 2000 linhas",
         "estado": "a dividir"
+      },
+      {
+        "titulo": "Jogo sem --version; CHANGELOG põe a mobile 3.0.3 dentro da 3.0.2",
+        "estado": "a fazer"
+      },
+      {
+        "titulo": "Windows: senha temporária da sessão passa ao psql pela linha de comando",
+        "estado": "a fazer",
+        "detalhe": "Risco baixo, só local; dá para passar por arquivo ou stdin."
       }
     ],
     "diario": [
@@ -227,6 +233,10 @@
       {
         "data": "2026-12-08",
         "titulo": "Painel HTML criado; política de HTML no lugar de Markdown adotada"
+      },
+      {
+        "data": "2026-12-08",
+        "titulo": "PR 56 portado para a 3.x: estrelas no coliseu, Ecos do Pasto (DISTINCT, LIKE/BETWEEN, DATE/NULL), dicas citando o Caderno, /modelo com linha em branco"
       }
     ]
   }

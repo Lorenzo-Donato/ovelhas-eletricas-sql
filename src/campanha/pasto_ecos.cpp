@@ -3,7 +3,49 @@
 #include <utility>
 
 namespace {
-Missao revisaoDoDia(Missao base) {
+// A sala A ainda não ensinou WHERE: o Eco tira repetições do resultado, sem filtrar linhas.
+Missao setoresComVoz(Missao base) {
+    return consultaExtra(std::move(base), {
+        "Quem responde de cada setor", "Oito liga o rádio. «Não preciso de cada ovelha. Só quero saber de quais setores vem alguma voz.»",
+        "DISTINCT logo depois de SELECT descarta as linhas repetidas do resultado. Cada combinação das colunas escolhidas aparece uma vez só. Um NULL também conta como um valor, então todas as ovelhas sem setor viram uma única linha NULL.\n\n"
+        "Experimente esta consulta.\nSELECT DISTINCT cor FROM (VALUES ('azul'), ('azul'), (NULL), (NULL)) AS t(cor);\n"
+        "O resultado tem duas linhas: 'azul' e NULL.",
+        "Mostre cada setor_id do rebanho uma única vez, inclusive o setor ausente. A ordem fica a seu critério.",
+        "Escreva DISTINCT logo depois de SELECT e peça só a coluna setor_id.",
+        "SELECT DISTINCT setor_id FROM ovelhas;",
+        "SELECT DISTINCT cor FROM (VALUES ('azul'), ('azul'), (NULL), (NULL)) AS t(cor);\n"
+        "Devolve 'azul' e NULL: as repetições somem e os dois NULL viram uma linha.",
+        "DISTINCT compara as linhas inteiras do resultado. Como só setor_id foi pedido, cada setor aparece uma vez, e as ovelhas sem setor se juntam numa linha NULL."
+    }, {"DISTINCT"});
+}
+
+// A view entra aqui: o bilhete é derivado do id e só existe na consulta guardada.
+Missao trem(Missao base) {
+    constexpr auto bilhetes = R"SQL(
+CREATE VIEW bilhetes_trem AS
+SELECT nome, carga, 'T' || (id%3) || '-' || id AS bilhete FROM ovelhas;
+)SQL";
+    base.seed += bilhetes;
+    base.seedAlternativo += bilhetes;
+    base.dados = "bilhetes_trem(nome, carga, bilhete)";
+    return consultaExtra(std::move(base), {
+        "O trem do meio", "«Hoje só sai a linha T1. As baterias quase vazias ficam no posto, e as cheias demais vão no vagão de carga.»",
+        "Uma view é uma consulta guardada com um nome. Você lê suas colunas com SELECT e põe o nome da view em FROM, como faria com uma tabela. "
+        "Nesta missão, bilhetes_trem reúne nome, carga e bilhete. Use /dados bilhetes_trem para inspecioná-la.\n\n"
+        "LIKE compara um texto com um padrão: % aceita qualquer sequência de caracteres e _ aceita exatamente um. BETWEEN inclui os dois limites, e AND exige que as duas condições sejam verdadeiras.\n\n"
+        "Experimente esta consulta.\nSELECT 'T1-4' LIKE 'T1-%', 'T2-5' LIKE 'T1-%', 40 BETWEEN 40 AND 94;\n"
+        "O resultado é verdadeiro, falso e verdadeiro.",
+        "Na view bilhetes_trem, mostre nome e carga de quem tem bilhete da linha T1 (começa com 'T1-') e carga de 40 a 94 inclusive. Ordene da maior carga à menor e desempate pelo nome crescente.",
+        "Combine bilhete LIKE 'T1-%' com carga BETWEEN 40 AND 94, depois ordene por carga DESC, nome.",
+        "SELECT nome, carga FROM bilhetes_trem\nWHERE bilhete LIKE 'T1-%' AND carga BETWEEN 40 AND 94\nORDER BY carga DESC, nome;",
+        "SELECT 'T1-4' LIKE 'T1-%', 'T2-5' LIKE 'T1-%', 40 BETWEEN 40 AND 94;\n"
+        "Devolve true, false e true: o padrão exige o começo 'T1-', e BETWEEN aceita o próprio limite.",
+        "FROM lê a view como uma tabela. WHERE mantém os bilhetes que começam com 'T1-' e as cargas entre 40 e 94, limites incluídos. ORDER BY põe a maior carga primeiro e desempata pelo nome."
+    }, {"LIKE", "BETWEEN"}, true);
+}
+
+// A conta com uma data ausente também fica ausente; só IS NULL a encontra.
+Missao revisaoQueNaoExiste(Missao base) {
     constexpr auto agenda = R"SQL(
 CREATE VIEW agenda_revisoes AS
 SELECT nome, carga, CASE WHEN id%4<>0 THEN DATE '2142-05-18' + (id%3-1) END AS dia_revisao
@@ -12,23 +54,18 @@ FROM ovelhas;
     base.seed += agenda;
     base.seedAlternativo += agenda;
     base.dados = "agenda_revisoes(nome, carga, dia_revisao)";
-    // A sala A ainda não ensinou WHERE: o Eco calcula datas no SELECT, sem filtrar linhas.
-    auto missao = consultaExtra(std::move(base), {
-        "A próxima revisão", "Oito abre o calendário de revisões. «Cada uma volta uma semana depois. Quero ver a data seguinte ao lado da pilha emprestada.»",
-        "Uma view é uma consulta guardada com um nome. Você lê suas colunas com SELECT e põe o nome da view em FROM, como faria com uma tabela. "
-        "Nesta missão, agenda_revisoes reúne nome, carga e dia_revisao. Use /dados agenda_revisoes para inspecioná-la.\n\n"
-        "O SELECT calcula expressões para a saída sem mudar os dados. AS dá um nome à coluna calculada. DATE é uma data do calendário. Somar um inteiro a uma DATE avança esse número de dias. Uma data NULL continua NULL.\n\n"
-        "Experimente esta consulta.\nSELECT 20 + 2 AS teste, DATE '2142-05-18' + 3 AS retorno;\n"
-        "O resultado tem teste = 22 e retorno = 2142-05-21.",
-        "Consulte a view agenda_revisoes. Para cada linha, mostre nome, a carga somada a 5 e a data que fica sete dias depois de dia_revisao, nessa ordem.",
-        "Comece pelo nome da view em FROM. No SELECT, mantenha nome e some os números pedidos a carga e dia_revisao. Você pode nomear os resultados com AS.",
-        "SELECT nome, carga + 5 AS carga_prevista, dia_revisao + 7 AS proxima_revisao FROM agenda_revisoes;"
-    }, {});
-    missao.exemploDidatico = "SELECT 20 + 2 AS teste, DATE '2142-05-18' + 3 AS retorno;\n"
-                             "Um cálculo produz 22. O outro produz 2142-05-21.";
-    missao.explicacaoDoModelo = "FROM escolhe a agenda com a data de revisão. SELECT devolve nome, soma 5 à carga e soma sete dias à data. "
-                                "AS dá nomes às duas colunas calculadas. O resultado conserva uma linha por registro da agenda.";
-    return missao;
+    return consultaExtra(std::move(base), {
+        "A revisão que não existe", "Oito abre o calendário de revisões. «Cada uma volta uma semana depois. E quem nunca foi marcada?»",
+        "DATE é uma data do calendário. Somar um inteiro a uma DATE avança esse número de dias, e AS dá um nome à coluna calculada. Mas qualquer conta com NULL dá NULL, e dia_revisao = NULL nunca é verdadeiro, nem para as linhas sem data. Para perguntar pela ausência, use IS NULL, que devolve true ou false.\n\n"
+        "Experimente esta consulta.\nSELECT DATE '2142-05-18' + 3 AS retorno, NULL::date + 3 AS sem_data, NULL IS NULL AS ausente;\n"
+        "O resultado tem retorno = 2142-05-21, sem_data = NULL e ausente = true.",
+        "Na view agenda_revisoes, mostre nome, o dia da revisão seguinte (sete dias depois de dia_revisao) e, por último, um booleano que diga se a revisão nunca foi marcada. Inclua todas as linhas.",
+        "Use dia_revisao + 7 e dia_revisao IS NULL como segunda e terceira expressões do SELECT.",
+        "SELECT nome, dia_revisao + 7 AS proxima_revisao, dia_revisao IS NULL AS sem_agenda FROM agenda_revisoes;",
+        "SELECT DATE '2142-05-18' + 3 AS retorno, NULL::date + 3 AS sem_data, NULL IS NULL AS ausente;\n"
+        "Devolve 2142-05-21, NULL e true: a data ausente continua ausente depois da conta.",
+        "SELECT soma sete dias a cada data. Nas linhas sem data a soma continua NULL, e IS NULL marca exatamente essas linhas com true."
+    }, {"IS NULL"});
 }
 
 Missao assentoAMais(Missao base) {
@@ -75,7 +112,7 @@ Missao sonhosEmBranco(Missao base) {
 
 DistritoExtras pastoExtras(const DistritoBase& base) {
     return {
-        revisaoDoDia(base[0]),
+        setoresComVoz(base[0]),
         consultaExtra(base[0], {
             "Duas filas para o primeiro trem", "«A Duna quer colar etiquetas nos crachás. Toda carga de 80 ou mais vai na fila prioritária.»",
             "CASE produz um valor para cada linha. WHEN testa a condição, THEN dá o valor se ela for verdadeira, ELSE cobre o restante e END fecha a expressão. WHERE elimina linhas. CASE no SELECT mantém as linhas e atribui um valor a cada uma.\n\n"
@@ -84,22 +121,9 @@ DistritoExtras pastoExtras(const DistritoBase& base) {
             "Use CASE WHEN carga >= 80 THEN ... ELSE ... END depois das duas primeiras colunas.",
             "SELECT nome, carga, CASE WHEN carga >= 80 THEN 'prioridade' ELSE 'rotina' END FROM ovelhas;"
         }, {"CASE"}),
-        consultaExtra(base[1], {
-            "O trem do meio", "«As baterias quase vazias ficam no posto. As cheias já têm assento. Quero três do meio.»",
-            "acordada é uma coluna booleana. WHERE acordada mantém as linhas em que ela é TRUE. FALSE e NULL ficam de fora. BETWEEN inclui os dois limites, e AND exige que as duas condições sejam verdadeiras.\n\n"
-            "Execute SELECT true AND 10 BETWEEN 10 AND 20, false AND 10 BETWEEN 10 AND 20; O resultado é verdadeiro na primeira coluna e falso na segunda.",
-            "Entre as ovelhas acordadas com carga de 40 a 94 inclusive, mostre nome e carga de até três. Ordene da menor carga à maior e desempate pelo nome crescente.",
-            "Combine acordada com carga BETWEEN 40 AND 94, depois ordene por carga, nome.",
-            "SELECT nome, carga FROM ovelhas\nWHERE acordada AND carga BETWEEN 40 AND 94\nORDER BY carga, nome LIMIT 3;"
-        }, {"BETWEEN", "ORDER BY", "LIMIT"}, true),
+        trem(base[1]),
         assentoAMais(base[1]),
-        consultaExtra(base[2], {
-            "Uma etiqueta para a ausência", "Nuvem quer uma linha para cada crachá, mesmo quando a lembrança sumiu.",
-            "Uma condição também pode aparecer como coluna. IS NULL produz true ou false para cada linha.",
-            "Mostre nome, o sonho ou 'sem registro' e, por último, um booleano que diga se o sonho original está ausente.",
-            "Use COALESCE(sonho, 'sem registro') e sonho IS NULL em colunas diferentes.",
-            "SELECT nome, COALESCE(sonho, 'sem registro'), sonho IS NULL FROM ovelhas;"
-        }, {"COALESCE", "IS NULL"}),
+        revisaoQueNaoExiste(base[2]),
         sonhosEmBranco(base[2])
     };
 }

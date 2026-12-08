@@ -176,6 +176,16 @@ void Terminal::titulo(std::string_view texto) const {
 }
 
 void Terminal::paragrafo(std::string_view texto, std::size_t recuo) const {
+    // Cada linha do texto é um parágrafo próprio: uma quebra explícita nunca vira "palavra".
+    if (const auto quebra = texto.find('\n'); quebra != texto.npos) {
+        if (quebra == 0) {
+            std::cout << '\n';
+        } else {
+            paragrafo(texto.substr(0, quebra), recuo);
+        }
+        paragrafo(texto.substr(quebra + 1), recuo);
+        return;
+    }
     const auto margem = std::string(recuo, ' ');
     const auto max = static_cast<std::size_t>(colunas() - 2) - std::min<std::size_t>(recuo, 12);
     while (!texto.empty()) {

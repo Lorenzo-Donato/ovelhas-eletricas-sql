@@ -15,10 +15,10 @@ constexpr Tema investigacao{};
 
 // Por sala: Eco e Aurora.
 constexpr std::array<std::array<Tema, totalGraus - 1>, totalSalas> temas{{
-    {{{"SELECT / aritmética com DATE", "SELECT / DATE arithmetic"}, {"SELECT / CASE", "SELECT / CASE"}}},
-    {{{"WHERE / BETWEEN / AND", "WHERE / BETWEEN / AND"},
+    {{{"SELECT DISTINCT", "SELECT DISTINCT"}, {"SELECT / CASE", "SELECT / CASE"}}},
+    {{{"WHERE / LIKE / BETWEEN", "WHERE / LIKE / BETWEEN"},
       {"ORDER BY / FETCH FIRST WITH TIES", "ORDER BY / FETCH FIRST WITH TIES"}}},
-    {{{"IS NULL como coluna / COALESCE", "IS NULL as a column / COALESCE"},
+    {{{"NULL em contas com DATE / IS NULL", "NULL in DATE arithmetic / IS NULL"},
       {"BTRIM / NULLIF / COALESCE", "BTRIM / NULLIF / COALESCE"}}},
     {{{"NOW() / prazo de retorno", "NOW() / return deadline"}, {"JOIN / autojunção", "JOIN / self join"}}},
     {{{"LEFT JOIN / condição no ON / IS NULL", "LEFT JOIN / condition in ON / IS NULL"}, investigacao}},
