@@ -20,7 +20,9 @@ ORDER BY r.emitido_em DESC, r.id DESC;)SQL",
     m[1] = desafio({
         "A página depois do sinal", "UNION ALL / paginação por cursor / comparação de tuplas", "Cobre",
         "Cobre cola duas fitas no carretel. «Uma carrega recados, a outra traz coleções repartidas. Quero continuar exatamente onde parei.»",
-        "Uma linha de cada fonte precisa ter o mesmo formato para entrar no UNION ALL. O cursor usa todas as chaves da ordenação. Comparar a tupla inteira evita pular acontecimentos com a mesma hora.",
+        "Uma linha de cada fonte precisa ter o mesmo formato para entrar no UNION ALL. O cursor usa todas as chaves da ordenação. "
+        "Execute SELECT (8,2) < (8,3), (7,99) < (8,3); para obter true nas duas comparações. A primeira posição diferente decide a ordem. "
+        "Quando todas as chaves da página estão em DESC, a página seguinte usa a tupla menor que a última da página anterior.",
         "Una recados visíveis à leitora (públicos ou próprios) com compartilhamentos de coleções publicadas que tenham repartiu_em. Mostre instante, tipo ('recado' ou 'colecao'), id do evento (recados.id ou interacoes.id) e título. Retorne até cinco linhas estritamente anteriores ao cursor de plantao, ordenadas por instante, tipo e id, todos DESC.",
         "plantao(leitora_id, cursor_em, cursor_tipo, cursor_id), recados(id, autora_id, titulo, publico, emitido_em), colecoes(id, titulo, publicada), interacoes(id, colecao_id, repartiu_em).",
         "Alinhe os quatro campos em uma CTE. Use (instante, tipo, id) < (p.cursor_em, p.cursor_tipo, p.cursor_id).",
@@ -41,7 +43,9 @@ ORDER BY f.instante DESC, f.tipo DESC, f.id DESC LIMIT 5;)SQL",
     m[2] = desafio({
         "Um painel, todas as reações", "Agregação em lote / FILTER / COALESCE", "Íris",
         "«A primeira caixa recebeu nove chamadas. Mesmo assim, a caixa vazia também merece uma linha no painel.»",
-        "Agregue os eventos antes de ligá-los ao catálogo. FILTER separa métricas na mesma passagem. Use COALESCE depois do LEFT JOIN para dar zero às coleções sem eventos. Um voto NULL é silêncio, não um voto negativo.",
+        "Agregue os eventos antes de ligá-los ao catálogo. FILTER limita quais linhas alimentam aquele agregado. "
+        "Execute SELECT COUNT(*) FILTER (WHERE n > 0), COUNT(*) FROM (VALUES (-1),(2),(NULL)) AS v(n); para obter 1 e 3. "
+        "Use COALESCE depois do LEFT JOIN para dar zero às coleções sem eventos. Um voto NULL fica fora das contagens de votos positivos e negativos.",
         "Mostre id da coleção publicada e, nessa ordem, contagens de guardados, votos positivos e votos negativos. Inclua coleções sem interação com zeros. Ordene por id crescente.",
         "colecoes(id, publicada), interacoes(colecao_id, guardou, voto).",
         "Na CTE, use COUNT(*) FILTER (WHERE voto IS FALSE) para negativos. Depois faça LEFT JOIN com as coleções publicadas.",

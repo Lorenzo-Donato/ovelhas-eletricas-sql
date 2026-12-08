@@ -198,7 +198,7 @@ void lerGenesis(std::istream& entrada, Jornada& j, FormatoDoSave::Genesis format
             && (j.etapasDeLeviataVencidas == 0 || j.etapasDeCronosVencidas >= etapasFundamentaisCronos));
         exigir(static_cast<bool>(entrada >> id >> j.etapasDeHorizonteVencidas) && id == "horizonte"
             && j.etapasDeHorizonteVencidas >= 0 && j.etapasDeHorizonteVencidas <= etapasDeHorizonte
-            && (j.etapasDeHorizonteVencidas == 0 || j.etapasDeLeviataVencidas == etapasDeLeviata));
+            && (j.etapasDeHorizonteVencidas == 0 || j.etapasDeLeviataVencidas >= etapasFundamentaisLeviata));
         exigir(static_cast<bool>(entrada >> id >> j.etapasDaApoteoseVencidas) && id == "apoteose"
             && j.etapasDaApoteoseVencidas >= 0 && j.etapasDaApoteoseVencidas <= etapasDaApoteose
             && (j.etapasDaApoteoseVencidas == 0 || j.etapasDeHorizonteVencidas >= etapasFundamentaisHorizonte));

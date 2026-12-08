@@ -7,11 +7,15 @@ const QueriesIngles& queriesEmIngles() {
          "For the reader in shift, show message id, title, author's name and verifier's name. Include public messages and the reader's own private ones. Use NULL when there is no verifier. Sort by issued_at DESC, id DESC.",
          "Join sheep twice with different aliases. Use LEFT JOIN for the verifier, and OR between the two access rules.", {}, {}, "Feed / visibility / LEFT JOIN"},
         {"The page after the signal", "Cobre splices two tapes together. “One carries messages and the other records shared collections. I need to resume exactly where I left off.”",
-         "UNION ALL requires matching column shapes. A pagination cursor uses every sorting key. Compare the whole tuple to handle events with the same timestamp.",
+         "UNION ALL requires matching column shapes. A pagination cursor uses every sorting key. "
+         "Run SELECT (8,2) < (8,3), (7,99) < (8,3); to see both comparisons return true. The first differing position decides the order. "
+         "When every key is sorted DESC, the next page uses tuples smaller than the last tuple on the previous page.",
          "Merge messages visible to the reader (public or her own) with shares of published collections where shared_at exists. Show timestamp, kind ('post' or 'collection'), event id (posts.id or interactions.id) and title. Return up to five rows strictly before the shift cursor, ordered by timestamp, kind and id, all DESC.",
          "Align the four fields in a CTE. Use (instant, kind, id) < (p.cursor_at, p.cursor_kind, p.cursor_id).", {}, {}, "UNION ALL / keyset pagination / row comparison"},
         {"One board for every reaction", "“One box received nine calls. I still want the empty box on the board.”",
-         "Aggregate events before joining to the catalog. FILTER computes different metrics in one pass. COALESCE supplies zeros for collections without events. A NULL vote means no vote.",
+         "Aggregate events before joining to the catalog. FILTER chooses which rows feed one aggregate. "
+         "Run SELECT COUNT(*) FILTER (WHERE n > 0), COUNT(*) FROM (VALUES (-1),(2),(NULL)) AS v(n); to get 1 and 3. "
+         "COALESCE supplies zeros for collections without events. A NULL vote is excluded from positive and negative counts.",
          "For each published collection, show its id, saved count, positive votes and negative votes, in that order. Include collections without interactions with zeros. Sort by id ascending.",
          "Compute COUNT(*) FILTER (WHERE vote IS FALSE) for negatives, then LEFT JOIN the metrics to the collection list.", {}, {}, "Batch aggregation / FILTER / COALESCE"},
         {"Who shares my frequency?", "“I’m looking for someone who knows bridges and batteries, even if they wrote about one and collected notes on the other.”",

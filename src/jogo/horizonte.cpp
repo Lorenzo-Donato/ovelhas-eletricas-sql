@@ -1,10 +1,12 @@
 #include "campanha/leviata.hpp"
-#include "jogo/partida.hpp"
+#include "jogo/encontro.hpp"
 #include "motor/horizonte.hpp"
 #include "terminal/resultado.hpp"
 
 #include <array>
 #include <iostream>
+
+Missao prepararModeloHorizonte(int etapa);
 
 namespace {
 struct Previsao {
@@ -14,7 +16,7 @@ struct Previsao {
     char resposta;
 };
 
-constexpr std::array<Previsao, etapasDeHorizonte> pt{{
+constexpr std::array<Previsao, etapasDeSimulacaoHorizonte> pt{{
     {"Oráculo das Três Réplicas",
      "Cada réplica tem a carga 20 na versão 1. C fica desconectada quando A e B gravam 35 com quórum de escrita 2. C volta antes de receber a nova versão. Preveja a carga de uma leitura de C e de uma leitura que escolhe a versão mais alta de A e C.\n[1] 35 e 35\n[2] 20 e 35\n[3] 20 e 20",
      "Com três réplicas, uma leitura em duas e uma escrita confirmada em duas têm pelo menos uma réplica em comum. Uma leitura de apenas C ainda pode devolver a versão anterior.", '2'},
@@ -29,7 +31,7 @@ constexpr std::array<Previsao, etapasDeHorizonte> pt{{
      "Cada versão conhece uma escrita que a outra desconhece. O simulador conserva as duas. Depois de ler ambas e escolher 50, A publica [2,1]. Essa versão inclui o histórico das duas escritas e pode substituí-las.", '2'},
 }};
 
-constexpr std::array<Previsao, etapasDeHorizonte> en{{
+constexpr std::array<Previsao, etapasDeSimulacaoHorizonte> en{{
     {"Oracle of the three replicas",
      "Every replica has charge 20 at version 1. C disconnects while A and B write 35 with a write quorum of 2. C returns before receiving the update. Predict the charge read from C alone and from a read that chooses the highest version on A and C.\n[1] 35 and 35\n[2] 20 and 35\n[3] 20 and 20",
      "Among three replicas, a two-replica read and a write confirmed by two replicas share at least one replica. A read from C alone can still return the old version.", '2'},
@@ -91,7 +93,7 @@ Resultado observar(int etapa) {
 }
 
 std::optional<Cena> abrirHorizonte(Partida& p) {
-    if (p.jornada.etapasDeLeviataVencidas != etapasDeLeviata) {
+    if (p.jornada.etapasDeLeviataVencidas < etapasFundamentaisLeviata) {
         p.terminal.paragrafo(texto("Conclua Leviatã para abrir Horizonte.", "Complete Leviathan to unlock Horizon."));
         return std::nullopt;
     }
@@ -100,9 +102,20 @@ std::optional<Cena> abrirHorizonte(Partida& p) {
         p.terminal.paragrafo(texto("Horizonte já foi concluído nesta jornada.", "Horizon has been completed in this journey."));
         return std::nullopt;
     }
+    if (etapas >= etapasDeSimulacaoHorizonte) {
+        p.terminal.titulo(texto("Horizonte · Modelos de dados", "Horizon · Data models"));
+        int dentro = 0;
+        const Encontro encontro{etapas, etapasDeHorizonte, dentro,
+            [](int etapa) { return prepararModeloHorizonte(etapa - etapasDeSimulacaoHorizonte); }, {}};
+        if (const auto saida = percorrerEncontro(p, encontro)) {
+            return *saida;
+        }
+        p.terminal.pulso(texto("Modelos de Horizonte concluídos", "Horizon data models complete"));
+        return Cena::mapa;
+    }
     const auto& previsoes = idiomaAtual() == Idioma::portugues ? pt : en;
     p.terminal.paragrafo(texto("Simulação local com três réplicas.", "Local simulation with three replicas."));
-    while (etapas < etapasDeHorizonte) {
+    while (etapas < etapasDeSimulacaoHorizonte) {
         const auto& previsao = previsoes.at(etapas);
         p.terminal.titulo(previsao.titulo);
         p.terminal.paragrafo(previsao.cenario);
@@ -129,6 +142,8 @@ std::optional<Cena> abrirHorizonte(Partida& p) {
             }
         }
     }
-    p.terminal.pulso(texto("Horizonte concluído", "Horizon complete"));
+    p.terminal.pulso(texto("Simulação de Horizonte concluída", "Horizon simulation complete"));
+    p.terminal.paragrafo(texto("Volte a Horizonte para praticar modelos de documentos e chave-valor.",
+                              "Return to Horizon to practice document and key-value models."));
     return Cena::mapa;
 }

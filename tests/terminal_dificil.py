@@ -337,11 +337,42 @@ def testar_jardim(pasta):
     assert "City of Dreams restored" not in final, final[-5000:]
 
     defesa = executar(save, "continue\nhorizon\n2\napotheosis\n1\n2\n1\n3\napotheosis\nquit\n")
-    for trecho in ("Two writers, two versions", "[2,1] · 50", "Horizon complete", "Defend the recovery",
+    for trecho in ("Two writers, two versions", "[2,1] · 50", "Horizon simulation complete", "Defend the recovery",
                    "try a different justification", "City of Dreams restored", "has been restored"):
         assert trecho in defesa, (trecho, defesa[-5000:])
     assert "Objective 1/2" not in defesa and "Objective 2/2" not in defesa, defesa[-5000:]
     assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 2 horizonte 4 apoteose 3"
+
+    sistemas = executar(save, (
+        "continue\nleviata\n"
+        "SELECT n, current_setting('block_size')::int, pg_relation_size(n::regclass) "
+        "/ current_setting('block_size')::int FROM (VALUES ('signals'),('spare_signals')) v(n) ORDER BY n;\n"
+        "WITH log AS (SELECT p.page_id,p.charge,c.lsn FROM checkpoint_pages p CROSS JOIN checkpoint_meta c "
+        "UNION ALL SELECT w.page_id,w.charge,w.lsn FROM journal w CROSS JOIN checkpoint_meta c "
+        "WHERE w.kind='page' AND w.lsn>c.lsn), ranked AS (SELECT *,row_number() OVER "
+        "(PARTITION BY page_id ORDER BY lsn DESC) AS pos FROM log) "
+        "SELECT page_id,charge FROM ranked WHERE pos=1 ORDER BY page_id;\n"
+        "WITH committed AS (SELECT w.page_id,w.charge,w.lsn FROM journal w "
+        "JOIN journal c ON c.tx=w.tx AND c.kind='commit' AND c.lsn>w.lsn "
+        "WHERE w.kind='page' AND w.lsn>(SELECT lsn FROM checkpoint_meta)), ranked AS ("
+        "SELECT *, row_number() OVER (PARTITION BY page_id ORDER BY lsn DESC) AS pos FROM ("
+        "SELECT page_id,charge,lsn FROM committed UNION ALL SELECT page_id,charge,lsn "
+        "FROM checkpoint_pages CROSS JOIN checkpoint_meta) log) "
+        "SELECT page_id,charge FROM ranked WHERE pos=1 ORDER BY page_id;\n"
+        "horizon\n"
+        "SELECT station, doc #>> '{location,district}' FROM station_docs "
+        "WHERE doc #>> '{recovery,enabled}' = 'true' ORDER BY station;\n"
+        "SELECT station, doc #>> '{location,district}' FROM station_docs "
+        "WHERE doc #> '{recovery,enabled}' = 'true'::jsonb ORDER BY station;\n"
+        "SELECT key,value FROM station_values WHERE key IN (SELECT key FROM district_keys "
+        "WHERE district = (SELECT district FROM dispatch_request)) ORDER BY key;\nquit\n"
+    ))
+    for trecho in ("How many pages does the archive use?", "Archive recovered from the log",
+                   "A station record in one document", "A second way to find a station", "Horizon data models complete"):
+        assert trecho in sistemas, (trecho, sistemas[-7000:])
+    assert sistemas.count("Objective cleared") == 4, sistemas[-7000:]
+    assert "failed on a second dataset" in sistemas, sistemas[-7000:]
+    assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 4 horizonte 6 apoteose 3"
 
 
 if __name__ == "__main__":

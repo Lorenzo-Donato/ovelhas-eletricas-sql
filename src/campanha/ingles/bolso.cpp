@@ -23,12 +23,16 @@ const BolsoIngles& bolsoEmIngles() {
          "Calculate the intersection in a CTE, then use EXCEPT against the closed list.",
          {}, "reports_a(code), reports_b(code), closed_reports(code). Codes can repeat."},
         {"The subtotal that looked like a sector", "Íris points to two blanks. “One means we don't know the origin. The other means we added things up. Can you tell them apart?”",
-         "GROUPING SETS asks for several aggregation levels. GROUPING identifies dimensions omitted by a grouping set, even when the source data already contains NULL.",
+         "GROUPING SETS asks for several aggregation levels. GROUPING identifies dimensions omitted by a grouping set, even when the source data already contains NULL. "
+         "Example: SELECT k, SUM(n), GROUPING(k) FROM (VALUES ('A',2),(NULL,4)) AS v(k,n) GROUP BY GROUPING SETS ((k),()) ORDER BY GROUPING(k), k;\n"
+         "The source NULL sums to 4 and has mask 0. The total NULL sums to 6 and has mask 1.",
          "Show sector, origin, total charge and GROUPING(sector, origin). Include detail by sector and origin, sector subtotals and a grand total. Sort by GROUPING(sector), sector NULLS LAST, GROUPING(origin), origin NULLS LAST.",
          "Use GROUP BY GROUPING SETS ((sector, origin), (sector), ()). The mask is 0 for detail, 1 for a subtotal and 3 for the grand total.",
          {}, "reports(sector, origin, charge). A NULL origin can be a real data value."},
         {"The pulse before this one", "“That spike could belong to a single sheep. Give me the change since the previous reading and the average of the last three.”",
-         "LAG reads the previous row in its window. A ROWS frame with two preceding rows includes up to three observations, even when timestamps tie.",
+         "LAG reads the previous row in its window. It returns NULL for the first row. A ROWS frame counts rows in the specified order. "
+         "Example: SELECT n, LAG(n) OVER (ORDER BY n), SUM(n) OVER (ORDER BY n ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) "
+         "FROM (VALUES (2),(4),(8)) AS v(n) ORDER BY n;\nThe sums are 2, 6, and 12 because the frame uses the current row and up to one preceding row.",
          "Show id, the change from the previous charge, and the moving average of up to three readings rounded to two decimals. Calculate by sector, ordering by tick and then id ascending. The first change is NULL. Sort by sector, tick and id.",
          "Use LAG(charge) with PARTITION BY sector and ORDER BY tick, id. Add ROWS BETWEEN 2 PRECEDING AND CURRENT ROW to the AVG window.",
          {}, "pulses(id, sector, tick, charge). Several readings can share the same tick.", "LAG / AVG / ROWS frame"},

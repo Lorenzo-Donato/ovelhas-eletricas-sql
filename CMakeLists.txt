@@ -24,7 +24,8 @@ target_link_libraries(idioma PUBLIC ovelhas_cpp)
 add_library(campanha STATIC
     src/campanha/catalogo.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp src/campanha/guia.cpp
     src/campanha/procedural.cpp src/campanha/guia_pratica.cpp src/campanha/pontes.cpp
-    src/campanha/genesis.cpp src/campanha/genesis_capitulos.cpp src/campanha/leviata.cpp src/campanha/apoteose.cpp
+    src/campanha/genesis.cpp src/campanha/genesis_capitulos.cpp src/campanha/leviata.cpp
+    src/campanha/leviata_recuperacao.cpp src/campanha/horizonte_modelos.cpp src/campanha/apoteose.cpp
     src/campanha/arte.cpp src/campanha/recompensas.cpp src/campanha/temas.cpp
     src/campanha/lobos.cpp src/campanha/ctf.cpp src/campanha/chefes.cpp src/campanha/investigacoes.cpp
     src/campanha/pasto.cpp src/campanha/pasto_ecos.cpp
