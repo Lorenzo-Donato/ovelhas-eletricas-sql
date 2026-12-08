@@ -125,8 +125,9 @@ void resumo(const Partida& p) {
     distritos(p);
     const auto lista = conquistas(j);
     const auto obtidas = std::ranges::count_if(lista, &Conquista::obtida);
-    std::cout << "\n  " << p.terminal.cor(mensagem("Conquistas ", "Achievements ") + std::to_string(obtidas) + '/'
-                                            + std::to_string(lista.size()), "1;93")
+    std::cout << "\n  " << p.terminal.cor(std::string(tituloDoPastor(j)), "1;93") << " · "
+              << p.terminal.cor(mensagem("Conquistas ", "Achievements ") + std::to_string(obtidas) + '/'
+                                + std::to_string(lista.size()), "1;93")
               << texto(" · conquistas lista todas\n", " · achievements lists them all\n")
               << texto("  Digite uma letra, Q1–Q15 ou C1–C9 para detalhes, salas para as tentativas por sala, ou Enter para voltar.\n",
                        "  Enter a room letter, Q1–Q15 or C1–C9 for details, rooms for attempts per room, or press Enter to go back.\n");
@@ -204,6 +205,8 @@ void listarConquistas(const Partida& p) {
     const auto lista = conquistas(p.jornada);
     const auto obtidas = std::ranges::count_if(lista, &Conquista::obtida);
     p.terminal.titulo(mensagem("Conquistas · ", "Achievements · ") + std::to_string(obtidas) + '/' + std::to_string(lista.size()));
+    std::cout << "  " << p.terminal.cor(std::string(tituloDoPastor(p.jornada)), "1;93")
+              << texto(" · o título cresce com as conquistas\n", " · your title grows with your achievements\n");
     for (const auto& c : lista) {
         if (c.obtida()) {
             std::cout << "  " << p.terminal.cor("[x] " + std::string(c.nome), "1;92") << " · " << c.descricao << '\n';

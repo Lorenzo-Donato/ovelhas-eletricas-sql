@@ -543,6 +543,14 @@ void abrirColiseuEConquistas() {
     conferir(nome("Vigília inteira") && nome("Seis chefes") && nome("Distrito luminoso") && nome("Gladiador")
                  && !nome("Campeão do coliseu") && !nome("Ressonância"),
              "As conquistas devem refletir o progresso da jornada.");
+    conferir(!nome("Sonho lúcido") && !nome("Equilibrista") && tituloDoPastor(j) != "Aprendiz",
+             "O Sonho lúcido pede o Pesadelo, e o título acompanha o total de conquistas.");
+    auto pesadelo = j;
+    pesadelo.dificuldade = Dificuldade::pesadelo;
+    const auto noPesadelo = conquistas(pesadelo);
+    conferir(std::ranges::find(noPesadelo, std::string_view("Sonho lúcido"), &Conquista::nome)->obtida(),
+             "A Vigília no Pesadelo vale o Sonho lúcido.");
+    conferir(tituloDoPastor(Jornada{}) == "Aprendiz", "Uma jornada nova começa como Aprendiz.");
 
     std::stringstream arquivo;
     escreverJornada(arquivo, j);

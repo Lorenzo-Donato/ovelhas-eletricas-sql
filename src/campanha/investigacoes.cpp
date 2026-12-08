@@ -264,6 +264,10 @@ std::string prepararDossie(std::uint32_t perfil, Idioma idioma) {
     return sql;
 }
 
+std::string dadosInvestigacao(std::uint32_t perfil) {
+    return prepararDossie(perfil, idiomaAtual());
+}
+
 struct CatalogoDeCasos {
     std::deque<std::string> textos;
     std::array<Missao, casos.size()> missoes;
@@ -285,6 +289,7 @@ struct CatalogoDeCasos {
             m.seed = seed;
             m.seedAlternativo = alternativo;
             m.consulta = true;
+            m.dadosProprios = dadosInvestigacao;
             for (const auto termo : caso.termos) {
                 if (!termo.empty()) {
                     m.termos.push_back(termo);
@@ -320,6 +325,3 @@ const Missao* investigacao(LicaoId id) {
     return &catalogo.missoes[i];
 }
 
-std::string dadosInvestigacao(std::uint32_t perfil) {
-    return prepararDossie(perfil, idiomaAtual());
-}

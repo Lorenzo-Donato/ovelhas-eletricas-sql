@@ -2,6 +2,7 @@
 #include "i18n/idioma.hpp"
 #include "motor/bancada.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <iostream>
@@ -360,6 +361,25 @@ bool conferirMedidorEBancada(const char* conexao) {
             falhar("Com a transação aberta, o aviso do rebanho deve lembrar o ROLLBACK.");
         }
         lab.executar("ROLLBACK;");
+    }
+
+    // L Aurora, um comando por vez: conferir o rebanho depois do BEGIN não pode virar a
+    // primeira consulta da transação e barrar o SET TRANSACTION.
+    {
+        Laboratorio lab(conexao, licao({11, Grau::aurora}));
+        for (const auto* comando : {"BEGIN;", "UPDATE painel SET carga=99 WHERE circuito='sino';", "ROLLBACK;", "BEGIN;",
+                                    "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;",
+                                    "UPDATE painel SET carga=37 WHERE circuito='sino';",
+                                    "UPDATE painel SET carga=42 WHERE circuito='ponte';", "COMMIT;"}) {
+            const auto passo = lab.executar(comando);
+            if (std::ranges::any_of(passo.resultados, [](const auto& r) { return !r.erro.empty(); })) {
+                std::cerr << comando << '\n';
+                falhar("A sala L Aurora, enviada um comando por vez, falhou num comando.");
+            }
+        }
+        if (!lab.checar().venceu) {
+            falhar("A sala L Aurora, enviada um comando por vez, deve ser aceita.");
+        }
     }
 
     // A: uma consulta só lê; um DROP não muda nada, e o jogo diz isso.

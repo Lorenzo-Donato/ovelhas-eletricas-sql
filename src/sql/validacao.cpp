@@ -222,8 +222,16 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
 Tentativa Laboratorio::julgarScript(std::string_view sql, const std::vector<std::string>& tokens) {
     Tentativa t;
     t.resultados = script(sql);
-    if (const auto sumiram = conferirRebanho(); !sumiram.empty()) {
-        t.alertas.push_back(avisoDeRebanho(sumiram, PQtransactionStatus(conn_.get()) == PQTRANS_INTRANS));
+    // Logo depois de um BEGIN, consultar o catálogo seria a primeira consulta da transação e
+    // barraria o SET TRANSACTION seguinte. Um BEGIN sozinho não derruba tabela nenhuma.
+    const bool emTransacao = PQtransactionStatus(conn_.get()) == PQTRANS_INTRANS;
+    const bool soAbriu = emTransacao && std::ranges::all_of(tokens, [](const auto& token) {
+        return token == "BEGIN" || token == "START" || token == "TRANSACTION" || token == "WORK" || token == ";";
+    });
+    if (!soAbriu) {
+        if (const auto sumiram = conferirRebanho(); !sumiram.empty()) {
+            t.alertas.push_back(avisoDeRebanho(sumiram, emTransacao));
+        }
     }
     const bool aceito = std::ranges::all_of(t.resultados, [](const auto& r) { return r.erro.empty(); });
     auto termosNaEntrada = ausentes(missao_.termos, [&](auto termo) { return temTermo(tokens, termo); });

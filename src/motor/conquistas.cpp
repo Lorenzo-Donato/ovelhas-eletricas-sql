@@ -81,6 +81,13 @@ std::vector<Conquista> conquistas(const Jornada& j) {
         {texto("Campeão do coliseu", "Colosseum champion"),
          texto("Vença os seis chefes no grau III do coliseu.", "Defeat all six bosses at colosseum grade III."),
          j.vitoriasNoColiseu(grausDoColiseu), totalDistritos},
+        // As novas entram no fim: a posição de cada conquista é estável.
+        {texto("Sonho lúcido", "Lucid dream"),
+         texto("Conclua a Vigília no Pesadelo.", "Finish the Vigil on Nightmare."),
+         j.dificuldade == Dificuldade::pesadelo ? historia : 0, totalSalas},
+        {texto("Equilibrista", "Tightrope walker"),
+         texto("Vença os seis chefes no grau II (Sem rede) do coliseu.", "Defeat all six bosses at colosseum grade II (No safety net)."),
+         j.vitoriasNoColiseu(2), totalDistritos},
     };
 }
 
@@ -93,4 +100,22 @@ std::uint64_t conquistasObtidas(const Jornada& j) {
         }
     }
     return bits;
+}
+
+std::string_view tituloDoPastor(const Jornada& j) {
+    const auto lista = conquistas(j);
+    const auto obtidas = std::ranges::count_if(lista, &Conquista::obtida);
+    if (obtidas >= 15) {
+        return texto("Luz do Farol", "Lighthouse Light");
+    }
+    if (obtidas >= 10) {
+        return texto("Sentinela dos Sonhos", "Dream Sentinel");
+    }
+    if (obtidas >= 6) {
+        return texto("Guia do rebanho", "Flock Guide");
+    }
+    if (obtidas >= 3) {
+        return texto("Vigia", "Watcher");
+    }
+    return texto("Aprendiz", "Apprentice");
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -30,6 +31,9 @@ struct Missao {
     std::vector<std::string_view> passos = {};
     std::optional<Preencher> preencher = std::nullopt;
     bool passosEmOrdem = false;
+    // Gerador próprio do conjunto procedural do Pesadelo, para missões cujos dados não saem
+    // de uma variação do seed (as investigações). Recebe o perfil sorteado para a sala.
+    std::string (*dadosProprios)(std::uint32_t perfil) = nullptr;
 };
 
 struct Distrito {

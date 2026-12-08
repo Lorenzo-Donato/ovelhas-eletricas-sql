@@ -23,7 +23,6 @@ DistritoExtras farolExtras(const DistritoBase& base);
 // com dados próprios. licao() os entrega no lugar da vaga reservada no distrito.
 const Missao* investigacao(LicaoId id);
 inline Missao investigacaoReservada() { return {}; }
-std::string dadosInvestigacao(std::uint32_t perfil);
 
 struct Variante {
     std::string_view titulo;

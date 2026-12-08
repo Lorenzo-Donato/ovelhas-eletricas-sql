@@ -37,6 +37,11 @@ std::vector<Opcao> opcoes(const Partida& p) {
     const bool ativa = p.saves.atual().existe();
     const bool temJornadas = ativa || !p.saves.listar().empty();
     const bool vigiliaConcluida = p.jornada.concluiuVigilia();
+    // Um só rótulo para tudo que abre com a Vigília: espelha Jornada::concluiuVigilia.
+    const auto fechado = vigiliaConcluida
+        ? std::string()
+        : mensagem(" [fechado: ", " [locked: ") + std::to_string(totalSalas)
+            + mensagem(" salas da Vigília + chefe do Farol]", " Vigil rooms + Lighthouse boss]");
     std::vector<Opcao> lista;
     if (ativa) {
         lista.push_back({"continuar", tituloContinuar(p)});
@@ -47,18 +52,9 @@ std::vector<Opcao> opcoes(const Partida& p) {
     }
     if (ativa) {
         lista.push_back({"estatisticas", mensagem("Estatísticas", "Stats")});
-        auto titulo = mensagem("Ovelhas Elétricas QUERIES", "Electric Sheep QUERIES");
-        if (!vigiliaConcluida) {
-            titulo += texto(" [fechado: conclua a Vigília]", " [locked: finish the Vigil]");
-        }
-        lista.push_back({"queries", std::move(titulo)});
+        lista.push_back({"queries", mensagem("Ovelhas Elétricas QUERIES", "Electric Sheep QUERIES") + fechado});
     }
-    auto ctf = mensagem("Ovelhas Elétricas Security / CTF", "Electric Sheep Security / CTF");
-    if (!vigiliaConcluida) {
-        ctf += mensagem(" [fechado: ", " [locked: ") + std::to_string(totalSalas)
-            + mensagem(" salas da Vigília + chefe do Farol]", " Vigil rooms + Lighthouse boss]");
-    }
-    lista.push_back({"ctf", std::move(ctf)});
+    lista.push_back({"ctf", mensagem("Ovelhas Elétricas Security / CTF", "Electric Sheep Security / CTF") + fechado});
     lista.push_back({"prefacio", mensagem("Prefácio", "Prologue")});
     if (ativa) {
         lista.push_back({"apagar", mensagem("Apagar save", "Delete save")});
