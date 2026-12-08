@@ -94,6 +94,17 @@ class PostgresRuntime(private val context: Context) {
         }
     }
 
+    private fun preparePrivateDirs() {
+        ensurePrivateDir(saveDir)
+        // Versões anteriores montavam o cluster em cacheDir; o que sobrou lá não serve mais.
+        for (legado in listOf("pgsock", "tmp", "pgdata")) {
+            File(context.cacheDir, legado).deleteRecursively()
+        }
+        recreatePrivateDir(sockDir)
+        recreatePrivateDir(tmpDir)
+        recreatePrivateDir(dataDir)
+    }
+
     @Synchronized
     fun start(
         onProgress: (String) -> Unit,
@@ -104,12 +115,7 @@ class PostgresRuntime(private val context: Context) {
         try {
             checkNotCancelled(isCancelled)
             onProgress("Preparando diretórios privados (0700)…")
-            ensurePrivateDir(saveDir)
-            // Versões anteriores montavam o cluster em cacheDir; o que sobrou lá não serve mais.
-            for (legado in listOf("pgsock", "tmp", "pgdata")) File(context.cacheDir, legado).deleteRecursively()
-            recreatePrivateDir(sockDir)
-            recreatePrivateDir(tmpDir)
-            recreatePrivateDir(dataDir)
+            preparePrivateDirs()
 
             val requiredBins = listOf("libinitdb.so", "libpostgres.so", "libpsql.so", "libovelhas.so")
             for (bin in requiredBins) {
