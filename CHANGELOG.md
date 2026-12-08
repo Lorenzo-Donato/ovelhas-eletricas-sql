@@ -1,5 +1,11 @@
 # Changelog
 
+## Ciência dos Sonhos 3.0 · QA de console nativo, sanitizers e pacotes
+
+- O console nativo do Windows (`entrada_windows.cpp`) ganha proteção contra erros de conversão UTF-8/UTF-16, limite de buffer em colagens, atalhos `Ctrl-K` e `Ctrl-W`, substituição do byte literal BEL por `\a` e `SetConsoleOutputCP(CP_UTF8)` mesmo com entrada redirecionada.
+- O workflow de testes passa a executar um job dedicado com AddressSanitizer e UndefinedBehaviorSanitizer (`ASan`/`UBSan` + `_GLIBCXX_ASSERTIONS`) contra PostgreSQL 17.
+- Os smoke tests dos pacotes Windows (`jogar.cmd`) e Linux (`jogar.sh`) no workflow de release passam a executar a Sala A de ponta a ponta, validar a persistência do save na retomada e confirmar o encerramento limpo do PostgreSQL temporário.
+
 ## Ciência dos Sonhos 3.0 · Oficina de Modelos e recuperação em Cronos
 
 - Gênesis ganha a Oficina de Modelos após o Arquivo de Íris, com três exercícios opcionais bilíngues: divisão na álgebra relacional, escolha de decomposição 3FN preservando dependências via chave estrangeira composta e desnormalização controlada sincronizada por trigger em `INSERT`, `UPDATE` e `DELETE`.

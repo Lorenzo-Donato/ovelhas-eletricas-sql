@@ -13,7 +13,7 @@ O jogo recebe SQL, rascunhos, saves e respostas do PostgreSQL. Esses dados atrav
 
 ## Perfis de uso
 
-- **Pacotes locais em Linux e Windows.** O launcher inicia um cluster temporário dedicado. As garantias dependem do processo e das permissões do sistema operacional que iniciou o jogo. O comportamento nativo precisa de verificação própria em cada plataforma.
+- **Pacotes locais em Linux e Windows.** O launcher inicia um cluster temporário dedicado, aplica `bootstrap.sql` e `db/guard.sql`, e encerra e remove o cluster temporário ao sair. Os testes de release verificam em ambos os sistemas a resolução da Sala A, a persistência do save e a remoção do servidor temporário sem processos remanescentes. As garantias dependem do processo e das permissões do sistema operacional que iniciou o jogo.
 - **Docker Compose.** O PostgreSQL fica na rede do projeto, sem publicação de porta. A configuração limita CPU, memória e processos por serviço. O jogo usa um volume de progresso dedicado e o banco usa um volume próprio. As credenciais de desenvolvimento pertencem a esse ambiente local.
 - **PostgreSQL configurado via `OVE_DB`.** O operador escolhe a instância e provisiona `bootstrap.sql` e `db/guard.sql`. Use uma instância de treino dedicada. A checagem de papéis valida o login e as associações concedidas, enquanto a configuração do operador determina extensões, configurações de instância e recursos externos.
 - **Execução pública ou multiusuário.** A arquitetura atual serve ao aprendizado local. Hospedagem pressupõe uma credencial de execução por fronteira, validação sem elevar privilégios de objetos do jogador e limites externos de tempo e armazenamento.
