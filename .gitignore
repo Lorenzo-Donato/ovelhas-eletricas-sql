@@ -11,3 +11,15 @@
 /handoff*/
 __pycache__/
 *.pyc
+*.apk
+*.aab
+*.keystore
+*.jks
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/app/.cxx/
+/android/local.properties
+/android/app/src/main/jniLibs/
+/android/app/src/main/assets/pgshare.zip
+/android/app/src/main/assets/licencas/
