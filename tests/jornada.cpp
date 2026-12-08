@@ -1075,19 +1075,23 @@ void conferirCodeFreeze() {
             std::ofstream corrompido(pastaJornadas / "atual", std::ios::trunc);
             corrompido << "lixo-corrompido\n";
         }
-        Jornadas recuperada(caminhoBase);
-        conferir(recuperada.numero() == 2 && !recuperada.avisoRecuperacao().empty()
-                     && std::filesystem::exists(pastaJornadas / "atual.corrompido"),
-                 "Jornadas deve recuperar automaticamente um índice atual corrompido sem falhar.");
+        {
+            Jornadas recuperada(caminhoBase);
+            conferir(recuperada.numero() == 2 && !recuperada.avisoRecuperacao().empty()
+                         && std::filesystem::exists(pastaJornadas / "atual.corrompido"),
+                     "Jornadas deve recuperar automaticamente um índice atual corrompido sem falhar.");
+        }
 
         // Também recupera quando atual aponta para uma jornada inexistente.
         {
             std::ofstream inexistente(pastaJornadas / "atual", std::ios::trunc);
             inexistente << "999\n";
         }
-        Jornadas recuperadaFaltante(caminhoBase);
-        conferir(recuperadaFaltante.numero() == 2 && !recuperadaFaltante.avisoRecuperacao().empty(),
-                 "Jornadas deve recuperar quando o índice aponta para uma jornada ausente.");
+        {
+            Jornadas recuperadaFaltante(caminhoBase);
+            conferir(recuperadaFaltante.numero() == 2 && !recuperadaFaltante.avisoRecuperacao().empty(),
+                     "Jornadas deve recuperar quando o índice aponta para uma jornada ausente.");
+        }
         std::filesystem::remove_all(tmp, ec);
     }
 

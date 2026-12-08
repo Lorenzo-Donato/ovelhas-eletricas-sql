@@ -262,6 +262,8 @@ def testar_jardim(pasta):
     assert linhas[4].startswith("genesis jardim-livro ")
     linhas[0] = "ovelhas-11"
     linhas[4] = "jardim 1"
+    if linhas and linhas[-1].startswith("idiomas "):
+        linhas.pop()
     save.write_text("\n".join(linhas) + "\n")
     segunda = executar(save, (
         "continue\ngenesis\n"
