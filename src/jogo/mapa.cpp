@@ -4,6 +4,7 @@
 #include "campanha/leviata.hpp"
 #include "motor/horizonte.hpp"
 #include "sql/cronos.hpp"
+#include "sql/desempenho.hpp"
 #include "i18n/idioma.hpp"
 
 #include <iostream>
@@ -144,6 +145,11 @@ void desenhar(const Partida& p) {
     }
     if (pontesLiberadas(j)) {
         std::cout << texto("  pontes enfrenta a Hidra Cartesiana.\n", "  bridges challenges the Cartesian Hydra.\n");
+    }
+    if (j.devoradorLiberado()) {
+        std::cout << "  " << p.terminal.cor(texto("[★] Chefe secreto · devorador enfrenta O Devorador de Milissegundos (",
+                                                  "[★] Secret boss · devourer faces The Millisecond Devourer ("), "1;95")
+                  << j.etapasDoDevoradorVencidas << '/' << etapasDoDevorador << ").\n";
     }
 }
 
@@ -309,6 +315,7 @@ constexpr ComandoDeCena comandosDoMapa[] = {
     {"leviata|leviatã|leviathan", abrirLeviata},
     {"horizonte|horizon", abrirHorizonte},
     {"apoteose|apotheosis", abrirApoteose},
+    {"devorador|devourer", abrirDevorador},
     {"pontes|bridges", [](Partida& p) -> std::optional<Cena> {
         if (!pontesLiberadas(p.jornada)) {
             p.terminal.paragrafo(texto("Restaure a Estação das Pontes e vença seu chefe para enfrentar a Hidra Cartesiana.",

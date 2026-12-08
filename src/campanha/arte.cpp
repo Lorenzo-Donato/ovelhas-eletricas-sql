@@ -154,6 +154,20 @@ std::vector<std::string> desmascarar(int idDoLobo) {
     return quadros;
 }
 
+std::string_view arteDoDevorador() {
+    static constexpr std::string_view arte = R"ART(
+        .======[ ms ]======.
+        \   \  \||||/  /   /
+         \   \ (o)(o) /   /
+          \   \/VVVV\/   /
+           )---[::::]---(
+          /   /\^^^^/\   \
+         /   /  'ms'  \   \
+        '=================='
+)ART";
+    return semMargens(arte);
+}
+
 std::vector<std::string> varreduraDoFarol() {
     constexpr std::string_view torre = "\n                /\\\n               /[]\\\n               |::::|\n               | [] |\n       ________|____|________";
     constexpr std::string_view fachos[] = {
