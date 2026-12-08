@@ -13,11 +13,18 @@ std::optional<Cena> abrirLeviata(Partida& p) {
         return std::nullopt;
     }
     p.terminal.titulo(texto("Leviatã", "Leviathan"));
+    const int limite = etapas < etapasFundamentaisLeviata ? etapasFundamentaisLeviata : etapasDeLeviata;
     int dentro = 0;
-    const Encontro encontro{etapas, etapasDeLeviata, dentro, prepararEtapaLeviata, {}};
+    const Encontro encontro{etapas, limite, dentro, prepararEtapaLeviata, {}};
     if (const auto saida = percorrerEncontro(p, encontro)) {
         return *saida;
     }
-    p.terminal.pulso(texto("Arquivo do Leviatã restaurado", "Leviathan's archive restored"));
+    if (limite == etapasFundamentaisLeviata) {
+        p.terminal.pulso(texto("Arquivo do Leviatã restaurado", "Leviathan's archive restored"));
+        p.terminal.paragrafo(texto("Horizonte disponível. Volte a Leviatã para medir páginas e praticar recuperação.",
+                                  "Horizon is available. Return to Leviathan to measure pages and practice recovery."));
+    } else {
+        p.terminal.pulso(texto("Arquivo recuperado pelo diário", "Archive recovered from the log"));
+    }
     return Cena::mapa;
 }

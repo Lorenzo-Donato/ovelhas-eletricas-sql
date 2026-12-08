@@ -133,7 +133,7 @@ void desenhar(const Partida& p) {
             std::cout << texto("  leviata abre o arquivo de índices (", "  leviata opens the index archive (")
                       << j.etapasDeLeviataVencidas << '/' << etapasDeLeviata << ").\n";
         }
-        if (j.etapasDeLeviataVencidas == etapasDeLeviata) {
+        if (j.etapasDeLeviataVencidas >= etapasFundamentaisLeviata) {
             std::cout << texto("  horizonte abre a simulação de réplicas (", "  horizon opens the replica simulation (")
                       << j.etapasDeHorizonteVencidas << '/' << etapasDeHorizonte << ").\n";
         }

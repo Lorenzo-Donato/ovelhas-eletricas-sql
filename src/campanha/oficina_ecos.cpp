@@ -50,7 +50,9 @@ SELECT
 
         estadoExtra(base[0], {
             "A placa que se recalcula", "«A placa de vagas ficou errada toda vez que alguém esqueceu de trocar o número à mão.»",
-            "Uma coluna gerada STORED é calculada a partir das demais colunas da linha e atualizada quando elas mudam.",
+            "Uma coluna gerada STORED é calculada a partir das demais colunas da linha e atualizada quando elas mudam. "
+            "Por exemplo, subtotal integer GENERATED ALWAYS AS (quantidade * preco) STORED registra 12 quando a quantidade é 3 e o preço é 4. "
+            "No INSERT, forneça os valores de quantidade e preco e deixe subtotal fora. DEFAULT só preenche um valor omitido e não o recalcula num UPDATE.",
             "Crie baias com id bigint GENERATED ALWAYS AS IDENTITY como chave primária, codigo text obrigatório e único e os inteiros obrigatórios capacidade e ocupadas. Garanta capacidade positiva e ocupadas entre zero e capacidade. Crie vagas como capacidade menos ocupadas, gerada e armazenada.",
             "Defina GENERATED ALWAYS AS (capacidade - ocupadas) STORED. Um CHECK pode envolver as duas colunas. O id segue o padrão da sala anterior.",
             "CREATE TABLE baias (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, codigo text NOT NULL UNIQUE,\n capacidade int NOT NULL CHECK (capacidade > 0),\n ocupadas int NOT NULL CHECK (ocupadas BETWEEN 0 AND capacidade),\n vagas int GENERATED ALWAYS AS (capacidade - ocupadas) STORED);"
@@ -106,7 +108,9 @@ SELECT
 )SQL", {"ALTER TABLE"}, {"ON DELETE CASCADE"}),
         estadoExtra(base[1], {
             "Consertar antes de validar", "Íris sabe que há fichas antigas a revisar. «A regra pode começar nas próximas; depois revisitamos as velhas.»",
-            "NOT VALID instala uma chave estrangeira sem varrer os dados existentes. VALIDATE CONSTRAINT verifica os antigos depois.",
+            "NOT VALID instala a chave estrangeira e já confere INSERTs e alterações da chave. As linhas antigas ainda podem conter referências inválidas. "
+            "Por exemplo, uma ficha antiga ligada a um setor inexistente pode permanecer durante a instalação. Uma ficha nova com o mesmo setor é rejeitada. "
+            "Corrija a referência antiga antes de executar ALTER TABLE fichas VALIDATE CONSTRAINT nome_da_chave.",
             "Adicione a chave estrangeira bilhetes_baia de bilhetes(baia_codigo) para baias(codigo) com NOT VALID. Depois valide essa constraint. Preserve os registros.",
             "Em dois comandos, use ADD CONSTRAINT ... FOREIGN KEY ... NOT VALID e VALIDATE CONSTRAINT.",
             "ALTER TABLE bilhetes ADD CONSTRAINT bilhetes_baia FOREIGN KEY (baia_codigo) REFERENCES baias(codigo) NOT VALID;\nALTER TABLE bilhetes VALIDATE CONSTRAINT bilhetes_baia;"

@@ -9,7 +9,8 @@
 #include <vector>
 
 inline constexpr int etapasFundamentaisHorizonte = 3;
-inline constexpr int etapasDeHorizonte = etapasFundamentaisHorizonte + 1;
+inline constexpr int etapasDeSimulacaoHorizonte = etapasFundamentaisHorizonte + 1;
+inline constexpr int etapasDeHorizonte = etapasDeSimulacaoHorizonte + 2;
 
 struct RegistroReplicado {
     int versao;

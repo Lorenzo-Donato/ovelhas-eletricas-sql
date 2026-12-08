@@ -20,7 +20,9 @@ const DistritoIngles& oficinaEmIngles() {
          "Start with id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY. Then use code text NOT NULL UNIQUE, CHECK (capacity > 0) and opening text NOT NULL DEFAULT 'open'.", {}, "The workshop starts empty.",
          "DDL / IDENTITY / DEFAULT"},
         {"The sign that keeps count", "“The number of free spots was always wrong when somebody forgot to update the sign.”",
-         "A STORED generated column is computed from other columns in its row. PostgreSQL updates it when those values change.",
+         "A STORED generated column is computed from other columns in its row. PostgreSQL updates it when those values change. "
+         "For example, subtotal integer GENERATED ALWAYS AS (quantity * price) STORED records 12 for quantity 3 and price 4. "
+         "Supply quantity and price in INSERT and leave subtotal out. A DEFAULT supplies an omitted value and does not recompute it on UPDATE.",
          "Create pens with id bigint GENERATED ALWAYS AS IDENTITY as primary key, required unique code text, and required integers capacity and occupied. Require positive capacity and occupancy from zero through capacity. Make vacancies a stored generated column equal to capacity minus occupied.",
          "Use GENERATED ALWAYS AS (capacity - occupied) STORED. A CHECK can refer to both columns. The id follows the previous room's pattern.", {},
          "The workshop starts empty."},
@@ -34,7 +36,9 @@ const DistritoIngles& oficinaEmIngles() {
          "In notes, make the pair signature, pen_code unique and reference pens(code) from pen_code with ON DELETE CASCADE. Preserve the records.",
          "Use two ADD clauses. Put ON DELETE CASCADE after REFERENCES."},
         {"Check the old cards later", "“We can enforce the new rule on incoming cards while we review the old ones.”",
-         "NOT VALID adds a foreign key without scanning existing rows. VALIDATE CONSTRAINT checks those existing rows afterward.",
+         "NOT VALID adds the foreign key and already checks inserts and changes to the key. Existing rows can still contain invalid references. "
+         "For example, an old card linked to a missing district can remain during installation. A new card with the same district is rejected. "
+         "Fix the old reference before running ALTER TABLE cards VALIDATE CONSTRAINT key_name.",
          "Add a foreign key named notes_pen from notes(pen_code) to pens(code) with NOT VALID. Then validate it. Preserve the records.",
          "Use ADD CONSTRAINT ... FOREIGN KEY ... NOT VALID followed by VALIDATE CONSTRAINT."},
         {"The shift list", "“The spare battery arrived, the bell is ready, and that fake test is back on the list.”",
