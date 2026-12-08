@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <poll.h>
 #include <string>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
@@ -160,6 +161,19 @@ Java_io_github_lorenzodonato_ovelhaseletricas_PtyBridge_nativeRead(
     const jsize cap = env->GetArrayLength(jBuf);
     if (cap <= 0) {
         return 0;
+    }
+    struct pollfd pfd{};
+    pfd.fd = fd;
+    pfd.events = POLLIN;
+    int prc = 0;
+    do {
+        prc = poll(&pfd, 1, 250);
+    } while (prc < 0 && errno == EINTR);
+    if (prc == 0) {
+        return -2;
+    }
+    if (prc < 0) {
+        return -1;
     }
     std::vector<jbyte> tmp(static_cast<std::size_t>(cap));
     ssize_t n = -1;

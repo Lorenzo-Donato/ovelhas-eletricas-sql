@@ -102,6 +102,10 @@ jobs:
           echo "OVE_ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "OVE_ANDROID_KEY_PASSWORD=$ALIAS_PASS" >> "$GITHUB_ENV"
 
+      - name: Rodar testes unitários Android (JVM)
+        working-directory: android
+        run: gradle testDebugUnitTest --no-daemon -Povelhas.abis="${{ inputs.abis || 'arm64-v8a' }}"
+
       - name: Montar e assinar APK Release com Gradle
         working-directory: android
         run: |

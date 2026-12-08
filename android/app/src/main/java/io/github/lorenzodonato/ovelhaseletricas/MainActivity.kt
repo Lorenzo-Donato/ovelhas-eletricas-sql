@@ -75,11 +75,47 @@ class MainActivity : Activity() {
     private lateinit var inputField: EditText
     private lateinit var sendButton: Button
 
-    @Volatile
-    private var ptyMasterFd: Int = -1
+    private val ptyLock = Any()
 
-    @Volatile
-    private var gamePid: Int = -1
+    private inner class PtySession(val fd: Int, val pid: Int) {
+        val closing = AtomicBoolean(false)
+        private val fdClosed = AtomicBoolean(false)
+
+        @Volatile
+        var readerThread: Thread? = null
+
+        fun write(bytes: ByteArray) {
+            synchronized(ptyLock) {
+                if (fdClosed.get() || closing.get()) return
+                PtyBridge.nativeWrite(fd, bytes)
+            }
+        }
+
+        fun resize(cols: Int, rows: Int) {
+            synchronized(ptyLock) {
+                if (fdClosed.get() || closing.get()) return
+                PtyBridge.nativeResize(fd, pid, cols, rows)
+            }
+        }
+
+        fun sendInterrupt() {
+            synchronized(ptyLock) {
+                if (fdClosed.get() || closing.get()) return
+                PtyBridge.nativeWrite(fd, byteArrayOf(0x03))
+                PtyBridge.nativeSignalGroup(pid, PtyBridge.SIGINT)
+            }
+        }
+
+        fun closeFdOnce() {
+            synchronized(ptyLock) {
+                if (fdClosed.compareAndSet(false, true)) {
+                    PtyBridge.nativeCloseFd(fd)
+                }
+            }
+        }
+    }
+
+    private var activeSession: PtySession? = null
 
     private var fontSizeSp: Float = 11.5f
     private var horizontalScrollMode: Boolean = false
@@ -968,8 +1004,8 @@ class MainActivity : Activity() {
 
         val allEntries = entries + listOf(
             ACTION_MULTILINE_EDITOR to "Abrir editor SQL expandido (multilinha)",
-            ACTION_EXPORT_SAVE to "Exportar backup do save (.ovelhas-save)",
-            ACTION_IMPORT_SAVE to "Importar backup do save (.ovelhas-save)",
+            ACTION_EXPORT_SAVE to "Exportar backup completo das jornadas (.zip)",
+            ACTION_IMPORT_SAVE to "Importar backup (.zip ou .ovelhas-save)",
         )
 
         val labels = allEntries.map { (cmd, desc) ->
@@ -1003,7 +1039,7 @@ class MainActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(COLOR_TEXT_BRIGHT)
             setHintTextColor(COLOR_MUTED)
-            hint = "Escreva sua consulta SQL multilinha aqui..."
+            hint = "Escreva SQL multilinha (termine com ; para enviar no modo auto)..."
             setBackgroundColor(COLOR_BG)
             setPadding(dp(12), dp(12), dp(12), dp(12))
             gravity = Gravity.TOP or Gravity.START
@@ -1018,18 +1054,17 @@ class MainActivity : Activity() {
             .setTitle("Editor SQL multilinha")
             .setView(editor)
             .setPositiveButton("Enviar") { _, _ ->
-                val rawSql = editor.text?.toString().orEmpty().replace("\r\n", "\n")
-                val toSend = flattenSqlForTerminal(rawSql)
+                val rawSql = JourneyBackup.normalizeTerminalSql(editor.text?.toString().orEmpty())
                 inputField.setText("")
                 if (rawSql.trim().isNotEmpty()) {
                     commandHistory.add(rawSql)
                     if (commandHistory.size > 160) commandHistory.removeAt(0)
                     historyIndex = commandHistory.size
                 }
-                sendLineToPty(toSend)
+                sendLineToPty(rawSql)
             }
             .setNeutralButton("Aplicar no campo") { _, _ ->
-                val sql = editor.text?.toString().orEmpty().replace("\r\n", "\n")
+                val sql = JourneyBackup.normalizeTerminalSql(editor.text?.toString().orEmpty())
                 inputField.setText(sql)
                 inputField.setSelection(sql.length)
             }
@@ -1037,79 +1072,17 @@ class MainActivity : Activity() {
             .show()
     }
 
-    /**
-     * Converte quebras de linha fora de strings/comentários em espaços para que consultas
-     * multilinha escritas no editor expandido rodem em um único envio no modo automático.
-     */
-    private fun flattenSqlForTerminal(sql: String): String {
-        if ('\n' !in sql) return sql
-        val out = StringBuilder(sql.length)
-        var inSingle = false
-        var inDouble = false
-        var inLineComment = false
-        var i = 0
-        while (i < sql.length) {
-            val c = sql[i]
-            val next = if (i + 1 < sql.length) sql[i + 1] else '\u0000'
-            when {
-                inLineComment -> {
-                    out.append(c)
-                    if (c == '\n') inLineComment = false
-                }
-                inSingle -> {
-                    out.append(c)
-                    if (c == '\'' && next == '\'') {
-                        out.append(next)
-                        i += 1
-                    } else if (c == '\'') {
-                        inSingle = false
-                    }
-                }
-                inDouble -> {
-                    out.append(c)
-                    if (c == '"' && next == '"') {
-                        out.append(next)
-                        i += 1
-                    } else if (c == '"') {
-                        inDouble = false
-                    }
-                }
-                c == '-' && next == '-' -> {
-                    inLineComment = true
-                    out.append("--")
-                    i += 1
-                }
-                c == '\'' -> {
-                    inSingle = true
-                    out.append(c)
-                }
-                c == '"' -> {
-                    inDouble = true
-                    out.append(c)
-                }
-                c == '\n' -> {
-                    if (out.isNotEmpty() && !out.last().isWhitespace()) {
-                        out.append(' ')
-                    }
-                }
-                else -> out.append(c)
-            }
-            i += 1
-        }
-        return out.toString().trim()
-    }
-
     @Suppress("DEPRECATION")
     private fun launchExportSave() {
-        val saveFile = File(runtime.savePath)
-        if (!saveFile.exists() || saveFile.length() == 0L) {
-            Toast.makeText(this, "Nenhum save encontrado ainda para exportar.", Toast.LENGTH_LONG).show()
+        val saveDir = File(runtime.workDirPath)
+        if (!JourneyBackup.hasBackupableData(saveDir)) {
+            Toast.makeText(this, "Nenhuma jornada ou desafio encontrado ainda para exportar.", Toast.LENGTH_LONG).show()
             return
         }
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TITLE, "ovelhas-save.txt")
+            type = "application/zip"
+            putExtra(Intent.EXTRA_TITLE, "ovelhas-jornadas-backup.zip")
         }
         runCatching {
             startActivityForResult(intent, REQ_EXPORT_SAVE)
@@ -1143,27 +1116,32 @@ class MainActivity : Activity() {
     }
 
     private fun handleExportSave(uri: Uri) {
-        val saveFile = File(runtime.savePath)
+        val saveDir = File(runtime.workDirPath)
         ioExecutor.execute {
             val result = runCatching {
-                val bytes = saveFile.readBytes()
                 contentResolver.openOutputStream(uri, "wt")?.use { out ->
-                    out.write(bytes)
-                    out.flush()
+                    JourneyBackup.exportToZip(saveDir, out)
                 } ?: throw IllegalStateException("Destino inacessível.")
             }
             uiHandler.post {
                 if (result.isSuccess) {
-                    Toast.makeText(this, "Backup do save exportado com sucesso!", Toast.LENGTH_LONG).show()
+                    val count = result.getOrDefault(0)
+                    Toast.makeText(
+                        this,
+                        "Backup completo exportado ($count arquivo(s): jornadas, idioma e desafios).",
+                        Toast.LENGTH_LONG,
+                    ).show()
                 } else {
-                    Toast.makeText(this, "Falha ao exportar save: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Falha ao exportar backup: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
                 }
             }
         }
     }
 
     private fun handleImportSave(uri: Uri) {
+        val saveDir = File(runtime.workDirPath)
         ioExecutor.execute {
+            var gameStopped = false
             val result = runCatching {
                 val raw = contentResolver.openInputStream(uri)?.use { input ->
                     val buffer = ByteArrayOutputStream()
@@ -1173,34 +1151,37 @@ class MainActivity : Activity() {
                         val n = input.read(chunk)
                         if (n <= 0) break
                         total += n
-                        if (total > MAX_IMPORT_SAVE_BYTES) {
-                            throw IllegalArgumentException("Arquivo excede o limite de 4 MiB.")
+                        if (total > JourneyBackup.MAX_IMPORT_ARCHIVE_BYTES) {
+                            throw IllegalArgumentException("Arquivo excede o limite de 8 MiB.")
                         }
                         buffer.write(chunk, 0, n)
                     }
                     buffer.toByteArray()
                 } ?: throw IllegalStateException("Arquivo inacessível.")
 
-                val header = String(raw, 0, minOf(raw.size, 32), StandardCharsets.UTF_8)
-                if (!header.startsWith("ovelhas-")) {
-                    throw IllegalArgumentException("Arquivo inválido: cabeçalho de save 'ovelhas-' não encontrado.")
-                }
-
-                val target = File(runtime.savePath)
-                target.parentFile?.mkdirs()
-                val tmp = File(target.parentFile, ".ovelhas-save.import.tmp")
-                tmp.writeBytes(raw)
-                if (!tmp.renameTo(target)) {
-                    target.writeBytes(raw)
-                    tmp.delete()
-                }
+                // Interrompe o processo do jogo antes de substituir os arquivos de save/lock.
+                sessionSeq.incrementAndGet()
+                stopGameProcess()
+                gameStopped = true
+                val imported = JourneyBackup.importFromBytes(saveDir, raw)
+                PtyBridge.nativeChmod(saveDir.absolutePath, 0b111_000_000)
+                imported
             }
             uiHandler.post {
                 if (result.isSuccess) {
-                    Toast.makeText(this, "Save importado! Reiniciando a sessão…", Toast.LENGTH_LONG).show()
+                    val info = result.getOrThrow()
+                    val msg = if (info.isFullArchive) {
+                        "Backup completo importado (${info.fileCount} arquivo(s))! Reiniciando…"
+                    } else {
+                        "Save importado! Reiniciando a sessão…"
+                    }
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                     startSession()
                 } else {
-                    Toast.makeText(this, "Falha ao importar save: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Falha ao importar backup: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                    if (gameStopped) {
+                        startSession()
+                    }
                 }
             }
         }
@@ -1249,10 +1230,16 @@ class MainActivity : Activity() {
                     32,
                 ) ?: throw IllegalStateException("Não foi possível criar PTY nativo para o jogo.")
 
-                val fd = spawned[0]
-                val pid = spawned[1]
-                ptyMasterFd = fd
-                gamePid = pid
+                val session = PtySession(fd = spawned[0], pid = spawned[1])
+                if (sessionSeq.get() != currentSession) {
+                    PtyBridge.nativeSignalGroup(session.pid, PtyBridge.SIGKILL)
+                    PtyBridge.nativeWaitPid(session.pid)
+                    session.closeFdOnce()
+                    return@execute
+                }
+                synchronized(ptyLock) {
+                    activeSession = session
+                }
 
                 uiHandler.post {
                     if (sessionSeq.get() == currentSession) {
@@ -1263,7 +1250,7 @@ class MainActivity : Activity() {
                     }
                 }
 
-                startPtyReader(currentSession, fd, pid)
+                startPtyReader(currentSession, session)
             } catch (t: Throwable) {
                 if (sessionSeq.get() == currentSession) {
                     appendSystemMessage("\n[ERRO] ${t.message ?: t.javaClass.simpleName}\n")
@@ -1276,55 +1263,63 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun startPtyReader(expectedSession: Int, fd: Int, pid: Int) {
-        Thread({
+    private fun startPtyReader(expectedSession: Int, session: PtySession) {
+        val thread = Thread({
             val raw = ByteArray(4096)
             val decoder = StandardCharsets.UTF_8.newDecoder()
                 .onMalformedInput(CodingErrorAction.REPLACE)
                 .onUnmappableCharacter(CodingErrorAction.REPLACE)
             var pending = ByteArray(0)
             val charBuf = CharBuffer.allocate(4096)
+            var exitCode = -1
 
-            while (sessionSeq.get() == expectedSession) {
-                val n = PtyBridge.nativeRead(fd, raw)
-                if (n <= 0) break
+            try {
+                while (!session.closing.get() && sessionSeq.get() == expectedSession) {
+                    val n = PtyBridge.nativeRead(session.fd, raw)
+                    if (n == PTY_READ_TIMEOUT) continue
+                    if (n <= 0) break
 
-                val combined = if (pending.isEmpty()) {
-                    ByteBuffer.wrap(raw, 0, n)
-                } else {
-                    val merged = ByteArray(pending.size + n)
-                    System.arraycopy(pending, 0, merged, 0, pending.size)
-                    System.arraycopy(raw, 0, merged, pending.size, n)
-                    pending = ByteArray(0)
-                    ByteBuffer.wrap(merged)
-                }
-
-                val out = StringBuilder()
-                while (true) {
-                    charBuf.clear()
-                    val res = decoder.decode(combined, charBuf, false)
-                    charBuf.flip()
-                    if (charBuf.hasRemaining()) {
-                        out.append(charBuf)
+                    val combined = if (pending.isEmpty()) {
+                        ByteBuffer.wrap(raw, 0, n)
+                    } else {
+                        val merged = ByteArray(pending.size + n)
+                        System.arraycopy(pending, 0, merged, 0, pending.size)
+                        System.arraycopy(raw, 0, merged, pending.size, n)
+                        pending = ByteArray(0)
+                        ByteBuffer.wrap(merged)
                     }
-                    if (!res.isOverflow) break
+
+                    val out = StringBuilder()
+                    while (true) {
+                        charBuf.clear()
+                        val res = decoder.decode(combined, charBuf, false)
+                        charBuf.flip()
+                        if (charBuf.hasRemaining()) {
+                            out.append(charBuf)
+                        }
+                        if (!res.isOverflow) break
+                    }
+                    if (combined.hasRemaining()) {
+                        pending = ByteArray(combined.remaining())
+                        combined.get(pending)
+                    }
+                    if (out.isNotEmpty()) {
+                        terminalBuffer.append(out.toString())
+                        scheduleRender()
+                    }
                 }
-                if (combined.hasRemaining()) {
-                    pending = ByteArray(combined.remaining())
-                    combined.get(pending)
-                }
-                if (out.isNotEmpty()) {
-                    terminalBuffer.append(out.toString())
-                    scheduleRender()
+            } finally {
+                // Este reader é o único proprietário do fechamento do master FD e do waitpid.
+                exitCode = PtyBridge.nativeWaitPid(session.pid)
+                session.closeFdOnce()
+                synchronized(ptyLock) {
+                    if (activeSession === session) {
+                        activeSession = null
+                    }
                 }
             }
 
-            val exitCode = PtyBridge.nativeWaitPid(pid)
-            PtyBridge.nativeCloseFd(fd)
-            if (ptyMasterFd == fd) ptyMasterFd = -1
-            if (gamePid == pid) gamePid = -1
-
-            if (sessionSeq.get() == expectedSession) {
+            if (!session.closing.get() && sessionSeq.get() == expectedSession) {
                 appendSystemMessage("\n\n[Sessão encerrada (código $exitCode). Toque em ↻ para jogar novamente.]\n")
                 uiHandler.post {
                     setStatus(getString(R.string.status_stopped), COLOR_MUTED)
@@ -1332,25 +1327,48 @@ class MainActivity : Activity() {
             }
         }, "pty-reader-$expectedSession").apply {
             isDaemon = true
-            start()
         }
+        session.readerThread = thread
+        thread.start()
     }
 
     private fun stopGameProcess() {
-        val pid = gamePid
-        val fd = ptyMasterFd
-        gamePid = -1
-        ptyMasterFd = -1
-        if (pid > 0) {
-            PtyBridge.nativeSignalGroup(pid, PtyBridge.SIGTERM)
+        val session = synchronized(ptyLock) {
+            val s = activeSession
+            activeSession = null
+            s?.closing?.set(true)
+            s
+        } ?: return
+
+        if (session.pid > 0) {
+            PtyBridge.nativeSignalGroup(session.pid, PtyBridge.SIGTERM)
         }
-        if (fd >= 0) {
-            PtyBridge.nativeCloseFd(fd)
+
+        val reader = session.readerThread
+        if (reader != null) {
+            try {
+                reader.join(1500)
+                if (reader.isAlive && session.pid > 0) {
+                    PtyBridge.nativeSignalGroup(session.pid, PtyBridge.SIGKILL)
+                    reader.join(1500)
+                }
+            } catch (_: InterruptedException) {
+                if (session.pid > 0) {
+                    PtyBridge.nativeSignalGroup(session.pid, PtyBridge.SIGKILL)
+                }
+                Thread.currentThread().interrupt()
+            }
+        } else {
+            if (session.pid > 0) {
+                PtyBridge.nativeSignalGroup(session.pid, PtyBridge.SIGKILL)
+                PtyBridge.nativeWaitPid(session.pid)
+            }
+            session.closeFdOnce()
         }
     }
 
     private fun submitCurrentInput() {
-        val text = inputField.text?.toString() ?: ""
+        val text = JourneyBackup.normalizeTerminalSql(inputField.text?.toString() ?: "")
         inputField.setText("")
         if (text.trim().isNotEmpty()) {
             if (commandHistory.isEmpty() || commandHistory.last() != text) {
@@ -1361,29 +1379,22 @@ class MainActivity : Activity() {
             }
         }
         historyIndex = commandHistory.size
-        sendLineToPty(flattenSqlForTerminal(text.replace("\r\n", "\n")))
+        sendLineToPty(text)
     }
 
     private fun sendLineToPty(line: String) {
-        val fd = ptyMasterFd
-        if (fd < 0) return
-        val bytes = (line + "\n").toByteArray(StandardCharsets.UTF_8)
+        val normalized = JourneyBackup.normalizeTerminalSql(line)
+        val session = synchronized(ptyLock) { activeSession } ?: return
+        val bytes = (normalized + "\n").toByteArray(StandardCharsets.UTF_8)
         ioExecutor.execute {
-            PtyBridge.nativeWrite(fd, bytes)
+            session.write(bytes)
         }
     }
 
     private fun sendCtrlC() {
-        val fd = ptyMasterFd
-        val pid = gamePid
-        if (fd < 0 && pid <= 0) return
+        val session = synchronized(ptyLock) { activeSession } ?: return
         ioExecutor.execute {
-            if (fd >= 0) {
-                PtyBridge.nativeWrite(fd, byteArrayOf(0x03))
-            }
-            if (pid > 0) {
-                PtyBridge.nativeSignalGroup(pid, PtyBridge.SIGINT)
-            }
+            session.sendInterrupt()
         }
     }
 
@@ -1443,12 +1454,10 @@ class MainActivity : Activity() {
     }
 
     private fun updatePtySize() {
-        val fd = ptyMasterFd
-        val pid = gamePid
-        if (fd < 0) return
+        val session = synchronized(ptyLock) { activeSession } ?: return
         val cols = estimateColumns()
         ioExecutor.execute {
-            PtyBridge.nativeResize(fd, pid, cols, 32)
+            session.resize(cols, 32)
         }
     }
 
@@ -1596,7 +1605,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_EXPORT_SAVE = 4101
         private const val REQ_IMPORT_SAVE = 4102
-        private const val MAX_IMPORT_SAVE_BYTES = 4 * 1024 * 1024
+        private const val PTY_READ_TIMEOUT = -2
         private const val ACTION_MULTILINE_EDITOR = "__action_multiline_editor__"
         private const val ACTION_EXPORT_SAVE = "__action_export_save__"
         private const val ACTION_IMPORT_SAVE = "__action_import_save__"

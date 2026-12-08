@@ -63,104 +63,101 @@ class PostgresRuntime(private val context: Context) {
     fun start(onProgress: (String) -> Unit) {
         stop()
 
-        onProgress("Preparando diretórios privados (0700)…")
-        ensurePrivateDir(saveDir)
-        recreatePrivateDir(sockDir)
-        recreatePrivateDir(tmpDir)
-        recreatePrivateDir(dataDir)
+        try {
+            onProgress("Preparando diretórios privados (0700)…")
+            ensurePrivateDir(saveDir)
+            recreatePrivateDir(sockDir)
+            recreatePrivateDir(tmpDir)
+            recreatePrivateDir(dataDir)
 
-        val requiredBins = listOf("libinitdb.so", "libpostgres.so", "libpsql.so", "libovelhas.so")
-        for (bin in requiredBins) {
-            val f = File(nativeLibDir, bin)
-            if (!f.exists() || !f.canExecute()) {
-                throw IllegalStateException("Binário nativo ausente ou sem permissão de execução: ${f.absolutePath}")
+            val requiredBins = listOf("libinitdb.so", "libpostgres.so", "libpsql.so", "libovelhas.so")
+            for (bin in requiredBins) {
+                val f = File(nativeLibDir, bin)
+                if (!f.exists() || !f.canExecute()) {
+                    throw IllegalStateException("Binário nativo ausente ou sem permissão de execução: ${f.absolutePath}")
+                }
             }
-        }
 
-        ensurePgShareExtracted(onProgress)
+            ensurePgShareExtracted(onProgress)
 
-        onProgress("Inicializando cluster PostgreSQL 17 (offline)…")
-        val initResult = runCommand(
-            listOf(
-                File(nativeLibDir, "libinitdb.so").absolutePath,
+            onProgress("Inicializando cluster PostgreSQL 17 (offline)…")
+            val initResult = runCommand(
+                listOf(
+                    File(nativeLibDir, "libinitdb.so").absolutePath,
+                    "-D", dataDir.absolutePath,
+                    "-U", "postgres",
+                    "--no-locale",
+                    "--encoding=UTF8",
+                    "--auth=trust",
+                    "-L", shareDir.absolutePath,
+                ),
+                pgEnvironment(),
+                dataDir,
+            )
+            if (initResult.exitCode != 0) {
+                throw IllegalStateException("Falha no initdb (código ${initResult.exitCode}):\n${initResult.output}")
+            }
+
+            val confFile = File(dataDir, "postgresql.conf")
+            val sockEscaped = sockDir.absolutePath.replace("'", "''")
+            val libEscaped = nativeLibDir.absolutePath.replace("'", "''")
+            confFile.appendText(
+                buildString {
+                    appendLine()
+                    appendLine("# Configuração offline e segura do APK Ovelhas Elétricas")
+                    appendLine("listen_addresses = ''")
+                    appendLine("unix_socket_directories = '$sockEscaped'")
+                    appendLine("unix_socket_permissions = 0700")
+                    appendLine("dynamic_library_path = '$libEscaped'")
+                    appendLine("shared_memory_type = mmap")
+                    appendLine("dynamic_shared_memory_type = mmap")
+                    appendLine("shared_buffers = '16MB'")
+                    appendLine("max_connections = 32")
+                    appendLine("log_min_messages = warning")
+                },
+                StandardCharsets.UTF_8,
+            )
+
+            onProgress("Subindo servidor PostgreSQL 17 em socket Unix privado…")
+            synchronized(recentLogs) { recentLogs.clear() }
+            val pb = ProcessBuilder(
+                File(nativeLibDir, "libpostgres.so").absolutePath,
                 "-D", dataDir.absolutePath,
-                "-U", "postgres",
-                "--no-locale",
-                "--encoding=UTF8",
-                "--auth=trust",
-                "-L", shareDir.absolutePath,
-            ),
-            pgEnvironment(),
-            dataDir,
-        )
-        if (initResult.exitCode != 0) {
-            throw IllegalStateException("Falha no initdb (código ${initResult.exitCode}):\n${initResult.output}")
-        }
+            )
+            pb.directory(dataDir)
+            pb.redirectErrorStream(true)
+            pb.environment().putAll(pgEnvironment())
+            val proc = pb.start()
+            pgProcess = proc
 
-        val confFile = File(dataDir, "postgresql.conf")
-        val sockEscaped = sockDir.absolutePath.replace("'", "''")
-        val libEscaped = nativeLibDir.absolutePath.replace("'", "''")
-        confFile.appendText(
-            buildString {
-                appendLine()
-                appendLine("# Configuração offline e segura do APK Ovelhas Elétricas")
-                appendLine("listen_addresses = ''")
-                appendLine("unix_socket_directories = '$sockEscaped'")
-                appendLine("unix_socket_permissions = 0700")
-                appendLine("dynamic_library_path = '$libEscaped'")
-                appendLine("shared_memory_type = mmap")
-                appendLine("dynamic_shared_memory_type = mmap")
-                appendLine("shared_buffers = '16MB'")
-                appendLine("max_connections = 32")
-                appendLine("log_min_messages = warning")
-            },
-            StandardCharsets.UTF_8,
-        )
-
-        onProgress("Subindo servidor PostgreSQL 17 em socket Unix privado…")
-        synchronized(recentLogs) { recentLogs.clear() }
-        val pb = ProcessBuilder(
-            File(nativeLibDir, "libpostgres.so").absolutePath,
-            "-D", dataDir.absolutePath,
-        )
-        pb.directory(dataDir)
-        pb.redirectErrorStream(true)
-        pb.environment().putAll(pgEnvironment())
-        val proc = pb.start()
-        pgProcess = proc
-
-        Thread({
-            try {
-                BufferedReader(InputStreamReader(proc.inputStream, StandardCharsets.UTF_8)).use { reader ->
-                    var line: String?
-                    while (reader.readLine().also { line = it } != null) {
-                        synchronized(recentLogs) {
-                            if (recentLogs.size >= 80) recentLogs.removeFirst()
-                            recentLogs.addLast(line!!)
+            Thread({
+                try {
+                    BufferedReader(InputStreamReader(proc.inputStream, StandardCharsets.UTF_8)).use { reader ->
+                        var line: String?
+                        while (reader.readLine().also { line = it } != null) {
+                            synchronized(recentLogs) {
+                                if (recentLogs.size >= 80) recentLogs.removeFirst()
+                                recentLogs.addLast(line!!)
+                            }
                         }
                     }
+                } catch (_: Throwable) {
                 }
-            } catch (_: Throwable) {
+            }, "pg-log-reader").apply {
+                isDaemon = true
+                start()
             }
-        }, "pg-log-reader").apply {
-            isDaemon = true
-            start()
-        }
 
-        waitUntilSocketReady(proc)
+            waitUntilSocketReady(proc)
+            waitUntilAcceptingConnections(proc)
 
-        onProgress("Aplicando bootstrap.sql e isolamento de papéis (db/guard.sql)…")
-        val bootstrapFile = File(shareDir, "bootstrap.sql")
-        var lastBootResult: CmdResult? = null
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(12)
-        while (System.nanoTime() < deadline) {
-            if (!proc.isAlive) {
-                throw IllegalStateException("PostgreSQL encerrou durante o bootstrap.\n${tailLogs()}")
-            }
-            val res = runCommand(
+            onProgress("Aplicando bootstrap.sql e isolamento de papéis (db/guard.sql)…")
+            val bootstrapFile = File(shareDir, "bootstrap.sql")
+            val bootResult = runCommand(
                 listOf(
                     File(nativeLibDir, "libpsql.so").absolutePath,
                     "-X",
+                    "-v", "ON_ERROR_STOP=1",
                     "-h", sockDir.absolutePath,
                     "-U", "postgres",
                     "-d", "postgres",
@@ -169,25 +166,14 @@ class PostgresRuntime(private val context: Context) {
                 pgEnvironment(),
                 shareDir,
             )
-            if (res.exitCode == 0) {
-                lastBootResult = res
-                break
+            if (bootResult.exitCode != 0) {
+                throw IllegalStateException(
+                    "Falha ao preparar o banco sonhos_sql:\n${bootResult.output}\n${tailLogs()}",
+                )
             }
-            lastBootResult = res
-            if (res.output.contains("starting up", ignoreCase = true) ||
-                res.output.contains("Connection refused", ignoreCase = true) ||
-                res.output.contains("No such file or directory", ignoreCase = true)
-            ) {
-                Thread.sleep(200)
-                continue
-            }
-            break
-        }
-
-        if (lastBootResult == null || lastBootResult.exitCode != 0) {
-            throw IllegalStateException(
-                "Falha ao preparar o banco sonhos_sql:\n${lastBootResult?.output ?: ""}\n${tailLogs()}",
-            )
+        } catch (t: Throwable) {
+            runCatching { stop() }
+            throw t
         }
     }
 
@@ -197,34 +183,111 @@ class PostgresRuntime(private val context: Context) {
         pgProcess = null
 
         val pidFile = File(dataDir, "postmaster.pid")
-        val pid = if (pidFile.isFile) {
+        val rawPid = if (pidFile.isFile) {
             runCatching { pidFile.readLines().firstOrNull()?.trim()?.toInt() }.getOrNull()
         } else {
             null
         }
+        val verifiedPgPid = rawPid?.takeIf { it > 0 && isOwnedPostgresProcess(it) }
 
-        if (pid != null && pid > 0) {
+        if (verifiedPgPid != null) {
             // SIGINT realiza o fast shutdown limpo do PostgreSQL (equivalente a pg_ctl -m fast stop).
-            PtyBridge.nativeSignalPid(pid, PtyBridge.SIGINT)
+            PtyBridge.nativeSignalPid(verifiedPgPid, PtyBridge.SIGINT)
+        } else if (proc != null && proc.isAlive) {
+            proc.destroy()
         }
 
         if (proc != null) {
             try {
                 if (!proc.waitFor(4, TimeUnit.SECONDS)) {
-                    if (pid != null && pid > 0) {
-                        PtyBridge.nativeSignalPid(pid, PtyBridge.SIGKILL)
+                    if (verifiedPgPid != null && isOwnedPostgresProcess(verifiedPgPid)) {
+                        PtyBridge.nativeSignalPid(verifiedPgPid, PtyBridge.SIGKILL)
                     }
                     proc.destroyForcibly()
                     proc.waitFor(1, TimeUnit.SECONDS)
                 }
             } catch (_: InterruptedException) {
+                if (verifiedPgPid != null && isOwnedPostgresProcess(verifiedPgPid)) {
+                    PtyBridge.nativeSignalPid(verifiedPgPid, PtyBridge.SIGKILL)
+                }
                 proc.destroyForcibly()
+                Thread.currentThread().interrupt()
+            }
+        } else if (verifiedPgPid != null) {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4)
+            while (System.nanoTime() < deadline && isOwnedPostgresProcess(verifiedPgPid)) {
+                try {
+                    Thread.sleep(50)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+            }
+            if (isOwnedPostgresProcess(verifiedPgPid)) {
+                PtyBridge.nativeSignalPid(verifiedPgPid, PtyBridge.SIGKILL)
+                val killDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1)
+                while (System.nanoTime() < killDeadline && isOwnedPostgresProcess(verifiedPgPid)) {
+                    try {
+                        Thread.sleep(50)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        break
+                    }
+                }
             }
         }
 
         dataDir.deleteRecursively()
         sockDir.deleteRecursively()
         tmpDir.deleteRecursively()
+    }
+
+    private fun isOwnedPostgresProcess(pid: Int): Boolean {
+        val cmdlineFile = File("/proc/$pid/cmdline")
+        if (!cmdlineFile.isFile) return false
+        return runCatching {
+            val raw = cmdlineFile.readBytes()
+            if (raw.isEmpty()) return@runCatching false
+            val text = String(raw, StandardCharsets.UTF_8).replace('\u0000', ' ')
+            text.contains("libpostgres.so") && text.contains(dataDir.absolutePath)
+        }.getOrDefault(false)
+    }
+
+    private fun waitUntilAcceptingConnections(proc: Process) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(12)
+        var lastOutput = ""
+        while (System.nanoTime() < deadline) {
+            if (!proc.isAlive) {
+                throw IllegalStateException("PostgreSQL encerrou durante a inicialização.\n${tailLogs()}")
+            }
+            val probe = runCommand(
+                listOf(
+                    File(nativeLibDir, "libpsql.so").absolutePath,
+                    "-X",
+                    "-h", sockDir.absolutePath,
+                    "-U", "postgres",
+                    "-d", "postgres",
+                    "-tAc", "SELECT 1",
+                ),
+                pgEnvironment(),
+                shareDir,
+            )
+            if (probe.exitCode == 0) {
+                return
+            }
+            lastOutput = probe.output
+            if (probe.output.contains("starting up", ignoreCase = true) ||
+                probe.output.contains("Connection refused", ignoreCase = true) ||
+                probe.output.contains("No such file or directory", ignoreCase = true)
+            ) {
+                Thread.sleep(150)
+                continue
+            }
+            break
+        }
+        throw IllegalStateException(
+            "PostgreSQL não ficou pronto para conexões locais:\n$lastOutput\n${tailLogs()}",
+        )
     }
 
     private fun waitUntilSocketReady(proc: Process) {
