@@ -864,8 +864,10 @@ void matrizDependenciasPedagogicas() {
         for (const auto& pr : praticas) {
             conferirFicha(pr);
             const auto missaoPratica = pr.prepararMissao(true);
-            conferir(!missaoPratica.objetivo.empty() && !missaoPratica.exemplo.empty() && !missaoPratica.seed.empty(),
-                     "Toda prática do Caderno SQL deve ter objetivo, exemplo e conjunto de dados.");
+            conferir(!pr.objetivo.empty() && !pr.dica.empty()
+                         && !missaoPratica.exemplo.empty() && !missaoPratica.seed.empty()
+                         && !missaoPratica.seedAlternativo.empty(),
+                     "Toda prática do Caderno SQL deve ter objetivo, dica, exemplo e dois conjuntos de dados.");
         }
     }
     mudarIdioma(Idioma::portugues);
