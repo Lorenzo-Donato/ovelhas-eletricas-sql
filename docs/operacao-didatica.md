@@ -46,8 +46,53 @@ No Normal, a quinta dica traz o modelo com uma explicação. O Eco A possui tamb
 
 As lições bilíngues dos chefes e dos lobos apresentam a técnica antes do objetivo no Normal. A primeira dica mostra os títulos das fichas relacionadas. O Caderno aceita busca por título, conceito, exemplo ou objetivo. A revisão de uma sala vencida compara o esqueleto do último envio ao modelo. O resultado dessa comparação descreve a estrutura do SQL e a validação do exercício continua a cargo da bancada.
 
-## Trabalho em aberto
+## Inventário pedagógico da campanha
 
-- Auditar as 54 missões da campanha, as 15 de QUERIES e os chefes, lobos, Coliseu e CTFs.
-- Mapear conceitos introduzidos, praticados e pressupostos para cada caminho permitido. Conferir os pré-requisitos com partidas de perfis diferentes.
-- Revisar a descoberta dos demais comandos, os níveis de dicas, os esqueletos, o Caderno, os diagnósticos, as demonstrações e as explicações depois da vitória.
+O catálogo compilado apresentou objetivo, lição, dados e dica em português e inglês nas 54 missões da campanha, nas 15 de QUERIES, nas nove de CTF e nos encontros de chefes e lobos consultados. A inspeção incluiu as duas rotas do Farol. O Coliseu reutiliza as etapas dos chefes e acrescenta regras de dificuldade e vidas. As tabelas registram a técnica central de cada missão e os pontos que precisam de atenção ao validar a preparação do jogador.
+
+| Sala | Vigília | Eco | Aurora | Pré-requisito ou risco |
+| --- | --- | --- | --- | --- |
+| A | `SELECT` e projeção | View e aritmética de datas | `CASE` | Ler a relação certa e separar filtro de expressão |
+| B | Filtro, ordenação e limite | Booleano e `BETWEEN` | `WITH TIES` e tabela derivada | Ordenação interna define quem empata |
+| C | `IS NULL` e `COALESCE` | Booleano calculado | `BTRIM`, `NULLIF` e valor substituto | Distinguir ausência, vazio e espaços |
+| D | `JOIN` por chave | Junções encadeadas e prazo | Autojunção | Identificar o papel de cada alias |
+| E | `LEFT JOIN` | Anti-join com filtro no `ON` | Ausência em intervalos de tempo | Conservar linhas do lado preservado |
+| F | `GROUP BY`, `COUNT` e `HAVING` | Soma, média e arredondamento | Contagem de testemunhas distintas | Conferir a granularidade depois do join |
+| G | DDL, chave primária e `CHECK` | Identidade e `DEFAULT` | Coluna gerada `STORED` | O exemplo de Aurora distingue geração, valor padrão e atualização |
+| H | Chave estrangeira e `UNIQUE` | Unicidade composta e cascata | `NOT VALID` e `VALIDATE CONSTRAINT` | O exemplo de Aurora distingue registros novos e antigos |
+| I | Inserir, alterar e remover | `UPDATE ... FROM` | `INSERT ... SELECT` e `NOT EXISTS` | Garantir que cada alvo receba o valor da origem correta |
+| J | Inserção com conflito | `EXCLUDED` e soma | Atualização condicional | Distinguir a linha existente da proposta |
+| K | `GRANT` e `REVOKE` | Privilégio por coluna | View com privilégio mínimo | Um privilégio no nível da tabela pode sobrepor o efeito esperado |
+| L | `BEGIN`, `COMMIT` e `ROLLBACK` | Rollback de várias alterações | Isolamento `SERIALIZABLE` | Executar `SET TRANSACTION` antes da primeira operação de dados |
+| M | `SAVEPOINT` e `ROLLBACK TO` | Vários pontos de retorno | `RELEASE SAVEPOINT` | Liberar um ponto e confirmar a transação são operações diferentes |
+| N | CTE `WITH` | Agregação em etapas | Camadas de evidência | Uma linha por grupo em cada etapa evita multiplicar o resultado final |
+| O | `ROW_NUMBER`, janela e partição | `DENSE_RANK` | Data com fuso e desempate | Distinguir a ordem da janela da ordem exibida |
+| P | Índice composto e `EXPLAIN` | Ordenação em direções mistas | Índice de cobertura | Distinguir a estrutura criada do plano escolhido |
+| Q | Índices parciais e de expressão | `upper` no índice parcial | Índice composto com expressão | Conferir se a consulta pode usar o predicado e a ordem das chaves |
+| R | CTE recursiva e ciclos | Menor caminho e array de visitados | `CYCLE` e contagem de caminhos | Ao guardar distância, `UNION` sozinho já não elimina ciclos |
+
+## Inventário de QUERIES
+
+| Missão | Técnica central | Pré-requisito ou risco |
+| --- | --- | --- |
+| Q1 | Visibilidade e `LEFT JOIN` | Manter recados sem verificador e aplicar a regra de visibilidade antes de exibir |
+| Q2 | `UNION ALL` e cursor com comparação de tuplas | O exemplo compara todas as chaves na ordem da página, incluindo empates |
+| Q3 | Pré-agregação e `FILTER` | O exemplo mostra agregados que recebem conjuntos diferentes da mesma tabela |
+| Q4 | `EXISTS` correlacionado | Contar temas elegíveis por candidata uma vez |
+| Q5 | Caminhos em grafo e anti-join | Normalizar a direção e deduplicar intermediários |
+| Q6 | Revisão mais recente por cartão | Desempatar antes de filtrar vencimento e reter cartões sem revisão |
+| Q7 | Cota diária e `COUNT(DISTINCT)` | Agrupar por coleção e incluir zero uso |
+| Q8 | `DISTINCT ON` e `LEFT JOIN LATERAL` | Os exemplos da lição separam contagem, seleção por grupo e consulta correlata |
+| Q9 | Regex, `LATERAL` e arrays | A lição demonstra capturas numeradas e o caso sem correspondência |
+| Q10 | `numeric`, `ROUND` e `NULLIF` | Converter antes de dividir e conservar linhas com denominador zero |
+| Q11 | `DATE_TRUNC` e `GENERATE_SERIES` | Gerar horários primeiro e usar intervalo fechado no início e aberto no fim |
+| Q12 | `INTERSECT` e `EXCEPT` | Os operadores comparam linhas completas e combinam resultados compatíveis |
+| Q13 | `GROUPING SETS` e `GROUPING` | O exemplo distingue `NULL` original do marcador de total |
+| Q14 | `LAG` e média móvel por `ROWS` | O exemplo separa a ordem da janela e o tamanho do quadro de linhas |
+| Q15 | Normalização textual e duplicados | Voltar às linhas originais com a chave normalizada e o canal |
+
+## Verificação em aberto
+
+- Reproduzir a preparação só com as rotas disponíveis a jogadores novos em cada dificuldade e idioma. A presença de um campo no catálogo não comprova que a explicação é suficiente.
+- Revisar em jogo a transferência das técnicas para chefes, lobos, Coliseu e CTFs, incluindo a navegação, os feedbacks e as regras especiais dos encontros.
+- Aprofundar os exemplos independentes de privilégios efetivos, `RELEASE SAVEPOINT`, caminhos recursivos com arrays e `CYCLE`.
