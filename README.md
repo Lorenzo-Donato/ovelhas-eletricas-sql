@@ -1,6 +1,6 @@
 # Ovelhas Elétricas Sonham com SQL?
 
-[![CI](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/actions/workflows/ci.yml/badge.svg)](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/actions/workflows/ci.yml)
+[![CI](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/actions/workflows/testes.yml/badge.svg)](https://github.com/Lorenzo-Donato/ovelhas-eletricas-sql/actions/workflows/testes.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)
 ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-336791.svg)

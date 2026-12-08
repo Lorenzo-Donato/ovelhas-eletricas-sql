@@ -32,7 +32,9 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Dependências
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev libedit-dev postgresql-client
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev libedit-dev postgresql-client
+          python3 -m pip install --user --break-system-packages lizard==1.26.1
 
       - name: Prepara o banco
         run: psql -h localhost -U postgres -d postgres -qX -f bootstrap.sql
@@ -51,6 +53,17 @@ jobs:
           ctest --output-on-failure --no-tests=error 2>&1 | tee ctest.log
           # Um teste pulado (código 77) passaria despercebido: aqui todos precisam rodar.
           if grep -q "Not Run\|Skipped" ctest.log; then echo "::error::Algum teste foi pulado."; exit 1; fi
+
+      - name: Gera o painel de arquitetura e de progresso
+        if: always()
+        run: python3 ferramentas/painel/gerar.py
+
+      - name: Publica o painel como artefato
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: painel
+          path: docs/painel/*.html
 
   sanitizers:
     runs-on: ubuntu-26.04
@@ -97,7 +110,7 @@ jobs:
         run: |
           set -o pipefail
           cd build-san
-          ctest --output-on-failure --no-tests=error --timeout 300 -E terminal_rotas 2>&1 | tee ctest-san.log
+          ctest --output-on-failure --no-tests=error --timeout 300 -E 'terminal_rotas|arquitetura' 2>&1 | tee ctest-san.log
           if grep -q "Not Run\|Skipped" ctest-san.log; then echo "::error::Algum teste com sanitizers foi pulado."; exit 1; fi
 
   recuperacao-wal:

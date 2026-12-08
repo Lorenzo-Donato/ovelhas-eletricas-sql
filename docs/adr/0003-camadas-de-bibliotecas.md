@@ -1,6 +1,6 @@
 # 0003. Separar o código em bibliotecas por camada
 
-- **Status:** aceito
+- **Status:** aceito, complementado por [0019](0019-nucleo-e-fitness-tests.md)
 - **Data:** 2026-12-06 (registro retroativo)
 
 ## Contexto

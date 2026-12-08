@@ -1,6 +1,6 @@
 #pragma once
 
-#include "campanha/modelo.hpp"
+#include "nucleo/modelo.hpp"
 
 inline constexpr int etapasFundamentaisLeviata = 2;
 inline constexpr int etapasDeLeviata = etapasFundamentaisLeviata + 2;

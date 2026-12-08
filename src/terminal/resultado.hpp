@@ -1,6 +1,6 @@
 #pragma once
 
-#include "sql/resposta.hpp"
+#include "nucleo/resposta.hpp"
 #include "terminal/terminal.hpp"
 
 #include <cstddef>

@@ -1,6 +1,6 @@
 #include "terminal/editor.hpp"
 #include "i18n/idioma.hpp"
-#include "sql/limites.hpp"
+#include "nucleo/limites.hpp"
 
 #include <cstdlib>
 #include <filesystem>
