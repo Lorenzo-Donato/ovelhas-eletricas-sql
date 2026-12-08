@@ -5,6 +5,7 @@
 #include "i18n/idioma.hpp"
 #include "motor/bancada.hpp"
 #include "sql/limites.hpp"
+#include "sql/tokenizacao.hpp"
 
 #include <pg_config.h>
 
@@ -1115,6 +1116,59 @@ bool conferirArmazenamentoDaBancada(const char* conexao) {
     return true;
 }
 
+bool conferirConfiguracoesDoParser(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    Laboratorio lab(conexao, licao({8, Grau::vigilia}));
+    if (!lab.stringsConformes()) {
+        std::cerr << "standard_conforming_strings deve iniciar ligado na bancada.\n";
+        return false;
+    }
+    const auto desliga = lab.executar("SET standard_conforming_strings = off;");
+    if (!desliga.resultados.empty() && !desliga.resultados.front().erro.empty()) {
+        std::cerr << "A bancada deve permitir alternar standard_conforming_strings na sessão.\n";
+        return false;
+    }
+    if (lab.stringsConformes()) {
+        std::cerr << "Laboratorio::stringsConformes deve refletir SET standard_conforming_strings = off.\n";
+        return false;
+    }
+    // Com standard_conforming_strings = off, 'sino\'eco' é um literal completo tanto no parser quanto no PostgreSQL.
+    if (sqlIncompleto("SELECT 'sino\\'eco';", lab.stringsConformes())) {
+        std::cerr << "O detector de instrução incompleta deve fechar literais com \\' quando standard_conforming_strings = off.\n";
+        return false;
+    }
+    const auto literal = lab.executar("SELECT 'sino\\'eco';");
+    if (literal.resultados.size() != 1 || !literal.resultados.front().erro.empty()
+        || literal.resultados.front().linhas != std::vector<Linha>{{"sino'eco"}}) {
+        std::cerr << "Com standard_conforming_strings = off, SELECT 'sino\\'eco' deve retornar sino'eco.\n";
+        return false;
+    }
+    // backslash_quote = off deve recusar \' dentro de string de escape com SQLSTATE 22P06.
+    lab.executar("SET backslash_quote = off;");
+    const auto recusado = lab.executar("SELECT 'sino\\'eco';");
+    if (recusado.resultados.size() != 1 || recusado.resultados.front().codigo != "22P06") {
+        std::cerr << "SET backslash_quote = off deve produzir SQLSTATE 22P06 para \\' em literal.\n";
+        return false;
+    }
+    // SET LOCAL dentro de transação revertida deve restaurar o estado anterior no PQparameterStatus.
+    lab.executar("RESET ALL;");
+    if (!lab.stringsConformes()) {
+        std::cerr << "RESET ALL deve restaurar standard_conforming_strings = on.\n";
+        return false;
+    }
+    lab.executar("BEGIN; SET LOCAL standard_conforming_strings = off;");
+    if (lab.stringsConformes()) {
+        std::cerr << "SET LOCAL standard_conforming_strings = off deve valer durante a transação.\n";
+        return false;
+    }
+    lab.executar("ROLLBACK;");
+    if (!lab.stringsConformes()) {
+        std::cerr << "ROLLBACK deve restaurar standard_conforming_strings = on.\n";
+        return false;
+    }
+    return true;
+}
+
 }
 
 int main() {
@@ -1151,10 +1205,11 @@ int main() {
     const bool limpezaOrfaos = conferirLimpezaDeOrfaos(conexao);
     const bool permissoesPorPerfil = conferirPermissoesPorPerfil(conexao);
     const bool armazenamento = conferirArmazenamentoDaBancada(conexao);
+    const bool configuracoesParser = conferirConfiguracoesDoParser(conexao);
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
         && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
         && oficinaEmIngles && guia && conjuntos && pontes && jardim && apoteose && exemplosDidaticos && inspecao && prazo
         && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos
-        && permissoesPorPerfil && armazenamento ? 0 : 1;
+        && permissoesPorPerfil && armazenamento && configuracoesParser ? 0 : 1;
 }

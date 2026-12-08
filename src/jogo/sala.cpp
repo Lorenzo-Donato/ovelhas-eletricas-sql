@@ -143,7 +143,8 @@ void restaurar(Partida& p, BancadaSql& b) {
 
 Cena interagir(Partida& p, BancadaSql& b) {
     EscopoCatalogo escopoCatalogo(
-        p.terminal, p.semAjudas() ? ProvedorCatalogo{} : ProvedorCatalogo{[&] { return b.laboratorio().catalogo(); }});
+        p.terminal, p.semAjudas() ? ProvedorCatalogo{} : ProvedorCatalogo{[&] { return b.laboratorio().catalogo(); }},
+        [&] { return b.laboratorio().stringsConformes(); });
     if (!b.rascunho().vazio()) {
         std::cout << (p.semAjudas() ? texto("  Bancada retomada.\n", "  Console resumed.\n")
             : texto("  Bancada retomada. As setas recuperam o último envio, e /rascunho mostra a edição guardada.\n",
@@ -152,7 +153,8 @@ Cena interagir(Partida& p, BancadaSql& b) {
     }
     const int historia = p.jornada.historia();
     while (const auto linha = lerInstrucaoSql(p.terminal, p.envioSql, !p.semAjudas(),
-                                              b.laboratorio().statusTransacao())) {
+                                              b.laboratorio().statusTransacao(),
+                                              b.laboratorio().stringsConformes())) {
         FluxoSala fluxo = FluxoSala::seguir;
         try {
             fluxo = acaoSala(p, b, aparar(*linha));

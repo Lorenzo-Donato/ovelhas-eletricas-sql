@@ -36,11 +36,13 @@ inline std::size_t fimDoComentario(std::string_view sql, std::size_t inicio) {
 }
 
 // Fim de um texto entre aspas que começa em 'inicio' (logo depois de fechar), ou npos se
-// ele não fecha. Aspas dobradas ('') escapam a aspa; em E'...' a barra também escapa.
-inline std::size_t fimDoTexto(std::string_view sql, std::size_t inicio) {
+// ele não fecha. Aspas dobradas ('') escapam a aspa; em E'...' (ou em '...' com
+// standard_conforming_strings = off) a barra invertida também escapa.
+inline std::size_t fimDoTexto(std::string_view sql, std::size_t inicio, bool stringsConformes = true) {
     const char aspa = sql[inicio];
-    const bool escape = aspa == '\'' && inicio > 0 && (sql[inicio - 1] == 'E' || sql[inicio - 1] == 'e')
-                        && (inicio < 2 || !caracterePalavra(sql[inicio - 2]));
+    const bool prefixoEscape = aspa == '\'' && inicio > 0 && (sql[inicio - 1] == 'E' || sql[inicio - 1] == 'e')
+                               && (inicio < 2 || !caracterePalavra(sql[inicio - 2]));
+    const bool escape = aspa == '\'' && (!stringsConformes || prefixoEscape);
     auto i = inicio + 1;
     while (i < sql.size()) {
         const char ler = sql[i++];
@@ -78,7 +80,7 @@ inline std::size_t fimDoCifrao(std::string_view sql, std::size_t inicio, std::st
 }
 
 // Sem saldo enquanto estiver dentro de um literal ou comentário de bloco.
-inline std::optional<int> saldoDeParenteses(std::string_view sql) {
+inline std::optional<int> saldoDeParenteses(std::string_view sql, bool stringsConformes = true) {
     int saldo = 0;
     for (std::size_t i = 0; i < sql.size();) {
         const auto atual = sql.substr(i);
@@ -89,7 +91,7 @@ inline std::optional<int> saldoDeParenteses(std::string_view sql) {
         } else if (atual.starts_with("/*")) {
             i = fimDoComentario(sql, i);
         } else if (c == '\'' || c == '"') {
-            i = fimDoTexto(sql, i);
+            i = fimDoTexto(sql, i, stringsConformes);
         } else if (c == '$' && (i == 0 || !caracterePalavra(sql[i - 1]))) {
             const auto marca = marcaDeCifrao(sql, i);
             i = marca.empty() ? i + 1 : fimDoCifrao(sql, i, marca);
