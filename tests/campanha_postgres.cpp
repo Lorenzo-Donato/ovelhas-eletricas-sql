@@ -4,6 +4,7 @@
 #include "campanha/pontes.hpp"
 #include "i18n/idioma.hpp"
 #include "motor/bancada.hpp"
+#include "sql/cronos.hpp"
 #include "sql/limites.hpp"
 #include "sql/tokenizacao.hpp"
 
@@ -1305,6 +1306,18 @@ bool conferirRetomadaDeRoteiros(const char* conexao) {
     return retomada.resumoRetomada().reaplicados == 0 && cargaDoSino(retomada.laboratorio()) == Celula{"10"};
 }
 
+bool conferirCronos(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    for (int i = 0; i < etapasDeCronos; ++i) {
+        const auto resultado = executarExperimentoCronos(conexao, static_cast<ExperimentoCronos>(i));
+        if (!resultado.erro.empty() || resultado.linhas.empty()) {
+            std::cerr << "Experimento Cronos " << i << " falhou: " << resultado.erro << '\n';
+            return false;
+        }
+    }
+    return true;
+}
+
 }
 
 int main() {
@@ -1343,10 +1356,11 @@ int main() {
     const bool armazenamento = conferirArmazenamentoDaBancada(conexao);
     const bool configuracoesParser = conferirConfiguracoesDoParser(conexao);
     const bool retomadaRoteiros = conferirRetomadaDeRoteiros(conexao);
+    const bool cronos = conferirCronos(conexao);
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
         && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
         && oficinaEmIngles && guia && conjuntos && pontes && jardim && apoteose && exemplosDidaticos && inspecao && prazo
         && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos
-        && permissoesPorPerfil && armazenamento && configuracoesParser && retomadaRoteiros ? 0 : 1;
+        && permissoesPorPerfil && armazenamento && configuracoesParser && retomadaRoteiros && cronos ? 0 : 1;
 }

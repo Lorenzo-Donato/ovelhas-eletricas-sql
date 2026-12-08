@@ -123,11 +123,11 @@ Depois de restaurar a Estação das Pontes e derrotar seu chefe, digite `pontes`
 
 Ao concluir a Vigília e derrotar o chefe do Farol, digite `genesis` no mapa da Vigília. Passe pelo Jardim, pela Cidade, pelo Pântano e pela Catedral até enfrentar o Deus da Redundância. Você vai decompor registros, descobrir chaves e testar se uma junção recupera os dados originais. Nos objetivos de modelagem, use `/checar` para conferir a estrutura e os registros migrados. A jornada guarda cada objetivo vencido.
 
-Depois do Deus da Redundância, use `genesis` novamente para abrir o Arquivo de Íris. Ele traz dois exercícios opcionais sobre BCNF, preservação de dependências e junção de três projeções na 5FN.
+Depois do Deus da Redundância, use `genesis` novamente para abrir o Arquivo de Íris (BCNF, preservação de dependências e junção de três projeções na 5FN) e a Oficina de Modelos (divisão em álgebra relacional, escolha de decomposição 3FN com chave estrangeira composta e desnormalização controlada com trigger).
 
 Depois de Gênesis, digite `cronos`. Preveja o que aconteceria durante um rollback, entre duas leituras da mesma transação ou quando duas sessões disputam uma linha. O jogo executa as operações em duas sessões reais de uma bancada descartável e mostra o resultado do PostgreSQL.
 
-Os quatro primeiros experimentos liberam Leviatã. Você pode voltar a Cronos para comparar os quatro níveis de isolamento e acompanhar a repetição de uma transação após o SQLSTATE `40001`.
+Os quatro primeiros experimentos liberam Leviatã. Você pode voltar a Cronos para comparar os quatro níveis de isolamento, acompanhar a repetição de uma transação após o SQLSTATE `40001` e observar dois experimentos de recuperação (`SAVEPOINT` após `25P02` e durabilidade de `COMMIT` versus rollback automático em queda abrupta de sessão).
 
 Depois de Cronos, `leviata` abre dois exercícios de B-tree. Use `/plano` para comparar a mesma busca antes e depois de criar um índice composto ou um índice de cobertura com `INCLUDE`.
 
