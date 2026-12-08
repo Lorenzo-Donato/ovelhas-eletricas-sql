@@ -247,8 +247,18 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
     const auto confirmado = conjuntos_.size() < 3
         ? texto("Resultado confirmado nos dois conjuntos", "Result confirmed against both datasets")
         : texto("Resultado confirmado nos três conjuntos", "Result confirmed against all three datasets");
-    t.medidor = Medidor{pontos,
-                       t.venceu ? std::string(confirmado) : mensagem("Estimativa por técnica, colunas, linhas e ordem", "Estimate based on technique, columns, rows and ordering")};
+    const auto proximidade = pontos >= 85
+        ? mensagem("Quase lá · ajuste fino (ordem, desempate, coluna ou caso de borda)",
+                   "Almost there · fine-tune ordering, tie-breakers, columns, or edge cases")
+        : pontos >= 60
+            ? mensagem("No caminho certo · revise filtros, duplicatas ou valores",
+                       "On the right track · refine filters, duplicates, or values")
+            : pontos >= 30
+                ? mensagem("Parcial · parte do formato já bate; revise junções ou agrupamento",
+                           "Partial match · review joins, filters, or grouping")
+                : mensagem("Ainda distante · confira as tabelas com /dados e as colunas pedidas",
+                           "Still far · inspect tables with /data and check the requested columns");
+    t.medidor = Medidor{pontos, t.venceu ? std::string(confirmado) : proximidade};
     t.resultados.push_back(std::move(r));
     return t;
 }

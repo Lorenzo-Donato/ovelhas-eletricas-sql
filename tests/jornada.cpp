@@ -9,6 +9,7 @@
 #include "i18n/identificadores.hpp"
 #include "i18n/idioma.hpp"
 #include "sql/desempenho.hpp"
+#include "sql/estrategias.hpp"
 #include "sql/linhas.hpp"
 #include "sql/limites.hpp"
 #include "sql/sugestao.hpp"
@@ -969,6 +970,53 @@ void conferirPastoLivreEComandos() {
     conferir(removerDesafioCustom(tmp, lista[0].id) && carregarDesafiosCustom(tmp).empty(),
              "removerDesafioCustom deve excluir o arquivo .ovdesafio com segurança.");
     std::filesystem::remove_all(tmp, ec);
+
+    // Diagnósticos de proximidade (colunas trocadas, duplicatas e filtro restritivo/amplo) mantendo correção rígida.
+    Resultado esp;
+    esp.colunas = {"nome", "carga"};
+    esp.tipos = {25, 23};
+    esp.linhas = {{"Oito", "90"}, {"Nuvem", "60"}};
+    esp.total = 2;
+
+    Resultado trocado;
+    trocado.colunas = {"carga", "nome"};
+    trocado.tipos = {23, 25};
+    trocado.linhas = {{"90", "Oito"}, {"60", "Nuvem"}};
+    trocado.total = 2;
+    const auto msgTrocado = comparar(trocado, esp, false);
+    conferir(msgTrocado.find("ordem das colunas") != std::string::npos,
+             "comparar deve detectar colunas com dados certos em ordem trocada.");
+
+    Resultado duplicado = esp;
+    duplicado.linhas.push_back({"Oito", "90"});
+    duplicado.total = 3;
+    const auto msgDup = comparar(duplicado, esp, false);
+    conferir(msgDup.find("duplicadas") != std::string::npos && msgDup.find("DISTINCT") != std::string::npos,
+             "comparar deve diagnosticar linhas duplicadas mantendo a reprovação rígida.");
+
+    Resultado restritivo = esp;
+    restritivo.linhas.pop_back();
+    restritivo.total = 1;
+    const auto msgRest = comparar(restritivo, esp, false);
+    conferir(msgRest.find("restritivo demais") != std::string::npos,
+             "comparar deve apontar quando o filtro está restritivo demais.");
+
+    // Analisador de alternativas e trade-offs em PT e EN.
+    const auto altAnti = analisarAlternativasSql(
+        "SELECT o.nome FROM ovelhas o WHERE NOT EXISTS (SELECT 1 FROM crachas c WHERE c.ovelha_id = o.id);",
+        "SELECT o.nome FROM ovelhas o LEFT JOIN crachas c ON c.ovelha_id = o.id WHERE c.ovelha_id IS NULL;",
+        true);
+    conferir(!altAnti.empty() && altAnti.front().tradeOff.find("NOT IN") != std::string::npos,
+             "analisarAlternativasSql deve detalhar o trade-off de anti-junção (NOT EXISTS vs LEFT JOIN vs NOT IN).");
+    const auto altBasica = analisarAlternativasSql("SELECT nome FROM ovelhas;", "SELECT nome FROM ovelhas;", true);
+    conferir(!altBasica.empty(), "analisarAlternativasSql deve fornecer explicação mesmo em consultas simples.");
+    mudarIdioma(Idioma::ingles);
+    const auto altEn = analisarAlternativasSql(
+        "WITH cte AS (SELECT id FROM o) SELECT id FROM cte UNION SELECT id FROM p;",
+        "SELECT id FROM o UNION ALL SELECT id FROM p;", true);
+    conferir(altEn.size() >= 2 && altEn.front().tradeOff.find("Trade-off:") != std::string::npos,
+             "analisarAlternativasSql deve gerar alternativas e trade-offs em inglês.");
+    mudarIdioma(Idioma::portugues);
 }
 
 int main() {

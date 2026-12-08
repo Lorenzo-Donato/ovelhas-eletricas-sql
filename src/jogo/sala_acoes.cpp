@@ -5,6 +5,7 @@
 #include "jogo/comandos.hpp"
 #include "i18n/idioma.hpp"
 
+#include "sql/estrategias.hpp"
 #include "sql/tokenizacao.hpp"
 #include "terminal/editor.hpp"
 #include "terminal/resultado.hpp"
@@ -404,22 +405,32 @@ constexpr ComandoDaSala comandosDaSala[] = {
         p.terminal.titulo(texto("Revisão do objetivo", "Objective review"));
         p.terminal.paragrafo(m.objetivo);
         p.terminal.paragrafo(m.consulta
-            ? texto("A validação comparou o resultado com o modelo executado em conjuntos de dados da missão. Duplicatas e valores fazem parte da comparação.",
-                    "Validation compared the result with the reference query on the mission's datasets. Duplicates and values count in the comparison.")
-            : texto("A validação conferiu o estado da bancada. Quando a missão exige um roteiro, ela também confere as instruções executadas.",
-                    "Validation checked the workbench state. When the mission requires a script, it also checks the statements that were run."));
+            ? texto("Não há uma única consulta certa: a validação é rígida no resultado (colunas, tipos, duplicatas e ordem nos conjuntos de teste), mas aceita qualquer abordagem SQL equivalente.",
+                    "There is no single right query: validation is strict on the exact output (columns, types, duplicates, and order across test datasets), while accepting any equivalent SQL approach.")
+            : texto("Não há um único roteiro possível: a validação confere rigidamente o estado final da bancada (e os passos obrigatórios quando pedidos), aceitando caminhos equivalentes.",
+                    "There is no single script required: validation strictly verifies the final workbench state (plus mandatory steps when required), while accepting equivalent approaches."));
         if (!b.rascunho().ultimoEnvio.empty()) {
             p.terminal.titulo(texto("Seu último envio", "Your last submission"));
             std::cout << '\n' << limpo(b.rascunho().ultimoEnvio, true) << '\n';
             const bool mesmoFormato = esqueleto(b.rascunho().ultimoEnvio) == esqueleto(m.exemplo);
             p.terminal.paragrafo(mesmoFormato
-                ? texto("O esqueleto deste envio coincide com o do modelo abaixo. Confira também os dados e as condições.",
-                        "This submission has the same skeleton as the reference below. Check the data and conditions as well.")
-                : texto("O esqueleto deste envio difere do modelo abaixo. Compare as cláusulas e as condições para revisar a consulta.",
-                        "This submission has a different skeleton from the reference below. Compare the clauses and conditions to review the SQL."));
+                ? texto("Sua consulta seguiu uma estrutura parecida com a referência abaixo. Veja também outras formas equivalentes e seus trade-offs.",
+                        "Your query followed a structure similar to the reference below. See other equivalent approaches and their trade-offs too.")
+                : texto("Ótima expressividade: sua solução chegou ao resultado exato por um caminho diferente da referência abaixo! Compare as duas abordagens e seus trade-offs.",
+                        "Great expressiveness: your solution reached the exact result via a different path from the reference below! Compare both approaches and their trade-offs."));
         }
         p.terminal.titulo(texto("Modelo de referência", "Reference model"));
         mostrarModelo(p, m);
+        const auto alternativas = analisarAlternativasSql(
+            b.rascunho().ultimoEnvio, m.exemplo, m.consulta, b.laboratorio().stringsConformes());
+        if (!alternativas.empty()) {
+            p.terminal.titulo(texto("Outras formas de resolver e trade-offs", "Alternative approaches & trade-offs"));
+            for (const auto& alt : alternativas) {
+                std::cout << '\n' << p.terminal.cor("  • " + alt.titulo, "1;96") << '\n';
+                p.terminal.paragrafo(alt.comparacao, 4);
+                p.terminal.paragrafo(alt.tradeOff, 4);
+            }
+        }
         return seguir();
     }, false},
     {"/dados|/data", [](Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
