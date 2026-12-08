@@ -208,14 +208,24 @@ def testar_hidra(pasta):
 
 
 def testar_memorias_e_atalhos(pasta):
-    # A terceira sala de cada distrito fecha o capítulo com uma memória que pode ser revista.
-    saida = jogar(pasta, 2, False, (
+    # A memória de cada distrito só desperta depois da derrota do chefe, não antes.
+    antes = jogar(pasta, 2, False, (
         "continue\ne\nSELECT name, COALESCE(dream, 'no record') FROM sheep WHERE dream IS NULL;\n"
-        "/back\nmemories\n6\n1\n\nguide join\n\nquit\n"
+        "/back\nmemories\n1\n6\n\nguide join\n\nquit\n"
     ), dificuldade=0)
-    assert saida.count("Memory I stored") == 2, saida
-    assert "Vigil memories" in saida and "(still asleep)" in saida, saida
-    assert "Defeat the Lighthouse boss to wake this memory." in saida and "Matching cards" in saida, saida
+    assert "Memory I stored" not in antes, antes
+    assert "Vigil memories" in antes and "(still asleep)" in antes, antes
+    assert "Defeat that district's boss to wake this memory." in antes, antes
+    assert "Defeat the Lighthouse boss to wake this memory." in antes and "Matching cards" in antes, antes
+
+    depois = jogar(pasta, 2, False, (
+        "continue\ne\nSELECT name, COALESCE(dream, 'no record') FROM sheep WHERE dream IS NULL;\n"
+        "SELECT id FROM badges WHERE tag IS NULL;\n"
+        "SELECT id FROM badges ORDER BY charge DESC, id LIMIT 1;\n"
+        "memories\n1\n\nquit\n"
+    ), dificuldade=0)
+    assert depois.count("Memory I stored") == 2, depois
+    assert depois.index("Boss defeated") < depois.index("Memory I · the bell beneath the pasture"), depois
 
     # Os atalhos do Pastor preparam saves coerentes e ficam fora da ajuda.
     save = Path(pasta) / "atalhos"

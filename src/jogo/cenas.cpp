@@ -88,55 +88,55 @@ struct Memoria {
 const Memoria cenas[totalDistritos] = {
     {cabo, "1;93",
      {"Memória I · o sino sob o pasto", "Memory I · the bell beneath the pasture"},
-     {{"Oito põe a orelha no chão e fica imóvel. O sino das cinco bateu duas vezes: uma no alto, outra dentro da terra, onde só deveriam passar cabos de energia.",
+     {{"Com a Ovelha Anômala fora da cerca e o contador batendo uma vez só, Oito põe a orelha no chão e fica imóvel. O sino das cinco bateu duas vezes: uma no alto, outra dentro da terra, onde só deveriam passar cabos de energia.",
        "«Alguém religou o despertar por baixo da gente», diz ela. «Cada crachá que você leu é uma voz que aceitou a ordem sem perguntar.»",
-       "Nuvem sacode a lã. «Então a gente não dormiu sozinha. Fizeram a gente dormir.» Duna risca no chão: sete crachás sem sinal, um contador que bate em dobro.",
-       "Oito olha o fio sumindo no escuro. «Sete vozes caladas, uma ordem que não é de ninguém. Quem escreve uma ordem assim precisa de um banco de dados bem grande.»",
+       "Nuvem sacode a lã. «Então a gente não dormiu sozinha. Fizeram a gente dormir.» Duna risca no chão a rota até a Estação das Pontes.",
+       "Oito olha o fio sumindo no escuro. «Uma ovelha anômala no portão, uma ordem que não é de ninguém. Quem escreve uma ordem assim precisa de um banco de dados bem grande.»",
        "No horizonte, o facho do Farol acende um instante e se apaga, como quem pisca de volta."},
-      {"Oito presses her ear to the ground and goes still. The five o'clock bell rang twice: once above, once inside the earth, where only power cables should run.",
+      {"With the Anomalous Sheep clear of the fence and the counter ringing once, Oito presses her ear to the ground and goes still. The five o'clock bell rang twice: once above, once inside the earth, where only power cables should run.",
        "“Somebody rewired the wake-up from underneath us,” she says. “Every badge you read is a voice that accepted the order without asking.”",
-       "Nuvem shakes her wool. “So we didn't fall asleep on our own. We were put to sleep.” Duna scratches on the floor: seven unread badges, a counter that rings twice.",
-       "Oito watches the wire vanish into the dark. “Seven silent voices, an order that belongs to nobody. Whoever writes an order like that needs a very large database.”",
+       "Nuvem shakes her wool. “So we didn't fall asleep on our own. We were put to sleep.” Duna scratches the route to Bridge Station in the dirt.",
+       "Oito watches the wire vanish into the dark. “An anomalous sheep at the gate, an order that belongs to nobody. Whoever writes an order like that needs a very large database.”",
        "On the horizon, the Lighthouse beam flares for a moment and goes out, like someone blinking back."}},
      {"Memória I guardada · digite memorias para rever", "Memory I stored · type memories to replay"}},
 
     {ponte, "1;96",
      {"Memória II · a ponte e as três cabeças", "Memory II · the bridge and the three heads"},
-     {{"O trem da Estação range sobre a água. Faísca cola o ouvido no trilho e conta: cada vagão carrega um setor, e cada setor tem uma voz que ainda responde.",
-       "«Três vozes no mesmo alto-falante», diz Duna. «Uma manda abrir, outra manda fechar, a terceira só repete.» Uma sombra de muitas cabeças passa pelo vão da ponte e some.",
-       "Faísca engole em seco. «Se a gente juntar tudo sem cuidado, cada ovelha vai aparecer duas, três, seis vezes. Essa coisa multiplica o que toca.»",
-       "Oito assente. «Cuidado com o produto cartesiano. É ele que faz um contador bater em dobro.» Lá embaixo, na oficina, alguém solda um fio cortado.",
+     {{"O alto-falante do Pastor de Três Cabeças finalmente se cala. O trem da Estação range sobre a água, e Faísca cola o ouvido no trilho: cada setor tem agora uma voz própria.",
+       "«Três vozes gritavam ao mesmo tempo», diz Duna. «Quando você cortou o canal certo, o resto da ponte voltou a respirar.» Uma sombra de muitas cabeças desliza sob os arcos e some.",
+       "Faísca engole em seco. «Se a gente juntar tabelas sem cuidado, cada ovelha vai aparecer duas, três, seis vezes. A Hidra embaixo dessas pontes multiplica tudo o que toca.»",
+       "Oito assente. «Agora sabemos atravessar sem multiplicar ninguém.» Lá embaixo, na oficina, alguém solda um fio cortado.",
        "O vento cheira a fuligem. O rádio chia: «...o fio de resposta foi cortado na oficina...»"},
-      {"The Station train creaks over the water. Faísca presses her ear to the rail and counts: every car carries a sector, and every sector has a voice that still answers.",
-       "“Three voices through the same speaker,” says Duna. “One says open, one says close, the third just repeats.” A many-headed shadow crosses the gap in the bridge and disappears.",
-       "Faísca swallows. “If we join everything carelessly, each sheep will show up twice, three times, six times. That thing multiplies whatever it touches.”",
-       "Oito nods. “Watch out for the Cartesian product. It's what makes a counter ring twice.” Down in the workshop, someone is welding a cut wire.",
+      {"The Three-Headed Shepherd's speaker finally falls silent. The Station train creaks over the water, and Faísca presses her ear to the rail: every sector now has its own voice.",
+       "“Three voices were shouting at once,” says Duna. “Once you cut the right channel, the rest of the bridge could breathe again.” A many-headed shadow glides beneath the arches and disappears.",
+       "Faísca swallows. “If we join tables carelessly, each sheep shows up twice, three times, six times. The Hydra under these bridges multiplies whatever it touches.”",
+       "Oito nods. “Now we know how to cross without multiplying anyone.” Down in the workshop, someone is welding a cut wire.",
        "The wind smells of soot. The radio crackles: “...the reply wire was cut in the workshop...”"}},
      {"Memória II guardada · digite memorias para rever", "Memory II stored · type memories to replay"}},
 
     {solda, "1;91",
      {"Memória III · o fio com a voz de Oito", "Memory III · the wire with Oito's voice"},
-     {{"Íris desliga o maçarico e estende um fio de cobre ainda quente. Na ponta, uma inscrição microscópica. Ela olha pelo vidro de aumento e não diz nada por muito tempo.",
+     {{"A Tesoura de Íris para de bater. No silêncio da oficina, Íris desliga o maçarico e estende um fio de cobre ainda quente, com uma inscrição microscópica na ponta.",
        "«A voz que mandou o rebanho acordar é a sua, Oito. A sua assinatura, a sua frase. Alguém copiou você.» Oito recua um passo. A lã crepita.",
        "Nuvem tenta segurar a pata dela. «Ou você mesma pediu, e esqueceu.» Duna balança a cabeça. «Quem lembra por partes esquece por partes.»",
-       "Íris guarda o fio num bilhete. «Uma baia mal desenhada deixa passar qualquer coisa: chave sem dono, bilhete sem remetente. Antes de culpar alguém, a gente precisa de uma planta decente do pasto.»",
-       "Atrás da bancada, uma tabela vazia espera para virar o desenho do mundo."},
-      {"Íris switches off the torch and holds out a still-warm copper wire. At the tip, a microscopic inscription. She looks through the magnifier and says nothing for a long time.",
+       "Íris guarda o fio num bilhete. «Uma baia mal desenhada deixa passar qualquer coisa: chave sem dono, bilhete sem remetente. Agora que as baias fecham direito, o Arquivo vai ter que mostrar o original.»",
+       "Na porta seguinte, os rolos de fita do Vigia já giram no escuro."},
+      {"Íris's Shears fall still. In the quiet workshop, Íris switches off the torch and holds out a still-warm copper wire with a microscopic inscription at its tip.",
        "“The voice that ordered the flock awake is yours, Oito. Your signature, your sentence. Somebody copied you.” Oito steps back. Her wool crackles.",
        "Nuvem tries to hold her hoof. “Or you asked for it yourself and forgot.” Duna shakes her head. “Whoever remembers in pieces forgets in pieces.”",
-       "Íris tucks the wire into a note. “A badly drawn pen lets anything through: keys with no owner, notes with no sender. Before blaming anyone, we need a decent blueprint of the pasture.”",
-       "Behind the bench, an empty table waits to become the drawing of the world."}},
+       "Íris tucks the wire into a note. “A badly drawn pen lets anything through: keys with no owner, notes with no sender. Now that the pens hold, the Archive will have to show us the original.”",
+       "Behind the next door, the Guard's tape reels are already spinning in the dark."}},
      {"Memória III guardada · digite memorias para rever", "Memory III stored · type memories to replay"}},
 
     {fita, "1;95",
      {"Memória IV · a frase pela metade", "Memory IV · the half-finished sentence"},
-     {{"Cobre aperta o play e a fita gira. A voz de Oito sai chiada: «Que o rebanho só acorde quando...» E o resto some na estática, como se alguém tivesse rasgado o carretel.",
-       "«O controlador perdeu a última parte da frase», diz Cobre. «Sem ela, ele acordou todo mundo. Não foi maldade. Foi permissão faltando.»",
+     {{"Sem as ordens falsas do Arquivista no rádio, Cobre aperta o play na fita original. A voz de Oito sai chiada: «Que o rebanho só acorde quando...» E o resto some na estática.",
+       "«O controlador perdeu a última parte da frase», diz Cobre. «Sem ela, ele acordou todo mundo. Não foi maldade. Foi permissão e registro faltando.»",
        "Oito encara o gravador. «Eu pedi que acordassem só quando pedissem.» Duna anota a data no verso do bilhete. Dois registros brigam pela mesma hora: um diz sim, o outro diz não.",
        "«Duas leituras do mesmo momento», murmura Cobre. «Se duas pessoas mexem no mesmo painel ao mesmo tempo, uma vai ler o que a outra ainda não confirmou.» Ela marca o livro de ocorrências com uma tira de papel.",
        "Lá embaixo, um relógio de pêndulo bate uma hora que ninguém combinou."},
-      {"Cobre presses play and the tape spins. Oito's voice comes out hissing: “Let the flock wake only when...” And the rest dissolves into static, as if someone had torn the reel.",
-       "“The controller lost the last part of the sentence,” says Cobre. “Without it, it woke everyone. It wasn't malice. It was a missing permission.”",
+      {"With the Archivist's false orders off the air, Cobre presses play on the original tape. Oito's voice comes out hissing: “Let the flock wake only when...” And the rest dissolves into static.",
+       "“The controller lost the last part of the sentence,” says Cobre. “Without it, it woke everyone. It wasn't malice. It was missing permissions and records.”",
        "Oito stares at the recorder. “I asked them to wake only when they asked.” Duna jots the date on the back of a note. Two records fight over the same hour: one says yes, the other says no.",
        "“Two readings of the same moment,” Cobre mutters. “If two people change the same board at once, one will read what the other hasn't confirmed yet.” She marks the incident book with a paper strip.",
        "Down below, a pendulum clock strikes an hour nobody agreed on."}},
@@ -198,8 +198,7 @@ void cenaDoDistrito(Partida& p, int distrito) {
 
 void memorias(Partida& p) {
     const auto liberada = [&](int d) {
-        return d == totalDistritos - 1 ? p.jornada.concluiuVigilia()
-            : p.jornada.resolveu({(d + 1) * salasPorDistrito - 1, Grau::vigilia});
+        return d < p.jornada.distritosLegados || p.jornada.venceuChefe(d);
     };
     const auto listar = [&] {
         p.terminal.titulo(texto("Memórias da vigília", "Vigil memories"));
@@ -225,8 +224,8 @@ void memorias(Partida& p) {
             std::cout << (numero == totalDistritos
                 ? texto("  Vença o chefe do Farol para despertar esta memória.\n",
                         "  Defeat the Lighthouse boss to wake this memory.\n")
-                : texto("  Restaure a terceira sala desse distrito para despertar esta memória.\n",
-                        "  Restore the third room of that district to wake this memory.\n"));
+                : texto("  Vença o chefe desse distrito para despertar esta memória.\n",
+                        "  Defeat that district's boss to wake this memory.\n"));
         } else {
             cenaDoDistrito(p, numero - 1);
             listar();
