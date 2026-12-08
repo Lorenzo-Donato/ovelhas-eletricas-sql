@@ -414,22 +414,29 @@ constexpr ComandoDaSala comandosDaSala[] = {
             std::cout << '\n' << limpo(b.rascunho().ultimoEnvio, true) << '\n';
             const bool mesmoFormato = esqueleto(b.rascunho().ultimoEnvio) == esqueleto(m.exemplo);
             p.terminal.paragrafo(mesmoFormato
-                ? texto("Sua consulta seguiu uma estrutura parecida com a referência abaixo. Veja também outras formas equivalentes e seus trade-offs.",
-                        "Your query followed a structure similar to the reference below. See other equivalent approaches and their trade-offs too.")
-                : texto("Ótima expressividade: sua solução chegou ao resultado exato por um caminho diferente da referência abaixo! Compare as duas abordagens e seus trade-offs.",
-                        "Great expressiveness: your solution reached the exact result via a different path from the reference below! Compare both approaches and their trade-offs."));
+                ? texto("Sua consulta apresentou uma estrutura parecida com a referência abaixo (comparação sintática heurística).",
+                        "Your query had a structure similar to the reference below (heuristic syntactic comparison).")
+                : texto("Sua solução chegou ao resultado esperado com uma estrutura diferente da referência abaixo! Compare as duas abordagens (a validação testa os conjuntos da missão, não uma prova formal de equivalência).",
+                        "Your solution reached the expected result with a different structure from the reference below! Compare both approaches (validation checks the mission datasets, not a formal proof of equivalence)."));
         }
         p.terminal.titulo(texto("Modelo de referência", "Reference model"));
         mostrarModelo(p, m);
         const auto alternativas = analisarAlternativasSql(
             b.rascunho().ultimoEnvio, m.exemplo, m.consulta, b.laboratorio().stringsConformes());
         if (!alternativas.empty()) {
-            p.terminal.titulo(texto("Outras formas de resolver e trade-offs", "Alternative approaches & trade-offs"));
+            p.terminal.titulo(texto("Outras formas de resolver e trade-offs (heurístico)", "Alternative approaches & trade-offs (heuristic)"));
+            p.terminal.paragrafo(texto(
+                "Nota: o reconhecimento abaixo é heurístico (baseado em padrões sintáticos), não uma prova de equivalência semântica; confirme planos reais com EXPLAIN (ANALYZE, BUFFERS).",
+                "Note: the notes below are heuristic (based on syntactic patterns), not a proof of semantic equivalence; verify real plans with EXPLAIN (ANALYZE, BUFFERS)."), 2);
             for (const auto& alt : alternativas) {
                 std::cout << '\n' << p.terminal.cor("  • " + alt.titulo, "1;96") << '\n';
                 p.terminal.paragrafo(alt.comparacao, 4);
                 p.terminal.paragrafo(alt.tradeOff, 4);
             }
+        } else {
+            p.terminal.paragrafo(texto(
+                "Nenhuma estratégia alternativa específica foi identificada com confiança para esta solução (o reconhecimento é heurístico).",
+                "No specific alternative strategy was identified with confidence for this solution (recognition is heuristic)."), 2);
         }
         return seguir();
     }, false},

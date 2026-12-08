@@ -1478,8 +1478,9 @@ bool conferirDevorador(const char* conexao) {
         b.executarSql("DROP INDEX idx_parasita_setor, idx_parasita_setor_hora_carga, "
                       "idx_parasita_tag, idx_parasita_lower_tag, idx_parasita_hora_setor;");
         const auto av = b.avaliar();
-        if (!av.venceu || !av.semForcaBruta || !av.leituraAtual.usaIndice) {
-            std::cerr << "Devorador fase 3 deveria vencer após remover os 5 índices parasitas.\n";
+        if (!av.venceu || !av.semForcaBruta || !av.leituraAtual.usaIndice
+            || av.atual.blocosCache + av.atual.blocosDisco != av.atual.blocosLidos) {
+            std::cerr << "Devorador fase 3 deveria vencer após remover os 5 índices parasitas e separar cache/disco.\n";
             return false;
         }
     }
@@ -1520,8 +1521,11 @@ bool conferirPastoLivre(const char* conexao) {
         std::cerr << "Desafio customizado deve reprovar rigidamente resposta com linhas extras e explicar o diagnóstico.\n";
         return false;
     }
-    if (!lab.executar("SELECT nome FROM ovelhas_custom WHERE carga > 45 ORDER BY nome ASC;").venceu) {
-        std::cerr << "Desafio customizado deve aprovar consulta equivalente.\n";
+    const auto certa = lab.executar("SELECT nome FROM ovelhas_custom WHERE carga > 45 ORDER BY nome ASC;");
+    if (!certa.venceu || !certa.medidor
+        || certa.medidor->criterio.find("conjunto único") == std::string::npos
+        || certa.medidor->criterio.find("2 conjuntos") != std::string::npos) {
+        std::cerr << "Desafio customizado de 1 dataset deve aprovar consulta equivalente e informar conjunto único.\n";
         return false;
     }
     // Verifica expressividade na campanha oficial (Sala E · Eco: LEFT JOIN IS NULL e NOT EXISTS ambas passam).

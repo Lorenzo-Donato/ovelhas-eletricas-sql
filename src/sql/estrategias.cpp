@@ -29,9 +29,15 @@ std::vector<AlternativaSql> analisarAlternativasSql(std::string_view sqlJogador,
                                                     std::string_view sqlModelo,
                                                     bool consulta,
                                                     bool stringsConformes) {
+    (void)consulta;
     const auto tokJog = palavras(sqlJogador, stringsConformes);
     const auto tokMod = palavras(sqlModelo, stringsConformes);
     std::vector<AlternativaSql> out;
+
+    // Sem tokens identificáveis na entrada nem no modelo, não atribuímos estratégia artificialmente.
+    if (tokJog.empty() && tokMod.empty()) {
+        return out;
+    }
 
     const bool temLeftJoin = contemQualquer(tokJog, tokMod, "LEFT JOIN")
         || contemQualquer(tokJog, tokMod, "LEFT OUTER JOIN");
@@ -60,116 +66,92 @@ std::vector<AlternativaSql> analisarAlternativasSql(std::string_view sqlJogador,
     adicionarSe(out, (temLeftJoin && temIsNull) || temNotExists || temNotIn || temExcept,
         "Anti-junção · NOT EXISTS vs LEFT JOIN ... IS NULL vs NOT IN",
         "Anti-join · NOT EXISTS vs LEFT JOIN ... IS NULL vs NOT IN",
-        "Você pode expressar ausência com NOT EXISTS (subconsulta correlacionada), LEFT JOIN ... WHERE b.chave IS NULL ou EXCEPT.",
-        "You can express absence with NOT EXISTS (correlated subquery), LEFT JOIN ... WHERE b.key IS NULL, or EXCEPT.",
-        "Trade-off: no PostgreSQL, NOT EXISTS e LEFT JOIN ... IS NULL costumam gerar o mesmo plano Anti Join e são seguros com NULL; NOT IN (SELECT ...) falha silenciosamente se a subconsulta devolver um único NULL; EXCEPT remove duplicatas automaticamente (custo extra de ordenação/hash).",
-        "Trade-off: in PostgreSQL, NOT EXISTS and LEFT JOIN ... IS NULL typically produce the same Anti Join plan and are NULL-safe; NOT IN (SELECT ...) silently returns 0 rows if any NULL appears in the subquery; EXCEPT automatically deduplicates (extra sort/hash cost).");
+        "Ausência de correspondência costuma ser expressa com NOT EXISTS, LEFT JOIN ... WHERE b.chave IS NULL ou EXCEPT (dependendo de duplicatas e colunas retornadas).",
+        "Missing matches are often expressed with NOT EXISTS, LEFT JOIN ... WHERE b.key IS NULL, or EXCEPT (depending on duplicates and projected columns).",
+        "Trade-off: no PostgreSQL, NOT EXISTS e LEFT JOIN ... IS NULL costumam gerar planos semelhantes de Anti Join e lidam com NULL de forma previsível; NOT IN (SELECT ...) pode retornar 0 linhas se a subconsulta produzir NULL; EXCEPT remove duplicatas, o que pode acrescentar ordenação ou hash. Confirme o plano real com EXPLAIN (ANALYZE, BUFFERS).",
+        "Trade-off: in PostgreSQL, NOT EXISTS and LEFT JOIN ... IS NULL often yield similar Anti Join plans and handle NULL predictably; NOT IN (SELECT ...) can return 0 rows if the subquery yields NULL; EXCEPT removes duplicates, which can add sort or hash work. Verify the actual plan with EXPLAIN (ANALYZE, BUFFERS).");
 
     // 2. Semijunção (EXISTS vs IN vs JOIN + DISTINCT)
     adicionarSe(out, (temExists && !temNotExists) || (temJoin && contemQualquer(tokJog, tokMod, "DISTINCT")),
         "Semijunção · EXISTS / IN vs JOIN + DISTINCT",
         "Semi-join · EXISTS / IN vs JOIN + DISTINCT",
-        "Quando você só precisa saber se existe correspondência na outra tabela (sem trazer colunas dela), EXISTS ou IN substituem JOIN + DISTINCT.",
-        "When you only need to check whether a match exists in another table (without projecting its columns), EXISTS or IN can replace JOIN + DISTINCT.",
-        "Trade-off: EXISTS e IN viram Semi Join e param na primeira correspondência sem multiplicar linhas; JOIN + DISTINCT gera todas as combinações intermediárias e só depois deduplica, gastando mais memória e CPU em relações 1:N.",
-        "Trade-off: EXISTS and IN execute as a Semi Join and stop at the first match without multiplying rows; JOIN + DISTINCT builds every intermediate match before deduplicating, using more memory and CPU on 1:N relationships.");
+        "Quando o objetivo é apenas verificar existência na outra tabela (sem projetar colunas dela), EXISTS ou IN costumam ser alternativas diretas a JOIN + DISTINCT.",
+        "When you only need to check for a match in another table (without projecting its columns), EXISTS or IN are often direct alternatives to JOIN + DISTINCT.",
+        "Trade-off: em muitos cenários o planejador pode transformar EXISTS e IN em Semi Join, evitando multiplicar linhas intermediárias; JOIN + DISTINCT tende a deduplicar depois da junção, podendo custar mais memória e CPU em relações 1:N, conforme cardinalidade e índices.",
+        "Trade-off: in many cases the planner can turn EXISTS and IN into a Semi Join without multiplying intermediate rows; JOIN + DISTINCT tends to deduplicate after joining, which may use more memory and CPU on 1:N relationships depending on cardinality and indexes.");
 
     // 3. Top-N / Primeiro por grupo (ROW_NUMBER / RANK vs DISTINCT ON vs FETCH WITH TIES)
     adicionarSe(out, temOver || temDistinctOn || temFetch,
         "Classificação e Top-N · ROW_NUMBER/RANK vs DISTINCT ON vs FETCH WITH TIES",
         "Ranking & Top-N · ROW_NUMBER/RANK vs DISTINCT ON vs FETCH WITH TIES",
-        "Para escolher o primeiro registro por grupo ou lidar com empates, dá para usar ROW_NUMBER()/RANK() OVER (...), DISTINCT ON (...) ou FETCH FIRST ... WITH TIES.",
-        "To pick the top row per group or handle ties, you can use ROW_NUMBER()/RANK() OVER (...), DISTINCT ON (...), or FETCH FIRST ... WITH TIES.",
-        "Trade-off: ROW_NUMBER()/RANK() são SQL padrão portável e permitem filtros flexíveis (top-3 por grupo); DISTINCT ON é exclusivo do PostgreSQL, muito conciso e rápido para top-1 quando há índice alinhado ao ORDER BY; FETCH WITH TIES preserva empates sem subconsulta.",
-        "Trade-off: ROW_NUMBER()/RANK() are portable standard SQL and handle top-N per group; DISTINCT ON is PostgreSQL-specific, concise, and fast for top-1 with a matching index; FETCH WITH TIES preserves ties cleanly without a subquery.");
+        "Seleção do primeiro item por grupo ou tratamento de empates pode usar ROW_NUMBER()/RANK() OVER (...), DISTINCT ON (...) ou FETCH FIRST ... WITH TIES.",
+        "Picking the first row per group or handling ties can use ROW_NUMBER()/RANK() OVER (...), DISTINCT ON (...), or FETCH FIRST ... WITH TIES.",
+        "Trade-off: ROW_NUMBER()/RANK() seguem SQL padrão e facilitam top-N por grupo; DISTINCT ON é específico do PostgreSQL e costuma ser conciso para top-1 (especialmente quando há índice alinhado ao ORDER BY); FETCH WITH TIES preserva empates sem subconsulta extra. O custo real depende dos índices e do volume de dados.",
+        "Trade-off: ROW_NUMBER()/RANK() follow standard SQL and support top-N per group; DISTINCT ON is PostgreSQL-specific and concise for top-1 (especially when an index aligns with ORDER BY); FETCH WITH TIES preserves ties without an extra subquery. Actual cost depends on indexes and data volume.");
 
     // 4. CTE (WITH) vs Subconsulta derivada vs LATERAL
     adicionarSe(out, temWith,
         "Estrutura · CTE (WITH) vs Subconsulta derivada vs LATERAL",
         "Structure · CTE (WITH) vs Derived subquery vs LATERAL",
-        "Etapas intermediárias podem ser escritas com WITH (CTE), subconsultas no FROM (...) AS sub ou JOIN LATERAL.",
-        "Intermediate steps can be written with WITH (CTEs), derived subqueries in FROM (...) AS sub, or JOIN LATERAL.",
-        "Trade-off: CTEs deixam a leitura linear (de cima para baixo) e evitam repetição; no PostgreSQL 12+, CTEs não recursivas usadas uma vez são inlinadas automaticamente pelo planejador (salvo com AS MATERIALIZED), mantendo o mesmo desempenho de uma subconsulta.",
-        "Trade-off: CTEs read cleanly top-to-bottom and avoid duplication; since PostgreSQL 12, single-use non-recursive CTEs are automatically inlined by the planner (unless AS MATERIALIZED is specified), matching derived subquery performance.");
+        "Etapas intermediárias podem ser organizadas com WITH (CTE), subconsultas no FROM (...) AS sub ou JOIN LATERAL.",
+        "Intermediate steps can be organized with WITH (CTEs), derived subqueries in FROM (...) AS sub, or JOIN LATERAL.",
+        "Trade-off: CTEs costumam melhorar a leitura sequencial e reduzir repetição; no PostgreSQL 12+, CTEs não recursivas, sem efeitos colaterais e referenciadas uma vez tendem a ser inlinadas pelo planejador (salvo com AS MATERIALIZED), mas o plano final sempre depende da consulta completa e das estatísticas.",
+        "Trade-off: CTEs often improve top-to-bottom readability and reduce repetition; since PostgreSQL 12, side-effect-free single-reference non-recursive CTEs are typically eligible for planner inlining (unless AS MATERIALIZED is specified), though the final plan always depends on the full query and statistics.");
 
     // 5. GROUP BY / HAVING vs Janela OVER (PARTITION BY ...)
     adicionarSe(out, temGroupBy && !temOver,
         "Granularidade · GROUP BY + HAVING vs Funções de janela (OVER)",
         "Granularity · GROUP BY + HAVING vs Window functions (OVER)",
-        "GROUP BY reduz o resultado a uma linha por grupo; se precisasse manter cada linha individual junto da média/total do grupo, usaria OVER (PARTITION BY ...).",
-        "GROUP BY collapses rows to one per group; if you needed to keep every individual row alongside its group average/total, you would use OVER (PARTITION BY ...).",
-        "Trade-off: GROUP BY é mais barato quando o objetivo já é resumido por grupo (permite HashAggregate); funções de janela preservam o grão original mas costumam exigir ordenação por partição.",
-        "Trade-off: GROUP BY is cheaper when output is already grouped (enabling HashAggregate); window functions preserve row-level detail at the cost of sorting per partition.");
+        "GROUP BY resume o resultado para uma linha por grupo; quando é preciso manter cada linha original ao lado de métricas do grupo, entram funções de janela OVER (PARTITION BY ...).",
+        "GROUP BY reduces output to one row per group; when you need to keep individual rows alongside group metrics, window functions OVER (PARTITION BY ...) apply.",
+        "Trade-off: GROUP BY costuma reduzir o volume de linhas mais cedo e pode usar HashAggregate ou GroupAggregate; funções de janela preservam o detalhe por linha, frequentemente exigindo ordenação por partição (salvo quando um índice já fornece a ordem).",
+        "Trade-off: GROUP BY often reduces row counts earlier and can use HashAggregate or GroupAggregate; window functions preserve row-level detail and frequently require sorting per partition unless an index already provides the order.");
 
     // 6. UNION vs UNION ALL
     adicionarSe(out, temUnion,
         "Combinação de conjuntos · UNION vs UNION ALL",
         "Combining sets · UNION vs UNION ALL",
-        "UNION une resultados eliminando duplicatas; UNION ALL apenas empilha todas as linhas.",
-        "UNION combines result sets while removing duplicates; UNION ALL simply appends all rows.",
-        "Trade-off: quando você já sabe que os conjuntos são disjuntos (ou quer preservar repetições), UNION ALL evita ordenação/hash de deduplicação e é significativamente mais rápido.",
-        "Trade-off: when the inputs are known to be disjoint (or duplicates should be kept), UNION ALL avoids sort/hash deduplication and runs significantly faster.");
+        "UNION combina resultados removendo duplicatas; UNION ALL apenas concatena as linhas.",
+        "UNION combines result sets while removing duplicates; UNION ALL simply concatenates rows.",
+        "Trade-off: quando a lógica já garante ausência de duplicatas (ou repetições devem ser preservadas), UNION ALL evita a etapa extra de deduplicação (ordenação ou hash), o que tende a reduzir custo de CPU e memória em conjuntos maiores.",
+        "Trade-off: when the logic already guarantees disjoint sets (or duplicates should be kept), UNION ALL avoids the extra deduplication step (sort or hash), which tends to cut CPU and memory work on larger inputs.");
 
     // 7. Condicionais (COALESCE / FILTER vs CASE WHEN)
     adicionarSe(out, temCoalesce || temCase || temFilter,
         "Expressões condicionais · COALESCE / FILTER vs CASE WHEN",
         "Conditional expressions · COALESCE / FILTER vs CASE WHEN",
-        "Valores padrão para NULL podem usar COALESCE(col, 0) ou CASE WHEN col IS NULL THEN 0 ELSE col END; contagens condicionais aceitam COUNT(*) FILTER (WHERE ...) ou SUM(CASE WHEN ... THEN 1 ELSE 0 END).",
-        "NULL fallbacks can use COALESCE(col, 0) or CASE WHEN col IS NULL THEN 0 ELSE col END; conditional counts accept COUNT(*) FILTER (WHERE ...) or SUM(CASE WHEN ... THEN 1 ELSE 0 END).",
-        "Trade-off: desempenho quase idêntico; COALESCE e FILTER (WHERE ...) são mais curtos e legíveis, enquanto CASE WHEN cobre lógicas com vários ramos arbitrários.",
-        "Trade-off: nearly identical runtime performance; COALESCE and FILTER (WHERE ...) are shorter and clearer, whereas CASE WHEN handles arbitrary multi-branch logic.");
+        "Substituições de NULL podem usar COALESCE(col, 0) ou CASE WHEN col IS NULL THEN 0 ELSE col END; agregações condicionais aceitam COUNT(*) FILTER (WHERE ...) ou expressões com CASE WHEN.",
+        "NULL fallbacks can use COALESCE(col, 0) or CASE WHEN col IS NULL THEN 0 ELSE col END; conditional aggregates accept COUNT(*) FILTER (WHERE ...) or CASE WHEN expressions.",
+        "Trade-off: em geral a diferença costuma ser principalmente de legibilidade — COALESCE e FILTER (WHERE ...) são mais enxutos para casos diretos, enquanto CASE WHEN expressa múltiplos ramos arbitrários.",
+        "Trade-off: the difference is usually primarily readability — COALESCE and FILTER (WHERE ...) are concise for direct cases, whereas CASE WHEN expresses arbitrary multi-branch logic.");
 
     // 8. Busca textual (ILIKE vs LOWER() com índice)
     adicionarSe(out, temIlike,
         "Busca de texto · ILIKE vs LOWER(col) = ... / expressão indexada",
         "Text matching · ILIKE vs LOWER(col) = ... / expression index",
-        "Comparações sem diferenciar maiúsculas podem usar ILIKE ou LOWER(coluna) = LOWER('valor').",
-        "Case-insensitive matching can use ILIKE or LOWER(column) = LOWER('value').",
-        "Trade-off: ILIKE é direto para buscas ad-hoc, mas um B-tree comum não o acelera; LOWER(col) = ... aproveita diretamente um índice de expressão CREATE INDEX ON tabela (LOWER(col)) em tabelas grandes.",
-        "Trade-off: ILIKE is convenient for ad-hoc queries, but a plain B-tree cannot accelerate it; LOWER(col) = ... directly leverages an expression index CREATE INDEX ON table (LOWER(col)) on large tables.");
+        "Comparações sem diferenciar maiúsculas podem usar ILIKE, LOWER(coluna) = LOWER('valor') ou recursos específicos como extensões de trigramas.",
+        "Case-insensitive matching can use ILIKE, LOWER(column) = LOWER('value'), or specialized indexes such as trigram extensions.",
+        "Trade-off: ILIKE é prático em buscas pontuais, mas um índice B-tree padrão na coluna não costuma atendê-lo; para igualdade sem caixa em tabelas grandes, LOWER(col) = ... pode aproveitar um índice de expressão CREATE INDEX ON tabela (LOWER(col)), conforme seletividade.",
+        "Trade-off: ILIKE is handy for ad-hoc searches, but a plain B-tree index on the column generally cannot serve it; for case-insensitive equality on large tables, LOWER(col) = ... can leverage an expression index CREATE INDEX ON table (LOWER(col)), depending on selectivity.");
 
     // 9. Upsert (ON CONFLICT vs MERGE)
     adicionarSe(out, temOnConflict,
         "Upsert · INSERT ... ON CONFLICT vs MERGE",
         "Upsert · INSERT ... ON CONFLICT vs MERGE",
-        "No PostgreSQL 15+, sincronizações de carga podem usar INSERT ... ON CONFLICT DO UPDATE ou o comando padrão SQL MERGE.",
-        "In PostgreSQL 15+, upsert workflows can use INSERT ... ON CONFLICT DO UPDATE or standard SQL MERGE.",
-        "Trade-off: ON CONFLICT garante atomicidade contra corrida de inserção simultânea na mesma chave única; MERGE é mais expressivo quando há múltiplos ramos (INSERT, UPDATE e DELETE) na mesma instrução.",
-        "Trade-off: ON CONFLICT guarantees atomic conflict handling under concurrent inserts on the same unique key; MERGE shines when combining multiple INSERT, UPDATE, and DELETE branches in one statement.");
+        "No PostgreSQL 15+, sincronizações podem usar INSERT ... ON CONFLICT DO UPDATE ou o comando SQL padrão MERGE.",
+        "In PostgreSQL 15+, upserts can use INSERT ... ON CONFLICT DO UPDATE or standard SQL MERGE.",
+        "Trade-off: ON CONFLICT lida com conflitos em índice/restrição única de forma integrada sob inserções concorrentes; MERGE é mais expressivo quando vários ramos (INSERT, UPDATE e DELETE) precisam coexistir na mesma instrução, mas exige atenção extra sob alta concorrência.",
+        "Trade-off: ON CONFLICT handles unique-index conflicts directly under concurrent inserts; MERGE is expressive when INSERT, UPDATE, and DELETE branches coexist in one statement, though it requires extra care under high concurrency.");
 
     // 10. Índices
     adicionarSe(out, temCreateIndex,
         "Estratégia de índices · Composto vs Parcial (WHERE) vs Cobertura (INCLUDE)",
         "Indexing strategy · Composite vs Partial (WHERE) vs Covering (INCLUDE)",
-        "A mesma consulta pode ser acelerada por um B-tree composto, um índice parcial para um subconjunto quente ou um índice de cobertura com INCLUDE.",
-        "A query can be sped up with a composite B-tree, a partial index for a hot subset, or a covering index using INCLUDE.",
-        "Trade-off: todo índice acelera leituras compatíveis, mas encarece INSERT/UPDATE/DELETE e ocupa espaço; índices parciais reduzem drasticamente o tamanho em disco, e INCLUDE habilita Index Only Scan sem inflar as chaves internas da árvore.",
-        "Trade-off: every index speeds up matching reads while adding write overhead and disk footprint; partial indexes shrink index size dramatically, and INCLUDE enables Index Only Scans without bloating internal tree keys.");
+        "Dependendo do filtro e das colunas projetadas, a consulta pode se beneficiar de um B-tree composto, um índice parcial (WHERE) ou um índice de cobertura (INCLUDE).",
+        "Depending on filters and projected columns, a query may benefit from a composite B-tree, a partial index (WHERE), or a covering index (INCLUDE).",
+        "Trade-off: índices podem acelerar leituras compatíveis, mas acrescentam custo em INSERT/UPDATE/DELETE e ocupam disco; índices parciais tendem a reduzir tamanho quando o predicado é seletivo, e INCLUDE pode viabilizar Index Only Scan quando o visibility map está atualizado.",
+        "Trade-off: indexes can speed up matching reads at the cost of write overhead and storage; partial indexes tend to shrink footprint when the predicate is selective, and INCLUDE can enable Index Only Scans when the visibility map is up to date.");
 
-    // Fallback didático para missões simples de consulta ou DDL/DML/TCL
-    if (out.empty()) {
-        if (consulta) {
-            out.push_back({
-                std::string(texto("Expressividade declarativa do SQL", "Declarative SQL expressiveness")),
-                std::string(texto(
-                    "Em SQL você descreve o resultado desejado, não o passo a passo mecânico: diferentes ordens de predicados no WHERE, apelidos de tabela/coluna ou CTEs equivalentes chegam ao mesmo conjunto.",
-                    "In SQL you describe the desired result, not a mechanical loop: different predicate orders in WHERE, table/column aliases, or equivalent CTEs produce the same result set.")),
-                std::string(texto(
-                    "Trade-off: o otimizador do PostgreSQL costuma gerar planos iguais para filtros equivalentes — priorize clareza e evite funções sobre a coluna filtrada (ex.: col + 1 > 10 em vez de col > 9) para preservar o uso de índices.",
-                    "Trade-off: PostgreSQL's planner usually generates identical plans for equivalent filters — favor readability and avoid wrapping filtered columns in functions (e.g., col + 1 > 10 instead of col > 9) so indexes remain usable.")),
-            });
-        } else {
-            out.push_back({
-                std::string(texto("Múltiplos roteiros para o mesmo estado", "Multiple scripts for the same state")),
-                std::string(texto(
-                    "Em missões de estrutura e estado (DDL/DML/TCL), você pode combinar instruções em etapas separadas ou num único bloco (ex.: restrições inline na coluna vs no final do CREATE TABLE, ou ALTER TABLE posterior).",
-                    "In state/schema missions (DDL/DML/TCL), you can split steps or combine them (e.g., inline column constraints vs table-level constraints, or a follow-up ALTER TABLE).")),
-                std::string(texto(
-                    "Trade-off: restrições nomeadas e declaradas na criação deixam erros mais claros e evitam reescritas de tabela em produção; comandos separados facilitam inspecionar o estado passo a passo.",
-                    "Trade-off: named constraints declared at creation produce clearer errors and avoid production table rewrites; separate statements make step-by-step inspection easier.")),
-            });
-        }
-    }
-
+    // Não atribuímos estratégia artificial quando nenhum padrão conhecido foi reconhecido com confiança.
     return out;
 }

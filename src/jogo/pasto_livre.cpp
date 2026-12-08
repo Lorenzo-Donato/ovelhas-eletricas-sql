@@ -216,6 +216,11 @@ void criarDesafioAssistente(Partida& p) {
     }
     std::cout << texto("  Prévia do resultado esperado:\n", "  Preview of expected result:\n");
     tabela(p.terminal, validacao.previa);
+    p.terminal.paragrafo(texto(
+        "Nota: desafios personalizados validam apenas contra um único conjunto de dados (o seed informado); "
+        "consultas que acertem esse conjunto por coincidência também serão aceitas.",
+        "Note: custom challenges validate against a single dataset (the provided seed); "
+        "queries that happen to match that dataset coincidentally will also pass."), 2);
     const auto arquivo = salvarDesafioCustom(p.saves.pastaBase(), desafio);
     p.terminal.pulso(mensagem("[Não oficial] Desafio salvo: ", "[Unofficial] Challenge saved: ") + limpo(desafio.titulo));
     std::cout << "  " << limpo(arquivo.string()) << '\n';
@@ -228,6 +233,9 @@ void jogarDesafioCustom(Partida& p, const DesafioCustom& desafio) {
     const auto cabecalho = [&] {
         p.terminal.titulo(mensagem("[Não oficial] ", "[Unofficial] ") + limpo(desafio.titulo));
         p.terminal.paragrafo(limpo(desafio.objetivo, true));
+        std::cout << "  " << p.terminal.cor(
+            texto("Validação em 1 conjunto de dados (seed único — soluções coincidentemente corretas neste conjunto passam).",
+                  "Validated on 1 dataset (single seed — solutions that coincide on this dataset pass)."), "2") << '\n';
         std::cout << texto("  Comandos: /dados · /esquema · /dica · /modelo · /limpar · /voltar\n",
                            "  Commands: /data · /schema · /hint · /solution · /clear · /back\n");
     };
