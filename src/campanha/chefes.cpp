@@ -26,7 +26,14 @@ Chefe pasto(Idioma idioma) {
         {"Oito recolhe os crachás sem sinal. Eles saem da lista de candidatas a guia. "
          "Nuvem pergunta: «Você vem atrás de mim?» Oito responde: «Atrás de quem levar o sinal.»",
          "Oito collects the unread badges. Their owners drop out of the list of possible guides. "
-         "Nuvem asks, “Will you follow me?” Oito says, “I'll follow whoever carries the signal.”"}),
+         "Nuvem asks, “Will you follow me?” Oito says, “I'll follow whoever carries the signal.”"},
+        {"WHERE / IS NULL", "WHERE / IS NULL"},
+        {"Para isolar registros com um campo ausente, teste a coluna com IS NULL no WHERE e projete apenas a coluna pedida no SELECT.",
+         "To isolate rows with a missing value, test the column with IS NULL in WHERE and project only the requested column in SELECT."},
+        {"SELECT id FROM (VALUES (1, 'a'), (2, NULL)) AS v(id, rotulo) WHERE rotulo IS NULL;",
+         "SELECT id FROM (VALUES (1, 'a'), (2, NULL)) AS v(id, label) WHERE label IS NULL;"},
+        {"SELECT id escolhe apenas o identificador e WHERE tag IS NULL retém somente os crachás sem leitura.",
+         "SELECT id projects only the identifier and WHERE tag IS NULL keeps only unread badges."}),
          "quarantine");
     identificar.efeito += " DELETE FROM badges WHERE id IN (SELECT id FROM quarantine);";
 
@@ -48,7 +55,14 @@ INSERT INTO badges VALUES
             {"Ordene por charge DESC e depois por id ASC. Pegue a primeira linha.",
              "Sort by charge DESC and then by id ASC. Take the first row."},
             "SELECT id FROM badges ORDER BY charge DESC, id LIMIT 1;",
-            {"A guia dá o primeiro passo e o rebanho passa em fila.", "The guide takes the first step and the flock follows in single file."}))
+            {"A guia dá o primeiro passo e o rebanho passa em fila.", "The guide takes the first step and the flock follows in single file."},
+            {"ORDER BY / desempate / LIMIT 1", "ORDER BY / tie-breaking / LIMIT 1"},
+            {"Quando dois registros empatam no primeiro critério (charge DESC), o segundo critério de ORDER BY (id ASC) desempata de modo determinístico antes que LIMIT 1 escolha a primeira linha.",
+             "When two rows tie on the primary sort key (charge DESC), the second ORDER BY key (id ASC) breaks the tie deterministically before LIMIT 1 picks the top row."},
+            {"SELECT id FROM (VALUES (10, 8), (4, 8), (7, 5)) AS v(id, valor) ORDER BY valor DESC, id ASC LIMIT 1;\n-- devolve 4.",
+             "SELECT id FROM (VALUES (10, 8), (4, 8), (7, 5)) AS v(id, val) ORDER BY val DESC, id ASC LIMIT 1;\n-- returns 4."},
+            {"ORDER BY charge DESC, id coloca a maior carga e o menor id no topo; LIMIT 1 devolve apenas a guia escolhida.",
+             "ORDER BY charge DESC, id places the highest charge and lowest id first; LIMIT 1 returns only the chosen guide."}))
     });
 }
 
@@ -77,7 +91,14 @@ INSERT INTO route_cards VALUES
              "Filter cards by status. A sector with two cards shows up twice: group by sector with GROUP BY, or use SELECT DISTINCT, which drops repeated rows."},
             "SELECT DISTINCT sec.id AS sector_id, sec.head_id FROM sectors sec JOIN route_cards rc ON rc.sector_id=sec.id WHERE rc.status='ready';",
             {"As rotas confirmadas aparecem em open_routes. Duna tira o fone. «Tem gente chamando de um setor que nem aparece na lista.»",
-             "The confirmed routes appear in open_routes. Duna takes off her headset. “Someone's calling from a sector that isn't even on the list.”"}), "open_routes"),
+             "The confirmed routes appear in open_routes. Duna takes off her headset. “Someone's calling from a sector that isn't even on the list.”"},
+            {"JOIN / SELECT DISTINCT ou GROUP BY", "JOIN / SELECT DISTINCT or GROUP BY"},
+            {"Numa relação 1:N, um setor com dois cartões 'ready' aparece duas vezes no JOIN. Para devolver uma única linha por setor, você pode agrupar com GROUP BY sec.id, sec.head_id ou escrever SELECT DISTINCT sec.id, sec.head_id, que elimina linhas duplicadas na saída.",
+             "In a 1:N join, a sector with two 'ready' cards produces two joined rows. To return one row per sector, either group with GROUP BY sec.id, sec.head_id or write SELECT DISTINCT sec.id, sec.head_id, which eliminates duplicate output rows."},
+            {"SELECT DISTINCT par FROM (VALUES (1), (1), (2)) AS v(par);\n-- devolve 1 e 2, uma vez cada.",
+             "SELECT DISTINCT k FROM (VALUES (1), (1), (2)) AS v(k);\n-- returns 1 and 2, once each."},
+            {"JOIN combina cada setor aos seus cartões; WHERE rc.status = 'ready' filtra as rotas válidas e SELECT DISTINCT remove repetições.",
+             "JOIN pairs each sector with its cards; WHERE rc.status = 'ready' keeps valid routes and SELECT DISTINCT removes duplicates."}), "open_routes"),
         consulta(r.objetivo(
             {"Setores expostos", "Exposed sectors"},
             {"«Quem ficou sem saída ainda precisa do aviso.»", "“Anyone left without an exit still needs a warning.”"},
@@ -90,7 +111,14 @@ INSERT INTO route_cards VALUES
             {"Os setores que ainda dependem do rádio aparecem em exposed_sectors. Uma voz pede que Duna corte logo o canal. "
              "«Eu corto quando souber quem ainda precisa ouvir», ela diz.",
              "Sectors that still rely on the radio appear in exposed_sectors. A voice tells Duna to cut the channel. "
-             "“I will when I know who still needs to hear us,” she says."}), "exposed_sectors"),
+             "“I will when I know who still needs to hear us,” she says."},
+            {"LEFT JOIN / ausência de correspondência", "LEFT JOIN / missing matches"},
+            {"Imagine três setores A, B e C, com rota apenas em A. Procure a ausência partindo da lista dos três setores. Se você partir da lista de rotas, B e C nunca chegam ao resultado. Depois da junção, a chave da rota fica NULL para os setores sem par.",
+             "Imagine three sectors A, B and C, with an open route only in A. Look for missing routes starting from the list of all three sectors. If you start with the routes, B and C never reach the result. After the join, the route key is NULL for unmatched sectors."},
+            {"SELECT a.n FROM (VALUES (1), (2), (3)) AS a(n)\nLEFT JOIN (VALUES (1)) AS b(n) ON b.n = a.n WHERE b.n IS NULL;",
+             "SELECT a.n FROM (VALUES (1), (2), (3)) AS a(n)\nLEFT JOIN (VALUES (1)) AS b(n) ON b.n = a.n WHERE b.n IS NULL;"},
+            {"LEFT JOIN preserva todos os sectors; WHERE rt.sector_id IS NULL isola os setores que não entraram em open_routes.",
+             "LEFT JOIN preserves all sectors; WHERE rt.sector_id IS NULL isolates sectors absent from open_routes."}), "exposed_sectors"),
         consulta(r.objetivo(
             {"Canal seguro para cortar", "A channel safe to cut"},
             {"«Corte só o canal de uma cabeça quando todos os setores dela tiverem saída.»",
@@ -101,13 +129,15 @@ INSERT INTO route_cards VALUES
             {"Agrupe todos os setores por head_id. HAVING COUNT da chave do lado opcional distingue zero de uma linha sem par.",
              "Group all sectors by head_id. HAVING COUNT of the key on the optional side distinguishes zero from an unmatched row."},
             "SELECT sec.head_id FROM sectors sec LEFT JOIN exposed_sectors ex ON ex.sector_id=sec.id GROUP BY sec.head_id HAVING COUNT(ex.sector_id)=0;",
-            {"Duna muda os canais com o rebanho em segurança.", "Duna switches channels with the flock safely out."}))
+            {"Duna muda os canais com o rebanho em segurança.", "Duna switches channels with the flock safely out."},
+            {"LEFT JOIN / GROUP BY / HAVING COUNT(col) = 0", "LEFT JOIN / GROUP BY / HAVING COUNT(col) = 0"},
+            {"COUNT(*) conta até linhas sem correspondência do LEFT JOIN (dando pelo menos 1). Já COUNT(ex.sector_id) ignora NULL e devolve 0 exatamente quando nenhum setor daquela cabeça está exposto.",
+             "COUNT(*) counts unmatched LEFT JOIN rows too (yielding at least 1). COUNT(ex.sector_id) skips NULLs and returns 0 precisely when none of that head's sectors is exposed."},
+            {"SELECT g FROM (VALUES ('H1', 1), ('H2', NULL::int)) AS v(g, exposto) GROUP BY g HAVING COUNT(exposto) = 0;",
+             "SELECT g FROM (VALUES ('H1', 1), ('H2', NULL::int)) AS v(g, exp) GROUP BY g HAVING COUNT(exp) = 0;"},
+            {"GROUP BY sec.head_id reúne todos os setores de cada cabeça; HAVING COUNT(ex.sector_id) = 0 garante zero setores expostos.",
+             "GROUP BY sec.head_id gathers all sectors under each head; HAVING COUNT(ex.sector_id) = 0 requires zero exposed sectors."}))
     });
-    pastor.etapas[1].missao.licao = Frase{
-        "Imagine três setores A, B e C, com rota apenas em A. Procure a ausência partindo da lista dos três setores. Se você partir da lista de rotas, B e C nunca chegam ao resultado. Depois da junção, a chave da rota fica NULL para os setores sem par.",
-        "Imagine three sectors A, B and C, with an open route only in A. Look for missing routes starting from the list of all three sectors. If you start with the routes, B and C never reach the result. After the join, the route key is NULL for unmatched sectors."
-    }.em(idioma);
-    pastor.etapas[1].missao.tema = Frase{"LEFT JOIN / ausência de correspondência", "LEFT JOIN / missing matches"}.em(idioma);
     return pastor;
 }
 
@@ -146,7 +176,14 @@ INSERT INTO moves VALUES ('copper','north'), ('dune','south'), ('cloud','south')
             {"O cadastro de pens foi aberto para o remanejamento. Faísca pergunta se já pode largar o portão. "
              "«Espera a última passar», diz Íris.",
              "The pens register now accepts transfers. Spark asks if she can let go of the gate. "
-             "“Wait until the last one is through,” says Íris."}),
+             "“Wait until the last one is through,” says Íris."},
+            {"CREATE TABLE + INSERT INTO ... SELECT", "CREATE TABLE + INSERT INTO ... SELECT"},
+            {"Depois de criar a tabela com PRIMARY KEY, NOT NULL e CHECK (slots > 0), copie as linhas aprovadas de uma vez trocando VALUES por uma consulta: INSERT INTO pens (code, slots) SELECT code, slots FROM pen_plans WHERE approved;",
+             "After creating the table with PRIMARY KEY, NOT NULL and CHECK (slots > 0), copy all approved rows in one command by replacing VALUES with a query: INSERT INTO pens (code, slots) SELECT code, slots FROM pen_plans WHERE approved;"},
+            {"-- Forma de cópia filtrada:\n-- CREATE TABLE destino (k text PRIMARY KEY, n integer NOT NULL CHECK (n > 0));\n-- INSERT INTO destino SELECT k, n FROM origem WHERE ok;",
+             "-- Filtered copy shape:\n-- CREATE TABLE target (k text PRIMARY KEY, n integer NOT NULL CHECK (n > 0));\n-- INSERT INTO target SELECT k, n FROM source WHERE ok;"},
+            {"CREATE TABLE define as restrições estruturais de pens; INSERT INTO pens SELECT ... WHERE approved popula apenas as baias inspecionadas.",
+             "CREATE TABLE enforces pens' structural constraints; INSERT INTO pens SELECT ... WHERE approved populates only inspected pens."}),
             {"SELECT EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('pens') AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (code)') "
              "AND EXISTS (SELECT FROM pg_attribute WHERE attrelid=to_regclass('pens') AND attname='slots' AND atttypid='integer'::regtype AND attnotnull) "
              "AND EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('pens') AND contype='c' AND pg_get_expr(conbin, conrelid) IN ('(slots > 0)','(slots >= 1)','(0 < slots)')) AS \"Crie pens com code como chave e slots obrigatório e positivo\", "
@@ -170,7 +207,18 @@ INSERT INTO moves VALUES ('copper','north'), ('dune','south'), ('cloud','south')
             {"ALTER TABLE ... ADD FOREIGN KEY (pen_code) REFERENCES pens(code). Em UPDATE ... FROM, compare a tag da linha atual à tag do bilhete.",
              "ALTER TABLE ... ADD FOREIGN KEY (pen_code) REFERENCES pens(code). In UPDATE ... FROM, match the current row's tag to the slip's tag."}, mover,
             {"Os crachás agora registram a baia em que cada ovelha se encontra. Faísca grita do corredor: «Guardaram lugar pra mim?»",
-             "The badges now show where each sheep is standing. Spark calls from the corridor, “Did you save me a spot?”"}),
+             "The badges now show where each sheep is standing. Spark calls from the corridor, “Did you save me a spot?”"},
+            {"ALTER TABLE ... FOREIGN KEY + UPDATE ... FROM", "ALTER TABLE ... FOREIGN KEY + UPDATE ... FROM"},
+            {"Ligue a tabela existente com ALTER TABLE flock ADD FOREIGN KEY (pen_code) REFERENCES pens(code). "
+             "Para aplicar vários bilhetes de uma vez a partir de moves, use UPDATE flock AS fl SET pen_code = mv.code FROM moves AS mv WHERE mv.tag = fl.tag; "
+             "Quem não aparece em moves não passa no WHERE e conserva pen_code NULL.",
+             "Link the existing table with ALTER TABLE flock ADD FOREIGN KEY (pen_code) REFERENCES pens(code). "
+             "To apply multiple slips at once from moves, write UPDATE flock AS fl SET pen_code = mv.code FROM moves AS mv WHERE mv.tag = fl.tag; "
+             "Any row absent from moves fails WHERE and keeps pen_code NULL."},
+            {"-- Forma de UPDATE a partir de outra tabela:\n-- UPDATE destino d SET col = o.col FROM origem o WHERE o.chave = d.chave;",
+             "-- Joined UPDATE shape:\n-- UPDATE target t SET col = s.col FROM source s WHERE s.key = t.key;"},
+            {"A FOREIGN KEY impede apontar para baias inexistentes; UPDATE ... FROM moves atualiza só quem tem bilhete e mantém Faísca com NULL.",
+             "FOREIGN KEY blocks invalid pen codes; UPDATE ... FROM moves updates only members with a slip and leaves Spark at NULL."}),
             {"SELECT EXISTS (SELECT FROM pg_constraint WHERE conrelid='flock'::regclass AND contype='f' AND confrelid='pens'::regclass) AS \"Ligue flock.pen_code a pens com uma chave estrangeira\", "
              "(SELECT count(*) FROM flock)=4 AND EXISTS (SELECT FROM flock WHERE tag='spark' AND pen_code IS NULL) AND NOT EXISTS (SELECT tag,code FROM moves EXCEPT SELECT tag,pen_code FROM flock) AS \"Aplique os três bilhetes e preserve Faísca no portão\";",
              "SELECT EXISTS (SELECT FROM pg_constraint WHERE conrelid='flock'::regclass AND contype='f' AND confrelid='pens'::regclass) AS \"Link flock.pen_code to pens with a foreign key\", "
@@ -186,7 +234,14 @@ INSERT INTO moves VALUES ('copper','north'), ('dune','south'), ('cloud','south')
             {"Use LEFT JOIN, conte fl.tag e compare a contagem de cada baia com slots no HAVING.",
              "Use LEFT JOIN, count fl.tag and compare each pen's count against slots in HAVING."},
             "SELECT pn.code,pn.slots-COUNT(fl.tag) FROM pens pn LEFT JOIN flock fl ON fl.pen_code=pn.code GROUP BY pn.code,pn.slots HAVING COUNT(fl.tag)<pn.slots;",
-            {"Faísca deixa o portão sabendo onde há espaço.", "Spark leaves the gate knowing where there's room."}))
+            {"Faísca deixa o portão sabendo onde há espaço.", "Spark leaves the gate knowing where there's room."},
+            {"LEFT JOIN / vagas restantes", "LEFT JOIN / remaining slots"},
+            {"Parta de pens com LEFT JOIN flock para que baias vazias entrem na conta com COUNT(fl.tag) = 0. O número de vagas livres é pn.slots - COUNT(fl.tag), e HAVING COUNT(fl.tag) < pn.slots mantém as baias com espaço.",
+             "Start from pens with LEFT JOIN flock so empty pens enter the calculation with COUNT(fl.tag) = 0. Free room is pn.slots - COUNT(fl.tag), and HAVING COUNT(fl.tag) < pn.slots keeps pens with space left."},
+            {"SELECT codigo_b, cap - COUNT(ocupante) AS livres\nFROM (VALUES ('N', 2)) AS b(codigo_b, cap)\nLEFT JOIN (VALUES ('N', 'o1')) AS f(codigo_b, ocupante) USING (codigo_b)\nGROUP BY codigo_b, cap;",
+             "SELECT b_id, cap - COUNT(member) AS free_room\nFROM (VALUES ('N', 2)) AS b(b_id, cap)\nLEFT JOIN (VALUES ('N', 's1')) AS f(b_id, member) USING (b_id)\nGROUP BY b_id, cap;"},
+            {"LEFT JOIN preserva baias vazias, COUNT(fl.tag) conta apenas ocupantes reais e HAVING filtra onde ainda sobra vaga.",
+             "LEFT JOIN preserves empty pens, COUNT(fl.tag) counts actual occupants, and HAVING keeps pens with free slots."}))
     });
     for (auto& etapa : tesoura.etapas) {
         etapa.missao.painel = PainelPedagogico::baias;
@@ -226,7 +281,14 @@ CREATE TRIGGER audit_order AFTER UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION 
             direitos, {"O vigia pode consultar os originais com a escrita bloqueada. "
                       "Cobre aponta para a luz vermelha do rádio. «Se acender, o Arquivo inteiro ouve. Vamos ensaiar antes.»",
                       "The guard can now consult the originals with writes locked out. "
-                      "Cobre points to the radio's red light. “If that comes on, the whole Archive can hear us. Let's rehearse first.”"}),
+                      "Cobre points to the radio's red light. “If that comes on, the whole Archive can hear us. Let's rehearse first.”"},
+            {"DCL / GRANT SELECT e REVOKE UPDATE", "DCL / GRANT SELECT and REVOKE UPDATE"},
+            {"Menor privilégio: GRANT SELECT ON orders TO guard libera a leitura e REVOKE UPDATE ON orders FROM guard retira a permissão de escrita.",
+             "Least privilege: GRANT SELECT ON orders TO guard enables read access and REVOKE UPDATE ON orders FROM guard removes write access."},
+            {"-- Forma DCL:\n-- GRANT SELECT ON tabela TO papel;\n-- REVOKE UPDATE ON tabela FROM papel;",
+             "-- DCL shape:\n-- GRANT SELECT ON table TO role;\n-- REVOKE UPDATE ON table FROM role;"},
+            {"GRANT autoriza a consulta das ordens pelo papel guard e REVOKE bloqueia qualquer alteração.",
+             "GRANT lets the guard role read orders while REVOKE blocks modifications."}),
             {"SELECT has_table_privilege('guard','orders','SELECT') AND NOT has_table_privilege('guard','orders','UPDATE') AS \"Dê apenas leitura ao vigia\";",
              "SELECT has_table_privilege('guard','orders','SELECT') AND NOT has_table_privilege('guard','orders','UPDATE') AS \"Give the guard read access and remove write access\";"},
             idioma, {"GRANT", "REVOKE"}, direitos),
@@ -243,7 +305,14 @@ CREATE TRIGGER audit_order AFTER UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION 
             {"O ensaio foi descartado. A lista de ordens autorizadas está em clearance. "
              "O vigia devolve as fichas. «A voz que sair daqui agora é sua, Cobre.»",
              "The rehearsal was discarded. The authorized orders are now listed in clearance. "
-             "The guard hands back the slips. “It's your voice they'll hear now, Cobre.”"}),
+             "The guard hands back the slips. “It's your voice they'll hear now, Cobre.”"},
+            {"TCL / BEGIN, UPDATE e ROLLBACK", "TCL / BEGIN, UPDATE and ROLLBACK"},
+            {"Dentro de BEGIN ... ROLLBACK, o UPDATE dispara o aviso de ensaio do painel, mas o ROLLBACK desfaz completamente a gravação e deixa todas as ordens como estavam.",
+             "Inside BEGIN ... ROLLBACK, UPDATE triggers the console rehearsal notice, while ROLLBACK completely discards the write and leaves every order unchanged."},
+            {"-- Roteiro de ensaio:\n-- BEGIN;\n-- UPDATE ...;\n-- ROLLBACK;",
+             "-- Rehearsal script:\n-- BEGIN;\n-- UPDATE ...;\n-- ROLLBACK;"},
+            {"BEGIN abre a transação de teste, UPDATE ensaia a ordem 2 e ROLLBACK restaura o estado 'queued' das três ordens.",
+             "BEGIN opens the test transaction, UPDATE rehearses order 2, and ROLLBACK restores all three orders to 'queued'."}),
             {"SELECT count(*)=3 AND bool_and(status='queued') AS \"Preserve o estado de todas as ordens\" FROM orders;",
              "SELECT count(*)=3 AND bool_and(status='queued') AS \"Preserve the state of every order\" FROM orders;"},
             idioma, {"BEGIN", "order=test", "ROLLBACK"},
@@ -260,7 +329,14 @@ CREATE TRIGGER audit_order AFTER UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION 
              "Filter the orders against the IDs in clearance: WHERE id IN (SELECT id FROM clearance), or UPDATE ... FROM clearance, like the pen shuffle in the Workshop. In the log, INSERT ... SELECT with ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status."},
             "BEGIN; UPDATE orders SET status='sent' WHERE id IN (SELECT id FROM clearance);\n"
             "INSERT INTO broadcast_log SELECT id, 'sent' FROM clearance ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status; COMMIT;",
-            {"O rádio transmite só o que consta na lista.", "The radio transmits only the cleared orders."}),
+            {"O rádio transmite só o que consta na lista.", "The radio transmits only the cleared orders."},
+            {"TCL + INSERT ... SELECT ... ON CONFLICT", "TCL + INSERT ... SELECT ... ON CONFLICT"},
+            {"Numa única transação (BEGIN ... COMMIT), atualize orders para os IDs em clearance e sincronize broadcast_log com INSERT INTO broadcast_log SELECT id, 'sent' FROM clearance ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status; para atualizar também a ordem que já tinha linha antiga.",
+             "Within one transaction (BEGIN ... COMMIT), update orders for IDs in clearance and sync broadcast_log via INSERT INTO broadcast_log SELECT id, 'sent' FROM clearance ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status; so any existing row is updated too."},
+            {"-- Upsert a partir de SELECT:\n-- INSERT INTO diario SELECT id, 'sent' FROM lista\n-- ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status;",
+             "-- Upsert from SELECT:\n-- INSERT INTO log_tbl SELECT id, 'sent' FROM list_tbl\n-- ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status;"},
+            {"BEGIN e COMMIT tornam a atualização das ordens e o upsert em broadcast_log atômicos: ambos valem juntos.",
+             "BEGIN and COMMIT make the order update and the broadcast_log upsert atomic: both take effect together."}),
             {"SELECT count(*)=3 AND bool_and(orders.status=CASE WHEN cl.id IS NULL THEN 'queued' ELSE 'sent' END) AS \"Envie exatamente as ordens autorizadas\", "
              "(SELECT count(*) FROM broadcast_log)=(SELECT count(*) FROM clearance) AND NOT EXISTS (SELECT id, 'sent' FROM clearance EXCEPT SELECT order_id, status FROM broadcast_log) "
              "AS \"Registre no diário só as ordens enviadas\" FROM orders LEFT JOIN clearance cl USING (id);",
@@ -307,7 +383,14 @@ CREATE TRIGGER audit_signal AFTER UPDATE ON signals FOR EACH ROW EXECUTE FUNCTIO
             {"A posição de cada ovelha agora está em crossing_queue. Nuvem olha a ponte. «Eu vou na primeira turma?» "
              "Oito responde: «Vamos chamar uma de cada pista.»",
              "Each sheep's position now appears in crossing_queue. Nuvem looks at the bridge. “Am I in the first group?” "
-             "Oito says, “We'll call one from each lane.”"}),
+             "Oito says, “We'll call one from each lane.”"},
+            {"ROW_NUMBER() OVER (PARTITION BY ...)", "ROW_NUMBER() OVER (PARTITION BY ...)"},
+            {"ROW_NUMBER() OVER (PARTITION BY lane ORDER BY urgency DESC, id) cria uma numeração independente por pista a partir de 1, sem colapsar as linhas.",
+             "ROW_NUMBER() OVER (PARTITION BY lane ORDER BY urgency DESC, id) numbers rows from 1 independently inside each lane without collapsing rows."},
+            {"SELECT faixa, ROW_NUMBER() OVER (PARTITION BY faixa ORDER BY prio DESC, id) AS pos\nFROM (VALUES (1, 'A', 5), (2, 'A', 9), (3, 'B', 4)) AS v(id, faixa, prio);",
+             "SELECT grp, ROW_NUMBER() OVER (PARTITION BY grp ORDER BY prio DESC, id) AS pos\nFROM (VALUES (1, 'A', 5), (2, 'A', 9), (3, 'B', 4)) AS v(id, grp, prio);"},
+            {"PARTITION BY lane reinicia a contagem em cada pista e ORDER BY urgency DESC, id define a ordem exata da fila.",
+             "PARTITION BY lane restarts numbering per lane and ORDER BY urgency DESC, id sets the exact queue order."}),
             "crossing_queue"),
         consulta(r.objetivo(
             {"Primeiro grupo", "First group"},
@@ -322,7 +405,14 @@ CREATE TRIGGER audit_signal AFTER UPDATE ON signals FOR EACH ROW EXECUTE FUNCTIO
             {"O quadro dispatch guarda o primeiro grupo e o número de ovelhas atrás dele. "
              "O Relojoeiro encosta na sirene. «Se ela tocar fora de hora, ninguém dá um passo.»",
              "The dispatch board records the first group and the sheep waiting behind it. "
-             "The Clockmaker puts a paw on the siren. “If it goes off at the wrong time, nobody moves.”"}), "dispatch"),
+             "The Clockmaker puts a paw on the siren. “If it goes off at the wrong time, nobody moves.”"},
+            {"CTE + JOIN por pista", "CTE + JOIN by lane"},
+            {"Calcule COUNT(*) - 1 por lane numa CTE sizes e ligue essa CTE à linha position = 1 de cada pista com ON s.lane = q.lane (ou USING (lane), atalho quando a coluna tem o mesmo nome nos dois lados).",
+             "Compute COUNT(*) - 1 per lane in a sizes CTE and join it to each lane's position = 1 row using ON s.lane = q.lane (or USING (lane), a shorthand when both sides share the column name)."},
+            {"WITH t AS (SELECT faixa, COUNT(*) - 1 AS resto FROM (VALUES ('A', 1), ('A', 2)) AS f(faixa, p) GROUP BY faixa)\nSELECT f.faixa, t.resto FROM (VALUES ('A', 1)) AS f(faixa, p) JOIN t ON t.faixa = f.faixa WHERE f.p = 1;",
+             "WITH t AS (SELECT grp, COUNT(*) - 1 AS rest FROM (VALUES ('A', 1), ('A', 2)) AS f(grp, p) GROUP BY grp)\nSELECT f.grp, t.rest FROM (VALUES ('A', 1)) AS f(grp, p) JOIN t ON t.grp = f.grp WHERE f.p = 1;"},
+            {"A CTE sizes calcula quantas ovelhas sobram atrás da líder; o JOIN com q.position = 1 anexa o id da primeira de cada pista.",
+             "The sizes CTE computes how many sheep remain behind the leader; joining on q.position = 1 attaches each lane's first id."}), "dispatch"),
         alteracao(r.objetivo(
             {"Marca no relógio", "A mark on the clock"},
             {"«Teste a sirene falsa sem perder a abertura da ponte. Use a marca no relógio.»",
@@ -336,7 +426,14 @@ CREATE TRIGGER audit_signal AFTER UPDATE ON signals FOR EACH ROW EXECUTE FUNCTIO
             {"O aviso falso foi cancelado. A ponte libera só o grupo que já estava no quadro. "
              "Nuvem chama da outra margem: «Ainda vejo gente esperando. A gente fica aqui até todas passarem.»",
              "The false alarm was canceled. The bridge admits only the group already on the board. "
-             "Nuvem calls from the far bank, “I can still see sheep waiting. We'll stay here until they're all across.”"}),
+             "Nuvem calls from the far bank, “I can still see sheep waiting. We'll stay here until they're all across.”"},
+            {"TCL / SAVEPOINT e ROLLBACK TO", "TCL / SAVEPOINT and ROLLBACK TO"},
+            {"BEGIN -> UPDATE bridge -> SAVEPOINT -> UPDATE decoy -> ROLLBACK TO SAVEPOINT -> COMMIT: tudo antes do SAVEPOINT sobrevive, e tudo depois dele é descartado.",
+             "BEGIN -> UPDATE bridge -> SAVEPOINT -> UPDATE decoy -> ROLLBACK TO SAVEPOINT -> COMMIT: changes before the SAVEPOINT survive, while changes after it are undone."},
+            {"-- Linha do tempo:\n-- BEGIN -> UPDATE bridge -> SAVEPOINT m -> UPDATE decoy -> ROLLBACK TO m -> COMMIT;",
+             "-- Timeline:\n-- BEGIN -> UPDATE bridge -> SAVEPOINT m -> UPDATE decoy -> ROLLBACK TO m -> COMMIT;"},
+            {"O SAVEPOINT protege a abertura de bridge; ROLLBACK TO desfaz apenas o disparo de decoy antes do COMMIT.",
+             "SAVEPOINT protects opening bridge; ROLLBACK TO undoes only the decoy trigger prior to COMMIT."}),
             {"SELECT count(*)=2 AND bool_and(status=CASE name WHEN 'bridge' THEN 'open' ELSE 'hold' END) AS \"Mantenha ponte aberta e sirene falsa em espera\" FROM signals;",
              "SELECT count(*)=2 AND bool_and(status=CASE name WHEN 'bridge' THEN 'open' ELSE 'hold' END) AS \"Keep the bridge open and the decoy on hold\" FROM signals;"},
             idioma, {"BEGIN", "bridge=open", "SAVEPOINT", "decoy=open", "ROLLBACK", "COMMIT"},
@@ -351,7 +448,14 @@ CREATE TRIGGER audit_signal AFTER UPDATE ON signals FOR EACH ROW EXECUTE FUNCTIO
             "crossing_queue(id, lane, position)",
             {"Agrupe a fila restante por lane e conte suas linhas.", "Group the remaining queue by lane and count its rows."},
             "SELECT lane, COUNT(*) FROM crossing_queue GROUP BY lane;",
-            {"Oito vê a fila desaparecer do último degrau.", "Oito watches the line disappear from the last step."}))
+            {"Oito vê a fila desaparecer do último degrau.", "Oito watches the line disappear from the last step."},
+            {"GROUP BY / COUNT(*)", "GROUP BY / COUNT(*)"},
+            {"Como crossing_queue só contém quem ainda espera, basta agrupar por lane e contar com COUNT(*).",
+             "Because crossing_queue holds only sheep still waiting, grouping by lane and counting with COUNT(*) lists every active lane."},
+            {"SELECT faixa, COUNT(*) FROM (VALUES ('A'), ('A'), ('B')) AS v(faixa) GROUP BY faixa;",
+             "SELECT grp, COUNT(*) FROM (VALUES ('A'), ('A'), ('B')) AS v(grp) GROUP BY grp;"},
+            {"GROUP BY lane agrupa as ovelhas restantes por pista e COUNT(*) devolve o tamanho de cada fila.",
+             "GROUP BY lane groups remaining sheep per lane and COUNT(*) returns each queue's headcount."}))
     });
 }
 
@@ -372,12 +476,14 @@ Chefe farol(Idioma idioma) {
         {"O cabo da viseira entrou na rede de rádio. Use as portas de signal_ports como origem. "
          "Duna escuta o chiado e sussurra: «Dessa vez eu ouvi alguém respirar do outro lado.»",
          "The visor cable joined the radio network. Use the ports in signal_ports as your starting points. "
-         "Duna listens to the static and whispers, “This time I heard someone breathing on the other end.”"}), "signal_ports");
-    portas.missao.licao = Frase{
-        "CROSS JOIN produz todas as combinações. Dois circuitos e um lado produzem duas linhas. Se houvesse três lados, seriam seis. A tabela de abrigo tem uma linha porque sua escolha já foi registrada.",
-        "CROSS JOIN produces every combination. Two circuits and one side produce two rows. Three sides would produce six rows. The shelter table has one row because your choice has already been recorded."
-    }.em(idioma);
-    portas.missao.tema = "CROSS JOIN";
+         "Duna listens to the static and whispers, “This time I heard someone breathing on the other end.”"},
+        {"CROSS JOIN / concatenação ||", "CROSS JOIN / || concatenation"},
+        {"CROSS JOIN produz todas as combinações. Dois circuitos e um lado produzem duas linhas. Se houvesse três lados, seriam seis. A tabela de abrigo tem uma linha porque sua escolha já foi registrada. O operador || cola textos, como 'arco' || '-' || 'crista'.",
+         "CROSS JOIN produces every combination. Two circuits and one side produce two rows. Three sides would produce six rows. The shelter table has one row because your choice has already been recorded. The || operator concatenates strings, such as 'arc' || '-' || 'ridge'."},
+        {"SELECT c || '-' || l AS porta FROM (VALUES ('a'), ('b')) AS x(c) CROSS JOIN (VALUES ('norte')) AS y(l);",
+         "SELECT c || '-' || s AS p FROM (VALUES ('a'), ('b')) AS x(c) CROSS JOIN (VALUES ('north')) AS y(s);"},
+        {"CROSS JOIN pareia cada circuito ativo com a linha única de shelter_control, e || monta o identificador da porta.",
+         "CROSS JOIN pairs every active circuit with shelter_control's single row, and || builds the port identifier."}), "signal_ports");
     portas.efeito += R"SQL(
 CREATE TABLE links AS
  SELECT * FROM common_links
@@ -420,7 +526,14 @@ INSERT INTO common_links VALUES ('core','antenna'),('antenna','core'),('antenna'
             {"O rebanho sai da luz. O seu lado de acesso agora está marcado no painel. "
              "Oito fala pelo rádio: «Contei cinco. Pode subir. Daqui eu enxergo o refletor.»",
              "The flock is out of the light. Your approach is now marked on the console. "
-             "Oito radios in, “I counted five. You can climb now. I can see the searchlight from here.”"}),
+             "Oito radios in, “I counted five. You can climb now. I can see the searchlight from here.”"},
+            {"UPDATE + índice parcial", "UPDATE + partial index"},
+            {"Inspecione shelter_routes para achar uma rota onde cabem 5 ovelhas ('ridge' ou 'tunnel'), grave-a em shelter_control com UPDATE e crie o índice parcial CREATE INDEX ON tendons (part) WHERE controllable;",
+             "Inspect shelter_routes for a route fitting 5 sheep ('ridge' or 'tunnel'), write it into shelter_control with UPDATE, and create the partial index CREATE INDEX ON tendons (part) WHERE controllable;"},
+            {"-- Índice parcial booleano:\n-- CREATE INDEX ON tabela (coluna) WHERE ativo;",
+             "-- Boolean partial index:\n-- CREATE INDEX ON table (column) WHERE is_active;"},
+            {"O UPDATE escolhe o abrigo com capacidade >= 5 e CREATE INDEX ... WHERE controllable indexa apenas os tendões acionáveis.",
+             "UPDATE records a shelter with slots >= 5 and CREATE INDEX ... WHERE controllable indexes only operable tendons."}),
             {"SELECT count(*)=1 AND bool_and(id=1 AND plan IN ('ridge','tunnel') AND slots>=5) IS TRUE AS \"Escolha um abrigo para as cinco ovelhas\", "
              "EXISTS (SELECT FROM pg_index WHERE indrelid='tendons'::regclass AND pg_get_indexdef(indexrelid, 1, true)='part' AND pg_get_expr(indpred, indrelid)='controllable') "
              "AS \"Indexe a peça só nos tendões controláveis\" FROM shelter_control LEFT JOIN shelter_routes USING (plan);",
@@ -442,7 +555,14 @@ INSERT INTO common_links VALUES ('core','antenna'),('antenna','core'),('antenna'
             {"As juntas expostas ficaram em weak_points. O braço ainda bloqueia o sinal. "
              "Íris encosta a orelha no traje. «Tem peça que responde e peça que só finge. Escuta antes de mexer.»",
              "The exposed joints appear in weak_points. The arm still blocks the signal. "
-             "Íris puts her ear to the suit. “Some parts respond. Some only sound like they do. Listen before you touch anything.”"}), "weak_points"),
+             "Íris puts her ear to the suit. “Some parts respond. Some only sound like they do. Listen before you touch anything.”"},
+            {"JOIN + LEFT JOIN anti-join", "JOIN + LEFT JOIN anti-join"},
+            {"Primeiro filtre armour pelo lado gravado em shelter_control com JOIN; depois use LEFT JOIN shields e WHERE sh.part IS NULL para achar as peças desprotegidas desse lado.",
+             "First match armour to the side stored in shelter_control with JOIN; then LEFT JOIN shields and filter WHERE sh.part IS NULL to find unshielded pieces on that side."},
+            {"SELECT a.k FROM (VALUES ('p1', 'N'), ('p2', 'N')) AS a(k, s)\nLEFT JOIN (VALUES ('p1')) AS b(k) ON b.k = a.k WHERE b.k IS NULL;",
+             "SELECT a.k FROM (VALUES ('p1', 'N'), ('p2', 'N')) AS a(k, s)\nLEFT JOIN (VALUES ('p1')) AS b(k) ON b.k = a.k WHERE b.k IS NULL;"},
+            {"JOIN seleciona apenas as peças do lado do abrigo; LEFT JOIN shields com sh.part IS NULL devolve as juntas sem escudo.",
+             "JOIN keeps only pieces on the shelter's side; LEFT JOIN shields with sh.part IS NULL returns unshielded joints."}), "weak_points"),
         consulta(r.objetivo(
             {"Tendões do braço", "Arm tendons"},
             {"«Só mexa nos circuitos ligados a uma junta exposta que respondam em todos os seus tendões.»",
@@ -456,7 +576,14 @@ INSERT INTO common_links VALUES ('core','antenna'),('antenna','core'),('antenna'
             {"O braço ergue. O painel active_circuits registra os circuitos que responderam. "
              "«A viseira acendeu», diz Cobre. «Se conseguir chegar até ela, eu passo o cabo daqui.»",
              "The arm rises. The active_circuits panel records the circuits that responded. "
-             "“The visor lit up,” says Cobre. “If you can get to it, I'll pass you the cable from here.”"}), "active_circuits"),
+             "“The visor lit up,” says Cobre. “If you can get to it, I'll pass you the cable from here.”"},
+            {"GROUP BY / agregação condicional no HAVING", "GROUP BY / conditional aggregation in HAVING"},
+            {"Não filtre tendons no WHERE, pois você precisa enxergar todos os tendões do circuito para saber se algum é incontrolável! Faça LEFT JOIN weak_points, agrupe por circuit e exija no HAVING que COUNT(wp.part) > 0 e que a soma de tendões não controláveis (SUM(CASE WHEN NOT tn.controllable THEN 1 ELSE 0 END)) seja zero.",
+             "Do not filter tendons in WHERE, because you must inspect every tendon of a circuit to verify none is uncontrollable! LEFT JOIN weak_points, group by circuit, and require in HAVING both COUNT(wp.part) > 0 and SUM(CASE WHEN NOT tn.controllable THEN 1 ELSE 0 END) = 0."},
+            {"SELECT g FROM (VALUES ('C1', true), ('C2', true), ('C2', false)) AS v(g, ok)\nGROUP BY g HAVING SUM(CASE WHEN NOT ok THEN 1 ELSE 0 END) = 0;",
+             "SELECT g FROM (VALUES ('C1', true), ('C2', true), ('C2', false)) AS v(g, ok)\nGROUP BY g HAVING SUM(CASE WHEN NOT ok THEN 1 ELSE 0 END) = 0;"},
+            {"LEFT JOIN weak_points marca quais peças estão expostas sem esconder os demais tendões; HAVING exige ao menos uma peça exposta e zero tendões incontroláveis.",
+             "LEFT JOIN weak_points flags exposed pieces without hiding other tendons; HAVING requires at least one exposed piece and zero uncontrollable tendons."}), "active_circuits"),
         std::move(portas),
         consulta(r.objetivo(
             {"O eco da viseira", "The visor's echo"},
@@ -468,7 +595,14 @@ INSERT INTO common_links VALUES ('core','antenna'),('antenna','core'),('antenna'
             {"Use WITH RECURSIVE e UNION numa CTE de uma coluna. A âncora vem de signal_ports.",
              "Use WITH RECURSIVE and UNION in a one-column CTE. Take the anchor from signal_ports."},
             "WITH RECURSIVE signal(point) AS (SELECT port FROM signal_ports UNION SELECT lk.destination FROM links lk JOIN signal sg ON sg.point=lk.origin) SELECT point FROM signal;",
-            {"O último eco chega ao rádio. Uma voz atravessa o ruído.", "The last echo reaches the radio. A voice cuts through the noise."}))
+            {"O último eco chega ao rádio. Uma voz atravessa o ruído.", "The last echo reaches the radio. A voice cuts through the noise."},
+            {"WITH RECURSIVE / UNION com múltiplas raízes", "WITH RECURSIVE / multi-root UNION"},
+            {"A âncora de WITH RECURSIVE pode ser um SELECT sobre uma tabela inteira (SELECT port FROM signal_ports), iniciando a busca de todas as portas ao mesmo tempo. UNION sem ALL descarta nós já visitados e encerra ciclos.",
+             "A WITH RECURSIVE anchor can be a SELECT over an entire table (SELECT port FROM signal_ports), launching traversal from every port simultaneously. UNION without ALL drops already-visited nodes and terminates cycles."},
+            {"WITH RECURSIVE r(n) AS (\n  SELECT v FROM (VALUES ('A'), ('B')) AS ini(v)\n  UNION\n  SELECT d FROM (VALUES ('A', 'C'), ('C', 'A')) AS e(o, d) JOIN r ON r.n = e.o\n) SELECT n FROM r ORDER BY n;",
+             "WITH RECURSIVE r(n) AS (\n  SELECT v FROM (VALUES ('A'), ('B')) AS init(v)\n  UNION\n  SELECT d FROM (VALUES ('A', 'C'), ('C', 'A')) AS e(o, d) JOIN r ON r.n = e.o\n) SELECT n FROM r ORDER BY n;"},
+            {"A âncora carrega todas as portas de signal_ports; o passo recursivo avança por links e UNION garante uma linha por ponto alcançado.",
+             "The anchor loads all ports from signal_ports; the recursive step follows links and UNION guarantees one row per reachable node."}))
     });
 }
 
@@ -536,7 +670,8 @@ void localizarEncontro(Chefe& encontro, std::deque<std::string>& textos, std::st
     trocar(encontro.dados);
     for (auto& etapa : encontro.etapas) {
         auto& m = etapa.missao;
-        for (auto* trecho : {&m.fala, &m.objetivo, &m.dados, &m.dica, &m.exemplo, &m.verificacao, &m.recompensa}) {
+        for (auto* trecho : {&m.tema, &m.fala, &m.licao, &m.objetivo, &m.dados, &m.dica, &m.exemplo,
+                             &m.verificacao, &m.recompensa, &m.exemploDidatico, &m.explicacaoDoModelo}) {
             trocar(*trecho);
         }
         for (auto& passo : m.passos) {

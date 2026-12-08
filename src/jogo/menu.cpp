@@ -238,6 +238,14 @@ constexpr ComandoDeCena comandosDoMenu[] = {
 };
 
 Cena acaoMenu(Partida& p, std::string_view cmd) {
+    if (cmd.starts_with("pastor ") && atalhosDeTesteAtivos()) {
+        aplicarSegredo(p, cmd.substr(7));
+        return Cena::menu;
+    }
+    if (cmd.starts_with("guia ") || cmd.starts_with("guide ")) {
+        guiaSql(p, cmd.substr(cmd.find(' ') + 1));
+        return Cena::menu;
+    }
     if (const auto* comando = comandoDeCena(comandosDoMenu, cmd)) {
         return comando->acao(p).value_or(Cena::menu);
     }

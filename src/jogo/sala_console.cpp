@@ -196,9 +196,13 @@ void apresentarSala(const Partida& p, BancadaSql& b, std::string_view titulo) {
     }
     std::cout << t.cor(m.personagem, "1;93") << '\n';
     t.paragrafo(m.fala);
-    if (!p.semAjudas() && !m.tema.empty()) {
-        t.titulo(m.tema);
-        t.paragrafo(m.licao);
+    if (!p.semAjudas() && (!m.tema.empty() || !m.licao.empty())) {
+        if (!m.tema.empty()) {
+            t.titulo(m.tema);
+        }
+        if (!m.licao.empty()) {
+            t.paragrafo(m.licao);
+        }
     }
     std::cout << '\n' << t.cor(texto("Seu objetivo", "Your objective"), "1;97") << '\n';
     t.paragrafo(m.objetivo);

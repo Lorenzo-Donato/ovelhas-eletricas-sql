@@ -20,8 +20,8 @@ void listarFichas(Partida& p, std::span<const FichaSql> fichas, std::span<const 
     for (std::size_t i = 0; i < praticas.size(); ++i) {
         std::cout << "  [" << fichas.size() + i + 1 << "] " << praticas[i].titulo << '\n';
     }
-    std::cout << texto("  Escolha uma ficha. Enter ou voltar fecha o caderno.\n",
-                       "  Pick a card. Enter or back closes the notebook.\n");
+    std::cout << texto("  Escolha o número de uma ficha ou digite um termo (ex.: join, cte, null). Enter ou voltar fecha o caderno.\n",
+                       "  Pick a card number or type a keyword (e.g. join, cte, null). Enter or back closes the notebook.\n");
 }
 
 void demonstrar(Partida& p, const FichaSql& ficha) {
@@ -125,17 +125,72 @@ void abrirFicha(const Partida& p, const FichaSql& ficha) {
     }
     std::cout << '\n';
 }
+
+const FichaSql* buscarFichas(const Partida& p, std::span<const FichaSql> fichas, std::span<const FichaSql> praticas,
+                             std::string_view bruto) {
+    auto termo = minusculas(aparar(bruto));
+    for (const std::string_view prefixo : {"busca ", "buscar ", "search ", "find "}) {
+        if (termo.starts_with(prefixo)) {
+            termo = aparar(std::string_view(termo).substr(prefixo.size()));
+            break;
+        }
+    }
+    if (termo.size() < 2) {
+        return nullptr;
+    }
+    std::vector<std::pair<std::size_t, const FichaSql*>> achadas;
+    const auto testar = [&](std::size_t indice, const FichaSql& f) {
+        const auto t = minusculas(std::string(f.titulo));
+        const auto id = minusculas(std::string(f.ideia));
+        const auto ex = minusculas(std::string(f.exemplo));
+        const auto ob = minusculas(std::string(f.objetivo));
+        if (t.find(termo) != std::string::npos || id.find(termo) != std::string::npos
+            || ex.find(termo) != std::string::npos || ob.find(termo) != std::string::npos) {
+            achadas.emplace_back(indice, &f);
+        }
+    };
+    for (std::size_t i = 0; i < fichas.size(); ++i) {
+        testar(i + 1, fichas[i]);
+    }
+    for (std::size_t i = 0; i < praticas.size(); ++i) {
+        testar(fichas.size() + i + 1, praticas[i]);
+    }
+    if (achadas.empty()) {
+        std::cout << texto("  Nenhuma ficha encontrada para «", "  No card matched “") << limpo(termo)
+                  << texto("». Digite m para listar todas.\n", "”. Type m to list every card.\n");
+        return nullptr;
+    }
+    if (achadas.size() == 1) {
+        abrirFicha(p, *achadas.front().second);
+        return achadas.front().second;
+    }
+    p.terminal.titulo(texto("Fichas encontradas", "Matching cards"));
+    for (const auto& [numero, ficha] : achadas) {
+        std::cout << "  [" << numero << "] " << ficha->titulo << '\n';
+    }
+    std::cout << texto("  Digite o número da ficha desejada ou outro termo de busca.\n",
+                       "  Enter a card number to open it, or try another search term.\n");
+    return nullptr;
+}
 }
 
-void guiaSql(Partida& p) {
+void guiaSql(Partida& p, std::string_view inicial) {
     if (p.semAjudas()) {
         avisarSemAjuda(p);
         return;
     }
     const auto fichas = fichasSql();
     const auto praticas = fichasDePraticaSql();
-    listarFichas(p, fichas, praticas);
     const FichaSql* aberta = nullptr;
+    const auto consultaInicial = minusculas(aparar(inicial));
+    if (consultaInicial.empty()) {
+        listarFichas(p, fichas, praticas);
+    } else if (const auto ficha = escolher(fichas, praticas, consultaInicial)) {
+        aberta = ficha;
+        abrirFicha(p, *ficha);
+    } else {
+        aberta = buscarFichas(p, fichas, praticas, consultaInicial);
+    }
     while (const auto linha = p.terminal.ler(texto("guia> ", "guide> "))) {
         const auto cmd = minusculas(aparar(*linha));
         if (cmd.empty() || atende("voltar|back", cmd)) {
@@ -150,9 +205,11 @@ void guiaSql(Partida& p) {
         } else if (const auto ficha = escolher(fichas, praticas, cmd)) {
             aberta = ficha;
             abrirFicha(p, *ficha);
+        } else if (cmd.size() >= 2) {
+            aberta = buscarFichas(p, fichas, praticas, cmd);
         } else {
-            std::cout << texto("  Digite o número de uma ficha ou m para listar.\n",
-                               "  Enter a card number or m for the list.\n");
+            std::cout << texto("  Digite o número de uma ficha, um termo de busca ou m para listar.\n",
+                               "  Enter a card number, a search keyword, or m for the list.\n");
         }
     }
 }

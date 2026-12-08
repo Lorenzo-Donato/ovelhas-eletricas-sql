@@ -236,6 +236,15 @@ Cena mapaExpansao(Partida& p) {
             if (const auto destino = comando->acao(p)) {
                 return *destino;
             }
+        } else if (cmd.starts_with("pastor ") && atalhosDeTesteAtivos()) {
+            if (aplicarSegredo(p, cmd.substr(7))) {
+                return Cena::mapa;
+            }
+        } else if (cmd.starts_with("guia ") || cmd.starts_with("guide ")) {
+            guiaSql(p, cmd.substr(cmd.find(' ') + 1));
+        } else if (cmd.starts_with('/') || cmd.starts_with("select ") || cmd.starts_with("with ")) {
+            std::cout << texto("  Pressione e (ou Enter) para abrir o desafio selecionado antes de enviar SQL ou comandos com /.\n",
+                               "  Press e (or Enter) to open the selected challenge before running SQL or / commands.\n");
         } else {
             std::cout << texto("  Comando desconhecido. Use ", "  Unknown command. Use ") << intervalo(f)
                       << texto(", e, m, mapa ou ajuda.\n", ", e, m, map, or help.\n");
