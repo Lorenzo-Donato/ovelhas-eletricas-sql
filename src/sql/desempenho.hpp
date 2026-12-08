@@ -12,8 +12,11 @@
 inline constexpr int etapasDoDevorador = 4;
 
 struct MedicaoDesempenho {
+    bool valida = false;
     double tempoMs = 0.0;
-    std::int64_t blocos = 0;
+    std::int64_t blocosLidos = 0;       // Shared Hit Blocks + Shared Read Blocks
+    std::int64_t blocosModificados = 0; // Shared Dirtied Blocks
+    std::int64_t blocosEscritos = 0;    // Shared Written Blocks
     std::string plano;
     bool usaSeqScan = false;
     bool usaIndexOnly = false;
@@ -28,6 +31,7 @@ struct AvaliacaoDevorador {
     bool planejadorLimpo = false;
     MedicaoDesempenho base;
     MedicaoDesempenho atual;
+    MedicaoDesempenho leituraBase;
     MedicaoDesempenho leituraAtual;
     double aceleracao = 1.0;
     double reducaoBlocos = 0.0;
@@ -58,6 +62,7 @@ public:
     int fase() const { return fase_; }
     const FaseDevoradorInfo& info() const { return info_; }
     const MedicaoDesempenho& base() const { return base_; }
+    const Resultado& resultadoBase() const { return resultadoBase_; }
     std::int64_t bytesIndicesBase() const { return bytesIndicesBase_; }
 
     Resultado executarSql(std::string_view sql);
@@ -70,18 +75,21 @@ public:
 private:
     static Missao missaoDaFase(int fase);
     static MedicaoDesempenho analisarPlanoJson(std::string_view json, std::string_view tabelaAlvo);
-    MedicaoDesempenho medirConsulta(std::string_view sql, bool emRollback = false);
-    std::int64_t medirBytesIndicesUsuario();
-    int contarIndicesUsuario();
-    std::string assinaturaTabela();
+    pg::Conexao abrirSessaoMedicao() const;
+    MedicaoDesempenho medirConsulta(pg::Conexao& conn, std::string_view sql, bool emRollback = false);
+    std::int64_t medirBytesIndicesUsuario(pg::Conexao& conn);
+    int contarIndicesUsuario(pg::Conexao& conn);
+    std::string assinaturaIntegralConfiavel();
     bool verificarPlanejadorLimpo();
 
+    std::string dsn_;
     int fase_ = 0;
     FaseDevoradorInfo info_;
     Missao missao_;
     Laboratorio laboratorio_;
     pg::Conexao sessao_;
     MedicaoDesempenho base_;
+    MedicaoDesempenho leituraBase_;
     std::int64_t bytesIndicesBase_ = 0;
     std::string assinaturaBase_;
     Resultado resultadoBase_;
