@@ -1,6 +1,7 @@
 #include "motor/arquivo.hpp"
 #include "motor/conquistas.hpp"
 #include "motor/horizonte.hpp"
+#include "motor/jornadas.hpp"
 #include "motor/pasto_livre.hpp"
 #include "campanha/apoteose.hpp"
 #include "campanha/catalogo.hpp"
@@ -19,6 +20,7 @@
 #include "terminal/terminal.hpp"
 
 #include <algorithm>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -116,7 +118,7 @@ void migrarVersaoTres() {
     std::stringstream regravado;
     escreverJornada(regravado, j);
     const auto reaberto = lerJornada(regravado);
-    conferir(regravado.str().starts_with("ovelhas-13\n") && reaberto.selecao == primeiraNova
+    conferir(regravado.str().starts_with("ovelhas-14\n") && reaberto.selecao == primeiraNova
                  && reaberto.consultasResolvidas() == 9,
              "O save atualizado deve manter sessões da Bancada de Bolso.");
 }
@@ -179,7 +181,7 @@ void gravarPesadeloERevisao() {
         fimCabecalho = atual.find('\n', fimCabecalho + 1);
     }
     auto fimCampanha = atual.size();
-    for (int linha = 0; linha <= 4 * totalCtf; ++linha) {
+    for (int linha = 0; linha <= 4 * totalCtf + 1; ++linha) {
         fimCampanha = atual.rfind('\n', fimCampanha - 1);
     }
     const auto dados = atual.substr(fimCabecalho, fimCampanha - fimCabecalho + 1);
@@ -1019,6 +1021,109 @@ void conferirPastoLivreEComandos() {
     mudarIdioma(Idioma::portugues);
 }
 
+void conferirCodeFreeze() {
+    mudarIdioma(Idioma::portugues);
+
+    // 1. Limite unificado de leitura/escrita (128 KiB) para desafios customizados do Pasto Livre.
+    {
+        DesafioCustom gigante;
+        gigante.titulo = "Grande Demais";
+        gigante.objetivo = std::string(limiteArquivoDesafioCustom + 256, 'x');
+        gigante.seed = "CREATE TABLE t(id int);";
+        gigante.solucao = "SELECT id FROM t;";
+        const auto tmp = std::filesystem::temp_directory_path() / "ovelhas-freeze-limit-test";
+        std::error_code ec;
+        std::filesystem::remove_all(tmp, ec);
+        bool rejeitouGravacao = false;
+        try {
+            (void)salvarDesafioCustom(tmp, gigante);
+        } catch (const std::runtime_error&) {
+            rejeitouGravacao = true;
+        }
+        conferir(rejeitouGravacao, "salvarDesafioCustom deve recusar arquivo acima do limite unificado de 128 KiB.");
+        std::string brutoGigante = serializarDesafioCustom(gigante);
+        bool rejeitouLeitura = false;
+        try {
+            (void)desserializarDesafioCustom(brutoGigante);
+        } catch (const std::runtime_error&) {
+            rejeitouLeitura = true;
+        }
+        conferir(rejeitouLeitura,
+                 "desserializarDesafioCustom deve recusar conteúdo acima do limite unificado de 128 KiB.");
+        std::filesystem::remove_all(tmp, ec);
+    }
+
+    // 2. Recuperação automática de índice corrompido (.ovelhas-save.jornadas/atual).
+    {
+        const auto tmp = std::filesystem::temp_directory_path() / "ovelhas-freeze-jornadas-test";
+        std::error_code ec;
+        std::filesystem::remove_all(tmp, ec);
+        std::filesystem::create_directories(tmp);
+        const auto caminhoBase = tmp / ".ovelhas-save";
+        {
+            Jornadas init(caminhoBase);
+            Jornada j1;
+            j1.viuPrefacio = true;
+            init.atual().salvar(j1);
+            Jornada j2;
+            j2.viuPrefacio = true;
+            j2.dificuldade = Dificuldade::dificil;
+            init.criar(j2);
+        }
+        const auto pastaJornadas = tmp / ".ovelhas-save.jornadas";
+        {
+            std::ofstream corrompido(pastaJornadas / "atual", std::ios::trunc);
+            corrompido << "lixo-corrompido\n";
+        }
+        Jornadas recuperada(caminhoBase);
+        conferir(recuperada.numero() == 2 && !recuperada.avisoRecuperacao().empty()
+                     && std::filesystem::exists(pastaJornadas / "atual.corrompido"),
+                 "Jornadas deve recuperar automaticamente um índice atual corrompido sem falhar.");
+
+        // Também recupera quando atual aponta para uma jornada inexistente.
+        {
+            std::ofstream inexistente(pastaJornadas / "atual", std::ios::trunc);
+            inexistente << "999\n";
+        }
+        Jornadas recuperadaFaltante(caminhoBase);
+        conferir(recuperadaFaltante.numero() == 2 && !recuperadaFaltante.avisoRecuperacao().empty(),
+                 "Jornadas deve recuperar quando o índice aponta para uma jornada ausente.");
+        std::filesystem::remove_all(tmp, ec);
+    }
+
+    // 3. Persistência do idioma de cada bancada em ovelhas-14 e compatibilidade com ovelhas-13.
+    {
+        Jornada j;
+        const LicaoId reparos{8, Grau::vigilia};
+        const LicaoId painel{11, Grau::vigilia};
+        j.bancada(reparos).idioma = IdiomaBancada::ingles;
+        j.bancada(reparos).comandos = {"INSERT INTO repairs VALUES ('extra', 'pasto');"};
+        j.bancada(painel).idioma = IdiomaBancada::portugues;
+        j.bancada(painel).comandos = {"UPDATE painel SET carga = 12 WHERE circuito = 'sino';"};
+
+        std::stringstream ss;
+        escreverJornada(ss, j);
+        conferir(ss.str().starts_with("ovelhas-14\n"), "O formato atual de save deve ser ovelhas-14.");
+        const auto reaberta = lerJornada(ss);
+        conferir(reaberta.bancada(reparos).idioma == IdiomaBancada::ingles
+                     && reaberta.bancada(painel).idioma == IdiomaBancada::portugues
+                     && reaberta.bancada({0, Grau::vigilia}).idioma == IdiomaBancada::legado,
+                 "ovelhas-14 deve preservar o idioma de cada bancada individualmente.");
+
+        // Remove a linha final `idiomas ...` e rebaixa o cabeçalho para ovelhas-13.
+        std::string v13 = ss.str();
+        v13.replace(0, std::string_view("ovelhas-14").size(), "ovelhas-13");
+        const auto posIdiomas = v13.rfind("idiomas ");
+        conferir(posIdiomas != std::string::npos, "ovelhas-14 deve gravar a linha final de idiomas.");
+        v13.erase(posIdiomas);
+        std::istringstream entradaV13(v13);
+        const auto migradaV13 = lerJornada(entradaV13);
+        conferir(migradaV13.bancada(reparos).idioma == IdiomaBancada::legado
+                     && migradaV13.bancada(reparos).comandos == j.bancada(reparos).comandos,
+                 "Saves ovelhas-13 devem abrir normalmente com idiomaBancada=legado.");
+    }
+}
+
 int main() {
     try {
         fechosProprios();
@@ -1027,6 +1132,7 @@ int main() {
         matrizDependenciasPedagogicas();
         desbloquearDevoradorESave();
         conferirPastoLivreEComandos();
+        conferirCodeFreeze();
         exercitarTokenizador();
         esquemaEmIngles();
         migrarLegado();

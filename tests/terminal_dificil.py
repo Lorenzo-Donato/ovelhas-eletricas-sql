@@ -99,7 +99,7 @@ def testar_pesadelo_e_revisao(pasta):
     for retorno in ("[3] Nightmare", "Unavailable in Nightmare mode.", "Signal restored", "No reviews due today."):
         assert retorno in saida, saida
     linhas = save.read_text().splitlines()
-    assert linhas[0] == "ovelhas-13" and linhas[1].split()[5] == "2" and linhas[1].split()[7] == "2"
+    assert linhas[0] == "ovelhas-14" and linhas[1].split()[5] == "2" and linhas[1].split()[7] == "2"
     # Depois dos lobos, do coliseu e de Gênesis vêm as estatísticas das salas.
     assert linhas[3].split() == ["0"] * 6
     assert linhas[4] == "genesis inicio cronos 0 leviata 0 horizonte 0 apoteose 0 devorador 0 0"
