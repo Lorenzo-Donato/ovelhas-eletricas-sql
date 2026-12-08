@@ -350,6 +350,14 @@ bool conferirExemplosDidaticos(const char* conexao) {
         {"SELECT parts[1], parts[2]::integer FROM regexp_matches('T-07', '^([A-Z])-([0-9]+)$') AS m(parts);",
          {{"T","7"}}},
         {"SELECT * FROM GENERATE_SERIES(2, 6, 2);", {{"2"}, {"4"}, {"6"}}},
+        {"SELECT (8,2) < (8,3), (7,99) < (8,3);", {{"t", "t"}}},
+        {"SELECT COUNT(*) FILTER (WHERE n > 0), COUNT(*) FROM (VALUES (-1),(2),(NULL)) AS v(n);", {{"1", "3"}}},
+        {"SELECT k, SUM(n), GROUPING(k) FROM (VALUES ('A',2),(NULL,4)) AS v(k,n) "
+         "GROUP BY GROUPING SETS ((k),()) ORDER BY GROUPING(k), k;",
+         {{"A", "2", "0"}, {std::nullopt, "4", "0"}, {std::nullopt, "6", "1"}}},
+        {"SELECT n, LAG(n) OVER (ORDER BY n), SUM(n) OVER (ORDER BY n ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) "
+         "FROM (VALUES (2),(4),(8)) AS v(n) ORDER BY n;",
+         {{"2", std::nullopt, "2"}, {"4", "2", "6"}, {"8", "4", "12"}}},
     };
     for (const auto& exemplo : exemplos) {
         const auto resultado = lab.executar(exemplo.sql);

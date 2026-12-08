@@ -1,5 +1,10 @@
 # Changelog
 
+## Ciência dos Sonhos 3.0 · Páginas, recuperação e modelos de dados
+
+- Leviatã mede páginas reais e pede a reconstrução de um arquivo a partir de um checkpoint e de um diário simplificado. Horizonte permanece disponível depois dos exercícios de índices.
+- Horizonte ganha dois objetivos opcionais sobre documentos JSONB e um índice secundário para dados chave-valor. Os saves preservam o acesso a Apoteose.
+
 ## Ciência dos Sonhos 3.0 · Conciliação e defesa da recuperação
 
 - Horizonte simula uma partição com dois escritores. Relógios vetoriais preservam as duas versões concorrentes até a resolução.

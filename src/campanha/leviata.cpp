@@ -15,7 +15,7 @@ ANALYZE readings;
 constexpr std::string_view busca = "EXPLAIN SELECT charge FROM readings WHERE station = 17 "
     "AND recorded_at >= TIMESTAMP '2142-01-03' ORDER BY recorded_at LIMIT 10;\n";
 
-const std::array<std::string, etapasDeLeviata> exemplos{
+const std::array<std::string, etapasFundamentaisLeviata> exemplos{
     std::string(busca) + "CREATE INDEX readings_station_time ON readings(station, recorded_at);",
     std::string(busca) + "CREATE INDEX readings_cover ON readings(station, recorded_at) INCLUDE (charge);",
 };
@@ -31,7 +31,7 @@ WITH usable AS (
 )
 )SQL";
 
-const std::array<std::string, etapasDeLeviata> verificar{
+const std::array<std::string, etapasFundamentaisLeviata> verificar{
     std::string(catalogo) + R"SQL(
 SELECT EXISTS (SELECT FROM usable WHERE indnkeyatts = 2 AND cols[1:2] = ARRAY['station','recorded_at'])
     AS "Use B-tree com station seguido de recorded_at";)SQL",
@@ -47,7 +47,7 @@ struct TextoLeviata {
     std::string_view dica;
 };
 
-constexpr std::array<TextoLeviata, etapasDeLeviata> pt{{
+constexpr std::array<TextoLeviata, etapasFundamentaisLeviata> pt{{
     {"A árvore do Esquecimento",
      "Um B-tree ordena chaves em páginas. O planejador pode localizar um intervalo diretamente nessas páginas, ou ler a tabela inteira se a consulta recuperar muitas linhas. Numa busca por estação e faixa de tempo, a igualdade na estação deixa as leituras do intervalo juntas no índice. Um índice com o tempo primeiro reúne leituras de várias estações no intervalo.",
      "Em readings, crie um índice B-tree de duas chaves, station como primeira e recorded_at como segunda. Use /plano para comparar a busca antes e depois. Rode /checar.",
@@ -58,7 +58,7 @@ constexpr std::array<TextoLeviata, etapasDeLeviata> pt{{
      "Coloque INCLUDE (charge) depois das duas chaves. O verificador inspeciona a estrutura do índice. O plano mostra a escolha do PostgreSQL para esta bancada."},
 }};
 
-constexpr std::array<TextoLeviata, etapasDeLeviata> en{{
+constexpr std::array<TextoLeviata, etapasFundamentaisLeviata> en{{
     {"The tree of forgetting",
      "A B-tree stores sorted keys in pages. The planner can find a range in those pages or read the whole table if the query returns many rows. For a station and time range, putting the station first keeps that station's readings together for the interval. Putting time first groups readings from multiple stations within the interval.",
      "Create a two-key B-tree index on readings with station first and recorded_at second. Use /plan to compare the search before and after. Run /check.",
@@ -70,7 +70,12 @@ constexpr std::array<TextoLeviata, etapasDeLeviata> en{{
 }};
 }
 
+Missao prepararRecuperacaoLeviata(int etapa);
+
 Missao prepararEtapaLeviata(int etapa) {
+    if (etapa >= etapasFundamentaisLeviata) {
+        return prepararRecuperacaoLeviata(etapa - etapasFundamentaisLeviata);
+    }
     const auto& licao = (idiomaAtual() == Idioma::portugues ? pt : en).at(etapa);
     return {
         .titulo = licao.titulo,

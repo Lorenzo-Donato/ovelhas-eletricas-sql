@@ -40,7 +40,9 @@ Missao subtotais() {
     return desafio({
         "O subtotal que parecia um setor", "GROUPING SETS / GROUPING", "Íris",
         "Íris encontra duas células vazias na folha. «Uma é de origem desconhecida. A outra é uma soma. Como separo as duas?»",
-        "GROUPING SETS pede mais de um nível de agregação. GROUPING identifica quais dimensões ficaram fora do grupo, mesmo se os dados já contiverem NULL.",
+        "GROUPING SETS pede mais de um nível de agregação. GROUPING identifica quais dimensões ficaram fora do grupo, mesmo se os dados já contiverem NULL. "
+        "Exemplo: SELECT k, SUM(n), GROUPING(k) FROM (VALUES ('A',2),(NULL,4)) AS v(k,n) GROUP BY GROUPING SETS ((k),()) ORDER BY GROUPING(k), k;\n"
+        "O NULL da origem soma 4 e tem máscara 0. O NULL do total soma 6 e tem máscara 1.",
         "Mostre setor, origem, soma da carga e GROUPING(setor, origem). Gere detalhes por setor e origem, subtotais por setor e um total geral. Ordene por GROUPING(setor), setor NULLS LAST, GROUPING(origem), origem NULLS LAST.",
         "relatorios(setor, origem, carga). Uma origem NULL pode ser um dado real.",
         "Use GROUP BY GROUPING SETS ((setor, origem), (setor), ()). A máscara é 0 no detalhe, 1 no subtotal e 3 no total.",
@@ -65,7 +67,9 @@ CREATE TABLE pulsos (id integer PRIMARY KEY, setor text NOT NULL, hora integer N
     return desafio({
         "O pulso de antes", "LAG / AVG / quadro ROWS", "Cobre",
         "«O salto no mostrador pode ser de uma ovelha só. Quero a diferença desde a última leitura e a média das três últimas.»",
-        "LAG lê a linha anterior na mesma janela. Um quadro ROWS com dois anteriores inclui até três observações sem confundir linhas vizinhas com empates na hora.",
+        "LAG lê a linha anterior na mesma janela. A primeira devolve NULL. Um quadro ROWS conta linhas na ordem escolhida. "
+        "Exemplo: SELECT n, LAG(n) OVER (ORDER BY n), SUM(n) OVER (ORDER BY n ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) "
+        "FROM (VALUES (2),(4),(8)) AS v(n) ORDER BY n;\nAs somas são 2, 6 e 12, porque a janela usa a linha atual e até uma anterior.",
         "Mostre id, diferença entre a carga atual e a anterior, e a média móvel de até três leituras, arredondada a duas casas. Calcule por setor, usando hora e, em empate, id como ordem crescente. A primeira diferença deve ser NULL. Ordene por setor, hora e id.",
         "pulsos(id, setor, hora, carga). Podem existir leituras na mesma hora.",
         "Use LAG(carga) com PARTITION BY setor e ORDER BY hora, id. Para AVG, acrescente ROWS BETWEEN 2 PRECEDING AND CURRENT ROW.",
