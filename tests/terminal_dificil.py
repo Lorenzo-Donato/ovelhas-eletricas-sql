@@ -126,19 +126,24 @@ def testar_pesadelo_e_revisao(pasta):
     bad_save = subprocess.run([sys.argv[1], "--validar-save", str(save_truncado)], text=True, capture_output=True, timeout=5)
     assert bad_save.returncode != 0, "Save truncado com cabeçalho ovelhas-14 deve ser rejeitado por --validar-save"
 
+    def bloco(chave, valor):
+        raw = valor.encode("utf-8")
+        return f"{chave} {len(raw)}\n{valor}\n"
+
     desafio_ok = Path(pasta) / "ok.ovdesafio"
     desafio_ok.write_text(
         "ovelhas-custom-1\n"
-        "titulo=Teste CLI\n"
-        "ordem=0\n"
-        "---OBJETIVO---\nListe tudo.\n"
-        "---SEED---\nCREATE TABLE t(id int);\n"
-        "---SOLUCAO---\nSELECT id FROM t;\n"
-        "---DICA---\nUse SELECT.\n"
-        "---FIM---\n"
+        + bloco("id", "teste-cli")
+        + bloco("titulo", "Teste CLI")
+        + bloco("objetivo", "Liste tudo.")
+        + bloco("seed", "CREATE TABLE t(id int);")
+        + bloco("solucao", "SELECT id FROM t;")
+        + bloco("dica", "Use SELECT.")
+        + bloco("ordem", "0"),
+        encoding="utf-8",
     )
     desafio_ruim = Path(pasta) / "ruim.ovdesafio"
-    desafio_ruim.write_text("ovelhas-custom-1\ntitulo=Truncado\n")
+    desafio_ruim.write_text("ovelhas-custom-1\ntitulo 999\nTruncado\n", encoding="utf-8")
     assert subprocess.run([sys.argv[1], "--validar-desafio", str(desafio_ok)], capture_output=True, timeout=5).returncode == 0
     assert subprocess.run([sys.argv[1], "--validar-desafio", str(desafio_ruim)], capture_output=True, timeout=5).returncode != 0
 
