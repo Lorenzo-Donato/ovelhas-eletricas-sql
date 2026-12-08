@@ -654,6 +654,14 @@ void conferirTerminalEAutocompletar() {
              "O corte de células largas deve respeitar o orçamento visual de colunas.");
     conferir(limpo("a\x1b\xF3\xA0\x80\x81z") == "a??z",
              "Controles ANSI e caracteres Unicode Tag devem ser neutralizados na saída.");
+    conferir(limpo("x\xED\xA0\x80y\xC0\xAFz\x80w")
+                 == "x\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBDy\xEF\xBF\xBD\xEF\xBF\xBDz\xEF\xBF\xBDw"
+             && limpo("a\rb\tc\nd") == "a\\rb\\tc\\nd"
+             && limpo("a\rb\tc\nd", true) == "a\\rb\tc\nd",
+             "UTF-8 inválido/surrogates devem virar substituição e controles devem ser escapados conforme multilinha.");
+    conferir(cortar("abcdef", 0).empty() && cortar("abcdef", 2) == ".."
+             && cortar("abcdef", 3) == "..." && cortar("abcdef", 4) == "a...",
+             "cortar deve respeitar limites mínimos sem estourar a largura pedida.");
 
     // Continuação léxica de expressões binárias e casts incompletos.
     conferir(sqlIncompleto("SELECT 2 *") && sqlIncompleto("SELECT '42':") && sqlIncompleto("SELECT '42'::"),
