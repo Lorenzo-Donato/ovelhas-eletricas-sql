@@ -2,6 +2,7 @@ package io.github.lorenzodonato.ovelhaseletricas
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
@@ -10,7 +11,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -18,6 +21,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
@@ -35,15 +39,25 @@ import java.util.concurrent.atomic.AtomicInteger
 class MainActivity : Activity() {
     private val uiHandler = Handler(Looper.getMainLooper())
     private val ioExecutor = Executors.newSingleThreadExecutor()
-    private val terminalBuffer = AnsiTerminalBuffer(maxLines = 1200)
     private val renderPending = AtomicBoolean(false)
     private val sessionSeq = AtomicInteger(0)
 
+    private lateinit var monoRegular: Typeface
+    private lateinit var monoBold: Typeface
+    private lateinit var terminalBuffer: AnsiTerminalBuffer
     private lateinit var runtime: PostgresRuntime
+
     private lateinit var statusDot: View
     private lateinit var statusLabel: TextView
+    private lateinit var wrapButton: Button
     private lateinit var scrollView: ScrollView
+    private lateinit var hScrollView: HorizontalScrollView
     private lateinit var terminalView: TextView
+    private lateinit var contextChipRow: LinearLayout
+    private lateinit var builderDrawer: LinearLayout
+    private lateinit var builderTabRow: LinearLayout
+    private lateinit var builderGridContainer: LinearLayout
+    private lateinit var builderToggleButton: Button
     private lateinit var inputField: EditText
     private lateinit var sendButton: Button
 
@@ -53,49 +67,39 @@ class MainActivity : Activity() {
     @Volatile
     private var gamePid: Int = -1
 
-    private var fontSizeSp: Float = 13f
+    private var fontSizeSp: Float = 11.5f
+    private var horizontalScrollMode: Boolean = false
+    private var builderVisible: Boolean = false
+    private var activeBuilderTab: Int = 0
+    private var currentContext = TerminalContextParser.Context(
+        mode = TerminalContextParser.ScreenMode.GENERIC,
+        menuOptions = emptyList(),
+        tables = emptyList(),
+        columns = emptyList(),
+        hasDevorador = false,
+        hasChefe = false,
+        hasLobo = false,
+        isEnglish = false,
+    )
+    private var lastContextKey: String = ""
+
     private val commandHistory = ArrayList<String>()
     private var historyIndex: Int = -1
 
-    private data class QuickKey(
+    private data class ChipSpec(
         val label: String,
         val payload: String,
+        val accentColor: Int,
         val immediate: Boolean = false,
         val isInterrupt: Boolean = false,
-        val accentColor: Int = COLOR_SQL_CHIP,
-    )
-
-    private val quickKeys = listOf(
-        QuickKey("Ctrl-C", "", isInterrupt = true, accentColor = COLOR_DANGER_CHIP),
-        QuickKey("Enter", "", immediate = true, accentColor = COLOR_ACTION_CHIP),
-        QuickKey("/dados", "/dados", immediate = true, accentColor = COLOR_CMD_CHIP),
-        QuickKey("/esquema", "/esquema", immediate = true, accentColor = COLOR_CMD_CHIP),
-        QuickKey("/dica", "/dica", immediate = true, accentColor = COLOR_CMD_CHIP),
-        QuickKey("/checar", "/checar", immediate = true, accentColor = COLOR_CMD_CHIP),
-        QuickKey("/guia", "/guia", immediate = true, accentColor = COLOR_CMD_CHIP),
-        QuickKey("/voltar", "/voltar", immediate = true, accentColor = COLOR_CMD_CHIP),
-        QuickKey("SELECT", "SELECT "),
-        QuickKey("FROM", "FROM "),
-        QuickKey("WHERE", "WHERE "),
-        QuickKey("JOIN", "JOIN "),
-        QuickKey("ON", "ON "),
-        QuickKey("GROUP BY", "GROUP BY "),
-        QuickKey("ORDER BY", "ORDER BY "),
-        QuickKey("LIMIT", "LIMIT "),
-        QuickKey(";", ";"),
-        QuickKey("'", "'"),
-        QuickKey("*", "*"),
-        QuickKey("(", "("),
-        QuickKey(")", ")"),
-        QuickKey("=", " = "),
-        QuickKey("<>", " <> "),
-        QuickKey("AND", "AND "),
-        QuickKey("OR", "OR "),
-        QuickKey("AS", "AS "),
+        val replacePrefix: Boolean = false,
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        loadBundledFonts()
+        terminalBuffer = AnsiTerminalBuffer(maxLines = 1200, boldTypeface = monoBold)
+        fontSizeSp = computeInitialFontSp()
         runtime = PostgresRuntime(applicationContext)
         setContentView(buildUi())
         startSession()
@@ -103,7 +107,10 @@ class MainActivity : Activity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        terminalView.post { updatePtySize() }
+        terminalView.post {
+            updatePtySize()
+            if (builderVisible) rebuildBuilderGrid()
+        }
     }
 
     override fun onDestroy() {
@@ -112,6 +119,26 @@ class MainActivity : Activity() {
         stopGameProcess()
         runtime.stop()
         ioExecutor.shutdownNow()
+    }
+
+    private fun loadBundledFonts() {
+        monoRegular = runCatching {
+            Typeface.createFromAsset(assets, "fonts/JetBrainsMonoNL-Regular.ttf")
+        }.getOrElse { Typeface.MONOSPACE }
+        monoBold = runCatching {
+            Typeface.createFromAsset(assets, "fonts/JetBrainsMonoNL-Bold.ttf")
+        }.getOrElse { Typeface.create(monoRegular, Typeface.BOLD) }
+    }
+
+    private fun computeInitialFontSp(): Float {
+        // Ajusta a fonte inicial para caber ~56 colunas reais monoespaçadas na largura do celular
+        // (evita quebrar a arte da ovelha pulando, o mapa [@A]--[#B]--[#C] e o HUD do Devorador).
+        val dm = resources.displayMetrics
+        val widthDp = dm.widthPixels / dm.density
+        val usableDp = (widthDp - 24f).coerceAtLeast(280f)
+        // JetBrains Mono tem razão largura/altura ≈ 0.60
+        val idealSp = usableDp / (56f * 0.605f)
+        return idealSp.coerceIn(9.5f, 13.0f)
     }
 
     private fun buildUi(): View {
@@ -132,17 +159,17 @@ class MainActivity : Activity() {
             }
         }
 
-        // 1. Barra superior compacta com status do PostgreSQL, zoom e reinício.
+        // 1. Barra superior: status do PG 17, Comandos (☰), Rolagem horizontal (↔), Zoom (A-/A+), Reiniciar (↻).
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(COLOR_BAR)
-            setPadding(dp(12), dp(8), dp(8), dp(8))
+            setPadding(dp(10), dp(7), dp(8), dp(7))
         }
 
         statusDot = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(10), dp(10)).apply {
-                marginEnd = dp(8)
+            layoutParams = LinearLayout.LayoutParams(dp(9), dp(9)).apply {
+                marginEnd = dp(7)
             }
             background = circleDrawable(COLOR_AMBER)
         }
@@ -151,32 +178,47 @@ class MainActivity : Activity() {
         statusLabel = TextView(this).apply {
             text = getString(R.string.status_starting)
             setTextColor(COLOR_TEXT)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            typeface = Typeface.MONOSPACE
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            typeface = monoRegular
             maxLines = 1
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         topBar.addView(statusLabel)
 
-        topBar.addView(makeBarButton("A-") { adjustFontSize(-1.5f) })
-        topBar.addView(makeBarButton("A+") { adjustFontSize(+1.5f) })
-        topBar.addView(makeBarButton("↻") { confirmRestart() })
+        topBar.addView(makeBarButton("☰", COLOR_CMD_CHIP) { showCommandSheet() })
+        wrapButton = makeBarButton("↔", COLOR_MUTED) { toggleHorizontalScroll() }
+        topBar.addView(wrapButton)
+        topBar.addView(makeBarButton("A-", COLOR_TEXT) { adjustFontSize(-1.0f) })
+        topBar.addView(makeBarButton("A+", COLOR_TEXT) { adjustFontSize(+1.0f) })
+        topBar.addView(makeBarButton("↻", COLOR_AMBER) { confirmRestart() })
         root.addView(topBar)
 
         root.addView(makeDivider())
 
-        // 2. Área principal do terminal fósforo.
+        // 2. Terminal fósforo com JetBrains Mono NL (suporte a quebra normal ou rolagem horizontal ↔).
         terminalView = TextView(this).apply {
-            typeface = Typeface.MONOSPACE
+            typeface = monoRegular
             setTextColor(COLOR_TEXT)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
-            setLineSpacing(dp(2).toFloat(), 1.05f)
+            setLineSpacing(dp(1).toFloat(), 1.08f)
             setPadding(dp(10), dp(8), dp(10), dp(14))
             setTextIsSelectable(true)
+            setHorizontallyScrolling(false)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
+        }
+
+        hScrollView = HorizontalScrollView(this).apply {
+            isFillViewport = true
+            isHorizontalScrollBarEnabled = true
+            setBackgroundColor(COLOR_BG)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+            addView(terminalView)
         }
 
         scrollView = ScrollView(this).apply {
@@ -187,29 +229,33 @@ class MainActivity : Activity() {
                 0,
                 1f,
             )
-            addView(terminalView)
+            addView(hScrollView)
         }
         root.addView(scrollView)
 
         root.addView(makeDivider())
 
-        // 3. Faixa deslizável de atalhos SQL e comandos do laboratório.
-        val quickStrip = HorizontalScrollView(this).apply {
+        // 3. Faixa contextual inteligente (Menu / Mapa / Tabelas & Colunas da sala / Autocomplete ao vivo).
+        val contextStrip = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             setBackgroundColor(COLOR_BAR)
             setPadding(dp(6), dp(5), dp(6), dp(5))
         }
-        val chipRow = LinearLayout(this).apply {
+        contextChipRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        for (key in quickKeys) {
-            chipRow.addView(makeQuickChip(key))
-        }
-        quickStrip.addView(chipRow)
-        root.addView(quickStrip)
+        contextStrip.addView(contextChipRow)
+        root.addView(contextStrip)
 
-        // 4. Barra de entrada SQL sem autocorretor + histórico ↑/↓ + Enviar.
+        // 4. Painel colapsável "Montar SQL" (monta consultas inteiras por toque, inclusive tabelas e colunas da sala).
+        builderDrawer = buildSqlBuilderDrawer()
+        builderDrawer.visibility = View.GONE
+        root.addView(builderDrawer)
+
+        root.addView(makeDivider())
+
+        // 5. Barra de entrada SQL confortável: [🧩] [↑] [↓] [EditText] [↵]
         val inputBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -217,15 +263,22 @@ class MainActivity : Activity() {
             setPadding(dp(6), dp(6), dp(6), dp(6))
         }
 
-        inputBar.addView(makeSmallActionButton("↑") { navigateHistory(-1) })
-        inputBar.addView(makeSmallActionButton("↓") { navigateHistory(+1) })
+        builderToggleButton = makeSmallActionButton("SQL", COLOR_PHOSPHOR) { toggleBuilderDrawer() }.apply {
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(40)).apply {
+                marginEnd = dp(4)
+            }
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        }
+        inputBar.addView(builderToggleButton)
+        inputBar.addView(makeSmallActionButton("↑", COLOR_TEXT) { navigateHistory(-1) })
+        inputBar.addView(makeSmallActionButton("↓", COLOR_TEXT) { navigateHistory(+1) })
 
         inputField = EditText(this).apply {
             hint = getString(R.string.input_hint)
             setHintTextColor(COLOR_MUTED)
             setTextColor(COLOR_TEXT_BRIGHT)
-            typeface = Typeface.MONOSPACE
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = monoRegular
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             inputType = InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
                 InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
@@ -235,9 +288,16 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(6), dp(10), dp(6))
             background = roundedDrawable(COLOR_BG, COLOR_BORDER, dp(8))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginStart = dp(4)
+                marginStart = dp(3)
                 marginEnd = dp(6)
             }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    refreshContextBar(force = true)
+                }
+            })
             setOnEditorActionListener { _, actionId, event ->
                 val isEnter = event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
                 if (actionId == EditorInfo.IME_ACTION_SEND || actionId == EditorInfo.IME_ACTION_DONE || isEnter) {
@@ -254,7 +314,7 @@ class MainActivity : Activity() {
             text = "↵"
             contentDescription = getString(R.string.send_button)
             setTextColor(COLOR_BG)
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = monoBold
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
             minWidth = dp(46)
             minimumWidth = dp(46)
@@ -267,7 +327,484 @@ class MainActivity : Activity() {
         inputBar.addView(sendButton)
 
         root.addView(inputBar)
+        refreshContextBar(force = true)
         return root
+    }
+
+    private fun buildSqlBuilderDrawer(): LinearLayout {
+        val drawer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(COLOR_DRAWER_BG)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+        }
+
+        val tabScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+        builderTabRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        tabScroll.addView(builderTabRow)
+        drawer.addView(tabScroll)
+
+        val gridScroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(156),
+            ).apply {
+                topMargin = dp(6)
+                bottomMargin = dp(6)
+            }
+        }
+        builderGridContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        gridScroll.addView(builderGridContainer)
+        drawer.addView(gridScroll)
+
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        footer.addView(makeFooterButton("⌫ Palavra", COLOR_AMBER) { deleteLastToken() })
+        footer.addView(makeFooterButton("Limpar", COLOR_DANGER_CHIP) { inputField.setText("") })
+        footer.addView(makeFooterButton("⌨ Teclado", COLOR_CMD_CHIP) {
+            toggleBuilderDrawer(show = false)
+            inputField.requestFocus()
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(inputField, InputMethodManager.SHOW_IMPLICIT)
+        })
+        footer.addView(makeFooterButton("▶ Enviar", COLOR_PHOSPHOR) { submitCurrentInput() })
+        drawer.addView(footer)
+
+        return drawer
+    }
+
+    private fun toggleBuilderDrawer(show: Boolean = !builderVisible) {
+        builderVisible = show
+        builderDrawer.visibility = if (show) View.VISIBLE else View.GONE
+        builderToggleButton.background = roundedDrawable(
+            if (show) COLOR_PHOSPHOR else COLOR_CHIP_BG,
+            COLOR_PHOSPHOR,
+            dp(7),
+        )
+        builderToggleButton.setTextColor(if (show) COLOR_BG else COLOR_PHOSPHOR)
+        if (show) {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.hideSoftInputFromWindow(inputField.windowToken, 0)
+            rebuildBuilderTabs()
+            rebuildBuilderGrid()
+        }
+    }
+
+    private fun rebuildBuilderTabs() {
+        builderTabRow.removeAllViews()
+        val tabs = if (currentContext.isEnglish) {
+            listOf("Tables & Cols", "Clauses", "Operators", "Functions & DDL", "Commands")
+        } else {
+            listOf("Tabelas & Cols", "Cláusulas", "Operadores", "Funções & DDL", "Comandos")
+        }
+        tabs.forEachIndexed { idx, title ->
+            val selected = idx == activeBuilderTab
+            val btn = Button(this).apply {
+                text = title
+                typeface = if (selected) monoBold else monoRegular
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                isAllCaps = false
+                setTextColor(if (selected) COLOR_BG else COLOR_TEXT)
+                minHeight = dp(30)
+                minimumHeight = dp(30)
+                setPadding(dp(10), 0, dp(10), 0)
+                background = roundedDrawable(
+                    if (selected) COLOR_PHOSPHOR else COLOR_CHIP_BG,
+                    if (selected) COLOR_PHOSPHOR else COLOR_BORDER,
+                    dp(14),
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    dp(30),
+                ).apply { marginEnd = dp(6) }
+                setOnClickListener {
+                    activeBuilderTab = idx
+                    rebuildBuilderTabs()
+                    rebuildBuilderGrid()
+                }
+            }
+            builderTabRow.addView(btn)
+        }
+    }
+
+    private fun rebuildBuilderGrid() {
+        builderGridContainer.removeAllViews()
+        val chips = when (activeBuilderTab) {
+            0 -> buildSchemaChips()
+            1 -> listOf(
+                ChipSpec("SELECT", "SELECT ", COLOR_SQL_CHIP),
+                ChipSpec("DISTINCT", "DISTINCT ", COLOR_SQL_CHIP),
+                ChipSpec("FROM", "FROM ", COLOR_SQL_CHIP),
+                ChipSpec("WHERE", "WHERE ", COLOR_SQL_CHIP),
+                ChipSpec("JOIN", "JOIN ", COLOR_SQL_CHIP),
+                ChipSpec("LEFT JOIN", "LEFT JOIN ", COLOR_SQL_CHIP),
+                ChipSpec("ON", "ON ", COLOR_SQL_CHIP),
+                ChipSpec("USING", "USING (", COLOR_SQL_CHIP),
+                ChipSpec("GROUP BY", "GROUP BY ", COLOR_SQL_CHIP),
+                ChipSpec("HAVING", "HAVING ", COLOR_SQL_CHIP),
+                ChipSpec("ORDER BY", "ORDER BY ", COLOR_SQL_CHIP),
+                ChipSpec("DESC", "DESC ", COLOR_SQL_CHIP),
+                ChipSpec("LIMIT", "LIMIT ", COLOR_SQL_CHIP),
+                ChipSpec("WITH", "WITH ", COLOR_SQL_CHIP),
+                ChipSpec("AS", "AS ", COLOR_SQL_CHIP),
+                ChipSpec("UNION", "UNION ", COLOR_SQL_CHIP),
+                ChipSpec("EXCEPT", "EXCEPT ", COLOR_SQL_CHIP),
+                ChipSpec("FETCH TIES", "FETCH FIRST 1 ROW WITH TIES", COLOR_SQL_CHIP),
+            )
+            2 -> listOf(
+                ChipSpec("*", "* ", COLOR_AMBER),
+                ChipSpec(",", ", ", COLOR_AMBER),
+                ChipSpec(";", ";", COLOR_AMBER),
+                ChipSpec("(", "(", COLOR_AMBER),
+                ChipSpec(")", ")", COLOR_AMBER),
+                ChipSpec("'", "'", COLOR_AMBER),
+                ChipSpec("=", " = ", COLOR_AMBER),
+                ChipSpec("<>", " <> ", COLOR_AMBER),
+                ChipSpec("<", " < ", COLOR_AMBER),
+                ChipSpec("<=", " <= ", COLOR_AMBER),
+                ChipSpec(">", " > ", COLOR_AMBER),
+                ChipSpec(">=", " >= ", COLOR_AMBER),
+                ChipSpec("AND", "AND ", COLOR_SQL_CHIP),
+                ChipSpec("OR", "OR ", COLOR_SQL_CHIP),
+                ChipSpec("NOT", "NOT ", COLOR_SQL_CHIP),
+                ChipSpec("IS NULL", "IS NULL ", COLOR_SQL_CHIP),
+                ChipSpec("IS NOT NULL", "IS NOT NULL ", COLOR_SQL_CHIP),
+                ChipSpec("BETWEEN", "BETWEEN ", COLOR_SQL_CHIP),
+                ChipSpec("IN (", "IN (", COLOR_SQL_CHIP),
+                ChipSpec("LIKE '", "LIKE '", COLOR_SQL_CHIP),
+                ChipSpec(".", ".", COLOR_AMBER),
+            )
+            3 -> listOf(
+                ChipSpec("COUNT(*)", "COUNT(*) ", COLOR_FUNC_CHIP),
+                ChipSpec("SUM(", "SUM(", COLOR_FUNC_CHIP),
+                ChipSpec("AVG(", "AVG(", COLOR_FUNC_CHIP),
+                ChipSpec("MIN(", "MIN(", COLOR_FUNC_CHIP),
+                ChipSpec("MAX(", "MAX(", COLOR_FUNC_CHIP),
+                ChipSpec("COALESCE(", "COALESCE(", COLOR_FUNC_CHIP),
+                ChipSpec("NULLIF(", "NULLIF(", COLOR_FUNC_CHIP),
+                ChipSpec("LOWER(", "LOWER(", COLOR_FUNC_CHIP),
+                ChipSpec("BTRIM(", "BTRIM(", COLOR_FUNC_CHIP),
+                ChipSpec("CASE WHEN", "CASE WHEN ", COLOR_FUNC_CHIP),
+                ChipSpec("THEN", "THEN ", COLOR_FUNC_CHIP),
+                ChipSpec("ELSE", "ELSE ", COLOR_FUNC_CHIP),
+                ChipSpec("END", "END ", COLOR_FUNC_CHIP),
+                ChipSpec("CREATE INDEX", "CREATE INDEX ", COLOR_TABLE_CHIP),
+                ChipSpec("INCLUDE (", "INCLUDE (", COLOR_TABLE_CHIP),
+                ChipSpec("DROP INDEX", "DROP INDEX ", COLOR_DANGER_CHIP),
+                ChipSpec("EXPLAIN", "EXPLAIN (ANALYZE, BUFFERS) ", COLOR_CMD_CHIP),
+                ChipSpec("BEGIN;", "BEGIN; ", COLOR_CMD_CHIP),
+                ChipSpec("COMMIT;", "COMMIT;", COLOR_CMD_CHIP),
+                ChipSpec("ROLLBACK;", "ROLLBACK;", COLOR_DANGER_CHIP),
+            )
+            else -> buildCommandChips()
+        }
+
+        populateWrappedChips(builderGridContainer, chips)
+    }
+
+    private fun buildSchemaChips(): List<ChipSpec> {
+        val out = ArrayList<ChipSpec>()
+        for (tbl in currentContext.tables) {
+            out.add(ChipSpec("▤ $tbl", "$tbl ", COLOR_TABLE_CHIP))
+        }
+        for (col in currentContext.columns) {
+            out.add(ChipSpec(col, "$col ", COLOR_AMBER))
+        }
+        if (out.isEmpty()) {
+            out.add(ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true))
+            out.add(ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true))
+        }
+        out.add(ChipSpec("*", "* ", COLOR_SQL_CHIP))
+        out.add(ChipSpec(",", ", ", COLOR_SQL_CHIP))
+        out.add(ChipSpec("AS", "AS ", COLOR_SQL_CHIP))
+        out.add(ChipSpec(";", ";", COLOR_SQL_CHIP))
+        return out
+    }
+
+    private fun buildCommandChips(): List<ChipSpec> = when (currentContext.mode) {
+        TerminalContextParser.ScreenMode.DEVOURER -> listOf(
+            ChipSpec("/atacar", "/atacar", COLOR_PHOSPHOR, immediate = true),
+            ChipSpec("/plano", "/plano", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/indices", "/indices", COLOR_TABLE_CHIP, immediate = true),
+            ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/dica", "/dica", COLOR_AMBER, immediate = true),
+            ChipSpec("/reset", "/reset", COLOR_DANGER_CHIP, immediate = true),
+            ChipSpec("/voltar", "/voltar", COLOR_MUTED, immediate = true),
+            ChipSpec("Ctrl-C", "", COLOR_DANGER_CHIP, isInterrupt = true),
+        )
+        TerminalContextParser.ScreenMode.CRONOS -> listOf(
+            ChipSpec("a: ", "a: ", COLOR_PHOSPHOR),
+            ChipSpec("b: ", "b: ", COLOR_CMD_CHIP),
+            ChipSpec("/a", "/a", COLOR_PHOSPHOR, immediate = true),
+            ChipSpec("/b", "/b", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/receitas", "/receitas", COLOR_AMBER, immediate = true),
+            ChipSpec("/reset", "/reset", COLOR_DANGER_CHIP, immediate = true),
+            ChipSpec("/voltar", "/voltar", COLOR_MUTED, immediate = true),
+            ChipSpec("Ctrl-C", "", COLOR_DANGER_CHIP, isInterrupt = true),
+        )
+        else -> listOf(
+            ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/dica", "/dica", COLOR_AMBER, immediate = true),
+            ChipSpec("/checar", "/checar", COLOR_PHOSPHOR, immediate = true),
+            ChipSpec("/preencher", "/preencher", COLOR_TABLE_CHIP, immediate = true),
+            ChipSpec("/plano", "/plano", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/guia", "/guia", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/editor", "/editor", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/comandos", "/comandos", COLOR_MUTED, immediate = true),
+            ChipSpec("/voltar", "/voltar", COLOR_MUTED, immediate = true),
+            ChipSpec("Ctrl-C", "", COLOR_DANGER_CHIP, isInterrupt = true),
+        )
+    }
+
+    private fun populateWrappedChips(container: LinearLayout, chips: List<ChipSpec>) {
+        val maxRowWidthPx = (resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(240)
+        var currentRow = newChipRow()
+        var usedWidth = 0
+        container.addView(currentRow)
+
+        for (spec in chips) {
+            val btn = makeTouchChip(spec, heightDp = 34)
+            btn.measure(
+                View.MeasureSpec.makeMeasureSpec(maxRowWidthPx, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(dp(34), View.MeasureSpec.EXACTLY),
+            )
+            val needed = btn.measuredWidth + dp(6)
+            if (usedWidth > 0 && usedWidth + needed > maxRowWidthPx) {
+                currentRow = newChipRow()
+                container.addView(currentRow)
+                usedWidth = 0
+            }
+            currentRow.addView(btn)
+            usedWidth += needed
+        }
+    }
+
+    private fun newChipRow(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(6) }
+    }
+
+    private fun refreshContextBar(force: Boolean = false) {
+        val input = inputField.text?.toString().orEmpty()
+        val cursor = inputField.selectionStart.coerceAtLeast(0)
+        val (_, prefix) = TerminalContextParser.activePrefix(input, cursor)
+
+        val key = "${currentContext.mode}|$prefix|${currentContext.menuOptions.size}|" +
+            "${currentContext.tables.joinToString(",")}|${currentContext.columns.joinToString(",")}|" +
+            "${currentContext.hasDevorador}|${currentContext.hasChefe}|${currentContext.hasLobo}"
+        if (!force && key == lastContextKey) return
+        lastContextKey = key
+
+        val chips = ArrayList<ChipSpec>()
+        // 1. Se o jogador está digitando no SQL/Cronos/Devorador, mostra autocomplete ao vivo!
+        if (prefix.isNotEmpty() && (currentContext.mode == TerminalContextParser.ScreenMode.SQL ||
+                currentContext.mode == TerminalContextParser.ScreenMode.CRONOS ||
+                currentContext.mode == TerminalContextParser.ScreenMode.DEVOURER)
+        ) {
+            val suggestions = TerminalContextParser.autocomplete(currentContext, prefix)
+            for (s in suggestions) {
+                val color = when (s.kind) {
+                    TerminalContextParser.TokenKind.TABLE -> COLOR_TABLE_CHIP
+                    TerminalContextParser.TokenKind.COLUMN -> COLOR_AMBER
+                    TerminalContextParser.TokenKind.KEYWORD -> COLOR_SQL_CHIP
+                    TerminalContextParser.TokenKind.FUNCTION -> COLOR_FUNC_CHIP
+                    TerminalContextParser.TokenKind.COMMAND -> COLOR_CMD_CHIP
+                    TerminalContextParser.TokenKind.ACTION -> COLOR_ACTION_CHIP
+                }
+                val label = if (s.kind == TerminalContextParser.TokenKind.TABLE) "▤ ${s.label}" else s.label
+                chips.add(ChipSpec(label, s.insertText, color, immediate = s.immediate, replacePrefix = !s.immediate))
+            }
+        }
+
+        // 2. Caso contrário, mostra chips inteligentes conforme a tela atual!
+        if (chips.isEmpty()) {
+            when (currentContext.mode) {
+                TerminalContextParser.ScreenMode.MENU -> {
+                    for ((num, label) in currentContext.menuOptions) {
+                        chips.add(ChipSpec("[$num] $label", num, COLOR_PHOSPHOR, immediate = true))
+                    }
+                    chips.add(ChipSpec("guia", "guia", COLOR_CMD_CHIP, immediate = true))
+                    chips.add(ChipSpec("revisao", "revisao", COLOR_AMBER, immediate = true))
+                    chips.add(ChipSpec("Enter", "", COLOR_ACTION_CHIP, immediate = true))
+                }
+                TerminalContextParser.ScreenMode.MAP -> {
+                    chips.add(ChipSpec("⚡ Próxima", "proxima", COLOR_PHOSPHOR, immediate = true))
+                    chips.add(ChipSpec("▶ Entrar", "e", COLOR_PHOSPHOR, immediate = true))
+                    chips.add(ChipSpec("◀", "a", COLOR_CMD_CHIP, immediate = true))
+                    chips.add(ChipSpec("▲", "w", COLOR_CMD_CHIP, immediate = true))
+                    chips.add(ChipSpec("▼", "s", COLOR_CMD_CHIP, immediate = true))
+                    chips.add(ChipSpec("▶", "d", COLOR_CMD_CHIP, immediate = true))
+                    chips.add(ChipSpec("1", "1", COLOR_AMBER, immediate = true))
+                    chips.add(ChipSpec("2", "2", COLOR_AMBER, immediate = true))
+                    chips.add(ChipSpec("3", "3", COLOR_AMBER, immediate = true))
+                    if (currentContext.hasLobo) {
+                        chips.add(ChipSpec("🐺 Lobo", "lobo", COLOR_DANGER_CHIP, immediate = true))
+                    }
+                    if (currentContext.hasChefe) {
+                        chips.add(ChipSpec("⚔ Chefe", "chefe", COLOR_TABLE_CHIP, immediate = true))
+                    }
+                    if (currentContext.hasDevorador) {
+                        chips.add(ChipSpec("★ Devorador", "devorador", COLOR_TABLE_CHIP, immediate = true))
+                    }
+                    chips.add(ChipSpec("Guia", "guia", COLOR_CMD_CHIP, immediate = true))
+                    chips.add(ChipSpec("Atlas", "atlas", COLOR_MUTED, immediate = true))
+                    chips.add(ChipSpec("Menu", "menu", COLOR_MUTED, immediate = true))
+                }
+                TerminalContextParser.ScreenMode.DEVOURER -> {
+                    chips.add(ChipSpec("⚡ /atacar", "/atacar", COLOR_PHOSPHOR, immediate = true))
+                    chips.add(ChipSpec("/plano", "/plano", COLOR_CMD_CHIP, immediate = true))
+                    chips.add(ChipSpec("/indices", "/indices", COLOR_TABLE_CHIP, immediate = true))
+                    chips.add(ChipSpec("/dica", "/dica", COLOR_AMBER, immediate = true))
+                    for (tbl in currentContext.tables.take(3)) {
+                        chips.add(ChipSpec("▤ $tbl", "$tbl ", COLOR_TABLE_CHIP))
+                    }
+                    for (col in currentContext.columns.take(6)) {
+                        chips.add(ChipSpec(col, "$col ", COLOR_AMBER))
+                    }
+                    chips.add(ChipSpec("CREATE INDEX", "CREATE INDEX ", COLOR_SQL_CHIP))
+                    chips.add(ChipSpec("DROP INDEX", "DROP INDEX ", COLOR_DANGER_CHIP))
+                    chips.add(ChipSpec("INCLUDE (", "INCLUDE (", COLOR_SQL_CHIP))
+                    chips.add(ChipSpec("Ctrl-C", "", COLOR_DANGER_CHIP, isInterrupt = true))
+                }
+                TerminalContextParser.ScreenMode.CRONOS -> {
+                    chips.add(ChipSpec("a:", "a: ", COLOR_PHOSPHOR))
+                    chips.add(ChipSpec("b:", "b: ", COLOR_CMD_CHIP))
+                    chips.add(ChipSpec("/a", "/a", COLOR_PHOSPHOR, immediate = true))
+                    chips.add(ChipSpec("/b", "/b", COLOR_CMD_CHIP, immediate = true))
+                    chips.add(ChipSpec("/receitas", "/receitas", COLOR_AMBER, immediate = true))
+                    chips.add(ChipSpec("BEGIN;", "BEGIN; ", COLOR_SQL_CHIP))
+                    chips.add(ChipSpec("COMMIT;", "COMMIT;", COLOR_SQL_CHIP))
+                    chips.add(ChipSpec("ROLLBACK;", "ROLLBACK;", COLOR_DANGER_CHIP))
+                    chips.add(ChipSpec("/reset", "/reset", COLOR_DANGER_CHIP, immediate = true))
+                    chips.add(ChipSpec("/voltar", "/voltar", COLOR_MUTED, immediate = true))
+                }
+                else -> {
+                    // Modo SQL ou genérico: tabelas/colunas da sala + comandos essenciais + cláusulas.
+                    chips.add(ChipSpec("Ctrl-C", "", COLOR_DANGER_CHIP, isInterrupt = true))
+                    chips.add(ChipSpec("Enter", "", COLOR_ACTION_CHIP, immediate = true))
+                    chips.add(ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true))
+                    chips.add(ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true))
+                    chips.add(ChipSpec("/dica", "/dica", COLOR_AMBER, immediate = true))
+                    chips.add(ChipSpec("/checar", "/checar", COLOR_PHOSPHOR, immediate = true))
+                    for (tbl in currentContext.tables.take(3)) {
+                        chips.add(ChipSpec("▤ $tbl", "$tbl ", COLOR_TABLE_CHIP))
+                    }
+                    for (col in currentContext.columns.take(6)) {
+                        chips.add(ChipSpec(col, "$col ", COLOR_AMBER))
+                    }
+                    chips.add(ChipSpec("SELECT", "SELECT ", COLOR_SQL_CHIP))
+                    chips.add(ChipSpec("FROM", "FROM ", COLOR_SQL_CHIP))
+                    chips.add(ChipSpec("WHERE", "WHERE ", COLOR_SQL_CHIP))
+                    chips.add(ChipSpec("JOIN", "JOIN ", COLOR_SQL_CHIP))
+                    chips.add(ChipSpec(";", ";", COLOR_AMBER))
+                }
+            }
+        }
+
+        contextChipRow.removeAllViews()
+        for (spec in chips) {
+            contextChipRow.addView(makeTouchChip(spec, heightDp = 32))
+        }
+    }
+
+    private fun showCommandSheet() {
+        val entries: List<Pair<String, String>> = when (currentContext.mode) {
+            TerminalContextParser.ScreenMode.MENU -> listOf(
+                "1" to "Continuar / Novo jogo",
+                "guia" to "Abrir o Caderno SQL (25 fichas + 16 práticas)",
+                "revisao" to "Abrir revisão espaçada",
+                "4" to "Estatísticas e conquistas",
+            )
+            TerminalContextParser.ScreenMode.MAP -> buildList {
+                add("proxima" to "Seguir a história (próxima sala / chefe / lobo)")
+                add("e" to "Entrar na sala selecionada")
+                add("1" to "Selecionar grau 1 · Vigília")
+                add("2" to "Selecionar grau 2 · Eco")
+                add("3" to "Selecionar grau 3 · Aurora")
+                add("chefe" to "Abrir confronto do chefe do distrito")
+                add("devorador" to "Chefe secreto · O Devorador de Milissegundos")
+                add("cronos" to "Cronos · Experimentos e bancada livre A/B")
+                add("genesis" to "Gênesis · Campanha de modelagem")
+                add("leviata" to "Leviatã · Índices, páginas e WAL")
+                add("horizonte" to "Horizonte · Réplicas e NoSQL")
+                add("apoteose" to "Apoteose · Cidade dos Sonhos")
+                add("queries" to "Ovelhas Elétricas QUERIES")
+                add("ctf" to "Ovelhas Elétricas Security / CTF")
+                add("guia" to "Caderno SQL")
+                add("atlas" to "Atlas das salas")
+                add("conquistas" to "Ver conquistas")
+                add("menu" to "Voltar ao menu principal")
+            }
+            TerminalContextParser.ScreenMode.DEVOURER -> listOf(
+                "/atacar" to "Executar benchmark real (mediana de 5 rodadas)",
+                "/plano" to "Ver EXPLAIN (ANALYZE, BUFFERS) da consulta alvo",
+                "/indices" to "Listar índices atuais e tamanho em disco",
+                "/esquema" to "Ver colunas e tipos da tabela",
+                "/dados" to "Ver amostra de linhas da tabela",
+                "/dica" to "Ver dica da fase atual (modo Normal)",
+                "/reset" to "Reiniciar a fase atual",
+                "/voltar" to "Voltar ao mapa",
+            )
+            TerminalContextParser.ScreenMode.CRONOS -> listOf(
+                "/a" to "Alternar para Sessão A",
+                "/b" to "Alternar para Sessão B",
+                "/receitas" to "Ver receitas prontas de MVCC, Lock, Savepoint e Write Skew",
+                "/reset" to "Fazer ROLLBACK em A/B e restaurar reserves",
+                "/voltar" to "Voltar para Cronos",
+            )
+            else -> listOf(
+                "/dados" to "Ver tabelas e amostra de linhas da sala",
+                "/esquema" to "Ver colunas, tipos e chaves das tabelas",
+                "/dica" to "Pedir dica progressiva (modo Normal)",
+                "/checar" to "Validar o estado da bancada (DDL/DML/índices)",
+                "/preencher" to "Preencher lacunas do exercício (quando disponível)",
+                "/plano" to "Ver EXPLAIN da consulta de referência",
+                "/guia" to "Abrir o Caderno SQL sem sair da sala",
+                "/editor" to "Abrir editor multilinha",
+                "/voltar" to "Voltar ao mapa",
+            )
+        }
+
+        val labels = entries.map { "${it.first}  —  ${it.second}" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Comandos da tela atual")
+            .setItems(labels) { _, which ->
+                sendLineToPty(entries[which].first)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun toggleHorizontalScroll() {
+        horizontalScrollMode = !horizontalScrollMode
+        terminalView.setHorizontallyScrolling(horizontalScrollMode)
+        hScrollView.isFillViewport = !horizontalScrollMode
+        wrapButton.setTextColor(if (horizontalScrollMode) COLOR_BG else COLOR_MUTED)
+        wrapButton.background = roundedDrawable(
+            if (horizontalScrollMode) COLOR_CMD_CHIP else COLOR_CHIP_BG,
+            if (horizontalScrollMode) COLOR_CMD_CHIP else COLOR_BORDER,
+            dp(6),
+        )
+        terminalView.requestLayout()
+        terminalView.post { updatePtySize() }
     }
 
     private fun startSession() {
@@ -437,15 +974,33 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun insertAtCursor(snippet: String) {
+    private fun insertAtCursor(snippet: String, replaceActivePrefix: Boolean = false) {
         val editable = inputField.text ?: return
         val start = inputField.selectionStart.coerceAtLeast(0)
         val end = inputField.selectionEnd.coerceAtLeast(0)
         val lo = minOf(start, end)
         val hi = maxOf(start, end)
-        editable.replace(lo, hi, snippet)
-        inputField.setSelection(lo + snippet.length)
+        if (replaceActivePrefix) {
+            val (prefixStart, _) = TerminalContextParser.activePrefix(editable.toString(), lo)
+            editable.replace(prefixStart, hi, snippet)
+            inputField.setSelection((prefixStart + snippet.length).coerceAtMost(editable.length))
+        } else {
+            editable.replace(lo, hi, snippet)
+            inputField.setSelection((lo + snippet.length).coerceAtMost(editable.length))
+        }
         inputField.requestFocus()
+    }
+
+    private fun deleteLastToken() {
+        val editable = inputField.text ?: return
+        if (editable.isEmpty()) return
+        var pos = inputField.selectionStart.coerceIn(0, editable.length)
+        if (pos == 0) pos = editable.length
+        var start = pos
+        while (start > 0 && editable[start - 1].isWhitespace()) start -= 1
+        while (start > 0 && !editable[start - 1].isWhitespace()) start -= 1
+        editable.delete(start, pos)
+        inputField.setSelection(start.coerceAtMost(editable.length))
     }
 
     private fun navigateHistory(delta: Int) {
@@ -459,16 +1014,19 @@ class MainActivity : Activity() {
     }
 
     private fun adjustFontSize(deltaSp: Float) {
-        fontSizeSp = (fontSizeSp + deltaSp).coerceIn(9.5f, 20f)
+        fontSizeSp = (fontSizeSp + deltaSp).coerceIn(8.5f, 19f)
         terminalView.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
         terminalView.post { updatePtySize() }
     }
 
     private fun estimateColumns(): Int {
-        val widthPx = terminalView.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        if (horizontalScrollMode) {
+            return 96
+        }
+        val widthPx = scrollView.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
         val usablePx = (widthPx - dp(24)).coerceAtLeast(160)
-        val charWidth = terminalView.paint.measureText("M").takeIf { it > 0f } ?: dp(8).toFloat()
-        return (usablePx / charWidth).toInt().coerceIn(32, 110)
+        val charWidth = terminalView.paint.measureText("M").takeIf { it > 0f } ?: dp(7).toFloat()
+        return (usablePx / charWidth).toInt().coerceIn(44, 110)
     }
 
     private fun updatePtySize() {
@@ -501,6 +1059,15 @@ class MainActivity : Activity() {
             renderPending.set(false)
             val rendered = terminalBuffer.render()
             terminalView.text = rendered
+            val newCtx = TerminalContextParser.parse(terminalBuffer.recentPlainLines(80))
+            val schemaChanged = newCtx.tables != currentContext.tables || newCtx.columns != currentContext.columns ||
+                newCtx.mode != currentContext.mode
+            currentContext = newCtx
+            refreshContextBar(force = false)
+            if (builderVisible && schemaChanged) {
+                rebuildBuilderTabs()
+                rebuildBuilderGrid()
+            }
             scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
         }, 30L)
     }
@@ -510,67 +1077,84 @@ class MainActivity : Activity() {
         statusDot.background = circleDrawable(dotColor)
     }
 
-    private fun makeBarButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
+    private fun makeBarButton(label: String, textColor: Int, onClick: () -> Unit): Button = Button(this).apply {
         text = label
-        setTextColor(COLOR_TEXT)
-        typeface = Typeface.MONOSPACE
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+        setTextColor(textColor)
+        typeface = monoBold
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         isAllCaps = false
-        minWidth = dp(36)
-        minimumWidth = dp(36)
-        minHeight = dp(32)
-        minimumHeight = dp(32)
-        setPadding(dp(8), 0, dp(8), 0)
+        minWidth = dp(34)
+        minimumWidth = dp(34)
+        minHeight = dp(30)
+        minimumHeight = dp(30)
+        setPadding(dp(7), 0, dp(7), 0)
         background = roundedDrawable(COLOR_CHIP_BG, COLOR_BORDER, dp(6))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            dp(32),
+            dp(30),
         ).apply {
             marginStart = dp(4)
         }
         setOnClickListener { onClick() }
     }
 
-    private fun makeSmallActionButton(label: String, onClick: () -> Unit): Button = Button(this).apply {
+    private fun makeSmallActionButton(label: String, textColor: Int, onClick: () -> Unit): Button = Button(this).apply {
         text = label
-        setTextColor(COLOR_TEXT)
-        typeface = Typeface.MONOSPACE
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        minWidth = dp(34)
-        minimumWidth = dp(34)
+        setTextColor(textColor)
+        typeface = monoBold
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+        isAllCaps = false
+        minWidth = dp(32)
+        minimumWidth = dp(32)
         minHeight = dp(40)
         minimumHeight = dp(40)
         setPadding(dp(4), 0, dp(4), 0)
         background = roundedDrawable(COLOR_CHIP_BG, COLOR_BORDER, dp(7))
-        layoutParams = LinearLayout.LayoutParams(dp(34), dp(40)).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(32), dp(40)).apply {
             marginEnd = dp(4)
         }
         setOnClickListener { onClick() }
     }
 
-    private fun makeQuickChip(key: QuickKey): Button = Button(this).apply {
-        text = key.label
-        setTextColor(key.accentColor)
-        typeface = Typeface.MONOSPACE
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+    private fun makeFooterButton(label: String, accent: Int, onClick: () -> Unit): Button = Button(this).apply {
+        text = label
+        setTextColor(accent)
+        typeface = monoBold
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+        isAllCaps = false
+        minHeight = dp(34)
+        minimumHeight = dp(34)
+        setPadding(dp(8), 0, dp(8), 0)
+        background = roundedDrawable(COLOR_CHIP_BG, accent, dp(7))
+        layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+            marginEnd = dp(5)
+        }
+        setOnClickListener { onClick() }
+    }
+
+    private fun makeTouchChip(spec: ChipSpec, heightDp: Int): Button = Button(this).apply {
+        text = spec.label
+        setTextColor(spec.accentColor)
+        typeface = monoRegular
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
         isAllCaps = false
         minWidth = dp(34)
         minimumWidth = dp(34)
-        minHeight = dp(32)
-        minimumHeight = dp(32)
-        setPadding(dp(10), 0, dp(10), 0)
-        background = roundedDrawable(COLOR_CHIP_BG, key.accentColor, dp(7))
+        minHeight = dp(heightDp)
+        minimumHeight = dp(heightDp)
+        setPadding(dp(9), 0, dp(9), 0)
+        background = roundedDrawable(COLOR_CHIP_BG, spec.accentColor, dp(7))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            dp(32),
+            dp(heightDp),
         ).apply {
             marginEnd = dp(6)
         }
         setOnClickListener {
             when {
-                key.isInterrupt -> sendCtrlC()
-                key.immediate -> sendLineToPty(key.payload)
-                else -> insertAtCursor(key.payload)
+                spec.isInterrupt -> sendCtrlC()
+                spec.immediate -> sendLineToPty(spec.payload)
+                else -> insertAtCursor(spec.payload, replaceActivePrefix = spec.replacePrefix)
             }
         }
     }
@@ -596,19 +1180,22 @@ class MainActivity : Activity() {
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
 
     companion object {
-        private val COLOR_BG = Color.parseColor("#0A0E14")
-        private val COLOR_BAR = Color.parseColor("#0F1622")
-        private val COLOR_INPUT_BAR = Color.parseColor("#111A29")
-        private val COLOR_CHIP_BG = Color.parseColor("#162235")
-        private val COLOR_BORDER = Color.parseColor("#23344D")
+        private val COLOR_BG = Color.parseColor("#090D14")
+        private val COLOR_BAR = Color.parseColor("#0F172A")
+        private val COLOR_DRAWER_BG = Color.parseColor("#0D1422")
+        private val COLOR_INPUT_BAR = Color.parseColor("#111B2E")
+        private val COLOR_CHIP_BG = Color.parseColor("#162338")
+        private val COLOR_BORDER = Color.parseColor("#253650")
         private val COLOR_TEXT = Color.parseColor("#D9E6F2")
         private val COLOR_TEXT_BRIGHT = Color.parseColor("#F8FAFC")
-        private val COLOR_MUTED = Color.parseColor("#7D91AA")
+        private val COLOR_MUTED = Color.parseColor("#859AB3")
         private val COLOR_PHOSPHOR = Color.parseColor("#2EF2A5")
         private val COLOR_AMBER = Color.parseColor("#FBBF24")
         private val COLOR_ERROR = Color.parseColor("#F87171")
         private val COLOR_SQL_CHIP = Color.parseColor("#2EF2A5")
         private val COLOR_CMD_CHIP = Color.parseColor("#38BDF8")
+        private val COLOR_TABLE_CHIP = Color.parseColor("#C084FC")
+        private val COLOR_FUNC_CHIP = Color.parseColor("#60A5FA")
         private val COLOR_ACTION_CHIP = Color.parseColor("#FBBF24")
         private val COLOR_DANGER_CHIP = Color.parseColor("#F87171")
     }

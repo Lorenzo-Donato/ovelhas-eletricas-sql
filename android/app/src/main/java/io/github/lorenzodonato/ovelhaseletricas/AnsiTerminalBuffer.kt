@@ -3,16 +3,31 @@ package io.github.lorenzodonato.ovelhaseletricas
 import android.graphics.Typeface
 import android.text.Spannable
 import android.text.SpannableStringBuilder
+import android.text.TextPaint
 import android.text.style.ForegroundColorSpan
+import android.text.style.MetricAffectingSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
 
 /**
  * Emulador leve de saída ANSI voltado ao motor de terminal de Ovelhas Elétricas:
- * suporta SGR (cores 30-37, 90-97, negrito, esmaecido, sublinhado, reset),
- * retorno de carro (`\r`), limpeza de linha (`\033[K`) e subida de cursor (`\033[nA`).
+ * suporta SGR (cores 30-37, 90-97, negrito com fonte monoespaçada embutida, esmaecido,
+ * sublinhado, reset), retorno de carro (`\r`), limpeza de linha (`\033[K`) e subida de cursor (`\033[nA`).
  */
-class AnsiTerminalBuffer(private val maxLines: Int = 1200) {
+class AnsiTerminalBuffer(
+    private val maxLines: Int = 1200,
+    private val boldTypeface: Typeface? = null,
+) {
+    private class MonoBoldSpan(private val boldTf: Typeface) : MetricAffectingSpan() {
+        override fun updateDrawState(tp: TextPaint) {
+            tp.typeface = boldTf
+        }
+
+        override fun updateMeasureState(tp: TextPaint) {
+            tp.typeface = boldTf
+        }
+    }
+
     private data class Style(
         val color: Int = DEFAULT_FG,
         val bold: Boolean = false,
@@ -87,6 +102,16 @@ class AnsiTerminalBuffer(private val maxLines: Int = 1200) {
     }
 
     @Synchronized
+    fun recentPlainLines(limit: Int = 80): List<String> {
+        val start = (lines.size - limit).coerceAtLeast(0)
+        val out = ArrayList<String>(lines.size - start)
+        for (i in start until lines.size) {
+            out.add(lines[i].chars.toString())
+        }
+        return out
+    }
+
+    @Synchronized
     fun append(chunk: String) {
         for (ch in chunk) {
             when (parseState) {
@@ -151,7 +176,8 @@ class AnsiTerminalBuffer(private val maxLines: Int = 1200) {
                     ssb.setSpan(ForegroundColorSpan(fg), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
                 if (span.style.bold) {
-                    ssb.setSpan(StyleSpan(Typeface.BOLD), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    val boldSpan: Any = if (boldTypeface != null) MonoBoldSpan(boldTypeface) else StyleSpan(Typeface.BOLD)
+                    ssb.setSpan(boldSpan, start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
                 if (span.style.underline) {
                     ssb.setSpan(UnderlineSpan(), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)

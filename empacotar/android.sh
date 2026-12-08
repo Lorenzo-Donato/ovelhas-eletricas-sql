@@ -66,9 +66,21 @@ fi
 # Aplica os patches Android na árvore-base do PostgreSQL.
 python3 "$patcher" postgres "$pg_src_base"
 
-mkdir -p "$app_main/assets/licencas"
+mkdir -p "$app_main/assets/licencas" "$app_main/assets/fonts"
 cp "$pg_src_base/COPYRIGHT" "$app_main/assets/licencas/postgresql.txt"
 cp "$shmem_src/LICENSE" "$app_main/assets/licencas/libandroid-shmem.txt"
+
+# 4. Baixa fonte monoespaçada real (JetBrains Mono NL — sem ligaduras) para alinhar arte ASCII, mapas e tabelas.
+jb_versao="2.304"
+echo "==> Baixando JetBrains Mono NL $jb_versao (SIL OFL 1.1)"
+curl -fsSL -o "$trabalho/jetbrains-mono.zip" \
+    "https://github.com/JetBrains/JetBrainsMono/releases/download/v$jb_versao/JetBrainsMono-$jb_versao.zip"
+unzip -q -j "$trabalho/jetbrains-mono.zip" \
+    "fonts/ttf/JetBrainsMonoNL-Regular.ttf" \
+    "fonts/ttf/JetBrainsMonoNL-Bold.ttf" \
+    -d "$app_main/assets/fonts"
+unzip -q -j "$trabalho/jetbrains-mono.zip" "OFL.txt" -d "$trabalho/jb-lic"
+cp "$trabalho/jb-lic/OFL.txt" "$app_main/assets/licencas/jetbrains-mono-OFL.txt"
 
 pgshare_pronto=false
 

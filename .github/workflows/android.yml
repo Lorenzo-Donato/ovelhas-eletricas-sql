@@ -136,6 +136,8 @@ jobs:
           done
           unzip -l "$INSPECT/assets/pgshare.zip" | grep -q 'bootstrap.sql'
           unzip -l "$INSPECT/assets/pgshare.zip" | grep -q 'db/guard.sql'
+          test -f "$INSPECT/assets/fonts/JetBrainsMonoNL-Regular.ttf"
+          test -f "$INSPECT/assets/fonts/JetBrainsMonoNL-Bold.ttf"
           rm -rf "$INSPECT"
 
           (cd dist && sha256sum ovelhas-eletricas-android.apk > SHA256SUMS.txt)
