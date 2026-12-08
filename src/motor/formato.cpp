@@ -5,6 +5,7 @@
 #include "i18n/idioma.hpp"
 #include "motor/horizonte.hpp"
 #include "sql/cronos.hpp"
+#include "sql/desempenho.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -108,6 +109,7 @@ struct FormatoDoSave {
     int ctf;
     bool coliseu;
     enum class Genesis { ausente, jardim, marcos } genesis = Genesis::ausente;
+    bool devorador = false;
 };
 
 constexpr FormatoDoSave formatos[] = {
@@ -122,6 +124,7 @@ constexpr FormatoDoSave formatos[] = {
     {"ovelhas-10", totalQueries, true, true, true, true, true, totalCtf, true},
     {"ovelhas-11", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::jardim},
     {"ovelhas-12", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos},
+    {"ovelhas-13", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true},
 };
 constexpr std::string_view versaoAtual = formatos[std::size(formatos) - 1].versao;
 
@@ -254,6 +257,17 @@ Jornada lerJornada(std::istream& entrada) {
         lerColiseu(entrada, jornada);
     }
     lerGenesis(entrada, jornada, f.genesis);
+    if (f.devorador) {
+        std::string id;
+        int limpo = 0;
+        exigir(static_cast<bool>(entrada >> id >> jornada.etapasDoDevoradorVencidas >> limpo)
+            && id == "devorador"
+            && jornada.etapasDoDevoradorVencidas >= 0
+            && jornada.etapasDoDevoradorVencidas <= etapasDoDevorador
+            && (limpo == 0 || limpo == 1)
+            && (limpo == 0 || jornada.etapasDoDevoradorVencidas == etapasDoDevorador));
+        jornada.devoradorSemForcaBruta = limpo == 1;
+    }
     for (int i = 0; i < totalSalas; ++i) {
         for (int g = 0; g < totalGraus; ++g) {
             const LicaoId id{i, static_cast<Grau>(g)};
@@ -280,6 +294,7 @@ Jornada lerJornada(std::istream& entrada) {
     exigir(jornada.final == Final::nenhum || jornada.concluiuVigilia());
     exigir(jornada.coliseuAberto() || jornada.vitoriasNoColiseu(1) == 0);
     exigir(jornada.etapasDeGenesisVencidas == 0 || jornada.concluiuVigilia());
+    exigir(jornada.etapasDoDevoradorVencidas == 0 || jornada.devoradorLiberado());
     entrada >> std::ws;
     exigir(entrada.eof());
     return jornada;
@@ -304,7 +319,8 @@ void escreverJornada(std::ostream& saida, const Jornada& jornada) {
     }
     saida << "\ngenesis " << marcosDeGenesis.at(jornada.etapasDeGenesisVencidas)
           << " cronos " << jornada.etapasDeCronosVencidas << " leviata " << jornada.etapasDeLeviataVencidas
-          << " horizonte " << jornada.etapasDeHorizonteVencidas << " apoteose " << jornada.etapasDaApoteoseVencidas << '\n';
+          << " horizonte " << jornada.etapasDeHorizonteVencidas << " apoteose " << jornada.etapasDaApoteoseVencidas
+          << " devorador " << jornada.etapasDoDevoradorVencidas << ' ' << (jornada.devoradorSemForcaBruta ? 1 : 0) << '\n';
     for (int i = 0; i < totalSalas; ++i) {
         for (int j = 0; j < totalGraus; ++j) {
             const LicaoId id{i, static_cast<Grau>(j)};
