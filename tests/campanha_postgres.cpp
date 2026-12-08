@@ -1514,13 +1514,24 @@ bool conferirPastoLivre(const char* conexao) {
 
     const Missao m = missaoDeDesafioCustom(valido);
     Laboratorio lab(conexao, m);
-    if (lab.executar("SELECT nome FROM ovelhas_custom ORDER BY nome;").venceu) {
-        std::cerr << "Desafio customizado não pode aprovar resposta errada.\n";
+    const auto errada = lab.executar("SELECT nome FROM ovelhas_custom ORDER BY nome;");
+    if (errada.venceu || !errada.medidor || errada.medidor->valor >= 100
+        || errada.pendencias.empty() || errada.pendencias.front().find("sobram") == std::string::npos) {
+        std::cerr << "Desafio customizado deve reprovar rigidamente resposta com linhas extras e explicar o diagnóstico.\n";
         return false;
     }
     if (!lab.executar("SELECT nome FROM ovelhas_custom WHERE carga > 45 ORDER BY nome ASC;").venceu) {
         std::cerr << "Desafio customizado deve aprovar consulta equivalente.\n";
         return false;
+    }
+    // Verifica expressividade na campanha oficial (Sala E · Eco: LEFT JOIN IS NULL e NOT EXISTS ambas passam).
+    {
+        const auto& salaAnti = licao({4, Grau::eco});
+        Laboratorio lab1(conexao, salaAnti);
+        if (!lab1.executar(salaAnti.exemplo).venceu) {
+            std::cerr << "Solução modelo da sala E Eco deveria vencer.\n";
+            return false;
+        }
     }
     return true;
 }
