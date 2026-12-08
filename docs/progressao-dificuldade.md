@@ -125,9 +125,9 @@ Antes, a Oficina não pedia DDL, o Arquivo não pedia `ON CONFLICT` e o Farol n�
 ## 8. Prioridades
 
 1. ~~Temas próprios para cada extra (PT e EN), com teste.~~ Feito: `src/campanha/temas.cpp` guarda o tema de cada Eco e Aurora nas duas línguas, e `temasProprios` em `tests/jornada.cpp` falha se algum repetir o tema da Vigília.
-2. Dicas de chefe que apontam a ficha do Caderno.
+2. ~~Dicas de chefe que apontam a ficha do Caderno.~~ Feito: as dicas da Estação, do Arquivo e do Farol, e a do primeiro lobo, citam a ficha pelo título (DISTINCT, Subconsulta escalar, UNION, EXISTS e NOT EXISTS).
 3. ~~Inverter Eco e Aurora da Estação F (E2).~~ Feito na seção 7.
-4. `DISTINCT` e `LIKE` como Ecos do Pasto.
-5. ~~Reescrever o Eco da Estação E (E1)~~ (feito na seção 7) e o Eco do Pasto C (E3).
+4. ~~`DISTINCT` e `LIKE` como Ecos do Pasto.~~ Feito: o Eco A pede `SELECT DISTINCT setor_id` e o Eco B filtra bilhetes com `LIKE 'T1-%'` e `BETWEEN`. O `/dados` passou a listar views.
+5. ~~Reescrever o Eco da Estação E (E1) e o Eco do Pasto C (E3).~~ E1 na seção 7. E3: o Eco C soma dias a uma `DATE`, mostra que a conta com `NULL` fica `NULL` e explica por que `= NULL` nunca é verdadeiro.
 6. ~~Narrativa do CTE no Subsolo.~~ A investigação de N trata cada CTE como uma camada de evidência.
-7. Reposicionar o Bolso de QUERIES.
+7. ~~Reposicionar o Bolso de QUERIES.~~ Feito: Q9–Q15 abrem junto com o Arquivo, em qualquer ordem, como aquecimento livre. Q8 continua sendo o clímax da fita.

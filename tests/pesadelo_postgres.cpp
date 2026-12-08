@@ -125,7 +125,7 @@ void testarInvestigacoes(std::string_view conexao) {
 
 void testarRelogios(std::string_view conexao) {
     constexpr std::uint32_t semente = 73;
-    constexpr LicaoId agenda{0, Grau::eco};
+    constexpr LicaoId agenda{2, Grau::eco};
     constexpr LicaoId patrulha{3, Grau::eco};
     for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
         mudarIdioma(idioma);
@@ -203,12 +203,13 @@ void medir(PGconn* conexao, const std::string& esquema, LicaoId id, std::uint32_
     exigir(esperado.erro.empty(), esperado.erro, id, semente);
     medida.registrar(esperado);
     if (versao == VersaoProcedural::ajustada) {
-        if (id.sala == 0) {
+        // O Eco A tira repetições: devolve setores, não ovelhas.
+        if (id.sala == 0 && id.grau != Grau::eco) {
             exigir(esperado.linhas.size() >= 8 && esperado.linhas.size() <= 18,
                    "as lições de projeção precisam de um rebanho de 8 a 18 ovelhas", id, semente);
         }
-        if (id == LicaoId{0, Grau::eco}) {
-            const auto semData = std::ranges::count_if(esperado.linhas, [](const Linha& l) { return !l[2]; });
+        if (id == LicaoId{2, Grau::eco}) {
+            const auto semData = std::ranges::count_if(esperado.linhas, [](const Linha& l) { return !l[1]; });
             exigir(semData > 0 && semData < static_cast<long>(esperado.linhas.size()),
                    "a agenda deve misturar revisões marcadas e linhas sem data", id, semente);
         }

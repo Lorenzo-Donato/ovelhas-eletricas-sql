@@ -39,9 +39,9 @@ void marcosDeQueries(const Partida& p, LicaoId id) {
         return;
     }
     if (id.sala == totalSalas + totalQueriesOriginais - 1) {
-        p.terminal.pulso(texto("Bancada de Bolso liberada", "Pocket Workshop unlocked"));
-        p.terminal.paragrafo(texto("Íris puxa uma gaveta sob a mesa. «Chegaram sete recados que o Farol não soube ler. O primeiro está na Q9.»",
-                                 "Íris pulls out a drawer beneath the desk. “Seven reports came in that the Lighthouse couldn't read. The first is in Q9.”"));
+        p.terminal.pulso(texto("A fita do Farol foi decifrada", "The Lighthouse tape is decoded"));
+        p.terminal.paragrafo(texto("Cobre rebobina a fita até o fim. «O painel inteiro numa consulta só.» Se ainda houver recados na gaveta de Íris, eles continuam esperando.",
+                                 "Cobre rewinds the tape to the end. “The whole panel in a single query.” If any reports are left in Íris's drawer, they're still waiting."));
     }
     if (id.sala == totalSalas + totalQueries - 1) {
         p.terminal.pulso(texto("Todas as consultas do Farol foram validadas.", "All Lighthouse queries have been validated."));

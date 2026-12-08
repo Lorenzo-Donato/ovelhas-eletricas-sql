@@ -67,8 +67,8 @@ void migrarVersaoTres() {
              "O save v3 deve manter final, seleção e vitórias de QUERIES.");
     conferir(j.stats(ultimaAntiga).primeiroAcerto == 3 && j.bancada(ultimaAntiga).ultimoEnvio == "SELECT 1;",
              "O save v3 deve manter estatísticas e o último SQL enviado.");
-    conferir(j.liberada(primeiraNova) && !j.liberada({primeiraNova.sala + 1, Grau::vigilia}),
-             "Após Q8, apenas Q9 deve abrir no save migrado.");
+    conferir(j.liberada(primeiraNova) && j.liberada({primeiraNova.sala + 1, Grau::vigilia}),
+             "A Bancada de Bolso abre inteira no save migrado.");
     j.stats(primeiraNova).conferir(true);
     j.selecao = primeiraNova;
     std::stringstream regravado;
@@ -179,7 +179,8 @@ void liberarERetomarQueries() {
     conferir(!j.liberada(primeira) && !j.concluiuVigilia(), "R sozinha não libera QUERIES.");
     j.etapasVencidas.back() = etapasPorChefe.back();
     j.abrigoDoFarol = Abrigo::tunel;
-    conferir(j.liberada(primeira) && !j.liberada(segunda), "Só Q1 abre ao concluir a Vigília.");
+    conferir(j.liberada(primeira) && !j.liberada(segunda) && j.liberada({totalSalas + totalQueries - 1, Grau::vigilia}),
+             "Ao concluir a Vigília, abrem Q1 e a Bancada de Bolso, mas não Q2.");
     j.stats(primeira).conferir(true);
     j.selecao = segunda;
     j.dentroDeSala = true;

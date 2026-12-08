@@ -218,8 +218,11 @@ std::vector<std::string> Laboratorio::conferirRebanho() {
 
 std::vector<std::string> Laboratorio::tabelas() {
     std::vector<std::string> nomes;
-    const auto r = fixo(conn_.get(), "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = '"
-                                     + esquema_ + "' ORDER BY tablename;");
+    // Views entram na lista: alguns desafios entregam os dados numa view (agenda, bilhetes).
+    const auto r = fixo(conn_.get(), "SELECT c.relname::text FROM pg_catalog.pg_class c"
+                                     " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
+                                     " WHERE n.nspname = '" + esquema_ + "' AND c.relkind IN ('r','v','m','p')"
+                                     " ORDER BY 1;");
     for (const auto& linha : r.linhas) {
         if (linha[0]) {
             nomes.push_back(*linha[0]);

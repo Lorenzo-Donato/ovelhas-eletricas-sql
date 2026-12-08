@@ -52,8 +52,11 @@ bool Jornada::liberada(LicaoId id) const {
         return id.grau == Grau::vigilia && concluiuVigilia();
     }
     if (fazParteDeQueries(id.sala)) {
+        // Q1–Q8 contam uma história em ordem. A Bancada de Bolso (Q9–Q15) é aquecimento
+        // livre: abre com o Arquivo e aceita qualquer ordem, para não vir depois do clímax.
+        const bool bolso = id.sala >= totalSalas + totalQueriesOriginais;
         return id.grau == Grau::vigilia && concluiuVigilia()
-            && (id.sala == totalSalas || resolveu({id.sala - 1, Grau::vigilia}));
+            && (bolso || id.sala == totalSalas || resolveu({id.sala - 1, Grau::vigilia}));
     }
     if (id.grau == Grau::vigilia) {
         if (id.sala == 0) {
