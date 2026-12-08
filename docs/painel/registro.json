@@ -66,6 +66,11 @@
       "data": "2026-12-08",
       "titulo": "Terminal::paragrafo tratava \\n como letra",
       "detalhe": "Lições com 'Experimente esta consulta.\\nSELECT ...' quebravam no meio. Agora cada linha é um parágrafo."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "Verificações com ARRAY ordenado dependiam da língua",
+      "detalhe": "As checagens do Gênesis comparavam ARRAY(... ORDER BY attname) com um literal já ordenado em inglês. Com os nomes em português a ordem mudava. O literal agora é ordenado no próprio SQL (COLLATE \"C\"), o que vale para qualquer idioma."
     }
   ],
   "direcoes": [

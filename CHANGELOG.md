@@ -15,6 +15,7 @@ Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam re
 - O coliseu e o caderno de estatísticas mostram o melhor grau em estrelas.
 - Dicas de chefes e do primeiro lobo citam a ficha do Caderno pelo título.
 - As linhas de ajuda da sala e as lições com quebras explícitas passaram a respeitar a largura do terminal.
+- Na jornada em português, as tabelas e colunas do Gênesis também aparecem em português (`registro_entrada`, `setores`, `baias`...). Um jogador no meio de uma etapa do Gênesis com SQL salvo em inglês pode ver erros de replay ao retomar. `/reiniciar` resolve.
 - `/modelo` separa o SQL da explicação com uma linha em branco.
 - Badge de CI do README corrigido para `testes.yml`.
 
