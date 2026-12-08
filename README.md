@@ -135,13 +135,14 @@ Em `horizonte`, uma simulação local mostra como quórum, atraso de réplica e 
 | --- | --- | --- |
 | Mapa | `w/a/s/d` e Enter, `e`, `proxima` | Anda, abre a sala ou vai ao próximo ponto da história. `w` e `s` mantêm a coluna |
 | Mapa | `1`, `2`, `3`, `ir A 2`, `atlas` | Escolhe Vigília, Eco ou Aurora, vai a um desafio liberado ou consulta o mapa das lições |
+| Mapa | `memorias` | Revê cenas dos distritos já liberadas na Vigília |
 | Mapa | `chefe` | Abre ou retoma o confronto do distrito selecionado |
 | Mapa | `lobo` | Caça o lobo solto ou retoma a caçada em andamento |
 | Mapa | `pontes` | Enfrenta a Hidra Cartesiana após o chefe da Estação |
 | Mapa | `genesis`, `cronos`, `leviata`, `horizonte`, `apoteose` | Abre os capítulos da 3.0 em sequência após o chefe do Farol |
 | Mapa | `coliseu`, `conquistas` | Abre o coliseu dos sonhos, depois do sexto chefe, ou lista as conquistas |
 | Mapa, menu e listas | `queries`, `ctf` | Abre a lista de QUERIES ou o Quadro de Bandeiras, depois da Vigília |
-| Menu, mapa e QUERIES | `guia` | Abre o Caderno SQL de Bolso. Na sala, use `/guia` |
+| Menu, mapa e QUERIES | `guia`, `guia join`, `guia 20` | Abre o Caderno SQL de Bolso, busca fichas por termo ou abre uma ficha pelo número. Na sala, use `/guia` |
 | Mapa e QUERIES | `m` | Redesenha o mapa (ou a lista de QUERIES) quando ele sair da tela |
 | Console SQL | **↑/↓**, **Tab**, `/modo vi` | Revê o histórico, completa prefixos de comandos ou usa as teclas de edição do vi |
 | Console SQL | `/entrada psql`, `/entrada auto` | Alterna entre exigir `;` e enviar uma linha completa com Enter. A escolha vale durante a sessão. No modo psql, uma linha vazia mantém a instrução pendente |

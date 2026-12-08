@@ -32,6 +32,8 @@ struct Variante {
     std::string_view objetivo;
     std::string_view dica;
     std::string_view exemplo;
+    std::string_view exemploDidatico = {};
+    std::string_view explicacaoDoModelo = {};
 };
 
 Missao consultaExtra(Missao base, const Variante& variante,
