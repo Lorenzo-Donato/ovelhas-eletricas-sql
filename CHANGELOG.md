@@ -1,5 +1,11 @@
 # Changelog
 
+## Ciência dos Sonhos 3.0 · Narrativa dos chefes, Caderno SQL denso e limpeza do repositório
+
+- Cada um dos seis chefes da Vigília ganhou introdução narrativa própria em português e inglês ligando a terceira sala do distrito ao confronto, e os textos `Entre distritos` deixaram de repetir o que as Memórias I–V acabaram de narrar.
+- As 25 fichas do Caderno SQL (`guia` / `guide`) foram reescritas com tabelas explícitas em CTEs nomeadas (sem apelidos opacos de uma letra), explicações densas passo a passo e cobertura clara dos curingas `%` e `_` de `LIKE`/`ILIKE` em contraste com `?` em expressões regulares (`regexp_match` / `regexp_matches`).
+- Atualização de versão em `CMakeLists.txt` para `3.0`, limpeza de referências defasadas em `README.md` e `docs/`, e adição de `__pycache__/` / `*.pyc` ao `.gitignore`.
+
 ## Ciência dos Sonhos 3.0 · QA de console nativo, sanitizers e pacotes
 
 - O console nativo do Windows (`entrada_windows.cpp`) ganha proteção contra erros de conversão UTF-8/UTF-16, limite de buffer em colagens, atalhos `Ctrl-K` e `Ctrl-W`, substituição do byte literal BEL por `\a` e `SetConsoleOutputCP(CP_UTF8)` mesmo com entrada redirecionada.

@@ -7,7 +7,7 @@ Uma técnica obrigatória precisa aparecer em uma explicação ou demonstração
 | Missão | Conceitos | Gravidade e evidência | Correção |
 | --- | --- | --- | --- |
 | A · Eco · A próxima revisão | View, `SELECT`, `FROM`, soma no `SELECT`, `DATE`, `AS` e `NULL` | Crítico para a descoberta pelo comando. No PostgreSQL 17.12, `pg_tables` devolveu `ovelhas` e omitiu `agenda_revisoes`. A tentativa com `dia_revisao` em `ovelhas` retornou `42703` | A lição ensina como ler a view e mostra um cálculo independente. O objetivo nomeia a relação. `/dados agenda_revisoes` mostra suas colunas e uma amostra. O erro aponta para a relação visível quando a coluna tem uma única correspondência |
-| D · Eco · prazos da patrulha | View e data com hora | A mesma consulta de catálogo omitia `prazos_patrulha` por ser uma view | A correção compartilhada passa a listar a view. A progressão pedagógica dessa missão ainda precisa de revisão |
+| D · Eco · prazos da patrulha | View e data com hora | A mesma consulta de catálogo omitia `prazos_patrulha` por ser uma view | A correção compartilhada lista a view; a progressão pedagógica foi concluída na segunda entrega |
 
 `/relacoes` lista tabelas, views, views materializadas e tabelas particionadas da bancada. `/esquema nome` mostra colunas, tipos, nulabilidade, padrões, colunas geradas e chaves. `/dados nome` acrescenta uma amostra de até oito linhas. Os equivalentes em inglês são `/relations`, `/schema` e `/data`.
 
@@ -116,7 +116,9 @@ A revisão dos enunciados da Vigília e dos graus extras removeu técnicas que n
 - **I · Vigília**: removidos `INSERT INTO ... SELECT` e `UPDATE ... FROM` por haver apenas uma tabela na sala (ensinados em I · Eco, I · Aurora, chefe da Oficina e lobos 4 e 6).
 - **K · Eco**: foco restrito a `GRANT SELECT (coluna)` e `REVOKE`.
 
-As seis memórias de distrito (`memorias` / `memories`) agora despertam e são exibidas somente após a derrota do chefe do respectivo distrito.
+As seis memórias de distrito (`memorias` / `memories`) agora despertam e são exibidas somente após a derrota do chefe do respectivo distrito. Cada um dos seis chefes recebeu uma introdução narrativa própria ligando a terceira sala do distrito ao confronto, e os textos `Entre distritos` passaram a abrir caminho para o próximo distrito sem repetir o que a Memória acabou de narrar.
+
+As 25 fichas do Caderno SQL (`guia` / `guide`) foram reescritas nos dois idiomas com CTEs e tabelas nomeadas de forma explícita (substituindo apelidos opacos de uma letra), explicações passo a passo de cada cláusula e distinção clara entre os curingas `%` e `_` de `LIKE`/`ILIKE` e o quantificador opcional `?` em expressões regulares (`regexp_match` / `regexp_matches`).
 
 ## Verificação em aberto
 

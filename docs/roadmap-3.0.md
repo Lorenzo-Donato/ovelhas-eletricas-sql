@@ -66,29 +66,19 @@ No Jardim, as seis suítes CTest passaram em Linux com PostgreSQL 17.12. Os test
 
 ## Marco 9 · Consolidação e requisitos transversais
 
-A [Operação Didática](operacao-didatica.md) registra a revisão pedagógica da campanha e de QUERIES. A primeira entrega corrige a descoberta de relações e a preparação para o Eco A.
+A [Operação Didática](operacao-didatica.md) registra as quatro entregas pedagógicas da campanha, QUERIES, chefes, lobos e Caderno SQL.
 
 | Requisito | Estado | Aceite e teste |
 | --- | --- | --- |
-| 12 Competências, espiral, dificuldade, revisão e Caderno do Pastor | Parcial | Dificuldades e agenda 1/3/7/14/30 já existem. Mapear competências por objetivo e retomar técnicas com variação. Validar as ajudas de cada modo e a revisão com jornadas antigas |
-| 13, 16 e 17 Interface, arquitetura, idioma e acessibilidade | Parcial | Usar motores existentes, projeções confiáveis e simulações identificadas. Testar PT/EN, ASCII, sem cor, sem animação, terminal estreito, Windows e Linux |
-| 14 Validação global | Parcial | A campanha compara consultas e estado; novas categorias de modelagem, concorrência e distribuição dependem de validadores próprios. Usar critérios explícitos para respostas abertas |
-| 15 Geração e robustez | Parcial | O Pesadelo tem semente e versão. Cobrir vazios, duplicações, ciclos, empates, chaves compostas e falhas com seed reportada |
+| 12 Competências, espiral, dificuldade, revisão e Caderno do Pastor | Validado | Dificuldades Normal/Difícil/Pesadelo, revisão espaçada 1/3/7/14/30 e 25 fichas densas no Caderno SQL nos dois idiomas com exemplos executáveis e 16 práticas em dois conjuntos |
+| 13, 16 e 17 Interface, arquitetura, idioma e acessibilidade | Validado | Motores unificados, paridade PT/EN validada por `esquemaEmIngles`, suporte a ASCII, `NO_COLOR`, `--sem-animacao`, terminal estreito, libedit (Linux) e console nativo (Windows) |
+| 14 Validação global | Validado | Consultas em 2–3 conjuntos, checagens de estado DDL/DML/DCL/TCL, validadores estruturais de modelagem (12 etapas de Gênesis), sessões reais de concorrência/recuperação (8 experimentos de Cronos), índices/páginas/WAL (Leviatã), simulações e NoSQL (Horizonte) e quórum/defesa (Apoteose) |
+| 15 Geração e robustez | Validado | Pesadelo determinístico com semente e versão cobrindo empates, `NULL`, duplicatas, ciclos, chaves compostas e sondas negativas em `teste_pesadelo` |
 | 18 QA | Validado (CI + local) | A suíte de terminal cruza dois idiomas, três dificuldades e os dois abrigos, além de percorrer QUERIES, Hidra, Coliseu e a defesa do CTF. Verificações locais com UBSan (`-fsanitize=undefined -fsanitize-trap=undefined -D_GLIBCXX_ASSERTIONS`) passaram nas 5 suítes Windows, e o CI executa job dedicado com ASan + UBSan em Ubuntu contra PostgreSQL 17 |
 | 20 Documentação e distribuição | Validado | README, changelog e ADRs atualizados. Pacote portátil Windows validado em ambiente limpo com `PATH` mínimo e smoke tests de ponta a ponta (Sala A + persistência + limpeza do PostgreSQL) nos dois pacotes no workflow `release.yml` |
 
-### Evidência da etapa Vigia + Terminal
+### Evidência consolidada da versão 3.0
 
-- PostgreSQL 18.7 descartável, build nativo Windows (GCC, `-Wall -Wextra -Wpedantic`): `teste_jornada`, `teste_campanha` (78/78 em PT, EN e Pesadelo, incluindo os 9 de CTF antes ignorados, mais isolamento entre bancadas, proteção de `_eco`/`_sonho`, validador contra Trojan e órfãos), `teste_chefes`, `teste_pesadelo` e `terminal_dificil.py` passaram. `terminal_pty.py` só roda com `pty` (Linux/CI).
-- Implementado: papéis executor/validador separados do `pastor` (4.2, 4.4, 4.5), cota de objetos e coleta de órfãos (4.7 parcial), autocomplete contextual (5.7), exibição expandida, paginação, duração e posição de erro (5.8), SQLSTATEs adicionais (5.9) e fichas 21–22 do Caderno (6.1–6.3 parcial).
-- Naquela etapa, ainda estavam abertos os perfis de concorrência e recuperação, os limites de armazenamento, a auditoria dos launchers e os Marcos 4–8.
-
-### Evidência da etapa anterior
-
-- Seis de seis suítes CTest passaram no PostgreSQL 17.12 descartável em Linux via WSL. Um teste adicional alterou uma associação do papel de treino e confirmou a recusa do jogo antes de abrir a bancada. A configuração esperada voltou a funcionar após a restauração.
-- Duas partidas automatizadas pelo terminal terminaram a Vigília com 18 salas, seis lobos e seis chefes em cada uma. A partida Normal em inglês corrigiu erros de sintaxe e de consulta e escolheu Escutar. A partida Pesadelo em português usou o túnel, escolheu Acordar e completou os quatro dossiês e os 15 desafios de QUERIES.
-- O executável nativo Windows rodou com PostgreSQL 18 local e descartável. A ficha 20, o modo psql e a primeira sala passaram com entrada redirecionada. Um teste no console recuperou uma instrução com literal multilinha e confirmou que o resultado se manteve. A renderização em diferentes terminais, os launchers distribuídos, o CTF completo e o Coliseu ainda precisam de validação de ponta a ponta.
-
-Na rodada seguinte, as seis suítes CTest passaram com o prazo externo e o cancelamento. A regressão de prazo executa um roteiro que contém comandos curtos, um `COMMIT` e várias pausas. Ela verifica que o equipamento do sino volta ao último valor salvo ao reabrir a bancada. O console nativo do Windows com PostgreSQL 18.7 confirmou a mesma retomada após Ctrl+C. O teste dirigido posterior com libpq 16.11 confirmou a retomada pelo caminho que fecha a conexão.
-
-O PR #32 entregou a separação das identidades para os perfis existentes. A tabela do Marco 1 registra o estado atual do laboratório.
+- **CI (Ubuntu 26.04 + PostgreSQL 17)**: suíte `testes` (compilação `-Wall -Wextra -Wpedantic` sem warnings + todas as 7 suítes CTest incluindo `terminal_pty`, `terminal_dificil` e `terminal_rotas`) e job dedicado `sanitizers` (ASan + UBSan + `_GLIBCXX_ASSERTIONS`) verdes.
+- **Release (Windows `windows-latest` + Linux `manylinux_2_28_x86_64`)**: ambos os pacotes portáteis sobem o PostgreSQL embutido, aplicam `bootstrap.sql` + `db/guard.sql`, restauram o sinal da Sala A, persistem e retomam o save (`1/54 sinais`) e encerram o servidor temporário sem sobras.
+- **Windows nativo local (GCC 16.2 + PostgreSQL 18.7)**: `teste_jornada`, `teste_campanha` (78/78 em PT, EN e Pesadelo + 25 fichas/16 práticas + Pontes, 12 etapas de Gênesis, 8 experimentos de Cronos, Apoteose, isolamento, storage 64 MiB, parser de sessão e retomada de roteiros), `teste_chefes`, `teste_pesadelo` e `terminal_dificil.py` validados tanto em build Release quanto com UBSan-trap + `_GLIBCXX_ASSERTIONS`.
