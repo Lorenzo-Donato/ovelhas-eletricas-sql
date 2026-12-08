@@ -1,7 +1,7 @@
 #pragma once
 
-#include "campanha/modelo.hpp"
-#include "sql/resposta.hpp"
+#include "nucleo/modelo.hpp"
+#include "nucleo/resposta.hpp"
 
 #include <cstddef>
 #include <filesystem>

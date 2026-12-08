@@ -1,6 +1,6 @@
 #pragma once
 
-#include "campanha/modelo.hpp"
+#include "nucleo/modelo.hpp"
 
 #include <array>
 #include <cstdint>

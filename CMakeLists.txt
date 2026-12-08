@@ -114,6 +114,10 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/terminal_rotas.py" "$<TARGET_FILE:ovelhas>")
             set_tests_properties(terminal_pty terminal_dificil PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
             set_tests_properties(terminal_rotas PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
+            # Fitness tests de arquitetura (ADR 0019): camadas, ciclos, SDP e catraca de complexidade.
+            add_test(NAME arquitetura COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/ferramentas/painel/gerar.py" --checar)
+            set_tests_properties(arquitetura PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
         endif()
         find_program(PG_INITDB_EXE NAMES initdb)
         find_program(PG_CTL_EXE NAMES pg_ctl)

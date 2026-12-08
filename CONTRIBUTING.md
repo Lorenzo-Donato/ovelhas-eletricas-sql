@@ -41,6 +41,7 @@ OVE_TEST_DB="host=127.0.0.1 port=5432 dbname=sonhos_sql user=pastor" \
 - **C++20**: compile com `-Wall -Wextra -Wpedantic` sem warnings.
 - **Bilinguismo (PT/EN)**: toda mensagem voltada ao jogador deve usar `mensagem("...", "...")` em `src/i18n`.
 - **Segurança do laboratório**: nunca execute SQL fornecido pelo jogador ou por arquivos `.ovdesafio` com a conexão privilegiada (`pastor`). Consulte [docs/seguranca.md](docs/seguranca.md).
+- **Arquitetura**: o teste `arquitetura` do ctest roda os fitness tests do [ADR 0019](docs/adr/0019-nucleo-e-fitness-tests.md) (camadas, ciclos e catraca de complexidade; requer `python3 -m pip install lizard`). Regenere o painel com `python3 ferramentas/painel/gerar.py` e abra `docs/painel/arquitetura.html` e `docs/painel/ovelhas.html`.
 - **Estilo SQL**: siga o guia em [docs/boas-praticas-sql.md](docs/boas-praticas-sql.md) nos exemplos, modelos e seeds.
 
 ## Relatando vulnerabilidades

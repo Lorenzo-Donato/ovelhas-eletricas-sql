@@ -1,8 +1,8 @@
 #pragma once
 
-#include "campanha/modelo.hpp"
+#include "nucleo/modelo.hpp"
 #include "sql/laboratorio.hpp"
-#include "sql/resposta.hpp"
+#include "nucleo/resposta.hpp"
 
 #include <cstdint>
 #include <string>
