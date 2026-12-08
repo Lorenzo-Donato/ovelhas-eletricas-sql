@@ -1,11 +1,11 @@
 {
- "gerado_em": "2026-12-08 17:48",
+ "gerado_em": "2026-12-08 18:07",
  "resumo": {
   "arquivos_cpp": 158,
-  "linhas_cpp": 22787,
-  "funcoes_cpp": 837,
-  "cc_media": 5.01,
-  "god_functions": 41,
+  "linhas_cpp": 23015,
+  "funcoes_cpp": 847,
+  "cc_media": 5.0,
+  "god_functions": 39,
   "violacoes_camada": 0,
   "ciclos": 0,
   "linhas_kotlin": 4355
@@ -612,9 +612,59 @@
    "chave": "src/campanha/farol_ecos.cpp::farolExtras"
   },
   {
+   "nome": "letraDeIdentificador",
+   "arquivo": "src/campanha/genesis.cpp",
+   "linha": 192,
+   "linhas": 4,
+   "cc": 3,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/campanha/genesis.cpp::letraDeIdentificador"
+  },
+  {
+   "nome": "reordenarListas",
+   "arquivo": "src/campanha/genesis.cpp",
+   "linha": 199,
+   "linhas": 32,
+   "cc": 9,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/campanha/genesis.cpp::reordenarListas"
+  },
+  {
+   "nome": "emPortugues",
+   "arquivo": "src/campanha/genesis.cpp",
+   "linha": 232,
+   "linhas": 19,
+   "cc": 7,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/campanha/genesis.cpp::emPortugues"
+  },
+  {
+   "nome": "guardadoEmPortugues",
+   "arquivo": "src/campanha/genesis.cpp",
+   "linha": 253,
+   "linhas": 11,
+   "cc": 3,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/campanha/genesis.cpp::guardadoEmPortugues"
+  },
+  {
+   "nome": "localizarGenesis",
+   "arquivo": "src/campanha/genesis.cpp",
+   "linha": 265,
+   "linhas": 11,
+   "cc": 3,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/campanha/genesis.cpp::localizarGenesis"
+  },
+  {
    "nome": "prepararEtapaGenesis",
    "arquivo": "src/campanha/genesis.cpp",
-   "linha": 126,
+   "linha": 280,
    "linhas": 25,
    "cc": 7,
    "parametros": 1,
@@ -2394,7 +2444,7 @@
   {
    "nome": "pontesLiberadas",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 15,
+   "linha": 16,
    "linhas": 4,
    "cc": 1,
    "parametros": 1,
@@ -2402,9 +2452,39 @@
    "chave": "src/jogo/mapa.cpp::pontesLiberadas"
   },
   {
+   "nome": "modosAbertos",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 28,
+   "linhas": 32,
+   "cc": 7,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::modosAbertos"
+  },
+  {
+   "nome": "rodapePosJogo",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 61,
+   "linhas": 16,
+   "cc": 6,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::rodapePosJogo"
+  },
+  {
+   "nome": "hubPosJogo",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 78,
+   "linhas": 22,
+   "cc": 5,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::hubPosJogo"
+  },
+  {
    "nome": "atlas",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 20,
+   "linha": 101,
    "linhas": 34,
    "cc": 10,
    "parametros": 1,
@@ -2414,7 +2494,7 @@
   {
    "nome": "desenharSala",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 55,
+   "linha": 136,
    "linhas": 8,
    "cc": 7,
    "parametros": 2,
@@ -2424,7 +2504,7 @@
   {
    "nome": "desenharChefe",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 64,
+   "linha": 145,
    "linhas": 13,
    "cc": 4,
    "parametros": 2,
@@ -2434,9 +2514,9 @@
   {
    "nome": "desenhar",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 78,
-   "linhas": 79,
-   "cc": 21,
+   "linha": 159,
+   "linhas": 49,
+   "cc": 14,
    "parametros": 1,
    "linguagem": "C++",
    "chave": "src/jogo/mapa.cpp::desenhar"
@@ -2444,7 +2524,7 @@
   {
    "nome": "passo",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 158,
+   "linha": 209,
    "linhas": 15,
    "cc": 9,
    "parametros": 2,
@@ -2454,7 +2534,7 @@
   {
    "nome": "selecionar",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 174,
+   "linha": 225,
    "linhas": 17,
    "cc": 5,
    "parametros": 2,
@@ -2464,7 +2544,7 @@
   {
    "nome": "atalhoPara",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 192,
+   "linha": 243,
    "linhas": 12,
    "cc": 10,
    "parametros": 2,
@@ -2474,7 +2554,7 @@
   {
    "nome": "ajuda",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 205,
+   "linha": 256,
    "linhas": 33,
    "cc": 2,
    "parametros": 1,
@@ -2484,7 +2564,7 @@
   {
    "nome": "mover",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 239,
+   "linha": 290,
    "linhas": 33,
    "cc": 21,
    "parametros": 2,
@@ -2494,7 +2574,7 @@
   {
    "nome": "entrar",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 273,
+   "linha": 324,
    "linhas": 18,
    "cc": 6,
    "parametros": 1,
@@ -2504,7 +2584,7 @@
   {
    "nome": "proxima",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 293,
+   "linha": 344,
    "linhas": 13,
    "cc": 4,
    "parametros": 1,
@@ -2512,189 +2592,199 @@
    "chave": "src/jogo/mapa.cpp::proxima"
   },
   {
-   "nome": "lambda@308",
+   "nome": "lambda@359",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 308,
+   "linha": 359,
    "linhas": 1,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@308"
-  },
-  {
-   "nome": "lambda@309",
-   "arquivo": "src/jogo/mapa.cpp",
-   "linha": 309,
-   "linhas": 1,
-   "cc": 1,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@309"
-  },
-  {
-   "nome": "lambda@310",
-   "arquivo": "src/jogo/mapa.cpp",
-   "linha": 310,
-   "linhas": 3,
-   "cc": 2,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@310"
-  },
-  {
-   "nome": "lambda@313",
-   "arquivo": "src/jogo/mapa.cpp",
-   "linha": 313,
-   "linhas": 3,
-   "cc": 2,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@313"
-  },
-  {
-   "nome": "lambda@316",
-   "arquivo": "src/jogo/mapa.cpp",
-   "linha": 316,
-   "linhas": 1,
-   "cc": 1,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@316"
-  },
-  {
-   "nome": "lambda@324",
-   "arquivo": "src/jogo/mapa.cpp",
-   "linha": 324,
-   "linhas": 5,
-   "cc": 1,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@324"
-  },
-  {
-   "nome": "lambda@329",
-   "arquivo": "src/jogo/mapa.cpp",
-   "linha": 329,
-   "linhas": 7,
-   "cc": 1,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@329"
-  },
-  {
-   "nome": "lambda@336",
-   "arquivo": "src/jogo/mapa.cpp",
-   "linha": 336,
-   "linhas": 8,
-   "cc": 2,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@336"
-  },
-  {
-   "nome": "lambda@344",
-   "arquivo": "src/jogo/mapa.cpp",
-   "linha": 344,
-   "linhas": 4,
-   "cc": 1,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@344"
-  },
-  {
-   "nome": "lambda@348",
-   "arquivo": "src/jogo/mapa.cpp",
-   "linha": 348,
-   "linhas": 3,
-   "cc": 2,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@348"
-  },
-  {
-   "nome": "lambda@351",
-   "arquivo": "src/jogo/mapa.cpp",
-   "linha": 351,
-   "linhas": 3,
-   "cc": 2,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@351"
-  },
-  {
-   "nome": "lambda@356",
-   "arquivo": "src/jogo/mapa.cpp",
-   "linha": 356,
-   "linhas": 4,
-   "cc": 1,
-   "parametros": 1,
-   "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@356"
+   "chave": "src/jogo/mapa.cpp::lambda@359"
   },
   {
    "nome": "lambda@360",
    "arquivo": "src/jogo/mapa.cpp",
    "linha": 360,
-   "linhas": 4,
+   "linhas": 1,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
    "chave": "src/jogo/mapa.cpp::lambda@360"
   },
   {
+   "nome": "lambda@361",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 361,
+   "linhas": 3,
+   "cc": 2,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::lambda@361"
+  },
+  {
    "nome": "lambda@364",
    "arquivo": "src/jogo/mapa.cpp",
    "linha": 364,
-   "linhas": 4,
-   "cc": 1,
+   "linhas": 3,
+   "cc": 2,
    "parametros": 1,
    "linguagem": "C++",
    "chave": "src/jogo/mapa.cpp::lambda@364"
   },
   {
-   "nome": "lambda@368",
+   "nome": "lambda@367",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 368,
-   "linhas": 4,
+   "linha": 367,
+   "linhas": 1,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@368"
+   "chave": "src/jogo/mapa.cpp::lambda@367"
   },
   {
-   "nome": "lambda@372",
+   "nome": "lambda@375",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 372,
+   "linha": 375,
    "linhas": 4,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@372"
+   "chave": "src/jogo/mapa.cpp::lambda@375"
   },
   {
-   "nome": "lambda@376",
+   "nome": "lambda@379",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 376,
-   "linhas": 4,
+   "linha": 379,
+   "linhas": 5,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@376"
+   "chave": "src/jogo/mapa.cpp::lambda@379"
   },
   {
-   "nome": "lambda@380",
+   "nome": "lambda@384",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 380,
+   "linha": 384,
+   "linhas": 7,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::lambda@384"
+  },
+  {
+   "nome": "lambda@391",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 391,
+   "linhas": 8,
+   "cc": 2,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::lambda@391"
+  },
+  {
+   "nome": "lambda@399",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 399,
    "linhas": 4,
    "cc": 1,
    "parametros": 1,
    "linguagem": "C++",
-   "chave": "src/jogo/mapa.cpp::lambda@380"
+   "chave": "src/jogo/mapa.cpp::lambda@399"
+  },
+  {
+   "nome": "lambda@403",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 403,
+   "linhas": 3,
+   "cc": 2,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::lambda@403"
+  },
+  {
+   "nome": "lambda@406",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 406,
+   "linhas": 3,
+   "cc": 2,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::lambda@406"
+  },
+  {
+   "nome": "lambda@411",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 411,
+   "linhas": 4,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::lambda@411"
+  },
+  {
+   "nome": "lambda@415",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 415,
+   "linhas": 4,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::lambda@415"
+  },
+  {
+   "nome": "lambda@419",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 419,
+   "linhas": 4,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::lambda@419"
+  },
+  {
+   "nome": "lambda@423",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 423,
+   "linhas": 4,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::lambda@423"
+  },
+  {
+   "nome": "lambda@427",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 427,
+   "linhas": 4,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::lambda@427"
+  },
+  {
+   "nome": "lambda@431",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 431,
+   "linhas": 4,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::lambda@431"
+  },
+  {
+   "nome": "lambda@435",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 435,
+   "linhas": 4,
+   "cc": 1,
+   "parametros": 1,
+   "linguagem": "C++",
+   "chave": "src/jogo/mapa.cpp::lambda@435"
   },
   {
    "nome": "mapa",
    "arquivo": "src/jogo/mapa.cpp",
-   "linha": 387,
+   "linha": 442,
    "linhas": 18,
    "cc": 6,
    "parametros": 1,
@@ -3995,16 +4085,16 @@
    "nome": "ajudaNormal",
    "arquivo": "src/jogo/sala_console.cpp",
    "linha": 85,
-   "linhas": 42,
+   "linhas": 43,
    "cc": 6,
-   "parametros": 2,
+   "parametros": 3,
    "linguagem": "C++",
    "chave": "src/jogo/sala_console.cpp::ajudaNormal"
   },
   {
    "nome": "instrucoes",
    "arquivo": "src/jogo/sala_console.cpp",
-   "linha": 128,
+   "linha": 129,
    "linhas": 9,
    "cc": 2,
    "parametros": 1,
@@ -4014,7 +4104,7 @@
   {
    "nome": "requisitos",
    "arquivo": "src/jogo/sala_console.cpp",
-   "linha": 138,
+   "linha": 139,
    "linhas": 9,
    "cc": 3,
    "parametros": 1,
@@ -4024,7 +4114,7 @@
   {
    "nome": "aposTentativa",
    "arquivo": "src/jogo/sala_console.cpp",
-   "linha": 148,
+   "linha": 149,
    "linhas": 12,
    "cc": 4,
    "parametros": 2,
@@ -4034,7 +4124,7 @@
   {
    "nome": "naoValidou",
    "arquivo": "src/jogo/sala_console.cpp",
-   "linha": 161,
+   "linha": 162,
    "linhas": 3,
    "cc": 1,
    "parametros": 0,
@@ -4044,7 +4134,7 @@
   {
    "nome": "ajudaDaSala",
    "arquivo": "src/jogo/sala_console.cpp",
-   "linha": 166,
+   "linha": 167,
    "linhas": 27,
    "cc": 4,
    "parametros": 3,
@@ -4054,7 +4144,7 @@
   {
    "nome": "apresentarSala",
    "arquivo": "src/jogo/sala_console.cpp",
-   "linha": 194,
+   "linha": 195,
    "linhas": 31,
    "cc": 9,
    "parametros": 3,
@@ -4064,7 +4154,7 @@
   {
    "nome": "mostrarEnvio",
    "arquivo": "src/jogo/sala_console.cpp",
-   "linha": 226,
+   "linha": 227,
    "linhas": 28,
    "cc": 14,
    "parametros": 3,
@@ -4074,7 +4164,7 @@
   {
    "nome": "mostrarChecagem",
    "arquivo": "src/jogo/sala_console.cpp",
-   "linha": 255,
+   "linha": 256,
    "linhas": 10,
    "cc": 4,
    "parametros": 3,
@@ -4194,7 +4284,7 @@
   {
    "nome": "ambiente",
    "arquivo": "src/main.cpp",
-   "linha": 22,
+   "linha": 27,
    "linhas": 6,
    "cc": 3,
    "parametros": 2,
@@ -4204,7 +4294,7 @@
   {
    "nome": "esperarAntesDeFechar#1",
    "arquivo": "src/main.cpp",
-   "linha": 31,
+   "linha": 36,
    "linhas": 7,
    "cc": 2,
    "parametros": 0,
@@ -4214,7 +4304,7 @@
   {
    "nome": "esperarAntesDeFechar#2",
    "arquivo": "src/main.cpp",
-   "linha": 39,
+   "linha": 44,
    "linhas": 1,
    "cc": 1,
    "parametros": 0,
@@ -4224,7 +4314,7 @@
   {
    "nome": "validarArquivoSaveCli",
    "arquivo": "src/main.cpp",
-   "linha": 42,
+   "linha": 47,
    "linhas": 23,
    "cc": 5,
    "parametros": 1,
@@ -4234,7 +4324,7 @@
   {
    "nome": "validarArquivoDesafioCli",
    "arquivo": "src/main.cpp",
-   "linha": 66,
+   "linha": 71,
    "linhas": 28,
    "cc": 9,
    "parametros": 1,
@@ -4242,11 +4332,21 @@
    "chave": "src/main.cpp::validarArquivoDesafioCli"
   },
   {
+   "nome": "lerOpcoes",
+   "arquivo": "src/main.cpp",
+   "linha": 101,
+   "linhas": 24,
+   "cc": 12,
+   "parametros": 3,
+   "linguagem": "C++",
+   "chave": "src/main.cpp::lerOpcoes"
+  },
+  {
    "nome": "main",
    "arquivo": "src/main.cpp",
-   "linha": 96,
-   "linhas": 86,
-   "cc": 23,
+   "linha": 128,
+   "linhas": 72,
+   "cc": 16,
    "parametros": 2,
    "linguagem": "C++",
    "chave": "src/main.cpp::main"
@@ -9564,7 +9664,7 @@
   {
    "nome": "EtapaJardim",
    "arquivo": "src/campanha/genesis.cpp",
-   "linha": 88,
+   "linha": 94,
    "linhas": 8,
    "metodos": 0,
    "campos": 6
@@ -9784,6 +9884,14 @@
    "linhas": 6,
    "metodos": 0,
    "campos": 4
+  },
+  {
+   "nome": "ModoPosJogo",
+   "arquivo": "src/jogo/mapa.cpp",
+   "linha": 23,
+   "linhas": 4,
+   "metodos": 0,
+   "campos": 2
   },
   {
    "nome": "Faixa",
@@ -10545,7 +10653,7 @@
   },
   {
    "arquivo": "src/campanha/genesis.cpp",
-   "linhas": 151,
+   "linhas": 305,
    "modulo": "campanha"
   },
   {
@@ -10885,7 +10993,7 @@
   },
   {
    "arquivo": "src/jogo/mapa.cpp",
-   "linhas": 405,
+   "linhas": 460,
    "modulo": "jogo"
   },
   {
@@ -10955,7 +11063,7 @@
   },
   {
    "arquivo": "src/jogo/sala_console.cpp",
-   "linhas": 265,
+   "linhas": 266,
    "modulo": "jogo"
   },
   {
@@ -10970,7 +11078,7 @@
   },
   {
    "arquivo": "src/main.cpp",
-   "linhas": 182,
+   "linhas": 200,
    "modulo": "app"
   },
   {
@@ -11278,7 +11386,7 @@
   {
    "nome": "campanha",
    "arquivos": 63,
-   "linhas": 7292,
+   "linhas": 7446,
    "ca": 2,
    "ce": 2,
    "dependencias": {
@@ -11301,7 +11409,7 @@
   {
    "nome": "jogo",
    "arquivos": 33,
-   "linhas": 5465,
+   "linhas": 5521,
    "ca": 1,
    "ce": 6,
    "dependencias": {
@@ -11317,7 +11425,7 @@
   {
    "nome": "app",
    "arquivos": 3,
-   "linhas": 504,
+   "linhas": 522,
    "ca": 0,
    "ce": 4,
    "dependencias": {

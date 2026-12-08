@@ -122,7 +122,7 @@ FluxoSala seguir() {
 }
 
 void mostrarModelo(Partida& p, const Missao& m) {
-    std::cout << '\n' << m.exemplo << '\n';
+    std::cout << '\n' << m.exemplo << "\n\n";
     p.terminal.paragrafo(m.explicacaoDoModelo.empty() ? m.dica : m.explicacaoDoModelo);
 }
 

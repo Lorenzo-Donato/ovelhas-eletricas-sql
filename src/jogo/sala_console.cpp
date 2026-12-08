@@ -82,13 +82,14 @@ std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, b
 }
 
 namespace {
-void ajudaNormal(const Missao& missao, bool breve) {
-    std::cout << '\n' << (missao.consulta
-        ? mensagem("  Envie a consulta para verificar (não há uma única forma certa: qualquer SQL equivalente que devolva o resultado exato passa).",
-                   "  Submit a query to check it (there is no single right way: any equivalent SQL returning the exact result passes).")
-        : mensagem("  Envie SQL e use /checar para verificar o estado (qualquer roteiro que atinja o estado exato pedido é aceito).",
-                   "  Run SQL and use /check to verify the database state (any script reaching the exact required state is accepted)."))
-              << texto("\n  ↑↓ histórico · Tab completa · /dados · /dica · /editor · /voltar", "\n  ↑↓ history · Tab completes · /data · /hint · /editor · /back");
+void ajudaNormal(const Terminal& terminal, const Missao& missao, bool breve) {
+    std::cout << '\n';
+    terminal.paragrafo(missao.consulta
+        ? mensagem("Envie a consulta para verificar (não há uma única forma certa: qualquer SQL equivalente que devolva o resultado exato passa).",
+                   "Submit a query to check it (there is no single right way: any equivalent SQL returning the exact result passes).")
+        : mensagem("Envie SQL e use /checar para verificar o estado (qualquer roteiro que atinja o estado exato pedido é aceito).",
+                   "Run SQL and use /check to verify the database state (any script reaching the exact required state is accepted)."), 2);
+    std::cout << texto("  ↑↓ histórico · Tab completa · /dados · /dica · /editor · /voltar", "\n  ↑↓ history · Tab completes · /data · /hint · /editor · /back");
     if (missao.preencher) {
         std::cout << texto(" · /preencher", " · /fill");
     }
@@ -170,7 +171,7 @@ void ajudaDaSala(const Partida& p, const Missao& missao, bool breve) {
         : texto("  Entrada automática · uma linha completa pode executar ao pressionar Enter · /entrada psql espera ;\n",
                 "  Automatic input · Enter can submit a complete line · /input psql waits for ;\n"));
     if (!p.semAjudas()) {
-        ajudaNormal(missao, breve);
+        ajudaNormal(p.terminal, missao, breve);
         return;
     }
     instrucoes(missao);

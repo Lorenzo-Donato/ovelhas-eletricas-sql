@@ -448,6 +448,22 @@ def testar_jardim(pasta):
     assert save.read_text().splitlines()[4] == "genesis arquivo-desnormalizacao cronos 8 leviata 4 horizonte 6 apoteose 3 devorador 0 0"
 
 
+def testar_pos_jogo_e_versao(pasta):
+    versao = subprocess.run([sys.argv[1], "--version"], text=True, capture_output=True, timeout=5, check=True)
+    assert versao.stdout.startswith("ovelhas ") and not versao.stderr, versao
+
+    # Depois da Vigília, o mapa cita os modos numa linha e o hub detalha cada um.
+    save = Path(pasta) / "pos-jogo"
+    save.write_text("ovelhas-1\n18\nescutar\n")
+    saida = executar(save, "continue\nhub\ngenesis\n/sair\nsair\n", idioma="pt")
+    assert "hub lista o pós-jogo: queries · ctf · coliseu · genesis" in saida, saida[-4000:]
+    for trecho in ("Pós-jogo", "queries abre o Arquivo de Ecos (", "genesis abre a campanha de modelagem (0/"):
+        assert trecho in saida, (trecho, saida[-4000:])
+    # Gênesis em português: tabelas e colunas do Jardim seguem o idioma da jornada.
+    assert "entrada(setor_codigo, setor_nome, baia_num, capacidade, ovelha_id, ovelha_nome)" in saida, saida[-4000:]
+    assert "intake" not in saida.split("Pós-jogo", 1)[1], saida[-4000:]
+
+
 if __name__ == "__main__":
     if not os.environ.get("OVE_TEST_DB"):
         print("OVE_TEST_DB deve apontar para um banco descartável preparado por bootstrap.sql.")
@@ -461,3 +477,4 @@ if __name__ == "__main__":
         testar_hidra(temporario)
         testar_memorias_e_atalhos(temporario)
         testar_jardim(temporario)
+        testar_pos_jogo_e_versao(temporario)

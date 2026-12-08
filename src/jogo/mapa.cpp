@@ -10,11 +10,92 @@
 
 #include <iostream>
 #include <sstream>
+#include <vector>
 
 namespace {
 bool pontesLiberadas(const Jornada& j) {
     // A sala G abre quando a Estação das Pontes é restaurada, inclusive em jornadas legadas.
     return j.liberada({2 * salasPorDistrito, Grau::vigilia});
+}
+
+// Modos do pós-jogo na ordem em que se abrem. O rodapé do mapa só cita os nomes;
+// o comando hub mostra cada um com o progresso.
+struct ModoPosJogo {
+    std::string_view comandoPt, comandoEn, descricaoPt, descricaoEn;
+    int vencidas = -1, total = 0;
+};
+
+std::vector<ModoPosJogo> modosAbertos(const Jornada& j) {
+    std::vector<ModoPosJogo> modos;
+    if (j.concluiuVigilia()) {
+        modos.push_back({"queries", "queries", "abre o Arquivo de Ecos", "opens the Echo Archive",
+                         j.consultasResolvidas(), totalQueries});
+        modos.push_back({"ctf", "ctf", "abre o Quadro de Bandeiras", "opens the Flag Board"});
+        modos.push_back({"coliseu", "colosseum", "enfrenta os chefes de novo", "fights the bosses again"});
+        modos.push_back({"genesis", "genesis", "abre a campanha de modelagem", "opens the modeling campaign",
+                         j.etapasDeGenesisVencidas, etapasDeGenesis});
+        if (j.etapasDeGenesisVencidas >= etapasFundamentaisGenesis) {
+            modos.push_back({"cronos", "cronos", "abre os experimentos com duas sessões", "opens the two-session experiments",
+                             j.etapasDeCronosVencidas, etapasDeCronos});
+        }
+        if (j.etapasDeCronosVencidas >= etapasFundamentaisCronos) {
+            modos.push_back({"leviata", "leviata", "abre o arquivo de índices", "opens the index archive",
+                             j.etapasDeLeviataVencidas, etapasDeLeviata});
+        }
+        if (j.etapasDeLeviataVencidas >= etapasFundamentaisLeviata) {
+            modos.push_back({"horizonte", "horizon", "abre a simulação de réplicas", "opens the replica simulation",
+                             j.etapasDeHorizonteVencidas, etapasDeHorizonte});
+        }
+        if (j.etapasDeHorizonteVencidas >= etapasFundamentaisHorizonte) {
+            modos.push_back({"apoteose", "apotheosis", "abre a Cidade dos Sonhos", "opens the City of Dreams",
+                             j.etapasDaApoteoseVencidas, etapasDaApoteose});
+        }
+    }
+    if (pontesLiberadas(j)) {
+        modos.push_back({"pontes", "bridges", "enfrenta a Hidra Cartesiana (desafio avançado de JOIN)",
+                         "challenges the Cartesian Hydra (advanced JOIN challenge)"});
+    }
+    return modos;
+}
+
+void rodapePosJogo(const Partida& p) {
+    const auto modos = modosAbertos(p.jornada);
+    if (modos.size() == 1) {
+        const auto& m = modos.front();
+        std::cout << "  " << texto(m.comandoPt, m.comandoEn) << ' ' << texto(m.descricaoPt, m.descricaoEn) << ".\n";
+    } else if (!modos.empty()) {
+        std::cout << texto("  hub lista o pós-jogo:", "  hub lists the post-game:");
+        for (std::size_t i = 0; i < modos.size(); ++i) {
+            std::cout << (i ? " · " : " ") << texto(modos[i].comandoPt, modos[i].comandoEn);
+        }
+        std::cout << '\n';
+    }
+    if (p.jornada.devoradorLiberado()) {
+        std::cout << "  " << p.terminal.cor(texto("[★] Chefe secreto · devorador", "[★] Secret boss · devourer"), "1;95") << '\n';
+    }
+}
+
+void hubPosJogo(const Partida& p) {
+    const auto modos = modosAbertos(p.jornada);
+    p.terminal.titulo(texto("Pós-jogo", "Post-game"));
+    if (modos.empty()) {
+        p.terminal.paragrafo(texto("Nada aberto ainda. Termine a Vigília ou restaure a Estação das Pontes.",
+                                  "Nothing open yet. Finish the Vigil or restore Bridge Station."));
+        return;
+    }
+    for (const auto& m : modos) {
+        std::cout << "  " << texto(m.comandoPt, m.comandoEn) << ' ' << texto(m.descricaoPt, m.descricaoEn);
+        if (m.vencidas >= 0) {
+            std::cout << " (" << m.vencidas << '/' << m.total << ')';
+        }
+        std::cout << '\n';
+    }
+    const auto& j = p.jornada;
+    if (j.devoradorLiberado()) {
+        std::cout << "  " << p.terminal.cor(texto("[★] Chefe secreto · devorador enfrenta O Devorador de Milissegundos (",
+                                                  "[★] Secret boss · devourer faces The Millisecond Devourer ("), "1;95")
+                  << j.etapasDoDevoradorVencidas << '/' << etapasDoDevorador << ").\n";
+    }
 }
 
 void atlas(const Partida& p) {
@@ -122,37 +203,7 @@ void desenhar(const Partida& p) {
         }
         std::cout << '\n';
     }
-    if (j.concluiuVigilia()) {
-        std::cout << texto("  queries abre o Arquivo de Ecos · ctf abre o Quadro de Bandeiras · coliseu enfrenta os chefes de novo.\n",
-                           "  queries opens the Echo Archive · ctf opens the Flag Board · colosseum fights the bosses again.\n");
-        std::cout << texto("  genesis abre a campanha de modelagem (", "  genesis opens the modeling campaign (")
-                  << j.etapasDeGenesisVencidas << '/' << etapasDeGenesis << ").\n";
-        if (j.etapasDeGenesisVencidas >= etapasFundamentaisGenesis) {
-            std::cout << texto("  cronos abre os experimentos com duas sessões (", "  cronos opens the two-session experiments (")
-                      << j.etapasDeCronosVencidas << '/' << etapasDeCronos << ").\n";
-        }
-        if (j.etapasDeCronosVencidas >= etapasFundamentaisCronos) {
-            std::cout << texto("  leviata abre o arquivo de índices (", "  leviata opens the index archive (")
-                      << j.etapasDeLeviataVencidas << '/' << etapasDeLeviata << ").\n";
-        }
-        if (j.etapasDeLeviataVencidas >= etapasFundamentaisLeviata) {
-            std::cout << texto("  horizonte abre a simulação de réplicas (", "  horizon opens the replica simulation (")
-                      << j.etapasDeHorizonteVencidas << '/' << etapasDeHorizonte << ").\n";
-        }
-        if (j.etapasDeHorizonteVencidas >= etapasFundamentaisHorizonte) {
-            std::cout << texto("  apoteose abre a Cidade dos Sonhos (", "  apotheosis opens the City of Dreams (")
-                      << j.etapasDaApoteoseVencidas << '/' << etapasDaApoteose << ").\n";
-        }
-    }
-    if (pontesLiberadas(j)) {
-        std::cout << texto("  pontes enfrenta a Hidra Cartesiana (desafio avançado de JOIN).\n",
-                           "  bridges challenges the Cartesian Hydra (advanced JOIN challenge).\n");
-    }
-    if (j.devoradorLiberado()) {
-        std::cout << "  " << p.terminal.cor(texto("[★] Chefe secreto · devorador enfrenta O Devorador de Milissegundos (",
-                                                  "[★] Secret boss · devourer faces The Millisecond Devourer ("), "1;95")
-                  << j.etapasDoDevoradorVencidas << '/' << etapasDoDevorador << ").\n";
-    }
+    rodapePosJogo(p);
 }
 
 int passo(int pos, std::string_view cmd) {
@@ -208,7 +259,7 @@ void ajuda(bool dificil) {
                        "  proxima segue a história: abre a próxima sala, o chefe ou o lobo da vez.\n"
                        "  chefe abre o confronto do distrito selecionado.\n"
                        "  pontes enfrenta a Hidra Cartesiana (desafio avançado de JOIN) depois da Estação.\n"
-                       "  genesis abre a campanha de modelagem depois da Vigília.\n"
+                       "  genesis abre a campanha de modelagem depois da Vigília. hub lista tudo o que o pós-jogo abriu.\n"
                        "  lobo caça o lobo disfarçado de ovelha, quando houver um solto.\n"
                        "  ir A 2 seleciona o Eco da sala A; e entra nele.\n"
                        "  m redesenha o mapa. limpar limpa a tela. cena repete a arte do distrito. atlas lista as salas.\n"
@@ -221,7 +272,7 @@ void ajuda(bool dificil) {
                        "  next follows the story: it opens the next room, boss or wolf.\n"
                        "  boss enters the selected district's encounter.\n"
                        "  bridges challenges the Cartesian Hydra (advanced JOIN challenge) after the Station boss.\n"
-                       "  genesis opens the modeling campaign after the Vigil.\n"
+                       "  genesis opens the modeling campaign after the Vigil. hub lists everything the post-game opened.\n"
                        "  wolf hunts the wolf disguised as a sheep, when one is loose.\n"
                        "  go A 2 selects Echo in room A; e enters it.\n"
                        "  m redraws the map. clear clears the screen. scene replays district art. atlas lists rooms.\n"
@@ -321,6 +372,10 @@ constexpr ComandoDeCena comandosDoMapa[] = {
     {"apoteose|apotheosis", abrirApoteose},
     {"devorador|devourer", abrirDevorador},
     {"criativo|livre|creative|sandbox", abrirPastoLivre},
+    {"hub|pos-jogo|pós-jogo|postgame", [](Partida& p) -> std::optional<Cena> {
+        hubPosJogo(p);
+        return std::nullopt;
+    }},
     {"limpar|/limpar|clear|/clear", [](Partida& p) -> std::optional<Cena> {
         p.terminal.limpar();
         desenhar(p);

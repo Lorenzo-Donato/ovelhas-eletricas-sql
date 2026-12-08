@@ -1,7 +1,13 @@
 #include "campanha/genesis.hpp"
 #include "i18n/idioma.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cctype>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace {
 constexpr std::string_view registros = R"SQL(
@@ -119,17 +125,165 @@ constexpr std::array<EtapaJardim, etapasDoJardim> en{{
      "Declare FOREIGN KEY (sector_code, pen_no) REFERENCES pens(sector_code, pen_no) and copy sheep_id and sheep_name from intake into id and name.",
      "Iris rebuilds the ledger and verifies all six records. The two sheep named Lume keep their separate identities."},
 }};
+
+// Gênesis foi escrita com nomes ingleses. Numa jornada em português, as tabelas e colunas
+// que o jogador vê e digita passam pelo glossário abaixo, aplicado por igual ao enunciado,
+// ao seed, ao modelo e à verificação. Valores fictícios e aliases internos ficam como estão.
+using ParGenesis = std::pair<std::string_view, std::string_view>;
+constexpr ParGenesis glossarioGenesis[] = {
+    {"attr", "atributo"},
+    {"badge", "cracha"},
+    {"beacon", "baliza"},
+    {"capacity", "capacidade"},
+    {"channel", "canal"},
+    {"channels", "canais"},
+    {"charge", "carga"},
+    {"code", "codigo"},
+    {"courier", "entregador"},
+    {"deliveries", "entregas"},
+    {"dependencies", "dependencias"},
+    {"description", "descricao"},
+    {"dispatches", "despachos"},
+    {"district", "bairro"},
+    {"flock", "rebanho"},
+    {"inspector", "inspetor"},
+    {"intake", "entrada"},
+    {"ledger_entries", "lancamentos"},
+    {"legacy_shifts", "escala_antiga"},
+    {"name", "nome"},
+    {"notebook", "caderneta"},
+    {"orbit", "orbita"},
+    {"orbit_channels", "orbita_canais"},
+    {"pen_no", "baia_num"},
+    {"pens", "baias"},
+    {"permit", "licenca"},
+    {"post_code", "posto_codigo"},
+    {"post_shifts", "turnos_posto"},
+    {"posts", "postos"},
+    {"probe", "sonda"},
+    {"probe_assignments", "atribuicoes_sondas"},
+    {"probe_orbits", "sonda_orbitas"},
+    {"protocol", "protocolo"},
+    {"radio_channels", "radio_canais"},
+    {"raw_assignments", "atribuicoes_brutas"},
+    {"registry", "cadastro"},
+    {"required_protocols", "protocolos_exigidos"},
+    {"route", "rota"},
+    {"sector", "setor"},
+    {"sector_code", "setor_codigo"},
+    {"sector_name", "setor_nome"},
+    {"sector_totals", "totais_setor"},
+    {"sectors", "setores"},
+    {"sheep", "ovelhas"},
+    {"sheep_id", "ovelha_id"},
+    {"sheep_name", "ovelha_nome"},
+    {"source", "origem"},
+    {"start_attributes", "atributos_iniciais"},
+    {"station", "estacao"},
+    {"station_protocols", "estacao_protocolos"},
+    {"sync_sector_totals", "sincronizar_totais_setor"},
+    {"target", "alvo"},
+    {"total_charge", "carga_total"},
+    {"trg_sync_sector_totals", "trg_sincronizar_totais_setor"},
+    {"watch", "vigia"},
+};
+static_assert(std::ranges::is_sorted(glossarioGenesis, {}, &ParGenesis::first));
+
+bool letraDeIdentificador(char c) {
+    const auto u = static_cast<unsigned char>(c);
+    return std::isalnum(u) || c == '_' || u >= 128;
+}
+
+// As verificações comparam colunas ordenadas por attname com ARRAY['a', 'b']. Traduzidos,
+// os nomes mudam de ordem; os elementos voltam à ordem de bytes pela parte antes de : ou =.
+std::string reordenarListas(std::string texto) {
+    constexpr std::string_view abertura = "ARRAY['";
+    for (auto inicio = texto.find(abertura); inicio != texto.npos; inicio = texto.find(abertura, inicio + 1)) {
+        const auto corpo = inicio + abertura.size() - 1;
+        const auto fim = texto.find("']", corpo);
+        if (fim == texto.npos) {
+            break;
+        }
+        const auto lista = std::string_view(texto).substr(corpo + 1, fim - corpo - 1);
+        const std::string_view separador = lista.find("', '") != lista.npos ? "', '" : "','";
+        std::vector<std::string> itens;
+        for (std::size_t pos = 0;;) {
+            const auto proximo = lista.find(separador, pos);
+            itens.emplace_back(lista.substr(pos, proximo - pos));
+            if (proximo == lista.npos) {
+                break;
+            }
+            pos = proximo + separador.size();
+        }
+        if (std::ranges::any_of(itens, [](const std::string& item) { return item.find('\'') != item.npos; })) {
+            continue;
+        }
+        const auto chave = [](const std::string& item) { return std::string_view(item).substr(0, item.find_first_of(":=")); };
+        std::ranges::sort(itens, {}, chave);
+        std::string refeita;
+        for (const auto& item : itens) {
+            refeita += (refeita.empty() ? "" : std::string(separador)) + item;
+        }
+        texto.replace(corpo + 1, fim - corpo - 1, refeita);
+    }
+    return texto;
+}
+
+std::string emPortugues(std::string_view texto) {
+    std::string saida;
+    saida.reserve(texto.size());
+    for (std::size_t i = 0; i < texto.size();) {
+        if (!letraDeIdentificador(texto[i])) {
+            saida += texto[i++];
+            continue;
+        }
+        auto fim = i;
+        while (fim < texto.size() && letraDeIdentificador(texto[fim])) {
+            ++fim;
+        }
+        const auto palavra = texto.substr(i, fim - i);
+        const auto it = std::ranges::lower_bound(glossarioGenesis, palavra, {}, &ParGenesis::first);
+        saida += it != std::end(glossarioGenesis) && it->first == palavra ? it->second : palavra;
+        i = fim;
+    }
+    return reordenarListas(std::move(saida));
+}
+
+// As fichas são constantes do programa: cada texto traduzido fica guardado pelo endereço do original.
+std::string_view guardadoEmPortugues(std::string_view texto) {
+    static std::map<const char*, std::string> guardados;
+    if (texto.empty()) {
+        return texto;
+    }
+    auto [it, novo] = guardados.try_emplace(texto.data());
+    if (novo) {
+        it->second = emPortugues(texto);
+    }
+    return it->second;
+}
+
+Missao localizarGenesis(Missao m) {
+    if (idiomaAtual() != Idioma::portugues) {
+        return m;
+    }
+    for (auto* campo : {&m.licao, &m.objetivo, &m.dados, &m.dica, &m.exemplo, &m.verificacao}) {
+        *campo = guardadoEmPortugues(*campo);
+    }
+    m.seed = emPortugues(m.seed);
+    m.seedAlternativo = emPortugues(m.seedAlternativo);
+    return m;
+}
 }
 
 Missao prepararCapituloGenesis(int etapa);
 
 Missao prepararEtapaGenesis(int etapa) {
     if (etapa >= etapasDoJardim) {
-        return prepararCapituloGenesis(etapa - etapasDoJardim);
+        return localizarGenesis(prepararCapituloGenesis(etapa - etapasDoJardim));
     }
     const auto& ficha = (idiomaAtual() == Idioma::portugues ? pt : en).at(etapa);
     const bool ovelhas = etapa == 1;
-    return {
+    return localizarGenesis({
         .titulo = ficha.titulo,
         .tema = ficha.tema,
         .personagem = texto("Íris", "Iris"),
@@ -146,5 +300,5 @@ Missao prepararEtapaGenesis(int etapa) {
         .verificacao = ovelhas ? conferirOvelhas : conferirBaias,
         .recompensa = ficha.recompensa,
         .perfil = PerfilLaboratorio::modelagem,
-    };
+    });
 }
