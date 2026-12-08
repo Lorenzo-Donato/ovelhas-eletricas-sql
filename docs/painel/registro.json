@@ -66,6 +66,11 @@
       "data": "2026-12-08",
       "titulo": "Terminal::paragrafo tratava \\n como letra",
       "detalhe": "Lições com 'Experimente esta consulta.\\nSELECT ...' quebravam no meio. Agora cada linha é um parágrafo."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "Kotlin entrou nas métricas",
+      "detalhe": "TerminalContextParser.parse tem CCN 92, ElectricSheepBannerView.onDraw tem 207 linhas e MainActivity.kt tem cerca de 2000 linhas. Todos ficaram na catraca."
     }
   ],
   "direcoes": [
@@ -86,8 +91,8 @@
     },
     {
       "titulo": "Android dentro da main",
-      "estado": "proposto",
-      "detalhe": "As mudanças no código compartilhado já são protegidas por ANDROID; uma branch só evita deriva."
+      "estado": "em PR",
+      "detalhe": "Branch mobile mesclada na main (ADR 0020); android.yml roda em PRs, main, mobile e tags mobile-v*."
     }
   ],
   "politicas": [
@@ -152,7 +157,7 @@
       {
         "titulo": "Android arm64-v8a",
         "estado": "mobile-v3.0.3",
-        "detalhe": "APK offline com PostgreSQL 17, publicado pela branch mobile."
+        "detalhe": "APK offline com PostgreSQL 17, código em android/ na main (ADR 0020), publicado pelas tags mobile-v*."
       },
       {
         "titulo": "Docker",
@@ -197,7 +202,12 @@
         "onde": "portar-pr56"
       },
       {
-        "titulo": "Android na main e MainActivity dividido",
+        "titulo": "Android na main (ADR 0020)",
+        "estado": "em PR",
+        "onde": "android-na-main"
+      },
+      {
+        "titulo": "Dividir MainActivity.kt",
         "estado": "a fazer",
         "onde": ""
       }

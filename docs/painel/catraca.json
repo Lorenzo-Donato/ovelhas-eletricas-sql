@@ -1,5 +1,14 @@
 {
   "ccn": {
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/AnsiTerminalBuffer.kt::handleCsi": 17,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/AnsiTerminalBuffer.kt::wrapLineForHandheld": 26,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/ElectricSheepBannerView.kt::onDraw": 43,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/JourneyBackup.kt::importZipArchive": 24,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/JourneyBackup.kt::isAllowedBackupPath": 21,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/MainActivity.kt::startPtyReader": 17,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/PostgresRuntime.kt::stop": 21,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/TerminalContextParser.kt::autocomplete": 21,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/TerminalContextParser.kt::parse": 92,
     "src/i18n/identificadores.cpp::sqlEmIngles": 16,
     "src/jogo/coliseu.cpp::coliseu": 20,
     "src/jogo/cronos.cpp::abrirCronos": 25,
@@ -39,11 +48,18 @@
     "src/terminal/completar.cpp::completarAtalho": 23,
     "src/terminal/editor.cpp::editarEmLinhas": 19,
     "src/terminal/entrada.cpp::Terminal::ler": 16,
+    "src/terminal/entrada_android.cpp::Terminal::ler": 20,
     "src/terminal/entrada_windows.cpp::Terminal::Edicao::ler": 77,
     "src/terminal/resultado.cpp::mostrarPosicaoErro": 25,
     "src/terminal/saida.cpp::larguraPonto": 22
   },
   "linhas": {
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/AnsiTerminalBuffer.kt::wrapLineForHandheld": 95,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/ElectricSheepBannerView.kt::onDraw": 207,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/JourneyBackup.kt::importZipArchive": 160,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/MainActivity.kt::buildHandheldMapDeck": 127,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/PostgresRuntime.kt::start": 128,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/TerminalContextParser.kt::parse": 159,
     "src/jogo/pasto_livre.cpp::executarBancadaLivre": 85,
     "src/main.cpp::main": 86,
     "src/servidor_embutido.cpp::ServidorEmbutido::iniciarSePossivel": 94,
@@ -55,11 +71,16 @@
     "src/terminal/resultado.cpp::explicarErro": 106
   },
   "parametros": {
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/JourneyBackup.kt::importFromBytes": 9,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/JourneyBackup.kt::importFromStream": 9,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/JourneyBackup.kt::importLegacySingleSave": 7,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/JourneyBackup.kt::importZipArchive": 8,
     "src/campanha/roteiro.hpp::encontro::Roteiro::objetivo": 11,
     "src/campanha/roteiro.hpp::encontro::alteracao": 7,
     "src/sql/estrategias.cpp::adicionarSe": 8
   },
   "arquivo": {
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/MainActivity.kt": 1997,
     "src/sql/laboratorio.cpp": 863
   }
 }

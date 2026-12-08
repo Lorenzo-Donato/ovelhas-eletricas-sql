@@ -1,5 +1,5 @@
 #include "terminal/terminal.hpp"
-#include "sql/interrupcao.hpp"
+#include "nucleo/interrupcao.hpp"
 #include "i18n/idioma.hpp"
 
 #include <cerrno>

@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [mobile]
+    branches: [main, mobile]
     tags: ['mobile-v*']
   pull_request:
     paths:
@@ -94,7 +94,7 @@ jobs:
               -storepass "$KEY_PASS" -keypass "$ALIAS_PASS" \
               -dname "CN=Ovelhas Eletricas SQL, OU=Mobile, O=Lorenzo Donato, L=Brasil, C=BR"
           else
-            echo "::error::OVE_ANDROID_KEYSTORE_B64 ausente para build de release na branch mobile!" >&2
+            echo "::error::OVE_ANDROID_KEYSTORE_B64 ausente para build de release em push (main ou mobile)!" >&2
             exit 1
           fi
           echo "OVE_ANDROID_KEYSTORE=$KEYSTORE" >> "$GITHUB_ENV"
