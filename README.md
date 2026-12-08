@@ -131,7 +131,9 @@ Os quatro primeiros experimentos liberam Leviatã. Você pode voltar a Cronos pa
 
 Depois de Cronos, `leviata` abre dois exercícios de B-tree. Use `/plano` para comparar a mesma busca antes e depois de criar um índice composto ou um índice de cobertura com `INCLUDE`.
 
-Em `horizonte`, uma simulação local mostra como quórum, atraso de réplica e mudança de partições afetam o que é possível ler. Depois, `apoteose` usa consultas PostgreSQL para reconstruir as leituras confirmadas da Cidade dos Sonhos e reaplicar o pacote de recuperação com segurança. Restaurar a cidade libera a conquista Pastor da Eternidade.
+Em `horizonte`, uma simulação local mostra como quórum, atraso de réplica e mudança de partições afetam as leituras. Os três primeiros experimentos liberam Apoteose. O quarto acompanha a conciliação de duas escritas com relógios vetoriais.
+
+Em `apoteose`, use PostgreSQL para reconstruir as leituras confirmadas da Cidade dos Sonhos e reaplicar o pacote de recuperação. Os exercícios SQL liberam a conquista Pastor da Eternidade. A defesa final pede que você justifique as decisões de quórum, ordem de versões e repetição segura.
 
 ## Controles
 

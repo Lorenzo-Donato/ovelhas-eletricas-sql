@@ -1,11 +1,15 @@
 #pragma once
 
 #include <array>
+#include <compare>
 #include <cstddef>
 #include <initializer_list>
 #include <optional>
+#include <span>
+#include <vector>
 
-inline constexpr int etapasDeHorizonte = 3;
+inline constexpr int etapasFundamentaisHorizonte = 3;
+inline constexpr int etapasDeHorizonte = etapasFundamentaisHorizonte + 1;
 
 struct RegistroReplicado {
     int versao;
@@ -29,3 +33,13 @@ private:
 };
 
 std::size_t particaoDe(std::size_t chave, std::size_t particoes);
+
+// Dois escritores, A e B. Cada posição conta as escritas conhecidas daquele escritor.
+struct CargaConcorrente {
+    std::array<unsigned, 2> conhecida{};
+    int carga;
+    auto operator<=>(const CargaConcorrente&) const = default;
+};
+
+CargaConcorrente escreverCarga(std::span<const CargaConcorrente> lidas, std::size_t escritor, int carga);
+std::vector<CargaConcorrente> reconciliarCargas(std::span<const CargaConcorrente> recebidas);
