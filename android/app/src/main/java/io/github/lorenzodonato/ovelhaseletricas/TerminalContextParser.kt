@@ -8,7 +8,7 @@ package io.github.lorenzodonato.ovelhaseletricas
  * - sugestões inteligentes de autocomplete, incluindo colunas qualificadas (`o.carga`).
  */
 object TerminalContextParser {
-    enum class ScreenMode { MENU, MAP, SQL, CRONOS, DEVOURER, GENERIC }
+    enum class ScreenMode { MENU, MAP, SQL, CRONOS, DEVOURER, CREATIVE, GENERIC }
 
     enum class TokenKind { TABLE, COLUMN, KEYWORD, FUNCTION, COMMAND, ACTION }
 
@@ -82,6 +82,8 @@ object TerminalContextParser {
             low.startsWith("the millisecond devourer") ||
             low.startsWith("cronos · bancada livre") ||
             low.startsWith("cronos · free console") ||
+            low.startsWith("pasto livre") ||
+            low.startsWith("free pasture") ||
             roomHeaderRegex.containsMatchIn(t)
     }
 
@@ -108,6 +110,7 @@ object TerminalContextParser {
         val mode = when {
             lastLower.startsWith("devorador>") || lastLower.startsWith("devourer>") -> ScreenMode.DEVOURER
             lastLower.startsWith("cronos [") -> ScreenMode.CRONOS
+            lastLower.startsWith("criativo>") || lastLower.startsWith("creative>") -> ScreenMode.CREATIVE
             lastLower.startsWith("sql") && lastLower.endsWith(">") -> ScreenMode.SQL
             lastLower.startsWith("editor") && lastLower.endsWith(">") -> ScreenMode.SQL
             lastLower.startsWith("estação>") || lastLower.startsWith("station>") -> ScreenMode.MENU
@@ -118,6 +121,7 @@ object TerminalContextParser {
                 when {
                     "devorador>" in joined || "devourer>" in joined -> ScreenMode.DEVOURER
                     "cronos [" in joined -> ScreenMode.CRONOS
+                    "criativo>" in joined || "creative>" in joined -> ScreenMode.CREATIVE
                     "sql>" in joined || "sql*>" in joined || "sql->" in joined -> ScreenMode.SQL
                     "mapa da vigília" in joined || "vigil map" in joined -> ScreenMode.MAP
                     "a estação de vigília" in joined || "the vigil station" in joined -> ScreenMode.MENU
@@ -246,9 +250,10 @@ object TerminalContextParser {
         // 1. Comandos com barra `/`
         if (pLow.startsWith("/")) {
             val cmds = when (ctx.mode) {
-                ScreenMode.DEVOURER -> listOf("/atacar", "/checar", "/plano", "/indices", "/esquema", "/dados", "/dica", "/reset", "/voltar")
-                ScreenMode.CRONOS -> listOf("/a", "/b", "/locks", "/cancelar a", "/cancelar b", "/receitas", "/reset", "/voltar")
-                else -> listOf("/dados", "/esquema", "/relacoes", "/dica", "/checar", "/plano", "/preencher", "/editor", "/guia", "/comandos", "/voltar")
+                ScreenMode.DEVOURER -> listOf("/atacar", "/checar", "/plano", "/indices", "/esquema", "/dados", "/dica", "/limpar", "/reset", "/voltar")
+                ScreenMode.CRONOS -> listOf("/a", "/b", "/locks", "/cancelar a", "/cancelar b", "/receitas", "/limpar", "/reset", "/voltar")
+                ScreenMode.CREATIVE -> listOf("/modelo", "/dados", "/esquema", "/limpar", "/reset", "/voltar")
+                else -> listOf("/dados", "/esquema", "/relacoes", "/dica", "/checar", "/plano", "/preencher", "/editor", "/guia", "/limpar", "/cena", "/comandos", "/voltar")
             }
             for (cmd in cmds) {
                 if (cmd.startsWith(pLow)) {

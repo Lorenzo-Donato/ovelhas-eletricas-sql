@@ -225,6 +225,10 @@ class AnsiTerminalBuffer(
                     clear()
                 }
             }
+            'H', 'f' -> {
+                row = 0
+                col = 0
+            }
         }
     }
 
