@@ -58,7 +58,7 @@
     "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/ElectricSheepBannerView.kt::onDraw": 207,
     "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/JourneyBackup.kt::importZipArchive": 160,
     "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/MainActivity.kt::buildHandheldMapDeck": 127,
-    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/PostgresRuntime.kt::start": 128,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/PostgresRuntime.kt::start": 125,
     "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/TerminalContextParser.kt::parse": 159,
     "src/jogo/pasto_livre.cpp::executarBancadaLivre": 85,
     "src/main.cpp::main": 86,

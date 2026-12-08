@@ -81,6 +81,11 @@
       "data": "2026-12-08",
       "titulo": "O Kotlin do app dá para compilar e testar sem o SDK do Android",
       "detalhe": "kotlinc 2.0.21 com o android-all da Robolectric no classpath compila o app inteiro (com um R stub). Os catálogos de chips e comandos e a paleta ficaram em Kotlin puro, então têm teste na JVM (CatalogsTest)."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "O smoke test do Android falhava porque o cluster ficava em cacheDir",
+      "detalhe": "O erro 'Cannot run program libinitdb.so (in directory cache/pgdata): error=2' vinha da pasta de trabalho apagada, não do binário. O Android pode limpar cacheDir a qualquer momento; o cluster foi para noBackupFilesDir."
     }
   ],
   "direcoes": [
