@@ -33,6 +33,7 @@ public:
     std::string_view esquemaPrincipal() const { return esquema_; }
     std::string_view papelExecutor() const { return papelExecutor_; }
     pg::Conexao abrirSessaoDaBancada() const;
+    void conferirLimites(pg::Conexao& sessao);
     bool conectado() const;
     bool stringsConformes() const;
     PGTransactionStatusType estadoDaTransacao() const;
