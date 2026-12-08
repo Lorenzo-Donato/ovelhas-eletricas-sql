@@ -10,6 +10,8 @@ package io.github.lorenzodonato.ovelhaseletricas
 object TerminalContextParser {
     enum class ScreenMode { MENU, MAP, SQL, CRONOS, DEVOURER, CREATIVE, GENERIC }
 
+    enum class SheepMood { IDLE, HAPPY, THINKING, ALERT }
+
     enum class TokenKind { TABLE, COLUMN, KEYWORD, FUNCTION, COMMAND, ACTION }
 
     data class Suggestion(
@@ -28,10 +30,14 @@ object TerminalContextParser {
         val hasChefe: Boolean,
         val hasLobo: Boolean,
         val isEnglish: Boolean,
+        val roomBadge: String = "",
+        val progressBadge: String = "",
+        val mood: SheepMood = SheepMood.IDLE,
     )
 
     private val schemaRegex = Regex("""\b([a-z][a-z0-9_]{1,36})\s*\(([a-z0-9_,\s]+)\)""")
     private val menuItemRegex = Regex("""^\s*\[(\d+)]\s+(.+)$""")
+    private val progressRegex = Regex("""(\d+/\d+)\s*(sinais|desafios|signals|challenges|história|story)""", RegexOption.IGNORE_CASE)
     private val separatorLineRegex = Regex("""^\s*[+\-|=\s]{5,}\s*$""")
     private val identifierRegex = Regex("""^[a-z][a-z0-9_]{0,30}$""")
     private val roomHeaderRegex = Regex(
@@ -141,8 +147,13 @@ object TerminalContextParser {
         for (line in sceneLines.takeLast(24)) {
             val m = menuItemRegex.find(line) ?: continue
             val num = m.groupValues[1]
-            val rawLabel = m.groupValues[2].substringBefore("·").substringBefore("[").trim()
-            val shortLabel = if (rawLabel.length > 18) rawLabel.take(17) + "…" else rawLabel
+            val full = m.groupValues[2].trim()
+            val locked = full.contains("[fechado", ignoreCase = true) || full.contains("[locked", ignoreCase = true)
+            val baseLabel = full.substringBefore("·").substringBefore("[").trim()
+                .replace("Ovelhas Elétricas ", "")
+                .replace("Electric Sheep ", "")
+            val prefix = if (locked) "🔒 " else ""
+            val shortLabel = prefix + if (baseLabel.length > 22) baseLabel.take(21) + "…" else baseLabel
             menuOptions.removeAll { it.first == num }
             menuOptions.add(num to shortLabel)
         }
@@ -207,6 +218,41 @@ object TerminalContextParser {
         val hasChefe = "chefe para entrar" in tailLower || "type boss to enter" in tailLower
         val hasLobo = "digite lobo" in tailLower || "type wolf" in tailLower
 
+        var roomBadge = ""
+        for (line in sceneLines.asReversed()) {
+            val trimmed = line.trim()
+            val rm = roomHeaderRegex.find(trimmed)
+            if (rm != null) {
+                roomBadge = trimmed.substringBefore("·").trim().take(20)
+                break
+            }
+        }
+        if (roomBadge.isEmpty()) {
+            roomBadge = when (mode) {
+                ScreenMode.MENU -> if (isEnglish) "STATION" else "ESTAÇÃO"
+                ScreenMode.MAP -> if (isEnglish) "VIGIL MAP" else "MAPA"
+                ScreenMode.CRONOS -> "CRONOS A|B"
+                ScreenMode.DEVOURER -> if (isEnglish) "DEVOURER" else "DEVORADOR"
+                ScreenMode.CREATIVE -> if (isEnglish) "SANDBOX" else "PASTO LIVRE"
+                ScreenMode.SQL -> "SQL"
+                ScreenMode.GENERIC -> "PG 17"
+            }
+        }
+
+        val progressBadge = progressRegex.findAll(joinedTail).lastOrNull()?.groupValues?.get(1).orEmpty()
+
+        val recentTail = sceneLines.takeLast(12).joinToString("\n").lowercase()
+        val mood = when {
+            "sinal restaurado" in recentTail || "signal restored" in recentTail ||
+                "conquista" in recentTail || "achievement" in recentTail ||
+                "vitória" in recentTail || "victory" in recentTail ||
+                "desafio concluído" in recentTail || "challenge complete" in recentTail -> SheepMood.HAPPY
+            mode == ScreenMode.DEVOURER || hasLobo -> SheepMood.ALERT
+            "error:" in recentTail || "erro:" in recentTail || "faltam" in recentTail ||
+                "missing" in recentTail || mode == ScreenMode.SQL || mode == ScreenMode.CRONOS -> SheepMood.THINKING
+            else -> SheepMood.IDLE
+        }
+
         return Context(
             mode = mode,
             menuOptions = menuOptions,
@@ -216,6 +262,9 @@ object TerminalContextParser {
             hasChefe = hasChefe,
             hasLobo = hasLobo,
             isEnglish = isEnglish,
+            roomBadge = roomBadge,
+            progressBadge = progressBadge,
+            mood = mood,
         )
     }
 
