@@ -55,8 +55,14 @@ std::optional<Cena> abrirLeviata(Partida& partida);
 std::optional<Cena> abrirHorizonte(Partida& partida);
 std::optional<Cena> abrirApoteose(Partida& partida);
 bool abrirRevisao(Partida& partida);
-void guiaSql(Partida& partida);
+void guiaSql(Partida& partida, std::string_view inicial = {});
 void logo(const Terminal& terminal);
 void prefacio(const Terminal& terminal);
 void conversarComPersonagem(const Partida& partida);
 void epilogo(Partida& partida);
+// Cena de fim de distrito (a cada três salas da Vigília) e a lista para revê-las.
+void cenaDoDistrito(Partida& partida, int distrito);
+void memorias(Partida& partida);
+// Atalhos de teste (docs/.segredos-do-pastor.md). Fora da ajuda e do autocompletar.
+bool atalhosDeTesteAtivos();
+bool aplicarSegredo(Partida& partida, std::string_view argumento);

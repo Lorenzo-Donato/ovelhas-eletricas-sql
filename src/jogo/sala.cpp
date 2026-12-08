@@ -126,6 +126,12 @@ void restaurar(Partida& p, BancadaSql& b) {
         marcosDeQueries(p, id);
     } else {
         marcosDaCampanha(p, id);
+        // A última memória mostra a derrota do chefe do Farol.
+        const int distrito = id.sala / salasPorDistrito;
+        if (id.grau == Grau::vigilia && j.stats(id).acertos == 1 && distrito < totalDistritos - 1
+            && id.sala % salasPorDistrito == salasPorDistrito - 1) {
+            cenaDoDistrito(p, distrito);
+        }
         // A vitória que completa 8, 10, 12... salas da história solta um lobo novo.
         const auto lobo = j.loboSolto();
         if (id.grau == Grau::vigilia && j.stats(id).acertos == 1 && lobo

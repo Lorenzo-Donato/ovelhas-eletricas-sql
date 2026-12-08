@@ -203,7 +203,7 @@ void ajuda(bool dificil) {
                        "  genesis abre a campanha de modelagem depois da Vigília.\n"
                        "  lobo caça o lobo disfarçado de ovelha, quando houver um solto.\n"
                        "  ir A 2 seleciona o Eco da sala A; e entra nele.\n"
-                       "  m redesenha o mapa. atlas lista as salas. revisao abre as revisões.\n"
+                       "  m redesenha o mapa. atlas lista as salas. memorias revê as cenas dos distritos. revisao abre as revisões.\n"
                        "  estatisticas abre os números.\n"
                        "  modo vi ou modo emacs ajusta a edição de linha. epilogo volta ao rádio.\n"
                        "  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n",
@@ -215,7 +215,7 @@ void ajuda(bool dificil) {
                        "  genesis opens the modeling campaign after the Vigil.\n"
                        "  wolf hunts the wolf disguised as a sheep, when one is loose.\n"
                        "  go A 2 selects Echo in room A; e enters it.\n"
-                       "  m redraws the map. atlas lists rooms. review opens spaced reviews.\n"
+                       "  m redraws the map. atlas lists rooms. memories replays district scenes. review opens spaced reviews.\n"
                        "  stats shows your results.\n"
                        "  mode vi or mode emacs changes line editing. epilogue returns to the radio.\n"
                        "  save records your journey. menu goes to the station. quit exits.\n");
@@ -237,8 +237,21 @@ bool mover(Partida& p, std::string_view cmd) {
         j.selecao = {destino, Grau::vigilia};
         return true;
     }
+    if (cmd.starts_with("pastor ") && atalhosDeTesteAtivos()) {
+        return aplicarSegredo(p, cmd.substr(7));
+    }
     if ((cmd.starts_with("ir ") || cmd.starts_with("go "))) {
         return atalhoPara(j, cmd);
+    }
+    if (cmd.starts_with("guia ") || cmd.starts_with("guide ")) {
+        guiaSql(p, cmd.substr(cmd.find(' ') + 1));
+        return false;
+    }
+    if (cmd.starts_with('/') || cmd.starts_with("select ") || cmd.starts_with("create ")
+        || cmd.starts_with("insert ") || cmd.starts_with("update ") || cmd.starts_with("with ")) {
+        std::cout << texto("  Você está no mapa. Pressione e (ou Enter) para entrar na sala antes de enviar SQL ou comandos com /.\n",
+                           "  You are on the map. Press e (or Enter) to enter the room before running SQL or / commands.\n");
+        return false;
     }
     if (cmd == "1" || cmd == "2" || cmd == "3") {
         return selecionar(j, {j.selecao.sala, static_cast<Grau>(cmd[0] - '1')});
@@ -316,6 +329,10 @@ constexpr ComandoDeCena comandosDoMapa[] = {
     }},
     {"e|enter|entrar|", entrar},
     {"proxima|próxima|next", proxima},
+    {"memorias|memórias|memories", [](Partida& p) -> std::optional<Cena> {
+        memorias(p);
+        return std::nullopt;
+    }},
     {"atlas", [](Partida& p) -> std::optional<Cena> {
         atlas(p);
         return std::nullopt;

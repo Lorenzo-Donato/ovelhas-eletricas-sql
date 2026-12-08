@@ -22,16 +22,21 @@ struct Roteiro {
     }
 
     Missao objetivo(Frase titulo, Frase fala, Frase pedido, std::string_view tabelas, Frase dica,
-                    std::string_view sql, Frase recompensa) const {
+                    std::string_view sql, Frase recompensa, Frase tema = {}, Frase licao = {},
+                    Frase exemploDidatico = {}, Frase explicacaoDoModelo = {}) const {
         Missao m{};
         m.personagem = nome.em(idioma);
         m.titulo = titulo.em(idioma);
+        m.tema = tema.em(idioma);
         m.fala = fala.em(idioma);
+        m.licao = licao.em(idioma);
         m.objetivo = pedido.em(idioma);
         m.dados = tabelas;
         m.dica = dica.em(idioma);
         m.exemplo = sql;
         m.recompensa = recompensa.em(idioma);
+        m.exemploDidatico = exemploDidatico.em(idioma);
+        m.explicacaoDoModelo = explicacaoDoModelo.em(idioma);
         return m;
     }
 };

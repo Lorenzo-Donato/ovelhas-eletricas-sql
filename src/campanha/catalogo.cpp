@@ -53,6 +53,8 @@ void adaptar(Missao& base, const Variante& v) {
     base.objetivo = v.objetivo;
     base.dica = v.dica;
     base.exemplo = v.exemplo;
+    base.exemploDidatico = v.exemploDidatico;
+    base.explicacaoDoModelo = v.explicacaoDoModelo;
     base.preencher.reset();
 }
 }

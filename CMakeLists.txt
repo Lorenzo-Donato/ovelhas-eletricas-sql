@@ -71,7 +71,7 @@ add_executable(ovelhas src/main.cpp
     src/jogo/sala.cpp src/jogo/sala_acoes.cpp src/jogo/sala_console.cpp src/jogo/painel.cpp src/jogo/roteiro.cpp src/jogo/guia.cpp
     src/jogo/revisao.cpp src/jogo/chefe.cpp
     src/jogo/encontro.cpp src/jogo/lobo.cpp src/jogo/coliseu.cpp src/jogo/pontes.cpp src/jogo/genesis.cpp src/jogo/cronos.cpp
-    src/jogo/leviata.cpp src/jogo/horizonte.cpp src/jogo/apoteose.cpp)
+    src/jogo/leviata.cpp src/jogo/horizonte.cpp src/jogo/apoteose.cpp src/jogo/cenas.cpp src/jogo/segredos.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
 if(WIN32)
     # O pacote do Windows sobe o PostgreSQL de runtime\postgresql para a sessão.

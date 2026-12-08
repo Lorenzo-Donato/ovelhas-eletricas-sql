@@ -5,10 +5,11 @@ import sys
 import tempfile
 
 
-def executar(save, comandos):
+def executar(save, comandos, qa=False):
     resultado = subprocess.run(
         [sys.argv[1]], input=comandos, text=True, capture_output=True, timeout=10,
-        env=dict(os.environ, OVE_DB=os.environ["OVE_TEST_DB"], OVE_SAVE=str(save), NO_COLOR="1", OVE_LANG="en"),
+        env=dict(os.environ, OVE_DB=os.environ["OVE_TEST_DB"], OVE_SAVE=str(save), NO_COLOR="1",
+                 OVE_LANG="en", OVE_QA="1" if qa else "0"),
     )
     assert resultado.returncode == 0 and not resultado.stderr, (resultado.stderr, resultado.stdout[-3000:])
     return resultado.stdout
@@ -206,6 +207,30 @@ def testar_hidra(pasta):
     assert saida.count("Objective cleared") == 4, saida
 
 
+def testar_memorias_e_atalhos(pasta):
+    # A terceira sala de cada distrito fecha o capítulo com uma memória que pode ser revista.
+    saida = jogar(pasta, 2, False, (
+        "continue\ne\nSELECT name, COALESCE(dream, 'no record') FROM sheep WHERE dream IS NULL;\n"
+        "/back\nmemories\n6\n1\n\nguide join\n\nquit\n"
+    ), dificuldade=0)
+    assert saida.count("Memory I stored") == 2, saida
+    assert "Vigil memories" in saida and "(still asleep)" in saida, saida
+    assert "Defeat the Lighthouse boss to wake this memory." in saida and "Matching cards" in saida, saida
+
+    # Os atalhos do Pastor preparam saves coerentes e ficam fora da ajuda.
+    save = Path(pasta) / "atalhos"
+    desativado = executar(save, "pastor vigil\nquit\n")
+    assert "The Shepherd adjusts the flock." not in desativado and not save.exists(), desativado
+    abertura = executar(save, "pastor wolf 2\ncontinue\nhelp\nquit\n", qa=True)
+    assert "The Shepherd adjusts the flock." in abertura, abertura
+    assert "[!] Wolf in the flock" in abertura, abertura
+    assert "pastor" not in abertura.split("The Shepherd adjusts the flock.", 1)[1].lower().replace("pasture", ""), abertura
+    expansao = executar(save, "pastor queries 3\ncontinue\nqueries\nquit\n", qa=True)
+    assert "Echo Archive · 2/15" in expansao or "Echo Archive · 0/15" in expansao, expansao
+    invalido = executar(save, "pastor queries -1\nquit\n", qa=True)
+    assert "Shepherd code not recognized." in invalido, invalido
+
+
 def testar_jardim(pasta):
     save = Path(pasta) / "jardim"
     save.write_text("ovelhas-1\n17\n-\n")
@@ -300,4 +325,5 @@ if __name__ == "__main__":
         testar_pesadelo_e_revisao(temporario)
         testar_console_expandido_e_paginacao(temporario)
         testar_hidra(temporario)
+        testar_memorias_e_atalhos(temporario)
         testar_jardim(temporario)

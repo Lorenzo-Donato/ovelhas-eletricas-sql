@@ -14,7 +14,10 @@ std::string_view traduzirCampo(std::string_view nome) {
         {"colunas", "columns"}, {"tabela", "table"}, {"condição", "condition"},
         {"ordenação", "ordering"}, {"limite", "limit"},
         {"expressão para o relato", "expression for the report"},
-        {"condição do filtro", "filter condition"}
+        {"condição do filtro", "filter condition"},
+        {"tabela da direita", "right table"}, {"condição de junção", "join condition"},
+        {"expressão para o setor", "expression for the sector"},
+        {"colunas do agrupamento", "grouping columns"}, {"condição do grupo", "group condition"}
     };
     const auto encontrado = std::ranges::find(traducoes, nome, &Par::first);
     return encontrado == std::end(traducoes) ? nome : encontrado->second;
@@ -36,13 +39,14 @@ void localizarEsquema(Missao& m, std::span<const AliasSql> aliasesExemplo) {
     }
     if (m.preencher) {
         for (auto& parte : m.preencher->partes) {
-            parte = guardar(sqlEmIngles(parte));
+            parte = guardar(sqlEmIngles(parte, aliasesExemplo));
         }
         for (auto& campo : m.preencher->campos) {
             campo = guardar(textoEmIngles(campo));
         }
     }
-    for (auto* campo : {&m.titulo, &m.tema, &m.fala, &m.licao, &m.objetivo, &m.dados, &m.dica, &m.recompensa}) {
+    for (auto* campo : {&m.titulo, &m.tema, &m.fala, &m.licao, &m.objetivo, &m.dados, &m.dica,
+                        &m.recompensa, &m.exemploDidatico, &m.explicacaoDoModelo}) {
         *campo = guardar(textoEmIngles(*campo));
     }
 }

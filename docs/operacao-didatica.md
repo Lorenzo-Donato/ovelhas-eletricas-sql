@@ -42,6 +42,10 @@ Os esqueletos passaram a conservar os nomes de funções e construções usados 
 
 No Normal, a quinta dica traz o modelo com uma explicação. O Eco A possui também um exemplo próprio na segunda dica e uma explicação de `FROM`, `SELECT` e `AS`. Use `/explicacao` (`/explanation` em inglês) para revisar uma sala vencida. O modelo segue as permissões da dificuldade. As indicações do Caderno passaram a listar todas as fichas encontradas para os termos mapeados, uma vez por ficha.
 
+## Terceira entrega · encontros e revisão
+
+As lições bilíngues dos chefes e dos lobos apresentam a técnica antes do objetivo no Normal. A primeira dica mostra os títulos das fichas relacionadas. O Caderno aceita busca por título, conceito, exemplo ou objetivo. A revisão de uma sala vencida compara o esqueleto do último envio ao modelo. O resultado dessa comparação descreve a estrutura do SQL e a validação do exercício continua a cargo da bancada.
+
 ## Trabalho em aberto
 
 - Auditar as 54 missões da campanha, as 15 de QUERIES e os chefes, lobos, Coliseu e CTFs.

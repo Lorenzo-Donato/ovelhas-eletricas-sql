@@ -1,4 +1,5 @@
 #include "jogo/sala_console.hpp"
+#include "campanha/guia.hpp"
 #include "jogo/painel.hpp"
 #include "jogo/comandos.hpp"
 #include "i18n/idioma.hpp"
@@ -130,9 +131,11 @@ FluxoSala dica(Partida& p, BancadaSql& b, std::string_view, std::string_view) {
     if (nivel == 1) {
         const auto tokens = palavras(m.exemplo);
         constexpr std::pair<std::string_view, int> fichas[] = {
-            {"AT TIME ZONE", 19}, {"NOT EXISTS", 17}, {"EXISTS", 17}, {"ILIKE", 15}, {"LIKE", 15},
+            {"AT TIME ZONE", 19}, {"GROUPING SETS", 8}, {"DATE_TRUNC", 6}, {"REGEXP_MATCHES", 4},
+            {"NOT EXISTS", 17}, {"EXISTS", 17}, {"ILIKE", 15}, {"LIKE", 15}, {"FULL", 18},
             {"INTERSECT", 12}, {"EXCEPT", 13}, {"UNION ALL", 11}, {"UNION", 10}, {"USING", 22},
-            {"WITH", 20}, {"DISTINCT", 14}, {"LEFT", 3}, {"HAVING", 1}, {"LAG", 9}, {"NULLIF", 5}, {"IS NULL", 2}
+            {"WITH", 20}, {"DISTINCT", 14}, {"LEFT", 3}, {"HAVING", 1}, {"LAG", 9},
+            {"ROUND", 5}, {"NULLIF", 5}, {"IS NULL", 2}
         };
         std::vector<int> relacionadas;
         for (const auto& [termo, ficha] : fichas) {
@@ -149,10 +152,24 @@ FluxoSala dica(Partida& p, BancadaSql& b, std::string_view, std::string_view) {
                 : texto("Separe o estado inicial do estado pedido. Identifique quais registros devem mudar e use /checar para conferir.",
                         "Compare the initial state with the goal. Identify which records should change and use /check to verify."));
         }
+        const auto baseFichas = fichasSql();
+        const auto praticaFichas = fichasDePraticaSql();
         for (const int ficha : relacionadas) {
-            p.terminal.paragrafo(mensagem("No Caderno SQL, abra /guia e escolha a ficha ",
+            std::string_view tituloFicha;
+            const auto idx = static_cast<std::size_t>(ficha - 1);
+            if (idx < baseFichas.size()) {
+                tituloFicha = baseFichas[idx].titulo;
+            } else if (idx - baseFichas.size() < praticaFichas.size()) {
+                tituloFicha = praticaFichas[idx - baseFichas.size()].titulo;
+            }
+            std::string recado = mensagem("No Caderno SQL, abra /guia e escolha a ficha ",
                                           "In the SQL Notebook, open /guide and choose card ")
-                                 + std::to_string(ficha) + ".");
+                               + std::to_string(ficha);
+            if (!tituloFicha.empty()) {
+                recado += " (" + std::string(tituloFicha) + ")";
+            }
+            recado += ".";
+            p.terminal.paragrafo(recado);
         }
         std::cout << texto("  /dica de novo mostra uma estratégia.\n", "  /hint again shows a strategy.\n");
     } else if (nivel == 2) {
@@ -343,8 +360,8 @@ constexpr ComandoDaSala comandosDaSala[] = {
         p.salvar(true);
         return seguir();
     }},
-    {"/guia|/guide", [](Partida& p, BancadaSql&, std::string_view, std::string_view) {
-        guiaSql(p);
+    {"/guia|/guide", [](Partida& p, BancadaSql&, std::string_view argumento, std::string_view) {
+        guiaSql(p, argumento);
         return seguir();
     }, false},
     {"/dica|/hint", dica, false},
@@ -365,6 +382,16 @@ constexpr ComandoDaSala comandosDaSala[] = {
                     "Validation compared the result with the reference query on the mission's datasets. Duplicates and values count in the comparison.")
             : texto("A validação conferiu o estado da bancada. Quando a missão exige um roteiro, ela também confere as instruções executadas.",
                     "Validation checked the workbench state. When the mission requires a script, it also checks the statements that were run."));
+        if (!b.rascunho().ultimoEnvio.empty()) {
+            p.terminal.titulo(texto("Seu último envio", "Your last submission"));
+            std::cout << '\n' << limpo(b.rascunho().ultimoEnvio, true) << '\n';
+            const bool mesmoFormato = esqueleto(b.rascunho().ultimoEnvio) == esqueleto(m.exemplo);
+            p.terminal.paragrafo(mesmoFormato
+                ? texto("O esqueleto deste envio coincide com o do modelo abaixo. Confira também os dados e as condições.",
+                        "This submission has the same skeleton as the reference below. Check the data and conditions as well.")
+                : texto("O esqueleto deste envio difere do modelo abaixo. Compare as cláusulas e as condições para revisar a consulta.",
+                        "This submission has a different skeleton from the reference below. Compare the clauses and conditions to review the SQL."));
+        }
         p.terminal.titulo(texto("Modelo de referência", "Reference model"));
         mostrarModelo(p, m);
         return seguir();
@@ -414,6 +441,21 @@ constexpr ComandoDaSala comandosDaSala[] = {
         return seguir();
     }, false},
     {"/plano|/plan", plano, false},
+    // Atalho de teste: fica fora da ajuda e do autocompletar (docs/.segredos-do-pastor.md).
+    {"/pastor", [](Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
+        if (!atalhosDeTesteAtivos()) {
+            p.terminal.paragrafo(texto("Comando indisponível nesta sala. Use /comandos.",
+                                       "That command is unavailable here. Use /help."));
+            return FluxoSala::seguir;
+        }
+        const auto arg = minusculas(aparar(argumento));
+        if (arg == "resolver" || arg == "solve") {
+            const auto envio = mostrarEnvio(p, b, b.enviar(std::string(b.missao().exemplo)));
+            return envio != FluxoSala::seguir || b.missao().consulta
+                ? envio : mostrarChecagem(p, b.missao(), b.checar());
+        }
+        return aplicarSegredo(p, argumento) ? FluxoSala::mapa : FluxoSala::seguir;
+    }},
 };
 
 // Quem vem do mapa costuma digitar "ajuda" ou "voltar" sem a barra. Em vez de mandar
@@ -457,7 +499,13 @@ FluxoSala acaoSala(Partida& p, BancadaSql& b, std::string entrada, std::string_v
         return FluxoSala::seguir;
     }
     if (!comando) {
-        std::cout << texto("  Comando indisponível nesta sala. Use /comandos.\n", "  That command is unavailable here. Use /help.\n");
+        if (digitado == "/ir" || digitado == "/go" || digitado == "/proxima" || digitado == "/next") {
+            std::cout << texto("  Para trocar de sala, use /voltar ao mapa e digite ir A 2 ou proxima.\n",
+                               "  To switch rooms, use /back to return to the map and type go A 2 or next.\n");
+        } else {
+            std::cout << texto("  Comando indisponível nesta sala. Use /comandos para listar os controles.\n",
+                               "  That command is unavailable here. Use /help to list room controls.\n");
+        }
         return FluxoSala::seguir;
     }
     return comando->acao(p, b, argumento, titulo);
