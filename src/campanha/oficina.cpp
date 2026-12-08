@@ -8,7 +8,7 @@ DistritoBase oficinaBase() {
     Missao {
         "Uma baia que aguenta o tranco", "DDL / CREATE TABLE / PRIMARY KEY / CHECK", "Íris",
         "Íris ergue uma porta recém-soldada. «Preciso de baias identificáveis de verdade. A última planilha aceitava uma baia com capacidade de menos duas ovelhas.»",
-        "Até aqui você leu dados com SELECT. DDL, a linguagem de definição de dados, muda a estrutura do banco: CREATE TABLE cria uma tabela, ALTER TABLE altera e DROP TABLE remove. Esses comandos não devolvem linhas, por isso a sala confere o resultado com /checar. "
+        "Até aqui você leu dados com SELECT. DDL, a linguagem de definição de dados, cria ou muda a estrutura do banco: aqui você usa CREATE TABLE para criar uma tabela nova. Esse comando não devolve linhas, por isso a sala confere o resultado com /checar. "
         "No CREATE TABLE, as colunas ficam entre parênteses, separadas por vírgula, cada uma no formato nome tipo restrições. O tipo diz o que a coluna guarda: text para texto e integer para números inteiros. "
         "As restrições são regras que o banco aplica a cada INSERT e UPDATE. PRIMARY KEY identifica cada linha e recusa valores repetidos ou NULL. NOT NULL obriga a coluna a ter valor. CHECK (condição) recusa a linha quando a condição é falsa: com CHECK (capacidade > 0), um INSERT com capacidade -2 falha. Um NULL passa pelo CHECK, por isso ele costuma vir junto com NOT NULL.",
         "Crie baias com codigo do tipo text como chave primária. Defina capacidade como integer obrigatório, com CHECK para exigir valor maior que zero. Rode /checar.",
@@ -79,8 +79,7 @@ SELECT
         "INSERT INTO tabela (coluna1, coluna2) VALUES (valor1, valor2) acrescenta uma linha. INTO diz em qual tabela ela entra, a lista entre parênteses diz quais colunas você vai preencher e VALUES traz os valores na mesma ordem: o primeiro valor vai para a primeira coluna, e assim por diante. Uma coluna fora da lista recebe o DEFAULT ou NULL. Para inserir várias linhas de uma vez, separe os grupos com vírgula: VALUES (...), (...). "
         "UPDATE tabela SET coluna = valor WHERE condição altera linhas que já existem. SET diz qual coluna muda e qual valor ela passa a ter; para mudar mais de uma, separe com vírgula: SET a = 1, b = 2. O valor pode usar a própria coluna, como SET carga = carga + 10. "
         "DELETE FROM tabela WHERE condição apaga linhas inteiras. FROM diz de qual tabela elas saem; não há lista de colunas, porque DELETE nunca apaga só um campo. "
-        "Em UPDATE e DELETE, o WHERE escolhe as linhas afetadas. Sem WHERE, o comando vale para a tabela inteira. RETURNING mostra as linhas afetadas. "
-        "Para copiar várias linhas de outra tabela, use INSERT INTO ... SELECT no lugar de VALUES. Para atualizar a partir de outra tabela, use UPDATE ... FROM e ligue as chaves em WHERE, com no máximo uma linha de origem para cada linha alterada.",
+        "Em UPDATE e DELETE, o WHERE escolhe as linhas afetadas. Sem WHERE, o comando vale para a tabela inteira. RETURNING mostra as linhas afetadas.",
         "Em reparos, adicione reserva com status 'fila', mude sino para 'pronto' e remova simulado. Preserve farol. Rode /checar.",
         "reparos(item, status)",
         "Em UPDATE e DELETE, use WHERE item = '...' para atingir uma linha. A chave primária é item.",

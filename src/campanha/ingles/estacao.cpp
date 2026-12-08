@@ -3,7 +3,7 @@
 const DistritoIngles& estacaoEmIngles() {
     static constexpr DistritoIngles distrito{{
         {"Two signs for every place", "“Tags have numbers and platform signs have names. How do I tell who took the Antenna line?”",
-         "JOIN combines rows using the condition in ON. With sheep AS sh and sectors AS sec, sh.name is the sheep's name and sec.name is the sector's name. Several sheep can repeat the sector name. SELECT DISTINCT sec.name removes duplicate output rows when you want a sector list.",
+         "JOIN combines rows using the condition in ON. An INNER JOIN keeps only matching pairs and leaves out sheep without a sector. With sheep AS sh and sectors AS sec, aliases distinguish columns that share a name: sh.name is the sheep's name and sec.name is the sector's name.",
          "Show the sheep name and sector name for each sheep with a registered sector. Use JOIN to connect the tables.",
          "Use sheep AS sh and sectors AS sec. Match sh.sector_id = sec.id and select sh.name and sec.name. Other aliases work if you use them consistently.",
          "The signs blink in sync again. Faísca notices that Duna has vanished from the board.", {}, "INNER JOIN / keys"},
@@ -17,7 +17,7 @@ const DistritoIngles& estacaoEmIngles() {
          "Show sector and both names for each pair in the same sector, with the lower-ID sheep first. Exclude sheep without a sector.",
          "Give sheep two aliases, a and b. Match their sector_id and require a.id < b.id. Join sectors AS sec for sec.name."},
         {"The sheep outside the route", "Duna steps out from behind a pillar. “Can you keep me on the list while my sector is blank?”",
-         "LEFT JOIN preserves every row from the left table. To find rows without a match, test the right-hand key with IS NULL. NOT EXISTS with the same match condition also finds missing rows. IN (SELECT ...) tests membership; NOT IN can unexpectedly discard rows if the list contains NULL.",
+         "LEFT JOIN preserves every row from the left table, even when no row matches on the right. For unmatched rows, the right-hand columns come back as NULL, so COALESCE can turn that gap into a readable label.",
          "Show every sheep's name and its sector. Display 'no sector' where there is no match. Use LEFT JOIN.",
          "Start with sheep AS sh and LEFT JOIN sectors AS sec. Apply COALESCE to sec.name.",
          "Duna's lamp blinks at the edge of the board. She decides to help with the count."},
@@ -27,7 +27,7 @@ const DistritoIngles& estacaoEmIngles() {
          "Use sh for sheep. Put sh.awake inside ON, then use sh.id IS NULL in WHERE."},
         {}, // Aurora: caso do blecaute em investigacoes.cpp
         {"Where the bell echoes", "“Two voices can carry the bell across the bridge. Which sectors have enough company?”",
-         "GROUP BY combines rows by key. COUNT(*) counts all rows; COUNT(DISTINCT sh.id) counts each sheep once. WHERE filters rows before grouping; HAVING filters groups by aggregate results. A scalar subquery such as (SELECT AVG(charge) FROM sheep) supplies one value for comparisons.",
+         "GROUP BY combines rows by key. COUNT(*) counts all rows; COUNT(DISTINCT sh.id) counts each sheep once. WHERE filters rows before grouping; HAVING filters groups by aggregate results.",
          "Show name and sheep count for sectors with at least two sheep. Use GROUP BY and HAVING. Leave out sheep without a sector.",
          "Join sectors AS sec to sheep AS sh. Group by sec.id and sec.name and use HAVING COUNT(*) >= 2.",
          "Faísca records each echo. Played together, the recordings reveal a click from the workshop."},

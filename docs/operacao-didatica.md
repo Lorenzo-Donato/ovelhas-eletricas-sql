@@ -103,6 +103,21 @@ A bancada exibe os avisos do SQL do jogador e mantém silenciosas as sessões in
 
 As sete suítes CTest passaram em Linux com PostgreSQL 17.12 descartável. A suíte de rotas levou 64 segundos nessa execução.
 
+## Quarta entrega · aderência de enunciados e memórias pós-chefe
+
+A revisão dos enunciados da Vigília e dos graus extras removeu técnicas que não podiam ser aplicadas na própria sala e confirmou que cada técnica retirada permanece ensinada na primeira sala, chefe, lobo ou ficha em que ela efetivamente resolve o objetivo:
+
+- **B · Vigília**: removidos `LIKE` e `ILIKE` (mantidos na ficha 15 do Caderno e em C4 do CTF).
+- **C · Vigília**: removido `NULLIF` (ensinado em C · Aurora, onde existem strings vazias e espaços).
+- **D · Vigília**: removido `SELECT DISTINCT s.nome` (ensinado na ficha 14 e no primeiro objetivo do chefe da Estação).
+- **E · Vigília**: removidos `IS NULL` anti-join, `NOT EXISTS`, `IN (SELECT ...)` e `NOT IN` (ensinados em E · Eco, chefe da Estação e no primeiro lobo).
+- **F · Vigília**: removida a subconsulta escalar com `AVG` (ensinada na ficha 16 e no quinto lobo; `COUNT(DISTINCT o.id)` permanece por resolver o mesmo objetivo).
+- **G · Vigília e Eco**: foco restrito a `CREATE TABLE`, restrições e `GENERATED ALWAYS AS IDENTITY` sem digressões sobre `ALTER TABLE`, `DROP TABLE`, `serial`, `LONG` ou `SERIALIZABLE`.
+- **I · Vigília**: removidos `INSERT INTO ... SELECT` e `UPDATE ... FROM` por haver apenas uma tabela na sala (ensinados em I · Eco, I · Aurora, chefe da Oficina e lobos 4 e 6).
+- **K · Eco**: foco restrito a `GRANT SELECT (coluna)` e `REVOKE`.
+
+As seis memórias de distrito (`memorias` / `memories`) agora despertam e são exibidas somente após a derrota do chefe do respectivo distrito.
+
 ## Verificação em aberto
 
 - Observar jogadores novos usando apenas as informações disponíveis no jogo e registrar em quais objetivos eles precisam recorrer ao modelo.

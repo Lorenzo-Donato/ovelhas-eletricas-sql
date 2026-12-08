@@ -22,9 +22,8 @@ const DistritoIngles& arquivoEmIngles() {
          "Cobre reads the authorization aloud. Oito remembers choosing every word.",
          "incidents(id, message). The guard role can access the schema and starts with UPDATE on the table."},
         {"One column at a time", "Cobre only needs to count the IDs. The text stays with the sheep who wrote it.",
-         "GRANT can name individual columns. For example, GRANT SELECT (title) ON bulletins TO reader gives access to title. "
-         "If reader already has SELECT on the whole table, that grant still gives access to the other columns. "
-         "has_column_privilege('reader', 'bulletins', 'draft', 'SELECT') also accounts for grants through other roles or PUBLIC.",
+         "GRANT can name specific columns. For example, GRANT SELECT (title) ON bulletins TO reader grants read access only on title. "
+         "If the role already holds a table-wide privilege, that grant still covers every column until you revoke it with REVOKE.",
          "Let guard read incidents.id without access to message. Revoke its existing UPDATE.",
          "Use GRANT SELECT (id) ON incidents TO guard. Verify with /check.", {},
          "incidents(id, message). The guard role starts with UPDATE."},

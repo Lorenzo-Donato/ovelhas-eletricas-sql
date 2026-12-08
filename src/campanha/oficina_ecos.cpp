@@ -19,11 +19,8 @@ INSERT INTO leituras VALUES ('sino','pronto'),('reserva','fila');
         estadoExtra(base[0], {
             "Baias com estado inicial", "Íris pede que toda baia nova comece aberta, salvo quando a ficha disser o contrário, e que o número de cada baia saia do próprio banco.",
             "DEFAULT aplica um valor quando a coluna fica de fora do INSERT. NOT NULL resolve outra questão: se a coluna pode armazenar NULL. "
-            "Para o id, a prática recomendada no PostgreSQL é id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY. bigint guarda inteiros de 8 bytes, até cerca de 9,2 quintilhões; integer para em uns 2,1 bilhões, um limite que uma tabela movimentada pode alcançar. "
-            "GENERATED ... AS IDENTITY faz o banco numerar as linhas sozinho: o INSERT deixa o id de fora e recebe 1, 2, 3... ALWAYS recusa um id escrito à mão, a não ser com OVERRIDING SYSTEM VALUE; BY DEFAULT aceitaria. "
-            "serial e bigserial fazem algo parecido, mas são o jeito antigo: criam uma sequência à parte, com dono e permissões separados da tabela. "
-            "text continua bom para chaves naturais, como o código da baia, que vêm do mundo real; aqui ele fica obrigatório e único (NOT NULL UNIQUE), mas deixa de ser a chave. "
-            "Dois nomes costumam confundir: LONG não existe no PostgreSQL (é um tipo do Oracle), e SERIALIZABLE é um nível de isolamento de transação, não um tipo de coluna.",
+            "Para o id, use id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY. bigint guarda inteiros de 8 bytes, e GENERATED ALWAYS AS IDENTITY faz o banco numerar as linhas sozinho (1, 2, 3...) recusando IDs escritos à mão. "
+            "text continua bom para chaves naturais, como o código da baia; aqui ele fica obrigatório e único (NOT NULL UNIQUE), enquanto id assume a chave primária.",
             "Crie baias com id bigint gerado sempre como identidade e chave primária, codigo text obrigatório e único, capacidade integer obrigatória e positiva e abertura text obrigatória com padrão 'aberta'. Rode /checar.",
             "Comece por id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY. Depois use codigo text NOT NULL UNIQUE, CHECK (capacidade > 0) e abertura text NOT NULL DEFAULT 'aberta'.",
             "CREATE TABLE baias (\n    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    codigo text NOT NULL UNIQUE,\n    capacidade integer NOT NULL CHECK (capacidade > 0),\n    abertura text NOT NULL DEFAULT 'aberta'\n);"
