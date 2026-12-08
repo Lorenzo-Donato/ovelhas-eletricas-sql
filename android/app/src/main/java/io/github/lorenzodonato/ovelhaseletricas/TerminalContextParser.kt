@@ -4,8 +4,8 @@ package io.github.lorenzodonato.ovelhaseletricas
  * Inspeciona as linhas recentes do terminal para detectar automaticamente:
  * - o modo atual (Menu, Mapa, Sala SQL, Cronos A/B, Devorador de Milissegundos);
  * - opções numeradas `[1] ...` visíveis no menu;
- * - tabelas e colunas da missão atual (ex.: `ovelhas(id, nome, carga)`, `/dados`, `/esquema`);
- * - sugestões inteligentes de autocomplete conforme o prefixo digitado.
+ * - tabelas e colunas APENAS da sala/cena atual (cortando na última transição de tela);
+ * - sugestões inteligentes de autocomplete, incluindo colunas qualificadas (`o.carga`).
  */
 object TerminalContextParser {
     enum class ScreenMode { MENU, MAP, SQL, CRONOS, DEVOURER, GENERIC }
@@ -32,7 +32,12 @@ object TerminalContextParser {
 
     private val schemaRegex = Regex("""\b([a-z][a-z0-9_]{1,36})\s*\(([a-z0-9_,\s]+)\)""")
     private val menuItemRegex = Regex("""^\s*\[(\d+)]\s+(.+)$""")
-    private val headerPipeRegex = Regex("""^\s*([a-z][a-z0-9_]*(?:\s*\|\s*[a-z][a-z0-9_]*)+)\s*$""")
+    private val separatorLineRegex = Regex("""^\s*[+\-|=\s]{5,}\s*$""")
+    private val identifierRegex = Regex("""^[a-z][a-z0-9_]{0,30}$""")
+    private val roomHeaderRegex = Regex(
+        """^\s*([A-R]\s*/\s*(Vigília|Eco|Aurora|Vigil|Echo|Dawn)|Objetivo\s+\d+/\d+|Objective\s+\d+/\d+|Q\d+\s*·|C\d+\s*·|Fase\s+[IVX]+|Phase\s+[IVX]+)""",
+        RegexOption.IGNORE_CASE,
+    )
     private val ignoredWords = setOf(
         "select", "from", "where", "count", "sum", "avg", "min", "max", "coalesce", "nullif",
         "lower", "upper", "btrim", "round", "values", "exists", "array", "date_trunc", "unnest",
@@ -41,6 +46,7 @@ object TerminalContextParser {
         "drop", "alter", "explain", "analyze", "buffers", "format", "json", "integer", "text",
         "boolean", "numeric", "date", "timestamp", "timestamptz", "bigint", "varchar",
         "vigilia", "eco", "aurora", "normal", "dificil", "pesadelo", "ok",
+        "coluna", "column", "tipo", "type", "nulo", "nullable", "padrao", "default", "chave", "key",
     )
 
     private val sqlKeywords = listOf(
@@ -64,6 +70,35 @@ object TerminalContextParser {
         "ROW_NUMBER() OVER (", "DENSE_RANK() OVER (", "LAG(", "LEAD(",
         "DATE_TRUNC('hour', ", "GENERATE_SERIES(", "REGEXP_MATCHES(", "UNNEST(",
     )
+
+    private fun isSceneBoundary(line: String): Boolean {
+        val t = line.trim()
+        val low = t.lowercase()
+        return low == "a estação de vigília" ||
+            low == "the vigil station" ||
+            low == "mapa da vigília" ||
+            low == "vigil map" ||
+            low.startsWith("o devorador de milissegundos") ||
+            low.startsWith("the millisecond devourer") ||
+            low.startsWith("cronos · bancada livre") ||
+            low.startsWith("cronos · free console") ||
+            roomHeaderRegex.containsMatchIn(t)
+    }
+
+    private fun sliceCurrentScene(lines: List<String>): List<String> {
+        val window = lines.takeLast(80)
+        for (i in window.indices.reversed()) {
+            if (isSceneBoundary(window[i])) {
+                return window.subList(i, window.size)
+            }
+        }
+        return window.takeLast(45)
+    }
+
+    private fun splitPipeCells(line: String): List<String> {
+        if ('|' !in line) return emptyList()
+        return line.trim().trim('|').split('|').map { it.trim() }
+    }
 
     fun parse(recentLines: List<String>): Context {
         val nonEmpty = recentLines.map { it.trimEnd() }.filter { it.isNotBlank() }
@@ -91,13 +126,15 @@ object TerminalContextParser {
             }
         }
 
-        val joinedTail = nonEmpty.takeLast(35).joinToString("\n")
+        val sceneLines = sliceCurrentScene(nonEmpty)
+        val joinedTail = sceneLines.takeLast(35).joinToString("\n")
         val isEnglish = joinedTail.contains("New game") || joinedTail.contains("Vigil map") ||
-            joinedTail.contains("Your goal") || joinedTail.contains("Query under attack")
+            joinedTail.contains("Your goal") || joinedTail.contains("Your objective") ||
+            joinedTail.contains("Query under attack")
 
-        // Captura opções numeradas [1] ... visíveis no bloco mais recente.
+        // Captura opções numeradas [1] ... visíveis no bloco da cena atual.
         val menuOptions = ArrayList<Pair<String, String>>()
-        for (line in nonEmpty.takeLast(22)) {
+        for (line in sceneLines.takeLast(24)) {
             val m = menuItemRegex.find(line) ?: continue
             val num = m.groupValues[1]
             val rawLabel = m.groupValues[2].substringBefore("·").substringBefore("[").trim()
@@ -106,28 +143,57 @@ object TerminalContextParser {
             menuOptions.add(num to shortLabel)
         }
 
-        // Captura tabelas e colunas mencionadas na sala / /esquema / /dados.
+        // Captura tabelas e colunas APENAS da cena atual (evita vazar esquema de salas anteriores).
         val tables = LinkedHashSet<String>()
         val columns = LinkedHashSet<String>()
-        for (line in nonEmpty.takeLast(65)) {
-            for (match in schemaRegex.findAll(line)) {
-                val tbl = match.groupValues[1]
-                if (tbl in ignoredWords) continue
-                val rawCols = match.groupValues[2].split(',')
-                    .map { it.trim().substringBefore(' ') }
-                    .filter { it.matches(Regex("[a-z][a-z0-9_]{0,30}")) && it !in ignoredWords }
-                if (rawCols.isNotEmpty()) {
-                    tables.add(tbl)
-                    columns.addAll(rawCols)
+        if (mode == ScreenMode.SQL || mode == ScreenMode.CRONOS || mode == ScreenMode.DEVOURER) {
+            var inSchemaTable = false
+            for (idx in sceneLines.indices) {
+                val line = sceneLines[idx]
+                // 1) Assinaturas `tabela(col1, col2, ...)`
+                for (match in schemaRegex.findAll(line)) {
+                    val tbl = match.groupValues[1]
+                    if (tbl in ignoredWords) continue
+                    val rawCols = match.groupValues[2].split(',')
+                        .map { it.trim().substringBefore(' ') }
+                        .filter { identifierRegex.matches(it) && it !in ignoredWords }
+                    if (rawCols.isNotEmpty()) {
+                        tables.add(tbl)
+                        columns.addAll(rawCols)
+                    }
                 }
-            }
-            val pipeMatch = headerPipeRegex.find(line)
-            if (pipeMatch != null) {
-                val headerCols = pipeMatch.groupValues[1].split('|')
-                    .map { it.trim() }
-                    .filter { it.matches(Regex("[a-z][a-z0-9_]{0,30}")) && it !in ignoredWords }
-                if (headerCols.size >= 2) {
-                    columns.addAll(headerCols)
+
+                // 2) Cabeçalhos de tabela seguidos imediatamente por separador `---+---` / `+---+`
+                val cells = splitPipeCells(line)
+                val nextLine = sceneLines.getOrNull(idx + 1).orEmpty()
+                val followedBySep = separatorLineRegex.matches(nextLine) && ('-' in nextLine)
+
+                if (cells.size >= 2 && followedBySep) {
+                    val c0 = cells[0].lowercase()
+                    val c1 = cells[1].lowercase()
+                    if ((c0 == "coluna" || c0 == "column") && (c1 == "tipo" || c1 == "type")) {
+                        inSchemaTable = true
+                    } else {
+                        inSchemaTable = false
+                        for (cell in cells) {
+                            val clean = cell.lowercase()
+                            if (identifierRegex.matches(clean) && clean !in ignoredWords) {
+                                columns.add(clean)
+                            }
+                        }
+                    }
+                } else if (inSchemaTable) {
+                    if (separatorLineRegex.matches(line)) {
+                        continue
+                    }
+                    if (cells.size >= 2) {
+                        val colName = cells[0].lowercase()
+                        if (identifierRegex.matches(colName) && colName !in ignoredWords) {
+                            columns.add(colName)
+                        }
+                    } else {
+                        inSchemaTable = false
+                    }
                 }
             }
         }
@@ -141,7 +207,7 @@ object TerminalContextParser {
             mode = mode,
             menuOptions = menuOptions,
             tables = tables.toList().take(8),
-            columns = columns.toList().take(18),
+            columns = columns.toList().take(20),
             hasDevorador = hasDevorador,
             hasChefe = hasChefe,
             hasLobo = hasLobo,
@@ -181,7 +247,7 @@ object TerminalContextParser {
         if (pLow.startsWith("/")) {
             val cmds = when (ctx.mode) {
                 ScreenMode.DEVOURER -> listOf("/atacar", "/checar", "/plano", "/indices", "/esquema", "/dados", "/dica", "/reset", "/voltar")
-                ScreenMode.CRONOS -> listOf("/a", "/b", "/receitas", "/reset", "/voltar")
+                ScreenMode.CRONOS -> listOf("/a", "/b", "/locks", "/cancelar a", "/cancelar b", "/receitas", "/reset", "/voltar")
                 else -> listOf("/dados", "/esquema", "/relacoes", "/dica", "/checar", "/plano", "/preencher", "/editor", "/guia", "/comandos", "/voltar")
             }
             for (cmd in cmds) {
@@ -192,7 +258,23 @@ object TerminalContextParser {
             return results.take(10)
         }
 
-        // 2. Tabelas e colunas detectadas na sala atual têm prioridade máxima!
+        // 2. Qualificador de tabela/alias (`o.car` -> `o.carga `, `s.` -> todas colunas com `s.`)
+        val dotIdx = p.lastIndexOf('.')
+        if (dotIdx > 0) {
+            val qualifier = p.substring(0, dotIdx + 1)
+            val colPrefix = p.substring(dotIdx + 1).lowercase()
+            for (col in ctx.columns) {
+                if (colPrefix.isEmpty() || col.lowercase().startsWith(colPrefix)) {
+                    add("$qualifier$col", "$qualifier$col ", TokenKind.COLUMN)
+                }
+            }
+            if (colPrefix.isEmpty()) {
+                add("$qualifier*", "$qualifier* ", TokenKind.COLUMN)
+            }
+            return results.take(12)
+        }
+
+        // 3. Tabelas e colunas detectadas na sala atual têm prioridade máxima!
         for (tbl in ctx.tables) {
             if (tbl.lowercase().startsWith(pLow)) {
                 add(tbl, "$tbl ", TokenKind.TABLE)
@@ -204,7 +286,7 @@ object TerminalContextParser {
             }
         }
 
-        // 3. Palavras-chave e funções SQL
+        // 4. Palavras-chave e funções SQL
         for (kw in sqlKeywords) {
             if (kw.lowercase().startsWith(pLow)) {
                 add(kw.trim(), kw, TokenKind.KEYWORD)

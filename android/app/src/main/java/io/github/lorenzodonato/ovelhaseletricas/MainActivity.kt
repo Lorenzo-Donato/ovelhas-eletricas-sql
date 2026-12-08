@@ -3,10 +3,12 @@ package io.github.lorenzodonato.ovelhaseletricas
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -28,6 +30,9 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
@@ -283,7 +288,8 @@ class MainActivity : Activity() {
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
                 InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
             imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-            maxLines = 4
+            maxLines = 6
+            isVerticalScrollBarEnabled = true
             minHeight = dp(40)
             setPadding(dp(10), dp(6), dp(10), dp(6))
             background = roundedDrawable(COLOR_BG, COLOR_BORDER, dp(8))
@@ -372,6 +378,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         footer.addView(makeFooterButton("⌫ Palavra", COLOR_AMBER) { deleteLastToken() })
+        footer.addView(makeFooterButton("⤢ Editor", COLOR_FUNC_CHIP) { showMultilineEditor() })
         footer.addView(makeFooterButton("Limpar", COLOR_DANGER_CHIP) { inputField.setText("") })
         footer.addView(makeFooterButton("⌨ Teclado", COLOR_CMD_CHIP) {
             toggleBuilderDrawer(show = false)
@@ -550,6 +557,9 @@ class MainActivity : Activity() {
             ChipSpec("b: ", "b: ", COLOR_CMD_CHIP),
             ChipSpec("/a", "/a", COLOR_PHOSPHOR, immediate = true),
             ChipSpec("/b", "/b", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/locks", "/locks", COLOR_TABLE_CHIP, immediate = true),
+            ChipSpec("/cancelar a", "/cancelar a", COLOR_DANGER_CHIP, immediate = true),
+            ChipSpec("/cancelar b", "/cancelar b", COLOR_DANGER_CHIP, immediate = true),
             ChipSpec("/receitas", "/receitas", COLOR_AMBER, immediate = true),
             ChipSpec("/reset", "/reset", COLOR_DANGER_CHIP, immediate = true),
             ChipSpec("/voltar", "/voltar", COLOR_MUTED, immediate = true),
@@ -687,6 +697,9 @@ class MainActivity : Activity() {
                 TerminalContextParser.ScreenMode.CRONOS -> {
                     chips.add(ChipSpec("a:", "a: ", COLOR_PHOSPHOR))
                     chips.add(ChipSpec("b:", "b: ", COLOR_CMD_CHIP))
+                    chips.add(ChipSpec("/locks", "/locks", COLOR_TABLE_CHIP, immediate = true))
+                    chips.add(ChipSpec("/cancelar a", "/cancelar a", COLOR_DANGER_CHIP, immediate = true))
+                    chips.add(ChipSpec("/cancelar b", "/cancelar b", COLOR_DANGER_CHIP, immediate = true))
                     chips.add(ChipSpec("/a", "/a", COLOR_PHOSPHOR, immediate = true))
                     chips.add(ChipSpec("/b", "/b", COLOR_CMD_CHIP, immediate = true))
                     chips.add(ChipSpec("/receitas", "/receitas", COLOR_AMBER, immediate = true))
@@ -766,8 +779,11 @@ class MainActivity : Activity() {
             TerminalContextParser.ScreenMode.CRONOS -> listOf(
                 "/a" to "Alternar para Sessão A",
                 "/b" to "Alternar para Sessão B",
-                "/receitas" to "Ver receitas prontas de MVCC, Lock, Savepoint e Write Skew",
-                "/reset" to "Fazer ROLLBACK em A/B e restaurar reserves",
+                "/locks" to "Inspecionar bloqueios ativos (pg_stat_activity)",
+                "/cancelar a" to "Cancelar consulta bloqueada na Sessão A",
+                "/cancelar b" to "Cancelar consulta bloqueada na Sessão B",
+                "/receitas" to "Ver receitas prontas (MVCC, Lock, Savepoint, Write Skew, Deadlock)",
+                "/reset" to "Recriar esquema, tabela reserves e sessões A/B do zero",
                 "/voltar" to "Voltar para Cronos",
             )
             else -> listOf(
@@ -778,19 +794,249 @@ class MainActivity : Activity() {
                 "/preencher" to "Preencher lacunas do exercício (quando disponível)",
                 "/plano" to "Ver EXPLAIN da consulta de referência",
                 "/guia" to "Abrir o Caderno SQL sem sair da sala",
-                "/editor" to "Abrir editor multilinha",
+                "/editor" to "Abrir editor multilinha do jogo",
                 "/voltar" to "Voltar ao mapa",
             )
         }
 
-        val labels = entries.map { "${it.first}  —  ${it.second}" }.toTypedArray()
+        val allEntries = entries + listOf(
+            ACTION_MULTILINE_EDITOR to "Abrir editor SQL expandido (multilinha)",
+            ACTION_EXPORT_SAVE to "Exportar backup do save (.ovelhas-save)",
+            ACTION_IMPORT_SAVE to "Importar backup do save (.ovelhas-save)",
+        )
+
+        val labels = allEntries.map { (cmd, desc) ->
+            when (cmd) {
+                ACTION_MULTILINE_EDITOR -> "⤢ Editor SQL  —  $desc"
+                ACTION_EXPORT_SAVE -> "💾 Exportar save  —  $desc"
+                ACTION_IMPORT_SAVE -> "📂 Importar save  —  $desc"
+                else -> "$cmd  —  $desc"
+            }
+        }.toTypedArray()
+
         AlertDialog.Builder(this)
             .setTitle("Comandos da tela atual")
             .setItems(labels) { _, which ->
-                sendLineToPty(entries[which].first)
+                when (val cmd = allEntries[which].first) {
+                    ACTION_MULTILINE_EDITOR -> showMultilineEditor()
+                    ACTION_EXPORT_SAVE -> launchExportSave()
+                    ACTION_IMPORT_SAVE -> launchImportSave()
+                    else -> sendLineToPty(cmd)
+                }
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    private fun showMultilineEditor() {
+        val editor = EditText(this).apply {
+            setText(inputField.text?.toString().orEmpty())
+            setSelection(text.length)
+            typeface = monoRegular
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(COLOR_TEXT_BRIGHT)
+            setHintTextColor(COLOR_MUTED)
+            hint = "Escreva sua consulta SQL multilinha aqui..."
+            setBackgroundColor(COLOR_BG)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            gravity = Gravity.TOP or Gravity.START
+            minLines = 7
+            maxLines = 14
+            isVerticalScrollBarEnabled = true
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Editor SQL multilinha")
+            .setView(editor)
+            .setPositiveButton("Enviar") { _, _ ->
+                val rawSql = editor.text?.toString().orEmpty().replace("\r\n", "\n")
+                val toSend = flattenSqlForTerminal(rawSql)
+                inputField.setText("")
+                if (rawSql.trim().isNotEmpty()) {
+                    commandHistory.add(rawSql)
+                    if (commandHistory.size > 160) commandHistory.removeAt(0)
+                    historyIndex = commandHistory.size
+                }
+                sendLineToPty(toSend)
+            }
+            .setNeutralButton("Aplicar no campo") { _, _ ->
+                val sql = editor.text?.toString().orEmpty().replace("\r\n", "\n")
+                inputField.setText(sql)
+                inputField.setSelection(sql.length)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /**
+     * Converte quebras de linha fora de strings/comentários em espaços para que consultas
+     * multilinha escritas no editor expandido rodem em um único envio no modo automático.
+     */
+    private fun flattenSqlForTerminal(sql: String): String {
+        if ('\n' !in sql) return sql
+        val out = StringBuilder(sql.length)
+        var inSingle = false
+        var inDouble = false
+        var inLineComment = false
+        var i = 0
+        while (i < sql.length) {
+            val c = sql[i]
+            val next = if (i + 1 < sql.length) sql[i + 1] else '\u0000'
+            when {
+                inLineComment -> {
+                    out.append(c)
+                    if (c == '\n') inLineComment = false
+                }
+                inSingle -> {
+                    out.append(c)
+                    if (c == '\'' && next == '\'') {
+                        out.append(next)
+                        i += 1
+                    } else if (c == '\'') {
+                        inSingle = false
+                    }
+                }
+                inDouble -> {
+                    out.append(c)
+                    if (c == '"' && next == '"') {
+                        out.append(next)
+                        i += 1
+                    } else if (c == '"') {
+                        inDouble = false
+                    }
+                }
+                c == '-' && next == '-' -> {
+                    inLineComment = true
+                    out.append("--")
+                    i += 1
+                }
+                c == '\'' -> {
+                    inSingle = true
+                    out.append(c)
+                }
+                c == '"' -> {
+                    inDouble = true
+                    out.append(c)
+                }
+                c == '\n' -> {
+                    if (out.isNotEmpty() && !out.last().isWhitespace()) {
+                        out.append(' ')
+                    }
+                }
+                else -> out.append(c)
+            }
+            i += 1
+        }
+        return out.toString().trim()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun launchExportSave() {
+        val saveFile = File(runtime.savePath)
+        if (!saveFile.exists() || saveFile.length() == 0L) {
+            Toast.makeText(this, "Nenhum save encontrado ainda para exportar.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TITLE, "ovelhas-save.txt")
+        }
+        runCatching {
+            startActivityForResult(intent, REQ_EXPORT_SAVE)
+        }.onFailure {
+            Toast.makeText(this, "Não foi possível abrir o seletor de arquivos.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun launchImportSave() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        runCatching {
+            startActivityForResult(intent, REQ_IMPORT_SAVE)
+        }.onFailure {
+            Toast.makeText(this, "Não foi possível abrir o seletor de arquivos.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri: Uri = data?.data ?: return
+        when (requestCode) {
+            REQ_EXPORT_SAVE -> handleExportSave(uri)
+            REQ_IMPORT_SAVE -> handleImportSave(uri)
+        }
+    }
+
+    private fun handleExportSave(uri: Uri) {
+        val saveFile = File(runtime.savePath)
+        ioExecutor.execute {
+            val result = runCatching {
+                val bytes = saveFile.readBytes()
+                contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                    out.write(bytes)
+                    out.flush()
+                } ?: throw IllegalStateException("Destino inacessível.")
+            }
+            uiHandler.post {
+                if (result.isSuccess) {
+                    Toast.makeText(this, "Backup do save exportado com sucesso!", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(this, "Falha ao exportar save: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun handleImportSave(uri: Uri) {
+        ioExecutor.execute {
+            val result = runCatching {
+                val raw = contentResolver.openInputStream(uri)?.use { input ->
+                    val buffer = ByteArrayOutputStream()
+                    val chunk = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val n = input.read(chunk)
+                        if (n <= 0) break
+                        total += n
+                        if (total > MAX_IMPORT_SAVE_BYTES) {
+                            throw IllegalArgumentException("Arquivo excede o limite de 4 MiB.")
+                        }
+                        buffer.write(chunk, 0, n)
+                    }
+                    buffer.toByteArray()
+                } ?: throw IllegalStateException("Arquivo inacessível.")
+
+                val header = String(raw, 0, minOf(raw.size, 32), StandardCharsets.UTF_8)
+                if (!header.startsWith("ovelhas-")) {
+                    throw IllegalArgumentException("Arquivo inválido: cabeçalho de save 'ovelhas-' não encontrado.")
+                }
+
+                val target = File(runtime.savePath)
+                target.parentFile?.mkdirs()
+                val tmp = File(target.parentFile, ".ovelhas-save.import.tmp")
+                tmp.writeBytes(raw)
+                if (!tmp.renameTo(target)) {
+                    target.writeBytes(raw)
+                    tmp.delete()
+                }
+            }
+            uiHandler.post {
+                if (result.isSuccess) {
+                    Toast.makeText(this, "Save importado! Reiniciando a sessão…", Toast.LENGTH_LONG).show()
+                    startSession()
+                } else {
+                    Toast.makeText(this, "Falha ao importar save: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
     }
 
     private fun toggleHorizontalScroll() {
@@ -948,7 +1194,7 @@ class MainActivity : Activity() {
             }
         }
         historyIndex = commandHistory.size
-        sendLineToPty(text)
+        sendLineToPty(flattenSqlForTerminal(text.replace("\r\n", "\n")))
     }
 
     private fun sendLineToPty(line: String) {
@@ -1180,6 +1426,13 @@ class MainActivity : Activity() {
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
 
     companion object {
+        private const val REQ_EXPORT_SAVE = 4101
+        private const val REQ_IMPORT_SAVE = 4102
+        private const val MAX_IMPORT_SAVE_BYTES = 4 * 1024 * 1024
+        private const val ACTION_MULTILINE_EDITOR = "__action_multiline_editor__"
+        private const val ACTION_EXPORT_SAVE = "__action_export_save__"
+        private const val ACTION_IMPORT_SAVE = "__action_import_save__"
+
         private val COLOR_BG = Color.parseColor("#090D14")
         private val COLOR_BAR = Color.parseColor("#0F172A")
         private val COLOR_DRAWER_BG = Color.parseColor("#0D1422")
