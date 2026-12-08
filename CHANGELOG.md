@@ -1,5 +1,11 @@
 # Changelog
 
+## Ciência dos Sonhos 3.0 · Parser de sessão e retomada de roteiros
+
+- O parser léxico, o prompt multilinha, o editor interno e o autocompletar passam a acompanhar alterações de `standard_conforming_strings` na sessão via `PQparameterStatus`, com testes reais para `standard_conforming_strings` e `backslash_quote`.
+- Erros `57014` distinguem `statement_timeout` de cancelamento pelo usuário, além de explicações dedicadas para `22P06`, `22021`, `25001` e códigos de conexão/servidor (`08000`/`08003`/`08006`/`57P01`–`57P03`).
+- A retomada de roteiros ignora falhas isoladas fora de transação no histórico, alerta efeitos parciais (inclusive com transação abortada) e informa honestamente quando o roteiro reaplicado usa funções voláteis (`random()`, relógio, UUID etc.) cujos valores podem variar entre execuções.
+
 ## Ciência dos Sonhos 3.0 · Limites do laboratório
 
 - As bancadas de escrita fecham ao ultrapassar 64 MiB de armazenamento medido. Reabrir recupera o histórico anterior ao envio recusado.
