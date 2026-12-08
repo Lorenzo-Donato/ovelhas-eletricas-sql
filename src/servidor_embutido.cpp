@@ -109,6 +109,15 @@ int portaLivre() {
     return porta;
 }
 
+std::string asciiDeWstring(const std::wstring& w) {
+    std::string out;
+    out.reserve(w.size());
+    for (wchar_t c : w) {
+        out.push_back(static_cast<char>(c));
+    }
+    return out;
+}
+
 std::wstring senhaAleatoria() {
     std::random_device fonte;
     std::wstring senha;
@@ -178,11 +187,14 @@ std::unique_ptr<ServidorEmbutido> ServidorEmbutido::iniciarSePossivel() {
 
     std::cout << texto("  Preparando o banco da vigília...\n", "  Preparing the vigil database...\n") << std::flush;
     const auto senha = senhaAleatoria();
+    const auto senhaPastorW = senhaAleatoria();
+    const auto senhaExecW = senhaAleatoria();
     const auto arquivoSenha = servidor->base_ / "senha.tmp";
     {
         std::wofstream saida(arquivoSenha);
         saida << senha << L'\n';
     }
+    servidor->diretorioCriado_ = true;
     const int initdb = rodar(bin / "initdb.exe", {L"-D", servidor->dados_.wstring(), L"-U", L"postgres", L"-E", L"UTF8",
                                                   L"--no-locale", L"--auth=scram-sha-256", L"--pwfile=" + arquivoSenha.wstring()},
                              registro);
@@ -196,15 +208,18 @@ std::unique_ptr<ServidorEmbutido> ServidorEmbutido::iniciarSePossivel() {
         std::ofstream conf(servidor->dados_ / "postgresql.conf", std::ios::app);
         conf << "\nlisten_addresses = '127.0.0.1'\nport = " << porta << "\n";
     }
+    binParaFechar = bin;
+    dadosParaFechar = servidor->dados_;
+    registroParaFechar = registro;
+    // Marca como iniciado antes do pg_ctl start para garantir encerramento e limpeza no destrutor
+    // mesmo em caso de falha parcial durante a inicialização ou no bootstrap.
+    servidor->iniciado_ = true;
+    ativo = servidor.get();
+    SetConsoleCtrlHandler(aoFechar, TRUE);
     if (rodar(bin / "pg_ctl.exe", {L"start", L"-D", servidor->dados_.wstring(), L"-l", (servidor->base_ / "postgres.log").wstring(),
                                    L"-w", L"-t", L"60"}, registro) != 0) {
         throw falha("Não foi possível iniciar o PostgreSQL.", "Could not start PostgreSQL.", servidor->base_ / "postgres.log");
     }
-    binParaFechar = bin;
-    dadosParaFechar = servidor->dados_;
-    registroParaFechar = registro;
-    ativo = servidor.get();
-    SetConsoleCtrlHandler(aoFechar, TRUE);
 
     // No pacote, o jogo fica em runtime\ e o bootstrap.sql na pasta de cima, junto do jogar.cmd.
     auto bootstrap = raiz / "bootstrap.sql";
@@ -216,7 +231,24 @@ std::unique_ptr<ServidorEmbutido> ServidorEmbutido::iniciarSePossivel() {
               registro, senha.c_str()) != 0) {
         throw falha("Não foi possível preparar o banco do jogo.", "Could not prepare the game database.", registro);
     }
-    servidor->conexao_ = "host=127.0.0.1 port=" + std::to_string(porta) + " dbname=sonhos_sql user=pastor password=pasto-local";
+
+    // Credenciais aleatórias exclusivas desta sessão para pastor e todos os papéis de bancada.
+    const std::wstring rotacaoSql =
+        L"ALTER ROLE pastor WITH PASSWORD '" + senhaPastorW + L"'; "
+        L"DO $$ DECLARE r text; BEGIN "
+        L"FOR r IN SELECT rolname FROM pg_roles "
+        L"WHERE rolname LIKE 'ovelhas_exec_%' OR rolname LIKE 'ovelhas_val_%' OR rolname LIKE 'ovelhas_sec_%' "
+        L"LOOP EXECUTE format('ALTER ROLE %I WITH PASSWORD %L', r, '" + senhaExecW + L"'); END LOOP; END $$;";
+    if (rodar(bin / "psql.exe", {L"-X", L"-q", L"-v", L"ON_ERROR_STOP=1", L"-h", L"127.0.0.1", L"-p", std::to_wstring(porta),
+                                 L"-U", L"postgres", L"-d", L"sonhos_sql", L"-c", rotacaoSql},
+              registro, senha.c_str()) != 0) {
+        throw falha("Não foi possível configurar credenciais temporárias da sessão.",
+                    "Could not configure temporary session credentials.", registro);
+    }
+    _wputenv_s(L"OVE_EXEC_PASSWORD", senhaExecW.c_str());
+    SetEnvironmentVariableW(L"OVE_EXEC_PASSWORD", senhaExecW.c_str());
+    servidor->conexao_ = "host=127.0.0.1 port=" + std::to_string(porta)
+        + " dbname=sonhos_sql user=pastor password=" + asciiDeWstring(senhaPastorW);
     return servidor;
 }
 
@@ -228,10 +260,24 @@ void ServidorEmbutido::parar(bool imediato) const {
 ServidorEmbutido::~ServidorEmbutido() {
     if (ativo.load() == this) {
         ativo = nullptr;
-        parar(false);
+        SetConsoleCtrlHandler(aoFechar, FALSE);
+    }
+    if (iniciado_) {
         std::error_code erro;
+        if (fs::exists(dados_ / "postmaster.pid", erro)) {
+            parar(false);
+            if (fs::exists(dados_ / "postmaster.pid", erro)) {
+                parar(true);
+            }
+        }
+    }
+    if (diretorioCriado_) {
+        std::error_code erro;
+        fs::remove(base_ / "senha.tmp", erro);
         fs::remove_all(dados_, erro);
     }
+    _wputenv_s(L"OVE_EXEC_PASSWORD", L"");
+    SetEnvironmentVariableW(L"OVE_EXEC_PASSWORD", nullptr);
     if (trava_) {
         CloseHandle(trava_);
     }

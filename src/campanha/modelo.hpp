@@ -50,6 +50,7 @@ struct Missao {
     std::optional<PerfilLaboratorio> perfil = std::nullopt;
     std::string_view exemploDidatico = {};
     std::string_view explicacaoDoModelo = {};
+    bool naoConfiavel = false;
 };
 
 struct Distrito {

@@ -14,6 +14,7 @@ public:
     std::vector<int> listar() const;
     std::filesystem::path pastaBase() const;
     std::optional<int> jornadaComVigiliaConcluida() const;
+    const std::string& avisoRecuperacao() const { return avisoRecuperacao_; }
 
     void criar(const Jornada& inicial);
     Jornada abrir(int numero);
@@ -26,4 +27,5 @@ private:
     std::filesystem::path pasta_;
     int numero_ = 1;
     std::unique_ptr<ArquivoDeJornada> outra_;
+    std::string avisoRecuperacao_;
 };

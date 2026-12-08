@@ -11,6 +11,7 @@ struct ResumoRetomada {
     std::size_t comEfeitoParcial = 0;
     std::size_t comErro = 0;
     std::size_t comVolateis = 0;
+    bool idiomaDiferente = false;
 };
 
 class BancadaSql {

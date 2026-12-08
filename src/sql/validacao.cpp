@@ -265,10 +265,32 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
 
 Tentativa Laboratorio::julgarScript(std::string_view sql, const std::vector<std::string>& tokens) {
     Tentativa t;
+    const auto estadoAntes = estadoDaTransacao();
+    const auto comandosAntes = comandos_.size();
     t.resultados = script(sql);
     const auto estado = estadoDaTransacao();
     const bool emTransacao = estado == PQTRANS_INTRANS;
     const bool alterouCatalogo = emTransacao && alterouCatalogoNaTransacao(t.resultados);
+    // Sincroniza evidências pedagógicas (comandos_) com o efeito real do PostgreSQL:
+    // quando um roteiro falha em transação implícita sem COMMIT prévio, o banco desfaz tudo
+    // e BancadaSql omite o envio do histórico — portanto os comandos descartados não devem
+    // contar como checkpoints pedagógicos.
+    bool houveErro = false;
+    bool houveCommitAntesDoErro = false;
+    bool commitVisto = false;
+    for (const auto& r : t.resultados) {
+        if (!r.erro.empty()) {
+            houveErro = true;
+            if (commitVisto) {
+                houveCommitAntesDoErro = true;
+            }
+        } else if (r.comando == "COMMIT") {
+            commitVisto = true;
+        }
+    }
+    if (estadoAntes == PQTRANS_IDLE && estado == PQTRANS_IDLE && houveErro && !houveCommitAntesDoErro) {
+        comandos_.resize(comandosAntes);
+    }
     if (estado == PQTRANS_IDLE || (emTransacao && (alterouCatalogo || acessouDadosNaTransacao(t.resultados)))) {
         conferirArmazenamento(execConn_);
     } else if (std::ranges::any_of(t.resultados, [](const Resultado& r) { return r.comando == "COMMIT"; })) {

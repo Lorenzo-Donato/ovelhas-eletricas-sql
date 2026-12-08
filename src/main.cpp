@@ -86,6 +86,9 @@ int main(int argc, char* argv[]) {
         verificarConexao(conexao);
         Terminal terminal(animar);
         Jornadas saves(caminhoSave);
+        if (!saves.avisoRecuperacao().empty()) {
+            std::cerr << "  " << limpo(saves.avisoRecuperacao()) << '\n';
+        }
         Jornada inicial;
         try {
             inicial = saves.atual().carregar();

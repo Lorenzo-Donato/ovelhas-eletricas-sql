@@ -3,10 +3,13 @@
 #include "campanha/modelo.hpp"
 #include "sql/resposta.hpp"
 
+#include <cstddef>
 #include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
+
+inline constexpr std::size_t limiteArquivoDesafioCustom = 128 * 1024;
 
 struct DesafioCustom {
     std::string id;

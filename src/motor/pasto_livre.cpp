@@ -11,7 +11,7 @@
 
 namespace {
 constexpr std::string_view cabecalhoFormato = "ovelhas-custom-1";
-constexpr std::size_t limiteArquivoCustom = 128 * 1024;
+constexpr std::size_t limiteArquivoCustom = limiteArquivoDesafioCustom;
 
 bool slugValido(std::string_view s) {
     if (s.empty() || s.size() > 64) {
@@ -117,12 +117,13 @@ Missao missaoDeDesafioCustom(const DesafioCustom& desafio) {
         : desafio.dica;
     m.exemplo = desafio.solucao;
     m.seed = desafio.seed;
-    m.seedAlternativo = desafio.seed;
+    m.seedAlternativo = {};
     m.recompensa = texto("Desafio não oficial concluído no Pasto Livre!",
                          "Unofficial challenge cleared in Free Pasture!");
     m.consulta = true;
     m.ordemImporta = desafio.ordemImporta;
     m.perfil = PerfilLaboratorio::consulta;
+    m.naoConfiavel = true;
     return m;
 }
 
@@ -136,6 +137,15 @@ ValidacaoDesafioCustom validarDesafioCustom(std::string_view conexao, const Desa
     if (desafio.seed.size() > limiteSql || desafio.solucao.size() > limiteSql) {
         out.erro = mensagem("O SQL do desafio excede o limite de 64 KiB.",
                             "Challenge SQL exceeds the 64 KiB limit.");
+        return out;
+    }
+    DesafioCustom copia = desafio;
+    if (copia.id.empty()) {
+        copia.id = slugDesafioCustom(copia.titulo);
+    }
+    if (serializarDesafioCustom(copia).size() > limiteArquivoDesafioCustom) {
+        out.erro = mensagem("O arquivo completo do desafio excede o limite de 128 KiB.",
+                            "The serialized challenge file exceeds the 128 KiB limit.");
         return out;
     }
     try {
@@ -181,6 +191,10 @@ std::string serializarDesafioCustom(const DesafioCustom& desafio) {
 }
 
 DesafioCustom desserializarDesafioCustom(std::string_view conteudo, std::string_view idFallback) {
+    if (conteudo.size() > limiteArquivoDesafioCustom) {
+        throw std::runtime_error(mensagem("Arquivo de desafio customizado excede o limite de 128 KiB.",
+                                          "Custom challenge file exceeds the 128 KiB limit."));
+    }
     const auto fimCab = conteudo.find('\n');
     if (fimCab == conteudo.npos) {
         throw std::runtime_error(mensagem("Arquivo de desafio customizado inválido.",
@@ -229,9 +243,13 @@ std::filesystem::path salvarDesafioCustom(const std::filesystem::path& pastaBase
         escolhido = base + "-" + std::to_string(sufixo);
     }
     desafio.id = escolhido;
+    const auto texto = serializarDesafioCustom(desafio);
+    if (texto.size() > limiteArquivoDesafioCustom) {
+        throw std::runtime_error(mensagem("O arquivo completo do desafio excede o limite de 128 KiB.",
+                                          "The serialized challenge file exceeds the 128 KiB limit."));
+    }
     const auto destino = pasta / (desafio.id + ".ovdesafio");
     const auto temp = pasta / (desafio.id + ".ovdesafio.tmp");
-    const auto texto = serializarDesafioCustom(desafio);
     std::ofstream out(temp, std::ios::binary | std::ios::trunc);
     out.write(texto.data(), static_cast<std::streamsize>(texto.size()));
     out.close();

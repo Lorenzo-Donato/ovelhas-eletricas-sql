@@ -20,8 +20,71 @@ void listarFichas(Partida& p, std::span<const FichaSql> fichas, std::span<const 
     for (std::size_t i = 0; i < praticas.size(); ++i) {
         std::cout << "  [" << fichas.size() + i + 1 << "] " << praticas[i].titulo << '\n';
     }
-    std::cout << texto("  Escolha o número de uma ficha ou digite um termo (ex.: join, cte, null). Enter ou voltar fecha o caderno.\n",
-                       "  Pick a card number or type a keyword (e.g. join, cte, null). Enter or back closes the notebook.\n");
+    std::cout << '\n' << texto("  [B] Boas Práticas SQL · caixa alta, quebras de linha, apelidos e clareza\n",
+                               "  [B] SQL Best Practices · uppercase keywords, line breaks, aliases & clarity\n");
+    std::cout << texto("  Escolha o número de uma ficha, B para Boas Práticas ou digite um termo (ex.: join, cte, null). Enter ou voltar fecha.\n",
+                       "  Pick a card number, B for Best Practices, or type a keyword (e.g. join, cte, null). Enter or back closes.\n");
+}
+
+void mostrarBoasPraticas(const Partida& p) {
+    p.terminal.titulo(texto("Boas Práticas SQL · Estilo, Legibilidade e Convenções",
+                            "SQL Best Practices · Style, Readability & Conventions"));
+    p.terminal.paragrafo(texto(
+        "SQL não exige maiúsculas nem quebras de linha para rodar, mas consultas bem formatadas revelam imediatamente o grão dos dados, os filtros e a intenção de quem escreveu — sem depender de cores de editor.",
+        "SQL does not require uppercase or line breaks to run, yet well-formatted queries immediately reveal data grain, filters, and intent — even without syntax highlighting."));
+    std::cout << '\n' << p.terminal.cor(texto("  1. Por que comandos em CAIXA ALTA e identificadores em snake_case?",
+                                              "  1. Why UPPERCASE keywords and lowercase snake_case identifiers?"), "1;96") << '\n';
+    p.terminal.paragrafo(texto(
+        "Escrever palavras-chave da linguagem em MAIÚSCULAS (SELECT, FROM, WHERE, JOIN, GROUP BY) e nomes de tabelas/colunas em minúsculas com sublinhado (ovelhas, setor_id, data_criacao) cria contraste visual imediato entre a estrutura do SQL e o domínio dos dados. Além disso, o PostgreSQL converte automaticamente identificadores sem aspas para minúsculas — evitar CamelCase dispensa aspas duplas (\"setorId\") em toda consulta.",
+        "Writing SQL keywords in UPPERCASE (SELECT, FROM, WHERE, JOIN, GROUP BY) and table/column names in lowercase snake_case (sheep, sector_id, created_at) creates instant visual contrast between language structure and domain data. Moreover, PostgreSQL folds unquoted identifiers to lowercase automatically — sticking to snake_case avoids quoting (\"sectorId\") everywhere."), 4);
+
+    std::cout << '\n' << p.terminal.cor(texto("  2. Por que e como quebrar linhas?",
+                                              "  2. Why and how to break lines?"), "1;96") << '\n';
+    p.terminal.paragrafo(texto(
+        "Coloque cada cláusula principal (WITH, SELECT, FROM, JOIN, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT) no início de uma nova linha. Em consultas com várias colunas ou condições, quebre uma por linha e alinhe AND/OR: assim fica trivial ler o fluxo de cima para baixo, comentar um filtro durante testes e revisar diffs no Git.",
+        "Start each major clause (WITH, SELECT, FROM, JOIN, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT) on its own line. For multi-column projections or compound filters, place one item per line and align AND/OR: it makes top-to-bottom reading, temporary commenting, and Git diffs effortless."), 4);
+
+    std::cout << '\n' << p.terminal.cor(texto("  3. Apelidos claros, qualificação e ponto e vírgula",
+                                              "  3. Clear aliases, qualification & semicolons"), "1;96") << '\n';
+    p.terminal.paragrafo(texto(
+        "Em consultas com JOIN, qualifique colunas com apelidos legíveis (o.nome, s.setor) para eliminar ambiguidade; prefira listar colunas explicitamente em vez de SELECT * em código definitivo; dê apelidos descritivos com AS (AS total_carga) e encerre instruções com ponto e vírgula (;).",
+        "In JOIN queries, qualify columns with clear aliases (s.name, d.sector) to prevent ambiguity; list columns explicitly instead of SELECT * in production code; give expressions descriptive AS aliases (AS total_charge) and terminate statements with a semicolon (;)."), 4);
+
+    std::cout << '\n' << p.terminal.cor(texto("  4. Clareza que também ajuda o planejador",
+                                              "  4. Clarity that also helps the query planner"), "1;96") << '\n';
+    p.terminal.paragrafo(texto(
+        "Use CTEs (WITH) para dividir raciocínios em etapas nomeadas; prefira NOT EXISTS a NOT IN quando houver risco de NULL; use intervalos semi-abertos (>= início AND < próximo_dia) em datas/timestamps; e mantenha colunas indexadas limpas no WHERE (ex.: carga < 10 em vez de carga + 0 < 10).",
+        "Use CTEs (WITH) to split logic into named steps; prefer NOT EXISTS over NOT IN when NULLs may exist; use half-open intervals (>= start AND < next_day) for timestamps; and keep indexed columns bare in WHERE (e.g., charge < 10 instead of charge + 0 < 10)."), 4);
+
+    std::cout << '\n' << p.terminal.cor(texto("  Exemplo comparativo", "  Before & After Example"), "1;97") << '\n'
+              << texto(
+                     "  Difícil de ler:\n"
+                     "    select o.nome,s.nome,o.carga from ovelhas o join setores s on s.id=o.setor_id where o.carga<10 and s.ativo=true order by o.carga,o.nome;\n\n"
+                     "  Limpo e legível:\n"
+                     "    SELECT o.nome AS ovelha,\n"
+                     "           s.nome AS setor,\n"
+                     "           o.carga\n"
+                     "    FROM ovelhas AS o\n"
+                     "    JOIN setores AS s\n"
+                     "      ON s.id = o.setor_id\n"
+                     "    WHERE o.carga < 10\n"
+                     "      AND s.ativo IS TRUE\n"
+                     "    ORDER BY o.carga ASC,\n"
+                     "             o.nome ASC;\n",
+                     "  Hard to scan:\n"
+                     "    select s.name,d.name,s.charge from sheep s join sectors d on d.id=s.sector_id where s.charge<10 and d.active=true order by s.charge,s.name;\n\n"
+                     "  Clean & readable:\n"
+                     "    SELECT s.name AS sheep,\n"
+                     "           d.name AS sector,\n"
+                     "           s.charge\n"
+                     "    FROM sheep AS s\n"
+                     "    JOIN sectors AS d\n"
+                     "      ON d.id = s.sector_id\n"
+                     "    WHERE s.charge < 10\n"
+                     "      AND d.active IS TRUE\n"
+                     "    ORDER BY s.charge ASC,\n"
+                     "             s.name ASC;\n")
+              << '\n' << texto("  m lista as fichas do caderno.\n", "  m lists the notebook cards.\n");
 }
 
 void demonstrar(Partida& p, const FichaSql& ficha) {
@@ -187,6 +250,8 @@ void guiaSql(Partida& p, std::string_view inicial) {
     const auto consultaInicial = minusculas(aparar(inicial));
     if (consultaInicial.empty()) {
         listarFichas(p, fichas, praticas);
+    } else if (atende("b|boas|boas-praticas|boas praticas|estilo|style|best|practices|best-practices|conventions", consultaInicial)) {
+        mostrarBoasPraticas(p);
     } else if (const auto ficha = escolher(fichas, praticas, consultaInicial)) {
         aberta = ficha;
         abrirFicha(p, *ficha);
@@ -200,6 +265,9 @@ void guiaSql(Partida& p, std::string_view inicial) {
         }
         if (atende("m|lista|list", cmd)) {
             listarFichas(p, fichas, praticas);
+        } else if (atende("b|boas|boas-praticas|boas praticas|estilo|style|best|practices|best-practices|conventions", cmd)) {
+            aberta = nullptr;
+            mostrarBoasPraticas(p);
         } else if (aberta && atende("r|rodar|run", cmd)) {
             demonstrar(p, *aberta);
         } else if (aberta && aberta->pratica && atende("p|praticar|practice", cmd)) {
