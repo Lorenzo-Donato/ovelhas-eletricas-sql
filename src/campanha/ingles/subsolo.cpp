@@ -13,7 +13,8 @@ const DistritoIngles& subsoloEmIngles() {
          "In one transaction, mark first_step, set bridge to 45, mark trial and test 99 on bell. Go back to trial, set bell to 35 and commit.",
          "ROLLBACK TO trial comes before the update to 35.", {}, "panel(circuit, charge). The bell starts at 10 and the bridge starts at 20."},
         {"The mark that disappears", "Oito rubs out the inner chalk mark. “The outer one is still there. We can go back farther.”",
-         "RELEASE SAVEPOINT forgets a mark without committing. ROLLBACK TO an earlier mark can still undo changes made after that earlier point.",
+         "RELEASE SAVEPOINT removes a mark without committing. Consider BEGIN → SAVEPOINT outer_mark → change A → SAVEPOINT inner_mark → change B → RELEASE SAVEPOINT inner_mark. "
+         "Both changes are still pending. ROLLBACK TO outer_mark undoes both. You can then make other changes and use COMMIT to keep only the work that remains.",
          "In one transaction mark milestone, set bell to 35, mark inner_mark and test 99 on bridge. Release inner_mark, roll back to milestone, set only bridge to 50, then commit. bell returns to 10.",
          "Use RELEASE SAVEPOINT inner_mark before ROLLBACK TO milestone.", {},
          "panel(circuit, charge). The bell starts at 10 and the bridge starts at 20."},

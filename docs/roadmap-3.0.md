@@ -74,7 +74,7 @@ A [Operação Didática](operacao-didatica.md) registra a revisão pedagógica d
 | 13, 16 e 17 Interface, arquitetura, idioma e acessibilidade | Parcial | Usar motores existentes, projeções confiáveis e simulações identificadas. Testar PT/EN, ASCII, sem cor, sem animação, terminal estreito, Windows e Linux |
 | 14 Validação global | Parcial | A campanha compara consultas e estado; novas categorias de modelagem, concorrência e distribuição dependem de validadores próprios. Usar critérios explícitos para respostas abertas |
 | 15 Geração e robustez | Parcial | O Pesadelo tem semente e versão. Cobrir vazios, duplicações, ciclos, empates, chaves compostas e falhas com seed reportada |
-| 18 QA | Parcial | Executar CTest com PostgreSQL real em CI e local, complementar com sanitizers e testes de parser. Jogar jornadas Iniciante, Veterano, Modelador, Sistemas e Segurança quando seus conteúdos estiverem disponíveis |
+| 18 QA | Parcial | A suíte de terminal cruza dois idiomas, três dificuldades e os dois abrigos, além de percorrer QUERIES, Hidra, Coliseu e a defesa do CTF. Ainda faltam partidas de observação com jogadores novos, sanitizers e testes dirigidos para os casos de parser do marco Terminal |
 | 20 Documentação e distribuição | Parcial | README, changelog e ADRs atualizados para o recorte. Atualizar os pacotes e testar os launchers depois dos marcos de isolamento e terminal |
 
 ### Evidência da etapa Vigia + Terminal
