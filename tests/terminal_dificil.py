@@ -310,9 +310,9 @@ def testar_jardim(pasta):
         assert trecho in leviata, (trecho, leviata[-5000:])
     assert save.read_text().splitlines()[4].startswith("genesis deus-relatorio cronos 4 leviata 2 ")
 
-    cronos_avancado = executar(save, "continue\ncronos\n2\n1\n3\nquit\n")
+    cronos_avancado = executar(save, "continue\ncronos\n2\n1\n3\n\nquit\n")
     for trecho in ("Four levels, two reads", "READ UNCOMMITTED", "READ COMMITTED", "REPEATABLE READ",
-                   "SERIALIZABLE", "try again", "40001", "keeps the last station online", "Cronos complete"):
+                   "SERIALIZABLE", "try again", "40001", "keeps the last station online"):
         assert trecho in cronos_avancado, (trecho, cronos_avancado[-6000:])
     assert save.read_text().splitlines()[4].startswith("genesis deus-relatorio cronos 6 leviata 2 ")
 
@@ -408,6 +408,12 @@ def testar_jardim(pasta):
         assert trecho in oficina_modelos, (trecho, oficina_modelos[-6000:])
     assert oficina_modelos.count("Objective cleared") == 3, oficina_modelos[-6000:]
     assert save.read_text().splitlines()[4] == "genesis arquivo-desnormalizacao cronos 6 leviata 4 horizonte 6 apoteose 3"
+
+    cronos_recuperacao = executar(save, "continue\ncronos\n1\n2\n1\nquit\n")
+    for trecho in ("Partial recovery inside a transaction", "23505", "25P02",
+                   "Crash before and after COMMIT", "terminate_backend(A)", "Cronos complete"):
+        assert trecho in cronos_recuperacao, (trecho, cronos_recuperacao[-6000:])
+    assert save.read_text().splitlines()[4] == "genesis arquivo-desnormalizacao cronos 8 leviata 4 horizonte 6 apoteose 3"
 
 
 if __name__ == "__main__":
