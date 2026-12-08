@@ -35,7 +35,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
@@ -47,8 +46,14 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : Activity() {
     private val uiHandler = Handler(Looper.getMainLooper())
-    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val lifecycleExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "ovelhas-lifecycle").apply { isDaemon = false }
+    }
+    private val ptyWriteExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "ovelhas-pty-io").apply { isDaemon = true }
+    }
     private val renderPending = AtomicBoolean(false)
+    private val destroyed = AtomicBoolean(false)
     private val sessionSeq = AtomicInteger(0)
 
     private lateinit var monoRegular: Typeface
@@ -176,10 +181,16 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        destroyed.set(true)
         sessionSeq.incrementAndGet()
-        stopGameProcess()
-        runtime.stop()
-        ioExecutor.shutdownNow()
+        uiHandler.removeCallbacksAndMessages(null)
+        ptyWriteExecutor.shutdownNow()
+        val rt = runtime
+        lifecycleExecutor.execute {
+            runCatching { stopGameProcess() }
+            runCatching { rt.stop() }
+        }
+        lifecycleExecutor.shutdown()
     }
 
     private fun loadBundledFonts() {
@@ -1443,13 +1454,14 @@ class MainActivity : Activity() {
 
     private fun handleExportSave(uri: Uri) {
         val saveDir = File(runtime.workDirPath)
-        ioExecutor.execute {
+        ptyWriteExecutor.execute {
             val result = runCatching {
                 contentResolver.openOutputStream(uri, "wt")?.use { out ->
                     JourneyBackup.exportToZip(saveDir, out)
                 } ?: throw IllegalStateException("Destino inacessível.")
             }
             uiHandler.post {
+                if (destroyed.get()) return@post
                 if (result.isSuccess) {
                     val count = result.getOrDefault(0)
                     Toast.makeText(
@@ -1466,44 +1478,43 @@ class MainActivity : Activity() {
 
     private fun handleImportSave(uri: Uri) {
         val saveDir = File(runtime.workDirPath)
-        ioExecutor.execute {
+        lifecycleExecutor.execute {
+            if (destroyed.get()) return@execute
             var gameStopped = false
             val result = runCatching {
-                val raw = contentResolver.openInputStream(uri)?.use { input ->
-                    val buffer = ByteArrayOutputStream()
-                    val chunk = ByteArray(8192)
-                    var total = 0
-                    while (true) {
-                        val n = input.read(chunk)
-                        if (n <= 0) break
-                        total += n
-                        if (total > JourneyBackup.MAX_IMPORT_ARCHIVE_BYTES) {
-                            throw IllegalArgumentException("Arquivo excede o limite de 8 MiB.")
-                        }
-                        buffer.write(chunk, 0, n)
-                    }
-                    buffer.toByteArray()
+                val validator = runtime.createEngineValidator { destroyed.get() }
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val imported = JourneyBackup.importFromStream(
+                        saveDir = saveDir,
+                        input = input,
+                        validator = validator,
+                        beforeSwap = {
+                            sessionSeq.incrementAndGet()
+                            stopGameProcess()
+                            gameStopped = true
+                        },
+                    )
+                    PtyBridge.nativeChmod(saveDir.absolutePath, 0b111_000_000)
+                    imported
                 } ?: throw IllegalStateException("Arquivo inacessível.")
-
-                sessionSeq.incrementAndGet()
-                stopGameProcess()
-                gameStopped = true
-                val imported = JourneyBackup.importFromBytes(saveDir, raw)
-                PtyBridge.nativeChmod(saveDir.absolutePath, 0b111_000_000)
-                imported
             }
             uiHandler.post {
+                if (destroyed.get()) return@post
                 if (result.isSuccess) {
                     val info = result.getOrThrow()
                     val msg = if (info.isFullArchive) {
-                        "Backup completo importado (${info.fileCount} arquivo(s))! Reiniciando…"
+                        "Backup completo validado e importado (${info.fileCount} arquivo(s))! Reiniciando…"
                     } else {
-                        "Save importado! Reiniciando a sessão…"
+                        "Save validado e importado! Reiniciando a sessão…"
                     }
                     Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                     startSession()
                 } else {
-                    Toast.makeText(this, "Falha ao importar backup: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        this,
+                        "Backup rejeitado (seus dados originais foram preservados): ${result.exceptionOrNull()?.message}",
+                        Toast.LENGTH_LONG,
+                    ).show()
                     if (gameStopped) {
                         startSession()
                     }
@@ -1513,21 +1524,32 @@ class MainActivity : Activity() {
     }
 
     private fun startSession() {
+        if (destroyed.get()) return
         val currentSession = sessionSeq.incrementAndGet()
         setStatus(getString(R.string.status_starting), COLOR_AMBER)
         terminalBuffer.clear()
         appendSystemMessage("== Ovelhas Elétricas Sonham com SQL? ==\n")
         appendSystemMessage("Console portátil offline · PostgreSQL 17 em socket Unix 0700.\n\n")
 
-        ioExecutor.execute {
+        lifecycleExecutor.execute {
+            val isStale = { sessionSeq.get() != currentSession || destroyed.get() }
+            if (isStale()) return@execute
             try {
                 stopGameProcess()
-                runtime.start { msg ->
-                    if (sessionSeq.get() == currentSession) {
-                        appendSystemMessage("  • $msg\n")
-                    }
+                if (isStale()) return@execute
+
+                runtime.start(
+                    onProgress = { msg ->
+                        if (!isStale()) {
+                            appendSystemMessage("  • $msg\n")
+                        }
+                    },
+                    isCancelled = isStale,
+                )
+                if (isStale()) {
+                    runCatching { runtime.stop() }
+                    return@execute
                 }
-                if (sessionSeq.get() != currentSession) return@execute
 
                 val cols = estimateColumns()
                 lastMeasuredCols = cols
@@ -1543,7 +1565,7 @@ class MainActivity : Activity() {
                 ) ?: throw IllegalStateException("Não foi possível criar PTY nativo para o jogo.")
 
                 val session = PtySession(fd = spawned[0], pid = spawned[1])
-                if (sessionSeq.get() != currentSession) {
+                if (isStale()) {
                     PtyBridge.nativeSignalGroup(session.pid, PtyBridge.SIGKILL)
                     PtyBridge.nativeWaitPid(session.pid)
                     session.closeFdOnce()
@@ -1554,7 +1576,7 @@ class MainActivity : Activity() {
                 }
 
                 uiHandler.post {
-                    if (sessionSeq.get() == currentSession) {
+                    if (!isStale()) {
                         setStatus(getString(R.string.status_ready), COLOR_PHOSPHOR)
                         terminalBuffer.clear()
                         updatePtySizeAndRerender()
@@ -1562,12 +1584,16 @@ class MainActivity : Activity() {
                 }
 
                 startPtyReader(currentSession, session)
+            } catch (_: SubprocessRunner.SubprocessCancelledException) {
+                // Cancelamento esperado durante reinicialização rápida ou onDestroy.
             } catch (t: Throwable) {
-                if (sessionSeq.get() == currentSession) {
+                if (!isStale()) {
                     appendSystemMessage("\n[ERRO] ${t.message ?: t.javaClass.simpleName}\n")
                     appendSystemMessage("Toque em ↻ no topo para tentar novamente.\n")
                     uiHandler.post {
-                        setStatus(getString(R.string.status_error), COLOR_ERROR)
+                        if (!isStale()) {
+                            setStatus(getString(R.string.status_error), COLOR_ERROR)
+                        }
                     }
                 }
             }
@@ -1629,10 +1655,12 @@ class MainActivity : Activity() {
                 }
             }
 
-            if (!session.closing.get() && sessionSeq.get() == expectedSession) {
+            if (!session.closing.get() && !destroyed.get() && sessionSeq.get() == expectedSession) {
                 appendSystemMessage("\n\n[Sessão encerrada (código $exitCode). Toque em ↻ para jogar novamente.]\n")
                 uiHandler.post {
-                    setStatus(getString(R.string.status_stopped), COLOR_MUTED)
+                    if (!destroyed.get() && sessionSeq.get() == expectedSession) {
+                        setStatus(getString(R.string.status_stopped), COLOR_MUTED)
+                    }
                 }
             }
         }, "pty-reader-$expectedSession").apply {
@@ -1693,18 +1721,24 @@ class MainActivity : Activity() {
     }
 
     private fun sendLineToPty(line: String) {
+        if (destroyed.get()) return
         val normalized = JourneyBackup.normalizeTerminalSql(line)
         val session = synchronized(ptyLock) { activeSession } ?: return
         val bytes = (normalized + "\n").toByteArray(StandardCharsets.UTF_8)
-        ioExecutor.execute {
-            session.write(bytes)
+        runCatching {
+            ptyWriteExecutor.execute {
+                session.write(bytes)
+            }
         }
     }
 
     private fun sendCtrlC() {
+        if (destroyed.get()) return
         val session = synchronized(ptyLock) { activeSession } ?: return
-        ioExecutor.execute {
-            session.sendInterrupt()
+        runCatching {
+            ptyWriteExecutor.execute {
+                session.sendInterrupt()
+            }
         }
     }
 
@@ -1765,12 +1799,15 @@ class MainActivity : Activity() {
     }
 
     private fun updatePtySizeAndRerender() {
+        if (destroyed.get()) return
         val cols = estimateColumns()
         lastMeasuredCols = cols
         val session = synchronized(ptyLock) { activeSession }
         if (session != null) {
-            ioExecutor.execute {
-                session.resize(cols, 28)
+            runCatching {
+                ptyWriteExecutor.execute {
+                    session.resize(cols, 28)
+                }
             }
         }
         scheduleRender()

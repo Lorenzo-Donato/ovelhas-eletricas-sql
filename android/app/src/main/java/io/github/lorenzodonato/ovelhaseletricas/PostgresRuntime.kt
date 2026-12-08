@@ -59,11 +59,47 @@ class PostgresRuntime(private val context: Context) {
         "LC_ALL" to "C.UTF-8",
     )
 
+    fun createEngineValidator(isCancelled: () -> Boolean = { false }): JourneyBackup.ContentValidator =
+        object : JourneyBackup.ContentValidator {
+            override fun validateSave(file: File): String? = runEngineValidation("--validar-save", file, isCancelled)
+            override fun validateChallenge(file: File): String? = runEngineValidation("--validar-desafio", file, isCancelled)
+        }
+
+    private fun runEngineValidation(flag: String, file: File, isCancelled: () -> Boolean): String? {
+        val exe = File(nativeLibDir, "libovelhas.so")
+        if (!exe.exists() || !exe.canExecute()) {
+            return "Validador nativo indisponível."
+        }
+        ensurePrivateDir(tmpDir)
+        return try {
+            val res = SubprocessRunner.runWithTimeout(
+                cmd = listOf(exe.absolutePath, flag, file.absolutePath),
+                env = linkedMapOf(
+                    "LD_LIBRARY_PATH" to nativeLibDir.absolutePath,
+                    "TMPDIR" to tmpDir.absolutePath,
+                    "HOME" to context.filesDir.absolutePath,
+                    "LANG" to "C.UTF-8",
+                    "LC_ALL" to "C.UTF-8",
+                ),
+                cwd = tmpDir,
+                timeoutMs = 10_000L,
+                isCancelled = isCancelled,
+            )
+            if (res.exitCode == 0) null else res.output.ifBlank { "Arquivo rejeitado pelo motor (código ${res.exitCode})." }
+        } catch (t: Throwable) {
+            t.message ?: t.javaClass.simpleName
+        }
+    }
+
     @Synchronized
-    fun start(onProgress: (String) -> Unit) {
+    fun start(
+        onProgress: (String) -> Unit,
+        isCancelled: () -> Boolean = { false },
+    ) {
         stop()
 
         try {
+            checkNotCancelled(isCancelled)
             onProgress("Preparando diretórios privados (0700)…")
             ensurePrivateDir(saveDir)
             recreatePrivateDir(sockDir)
@@ -78,11 +114,13 @@ class PostgresRuntime(private val context: Context) {
                 }
             }
 
+            checkNotCancelled(isCancelled)
             ensurePgShareExtracted(onProgress)
 
+            checkNotCancelled(isCancelled)
             onProgress("Inicializando cluster PostgreSQL 17 (offline)…")
-            val initResult = runCommand(
-                listOf(
+            val initResult = SubprocessRunner.runWithTimeout(
+                cmd = listOf(
                     File(nativeLibDir, "libinitdb.so").absolutePath,
                     "-D", dataDir.absolutePath,
                     "-U", "postgres",
@@ -91,8 +129,10 @@ class PostgresRuntime(private val context: Context) {
                     "--auth=trust",
                     "-L", shareDir.absolutePath,
                 ),
-                pgEnvironment(),
-                dataDir,
+                env = pgEnvironment(),
+                cwd = dataDir,
+                timeoutMs = 45_000L,
+                isCancelled = isCancelled,
             )
             if (initResult.exitCode != 0) {
                 throw IllegalStateException("Falha no initdb (código ${initResult.exitCode}):\n${initResult.output}")
@@ -118,6 +158,7 @@ class PostgresRuntime(private val context: Context) {
                 StandardCharsets.UTF_8,
             )
 
+            checkNotCancelled(isCancelled)
             onProgress("Subindo servidor PostgreSQL 17 em socket Unix privado…")
             synchronized(recentLogs) { recentLogs.clear() }
             val pb = ProcessBuilder(
@@ -148,13 +189,14 @@ class PostgresRuntime(private val context: Context) {
                 start()
             }
 
-            waitUntilSocketReady(proc)
-            waitUntilAcceptingConnections(proc)
+            waitUntilSocketReady(proc, isCancelled)
+            waitUntilAcceptingConnections(proc, isCancelled)
 
+            checkNotCancelled(isCancelled)
             onProgress("Aplicando bootstrap.sql e isolamento de papéis (db/guard.sql)…")
             val bootstrapFile = File(shareDir, "bootstrap.sql")
-            val bootResult = runCommand(
-                listOf(
+            val bootResult = SubprocessRunner.runWithTimeout(
+                cmd = listOf(
                     File(nativeLibDir, "libpsql.so").absolutePath,
                     "-X",
                     "-v", "ON_ERROR_STOP=1",
@@ -163,8 +205,10 @@ class PostgresRuntime(private val context: Context) {
                     "-d", "postgres",
                     "-f", bootstrapFile.absolutePath,
                 ),
-                pgEnvironment(),
-                shareDir,
+                env = pgEnvironment(),
+                cwd = shareDir,
+                timeoutMs = 30_000L,
+                isCancelled = isCancelled,
             )
             if (bootResult.exitCode != 0) {
                 throw IllegalStateException(
@@ -174,6 +218,12 @@ class PostgresRuntime(private val context: Context) {
         } catch (t: Throwable) {
             runCatching { stop() }
             throw t
+        }
+    }
+
+    private fun checkNotCancelled(isCancelled: () -> Boolean) {
+        if (isCancelled()) {
+            throw SubprocessRunner.SubprocessCancelledException("Inicialização do PostgreSQL cancelada.")
         }
     }
 
@@ -253,15 +303,16 @@ class PostgresRuntime(private val context: Context) {
         }.getOrDefault(false)
     }
 
-    private fun waitUntilAcceptingConnections(proc: Process) {
+    private fun waitUntilAcceptingConnections(proc: Process, isCancelled: () -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(12)
         var lastOutput = ""
         while (System.nanoTime() < deadline) {
+            checkNotCancelled(isCancelled)
             if (!proc.isAlive) {
                 throw IllegalStateException("PostgreSQL encerrou durante a inicialização.\n${tailLogs()}")
             }
-            val probe = runCommand(
-                listOf(
+            val probe = SubprocessRunner.runWithTimeout(
+                cmd = listOf(
                     File(nativeLibDir, "libpsql.so").absolutePath,
                     "-X",
                     "-h", sockDir.absolutePath,
@@ -269,8 +320,10 @@ class PostgresRuntime(private val context: Context) {
                     "-d", "postgres",
                     "-tAc", "SELECT 1",
                 ),
-                pgEnvironment(),
-                shareDir,
+                env = pgEnvironment(),
+                cwd = shareDir,
+                timeoutMs = 4_000L,
+                isCancelled = isCancelled,
             )
             if (probe.exitCode == 0) {
                 return
@@ -290,10 +343,11 @@ class PostgresRuntime(private val context: Context) {
         )
     }
 
-    private fun waitUntilSocketReady(proc: Process) {
+    private fun waitUntilSocketReady(proc: Process, isCancelled: () -> Boolean) {
         val socketFile = File(sockDir, ".s.PGSQL.5432")
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
         while (System.nanoTime() < deadline) {
+            checkNotCancelled(isCancelled)
             if (!proc.isAlive) {
                 throw IllegalStateException("PostgreSQL encerrou ao iniciar (código ${proc.exitValue()}).\n${tailLogs()}")
             }
@@ -375,26 +429,5 @@ class PostgresRuntime(private val context: Context) {
 
     private fun tailLogs(): String = synchronized(recentLogs) {
         if (recentLogs.isEmpty()) "(sem saída do PostgreSQL)" else recentLogs.joinToString("\n")
-    }
-
-    private data class CmdResult(val exitCode: Int, val output: String)
-
-    private fun runCommand(cmd: List<String>, env: Map<String, String>, cwd: File): CmdResult {
-        val pb = ProcessBuilder(cmd)
-        pb.directory(cwd)
-        pb.redirectErrorStream(true)
-        pb.environment().putAll(env)
-        val p = pb.start()
-        val sb = StringBuilder()
-        BufferedReader(InputStreamReader(p.inputStream, StandardCharsets.UTF_8)).use { reader ->
-            var line: String?
-            while (reader.readLine().also { line = it } != null) {
-                if (sb.length < 16_384) {
-                    sb.append(line).append('\n')
-                }
-            }
-        }
-        val code = p.waitFor()
-        return CmdResult(code, sb.toString().trim())
     }
 }

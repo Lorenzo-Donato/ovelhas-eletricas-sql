@@ -50,4 +50,38 @@ fi
 
 echo "==> Trecho da tela do terminal no emulador:"
 adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -iE 'text=' | head -25 || true
-echo "==> Smoke test completo no emulador Android PASSOU!"
+
+echo "==> Testando encerramento forçado (force-stop) e retomada limpa do PostgreSQL 17"
+adb shell am force-stop "$pkg"
+sleep 2
+adb logcat -c
+adb shell am start -W -n "$pkg/.MainActivity"
+
+retomou=false
+for i in $(seq 1 45); do
+    sleep 2
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    ui="$(adb shell cat /sdcard/ui.xml 2>/dev/null || true)"
+    if echo "$ui" | grep -qiE 'pronto|ready'; then
+        if echo "$ui" | grep -qiE 'nova jornada|new journey|sonham com sql|dream in sql|pasto|pasture|vigília|vigil'; then
+            echo "==> Retomada após force-stop OK na iteração $i!"
+            retomou=true
+            break
+        fi
+    fi
+    if echo "$ui" | grep -qiE '\[ERRO\]|Erro ao iniciar|Startup error'; then
+        echo "==> ERRO detectado após force-stop:" >&2
+        echo "$ui" | tr '>' '\n' | grep -iE 'text=' >&2 || true
+        adb logcat -d -t 120 >&2
+        exit 1
+    fi
+done
+
+if [[ "$retomou" != true ]]; then
+    echo "==> Timeout aguardando retomada após force-stop no emulador." >&2
+    adb logcat -d -t 160 >&2
+    exit 1
+fi
+
+adb shell run-as "$pkg" ls -la cache/pgsock | grep -q '\.s\.PGSQL\.5432'
+echo "==> Smoke test completo + force-stop recovery no emulador Android PASSOU!"
