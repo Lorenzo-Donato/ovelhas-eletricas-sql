@@ -568,6 +568,17 @@ WHERE (n.nspname OPERATOR(pg_catalog.=) $1::pg_catalog.name
     }
 }
 
+void Laboratorio::conferirLimites(Conexao& sessao) {
+    if (sessao && PQstatus(sessao.get()) == CONNECTION_OK && PQtransactionStatus(sessao.get()) != PQTRANS_INERROR) {
+        conferirArmazenamento(sessao);
+    }
+    if (contarObjetosNoEsquema() > limiteObjetosBancada) {
+        throw std::runtime_error(mensagem(
+            "A bancada ultrapassou o limite de " + std::to_string(limiteObjetosBancada) + " objetos no esquema.",
+            "The workbench exceeded the limit of " + std::to_string(limiteObjetosBancada) + " objects in the schema."));
+    }
+}
+
 void Laboratorio::sugerir(Resultado& r) {
     if (!errosDetalhados_ || r.erro.empty() || (r.codigo != "42P01" && r.codigo != "42703")) {
         return;

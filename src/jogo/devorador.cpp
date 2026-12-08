@@ -54,8 +54,14 @@ void desenharHudInicial(Terminal& terminal, const BatalhaDevorador& batalha) {
     terminal.paragrafo(info.objetivo, 2);
     std::cout << "\n  " << terminal.cor(texto("HP do inimigo: ", "Boss HP: "), "1;91") << barraHp(100) << '\n'
               << "  " << texto("Linha de base:  ", "Baseline:       ")
-              << formatarMs(base.tempoMs) << " · " << base.blocos << texto(" blocos · ", " buffers · ")
-              << base.plano;
+              << formatarMs(base.tempoMs) << " · " << base.blocosLidos << texto(" lidos", " read");
+    if (base.blocosModificados > 0) {
+        std::cout << " · " << base.blocosModificados << texto(" mod.", " dirtied");
+    }
+    if (base.blocosEscritos > 0) {
+        std::cout << " · " << base.blocosEscritos << texto(" escr.", " written");
+    }
+    std::cout << " · " << base.plano;
     if (info.focaEscrita) {
         std::cout << " · " << texto("índices: ", "indexes: ") << formatarBytes(batalha.bytesIndicesBase());
     }
@@ -77,13 +83,19 @@ void desenharHudAvaliacao(Terminal& terminal, const BatalhaDevorador& batalha, c
               << "  " << texto("Tempo (mediana):   ", "Time (median):     ")
               << formatarMs(av.base.tempoMs) << " -> " << formatarMs(av.atual.tempoMs)
               << " (" << std::fixed << std::setprecision(1) << av.aceleracao << "x)\n"
-              << "  " << texto("Blocos acessados:  ", "Buffers accessed:  ")
-              << av.base.blocos << " -> " << av.atual.blocos
-              << " (" << std::fixed << std::setprecision(1) << (av.reducaoBlocos * 100.0) << "%)\n"
-              << "  " << texto("Plano de execução: ", "Execution plan:    ")
+              << "  " << texto("Blocos lidos:      ", "Buffers read:      ")
+              << av.base.blocosLidos << " -> " << av.atual.blocosLidos
+              << " (" << std::fixed << std::setprecision(1) << (av.reducaoBlocos * 100.0) << "%)\n";
+    if (av.base.blocosModificados > 0 || av.atual.blocosModificados > 0 || av.base.blocosEscritos > 0 || av.atual.blocosEscritos > 0) {
+        std::cout << "  " << texto("Blocos mod./escr.: ", "Dirtied/written:   ")
+                  << av.base.blocosModificados << "/" << av.base.blocosEscritos
+                  << " -> " << av.atual.blocosModificados << "/" << av.atual.blocosEscritos << '\n';
+    }
+    std::cout << "  " << texto("Plano de execução: ", "Execution plan:    ")
               << av.base.plano << " -> " << av.atual.plano << '\n';
     if (batalha.info().focaEscrita) {
-        std::cout << "  " << texto("Plano da leitura:  ", "Read query plan:   ") << av.leituraAtual.plano << '\n';
+        std::cout << "  " << texto("Leitura crítica:   ", "Critical read:     ")
+                  << av.leituraAtual.plano << " (" << av.leituraAtual.blocosLidos << texto(" lidos)", " read)") << '\n';
     }
     std::cout << "  " << texto("Integridade dados: ", "Data integrity:    ")
               << (av.integridadeOk && av.equivalenciaOk ? terminal.cor("100%", "1;92") : terminal.cor(texto("VIOLADA", "BROKEN"), "1;91"))

@@ -144,7 +144,8 @@ void desenhar(const Partida& p) {
         }
     }
     if (pontesLiberadas(j)) {
-        std::cout << texto("  pontes enfrenta a Hidra Cartesiana.\n", "  bridges challenges the Cartesian Hydra.\n");
+        std::cout << texto("  pontes enfrenta a Hidra Cartesiana (desafio avançado de JOIN).\n",
+                           "  bridges challenges the Cartesian Hydra (advanced JOIN challenge).\n");
     }
     if (j.devoradorLiberado()) {
         std::cout << "  " << p.terminal.cor(texto("[★] Chefe secreto · devorador enfrenta O Devorador de Milissegundos (",
@@ -202,10 +203,10 @@ bool atalhoPara(Jornada& j, std::string_view cmd) {
 
 void ajuda(bool dificil) {
     std::cout << texto("\n  w/a/s/d anda pelo mapa. e ou Enter abre a sala.\n"
-                       "  1 Vigília · 2 Eco · 3 Aurora. Cada acerto abre o grau seguinte.\n"
+                       "  1 Vigília · 2 Eco · 3 Aurora (opcionais — você pode revisitar depois).\n"
                        "  proxima segue a história: abre a próxima sala, o chefe ou o lobo da vez.\n"
                        "  chefe abre o confronto do distrito selecionado.\n"
-                       "  pontes enfrenta a Hidra Cartesiana depois do chefe da Estação.\n"
+                       "  pontes enfrenta a Hidra Cartesiana (desafio avançado de JOIN) depois da Estação.\n"
                        "  genesis abre a campanha de modelagem depois da Vigília.\n"
                        "  lobo caça o lobo disfarçado de ovelha, quando houver um solto.\n"
                        "  ir A 2 seleciona o Eco da sala A; e entra nele.\n"
@@ -214,10 +215,10 @@ void ajuda(bool dificil) {
                        "  modo vi ou modo emacs ajusta a edição de linha. epilogo volta ao rádio.\n"
                        "  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n",
                        "\n  w/a/s/d moves on the map. e or Enter opens the room.\n"
-                       "  1 Vigil · 2 Echo · 3 Dawn. A clear unlocks the next tier.\n"
+                       "  1 Vigil · 2 Echo · 3 Dawn (optional — you can revisit them anytime).\n"
                        "  next follows the story: it opens the next room, boss or wolf.\n"
                        "  boss enters the selected district's encounter.\n"
-                       "  bridges challenges the Cartesian Hydra after the Station boss.\n"
+                       "  bridges challenges the Cartesian Hydra (advanced JOIN challenge) after the Station boss.\n"
                        "  genesis opens the modeling campaign after the Vigil.\n"
                        "  wolf hunts the wolf disguised as a sheep, when one is loose.\n"
                        "  go A 2 selects Echo in room A; e enters it.\n"

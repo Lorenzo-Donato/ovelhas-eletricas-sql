@@ -341,14 +341,14 @@ def testar_jardim(pasta):
         "/check\n\nquit\n"
     ))
     for trecho in ("Complete Horizon to unlock Apotheosis.", "Local simulation with three replicas",
-                   "Apotheosis is available.", "Defend the recovery", "Shepherd of Eternity"):
+                   "Apotheosis is available.", "Defend the recovery"):
         assert trecho in final, (trecho, final[-5000:])
     assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 2 horizonte 3 apoteose 2 devorador 0 0"
-    assert "City of Dreams restored" not in final, final[-5000:]
+    assert "City of Dreams restored" not in final and "Shepherd of Eternity" not in final, final[-5000:]
 
     defesa = executar(save, "continue\nhorizon\n2\napotheosis\n1\n2\n1\n3\napotheosis\nquit\n")
     for trecho in ("Two writers, two versions", "[2,1] · 50", "Horizon simulation complete", "Defend the recovery",
-                   "try a different justification", "City of Dreams restored", "has been restored"):
+                   "try a different justification", "City of Dreams restored", "Shepherd of Eternity", "has been restored"):
         assert trecho in defesa, (trecho, defesa[-5000:])
     assert "Objective 1/2" not in defesa and "Objective 2/2" not in defesa, defesa[-5000:]
     assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 2 horizonte 4 apoteose 3 devorador 0 0"
