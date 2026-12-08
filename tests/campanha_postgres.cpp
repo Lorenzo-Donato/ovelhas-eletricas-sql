@@ -7,7 +7,7 @@
 #include "motor/pasto_livre.hpp"
 #include "sql/cronos.hpp"
 #include "sql/desempenho.hpp"
-#include "sql/limites.hpp"
+#include "nucleo/limites.hpp"
 #include "sql/tokenizacao.hpp"
 
 #include <pg_config.h>

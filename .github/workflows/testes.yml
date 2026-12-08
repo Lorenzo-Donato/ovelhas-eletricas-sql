@@ -52,6 +52,19 @@ jobs:
           # Um teste pulado (código 77) passaria despercebido: aqui todos precisam rodar.
           if grep -q "Not Run\|Skipped" ctest.log; then echo "::error::Algum teste foi pulado."; exit 1; fi
 
+      - name: Gera o painel de arquitetura
+        if: always()
+        run: python3 tools/arquitetura.py
+
+      - name: Publica o painel de arquitetura
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: painel-arquitetura
+          path: |
+            docs/arquitetura.html
+            docs/arquitetura.json
+
   sanitizers:
     runs-on: ubuntu-26.04
     timeout-minutes: 30

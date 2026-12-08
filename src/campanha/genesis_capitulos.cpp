@@ -1,4 +1,4 @@
-#include "campanha/modelo.hpp"
+#include "nucleo/modelo.hpp"
 #include "i18n/idioma.hpp"
 
 #include <array>

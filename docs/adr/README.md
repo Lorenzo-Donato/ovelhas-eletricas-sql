@@ -22,6 +22,7 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido, as alternati
 | [0016](0016-modelo-de-confianca-do-laboratorio-local.md) | Registrar a fronteira real do laboratório local | complementado por 0018 |
 | [0017](0017-prazo-e-cancelamento-da-bancada.md) | Limitar a espera e reconstruir bancadas interrompidas | aceito |
 | [0018](0018-separacao-de-papeis-e-isolamento-de-bancadas.md) | Separação de identidades entre preparador, executor e validador | aceito |
+| [0019](0019-nucleo-compartilhado-e-fitness-tests.md) | Núcleo compartilhado e fitness tests de arquitetura | aceito |
 
 ## Como propor um novo
 

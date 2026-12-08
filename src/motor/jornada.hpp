@@ -2,7 +2,7 @@
 
 #include "campanha/chefes.hpp"
 #include "campanha/lobos.hpp"
-#include "sql/limites.hpp"
+#include "nucleo/limites.hpp"
 
 #include <array>
 #include <cstdint>

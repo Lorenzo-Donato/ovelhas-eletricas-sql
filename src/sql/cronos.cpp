@@ -10,7 +10,7 @@
 #include "sql/cronos.hpp"
 #include "i18n/idioma.hpp"
 #include "sql/laboratorio.hpp"
-#include "sql/limites.hpp"
+#include "nucleo/limites.hpp"
 
 #include <array>
 #include <cerrno>

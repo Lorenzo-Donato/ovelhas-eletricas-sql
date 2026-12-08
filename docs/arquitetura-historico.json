@@ -1,0 +1,15 @@
+[
+ {
+  "data": "2026-12-08 17:07",
+  "resumo": {
+   "arquivos_cpp": 158,
+   "linhas_cpp": 22720,
+   "funcoes_cpp": 833,
+   "cc_media": 5.03,
+   "god_functions": 41,
+   "violacoes_camada": 0,
+   "ciclos": 0,
+   "linhas_kotlin": 4355
+  }
+ }
+]

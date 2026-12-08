@@ -1,6 +1,6 @@
 #include "terminal/terminal.hpp"
-#include "sql/interrupcao.hpp"
-#include "sql/limites.hpp"
+#include "nucleo/interrupcao.hpp"
+#include "nucleo/limites.hpp"
 #include "terminal/completar.hpp"
 #include "i18n/idioma.hpp"
 
