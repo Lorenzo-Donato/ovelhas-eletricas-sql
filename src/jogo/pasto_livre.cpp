@@ -1,0 +1,367 @@
+#include "jogo/partida.hpp"
+#include "jogo/sala_console.hpp"
+#include "motor/pasto_livre.hpp"
+#include "sql/laboratorio.hpp"
+#include "terminal/completar.hpp"
+#include "terminal/resultado.hpp"
+
+#include <charconv>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace {
+constexpr std::string_view seedExemplo = R"SQL(
+CREATE TABLE setores (
+    id integer PRIMARY KEY,
+    nome text NOT NULL
+);
+CREATE TABLE ovelhas (
+    id integer PRIMARY KEY,
+    nome text NOT NULL,
+    setor_id integer NOT NULL REFERENCES setores(id),
+    carga integer NOT NULL CHECK (carga >= 0)
+);
+INSERT INTO setores VALUES (1, 'Norte'), (2, 'Sul'), (3, 'Farol');
+INSERT INTO ovelhas VALUES
+    (1, 'Oito', 3, 92),
+    (2, 'Nuvem', 1, 78),
+    (3, 'Lume', 2, 45),
+    (4, 'Garoa', 1, 12);
+)SQL";
+
+std::optional<std::string> lerBlocoMultilinha(Terminal& terminal, std::string_view rotulo) {
+    std::cout << "  " << rotulo << '\n'
+              << texto("  (Digite uma ou mais linhas; envie . ou /fim em uma linha vazia para concluir, ou /cancelar.)\n",
+                       "  (Enter one or more lines; type . or /end on a separate line to finish, or /cancel.)\n");
+    std::string acumulado;
+    while (const auto linha = terminal.ler("  | ", Canal::editor, nullptr, false)) {
+        const auto aparada = aparar(*linha);
+        const auto baixa = minusculas(aparada);
+        if (baixa == "/cancelar" || baixa == "/cancel") {
+            return std::nullopt;
+        }
+        if (aparada == "." || baixa == "/fim" || baixa == "/end") {
+            break;
+        }
+        if (!acumulado.empty()) {
+            acumulado += '\n';
+        }
+        acumulado += *linha;
+    }
+    return acumulado;
+}
+
+void mostrarRelacoesLivres(Partida& p, Laboratorio& lab, std::string_view argumento, bool amostra) {
+    const auto relacoes = lab.relacoes();
+    if (relacoes.empty()) {
+        p.terminal.paragrafo(texto("Nenhuma tabela criada ainda. Use CREATE TABLE ou /modelo para carregar um exemplo.",
+                                   "No tables created yet. Use CREATE TABLE or /template to load a sample schema."));
+        return;
+    }
+    const auto alvo = minusculas(std::string(argumento));
+    for (const auto& rel : relacoes) {
+        if (!alvo.empty() && minusculas(rel.nome) != alvo) {
+            continue;
+        }
+        std::cout << "\n  [" << texto("TABELA", "TABLE") << "] " << limpo(rel.nome) << '\n';
+        if (!amostra) {
+            const auto [colunas, chaves] = lab.esquemaDaRelacao(rel.nome);
+            tabela(p.terminal, colunas);
+            if (!chaves.linhas.empty()) {
+                tabela(p.terminal, chaves);
+            }
+        } else {
+            tabela(p.terminal, lab.amostra(rel.nome));
+        }
+    }
+}
+
+void executarBancadaLivre(Partida& p) {
+    Missao base;
+    base.titulo = texto("Pasto Livre · Bancada SQL", "Free Pasture · SQL Workbench");
+    base.consulta = false;
+    base.perfil = PerfilLaboratorio::modelagem;
+
+    auto criarLab = [&] { return std::make_unique<Laboratorio>(p.conexao, base); };
+    auto lab = criarLab();
+
+    const auto desenharCabecalho = [&] {
+        p.terminal.titulo(texto("Pasto Livre · Bancada SQL (Não oficial)", "Free Pasture · SQL Workbench (Unofficial)"));
+        p.terminal.paragrafo(texto(
+            "Laboratório PostgreSQL isolado (cota de 64 MiB e 64 objetos). Crie suas tabelas, índices, views e consultas livremente. "
+            "Comandos: /modelo (cria exemplo), /dados, /esquema, /limpar, /reset, /voltar.",
+            "Isolated PostgreSQL workbench (64 MiB and 64-object quota). Create tables, indexes, views, and queries freely. "
+            "Commands: /template (load sample), /data, /schema, /clear, /reset, /back."));
+    };
+    desenharCabecalho();
+
+    EscopoCatalogo escopo(p.terminal, [&] { return lab->catalogo(); }, [&] { return lab->stringsConformes(); });
+    while (const auto entrada = lerInstrucaoSql(p.terminal, p.envioSql, true, lab->statusTransacao(), lab->stringsConformes())) {
+        const auto linha = aparar(*entrada);
+        if (linha.empty()) {
+            continue;
+        }
+        const auto corte = linha.find_first_of(" \t");
+        const auto cmd = minusculas(linha.substr(0, corte));
+        const auto arg = corte == linha.npos ? std::string{} : aparar(linha.substr(corte + 1));
+
+        if (cmd == "/voltar" || cmd == "/back" || cmd == "/sair" || cmd == "/quit") {
+            return;
+        }
+        if (cmd == "/limpar" || cmd == "/clear") {
+            p.terminal.limpar();
+            desenharCabecalho();
+            continue;
+        }
+        if (cmd == "/reset" || cmd == "/reiniciar") {
+            lab = criarLab();
+            std::cout << texto("  Bancada reiniciada (esquema limpo).\n", "  Workbench reset (clean schema).\n");
+            continue;
+        }
+        if (cmd == "/modelo" || cmd == "/template") {
+            const auto res = lab->executar(seedExemplo);
+            for (const auto& r : res.resultados) {
+                if (!r.erro.empty()) {
+                    tabela(p.terminal, r, true);
+                }
+            }
+            std::cout << texto("  Tabelas de exemplo setores(id, nome) e ovelhas(id, nome, setor_id, carga) criadas.\n",
+                               "  Sample tables setores(id, nome) and ovelhas(id, nome, setor_id, carga) created.\n");
+            continue;
+        }
+        if (cmd == "/dados" || cmd == "/data") {
+            mostrarRelacoesLivres(p, *lab, arg, true);
+            continue;
+        }
+        if (cmd == "/esquema" || cmd == "/schema" || cmd == "/relacoes" || cmd == "/relations") {
+            mostrarRelacoesLivres(p, *lab, arg, false);
+            continue;
+        }
+        if (cmd == "/ajuda" || cmd == "/comandos" || cmd == "/help") {
+            desenharCabecalho();
+            continue;
+        }
+        try {
+            const auto tentativa = lab->executar(linha);
+            for (const auto& r : tentativa.resultados) {
+                OpcoesGrade op;
+                op.explicar = true;
+                op.expandido = p.modoExpandido;
+                tabela(p.terminal, r, op);
+            }
+            for (const auto& alerta : tentativa.alertas) {
+                std::cout << "  " << p.terminal.cor(limpo(alerta), "1;93") << '\n';
+            }
+        } catch (const std::exception& e) {
+            std::cerr << "  " << limpo(e.what()) << '\n';
+            if (!lab->conectado()) {
+                lab = criarLab();
+                std::cout << texto("  Bancada recriada após interrupção.\n", "  Workbench recreated after interruption.\n");
+            }
+        }
+    }
+}
+
+void criarDesafioAssistente(Partida& p) {
+    p.terminal.titulo(texto("Criar desafio não oficial", "Create unofficial challenge"));
+    p.terminal.paragrafo(texto(
+        "Defina o enunciado, o SQL de preparo (tabelas/dados) e a consulta-solução. "
+        "O jogo testa tudo no PostgreSQL real antes de salvar e marca o desafio como [Não oficial].",
+        "Define the prompt, setup SQL (tables/data), and reference query. "
+        "The game verifies everything against real PostgreSQL before saving and tags it as [Unofficial]."));
+
+    const auto titulo = p.terminal.ler(texto("  Título do desafio > ", "  Challenge title > "), Canal::campo, nullptr, false);
+    if (!titulo || aparar(*titulo).empty()) {
+        std::cout << texto("  Criação cancelada.\n", "  Creation cancelled.\n");
+        return;
+    }
+    const auto objetivo = p.terminal.ler(texto("  Enunciado / objetivo > ", "  Objective / prompt > "), Canal::campo, nullptr, false);
+    if (!objetivo || aparar(*objetivo).empty()) {
+        std::cout << texto("  Criação cancelada.\n", "  Creation cancelled.\n");
+        return;
+    }
+    const auto seed = lerBlocoMultilinha(p.terminal, texto(
+        "SQL de preparo (CREATE TABLE / INSERT):",
+        "Setup SQL (CREATE TABLE / INSERT):"));
+    if (!seed) {
+        std::cout << texto("  Criação cancelada.\n", "  Creation cancelled.\n");
+        return;
+    }
+    const auto solucao = lerBlocoMultilinha(p.terminal, texto(
+        "Consulta-solução de referência (SELECT / WITH):",
+        "Reference solution query (SELECT / WITH):"));
+    if (!solucao || aparar(*solucao).empty()) {
+        std::cout << texto("  Criação cancelada.\n", "  Creation cancelled.\n");
+        return;
+    }
+    const auto dica = p.terminal.ler(texto("  Dica opcional (Enter pula) > ", "  Optional hint (Enter skips) > "), Canal::campo, nullptr, false);
+    const auto ordem = p.terminal.ler(texto("  A ordem das linhas importa? (s/N) > ", "  Does row order matter? (y/N) > "), Canal::campo, nullptr, false);
+
+    DesafioCustom desafio;
+    desafio.titulo = aparar(*titulo);
+    desafio.objetivo = aparar(*objetivo);
+    desafio.seed = aparar(*seed);
+    desafio.solucao = aparar(*solucao);
+    desafio.dica = dica ? aparar(*dica) : std::string{};
+    const auto ord = ordem ? minusculas(aparar(*ordem)) : std::string{};
+    desafio.ordemImporta = (ord == "s" || ord == "sim" || ord == "y" || ord == "yes");
+
+    std::cout << texto("\n  Validando seed e solução no PostgreSQL...\n", "\n  Validating setup and solution in PostgreSQL...\n");
+    const auto validacao = validarDesafioCustom(p.conexao, desafio);
+    if (!validacao.valido) {
+        std::cout << "  " << p.terminal.cor(limpo(validacao.erro), "1;91") << '\n';
+        return;
+    }
+    std::cout << texto("  Prévia do resultado esperado:\n", "  Preview of expected result:\n");
+    tabela(p.terminal, validacao.previa);
+    const auto arquivo = salvarDesafioCustom(p.saves.pastaBase(), desafio);
+    p.terminal.pulso(mensagem("[Não oficial] Desafio salvo: ", "[Unofficial] Challenge saved: ") + desafio.titulo);
+    std::cout << "  " << limpo(arquivo.string()) << '\n';
+}
+
+void jogarDesafioCustom(Partida& p, const DesafioCustom& desafio) {
+    const Missao m = missaoDeDesafioCustom(desafio);
+    Laboratorio lab(p.conexao, m);
+
+    const auto cabecalho = [&] {
+        p.terminal.titulo(mensagem("[Não oficial] ", "[Unofficial] ") + desafio.titulo);
+        p.terminal.paragrafo(desafio.objetivo);
+        std::cout << texto("  Comandos: /dados · /esquema · /dica · /modelo · /limpar · /voltar\n",
+                           "  Commands: /data · /schema · /hint · /solution · /clear · /back\n");
+    };
+    cabecalho();
+
+    EscopoCatalogo escopo(p.terminal, [&] { return lab.catalogo(); }, [&] { return lab.stringsConformes(); });
+    while (const auto entrada = lerInstrucaoSql(p.terminal, p.envioSql, true, lab.statusTransacao(), lab.stringsConformes())) {
+        const auto linha = aparar(*entrada);
+        if (linha.empty()) {
+            continue;
+        }
+        const auto corte = linha.find_first_of(" \t");
+        const auto cmd = minusculas(linha.substr(0, corte));
+        const auto arg = corte == linha.npos ? std::string{} : aparar(linha.substr(corte + 1));
+
+        if (cmd == "/voltar" || cmd == "/back" || cmd == "/sair" || cmd == "/quit") {
+            return;
+        }
+        if (cmd == "/limpar" || cmd == "/clear") {
+            p.terminal.limpar();
+            cabecalho();
+            continue;
+        }
+        if (cmd == "/dados" || cmd == "/data") {
+            mostrarRelacoesLivres(p, lab, arg, true);
+            continue;
+        }
+        if (cmd == "/esquema" || cmd == "/schema" || cmd == "/relacoes" || cmd == "/relations") {
+            mostrarRelacoesLivres(p, lab, arg, false);
+            continue;
+        }
+        if (cmd == "/dica" || cmd == "/hint") {
+            p.terminal.paragrafo(m.dica);
+            continue;
+        }
+        if (cmd == "/modelo" || cmd == "/solution") {
+            std::cout << '\n' << desafio.solucao << '\n';
+            continue;
+        }
+        try {
+            const auto tentativa = lab.executar(linha);
+            for (const auto& r : tentativa.resultados) {
+                OpcoesGrade op;
+                op.explicar = true;
+                op.expandido = p.modoExpandido;
+                tabela(p.terminal, r, op);
+            }
+            for (const auto& pend : tentativa.pendencias) {
+                std::cout << "  " << limpo(pend) << '\n';
+            }
+            if (tentativa.venceu) {
+                p.terminal.pulso(texto("[Não oficial] Desafio customizado concluído!",
+                                       "[Unofficial] Custom challenge cleared!"));
+                return;
+            }
+        } catch (const std::exception& e) {
+            std::cerr << "  " << limpo(e.what()) << '\n';
+        }
+    }
+}
+
+std::optional<std::size_t> escolherDesafio(Partida& p, const std::vector<DesafioCustom>& lista, std::string_view acao) {
+    if (lista.empty()) {
+        p.terminal.paragrafo(texto("Ainda não há desafios não oficiais salvos. Use a opção [2] para criar o primeiro.",
+                                   "No unofficial challenges saved yet. Use option [2] to create your first one."));
+        return std::nullopt;
+    }
+    p.terminal.titulo(acao);
+    for (std::size_t i = 0; i < lista.size(); ++i) {
+        std::cout << "  [" << (i + 1) << "] [Não oficial] " << limpo(lista[i].titulo) << '\n';
+    }
+    const auto resp = p.terminal.ler(texto("  Número (Enter volta) > ", "  Number (Enter goes back) > "), Canal::campo, nullptr, false);
+    if (!resp || aparar(*resp).empty()) {
+        return std::nullopt;
+    }
+    const auto txt = aparar(*resp);
+    std::size_t n = 0;
+    const auto res = std::from_chars(txt.data(), txt.data() + txt.size(), n);
+    if (res.ec != std::errc{} || res.ptr != txt.data() + txt.size() || n == 0 || n > lista.size()) {
+        std::cout << texto("  Número inválido.\n", "  Invalid number.\n");
+        return std::nullopt;
+    }
+    return n - 1;
+}
+}
+
+std::optional<Cena> abrirPastoLivre(Partida& p) {
+    while (true) {
+        const auto desafios = carregarDesafiosCustom(p.saves.pastaBase());
+        p.terminal.titulo(texto("Pasto Livre · Modo Criativo", "Free Pasture · Creative Mode"));
+        std::cout << texto("  [1] Bancada livre SQL (crie suas próprias tabelas e consultas)\n"
+                           "  [2] Criar desafio não oficial (enunciado + seed + solução validada)\n"
+                           "  [3] Jogar desafio não oficial (",
+                           "  [1] Free SQL workbench (create your own tables and queries)\n"
+                           "  [2] Create unofficial challenge (prompt + seed + validated solution)\n"
+                           "  [3] Play unofficial challenge (")
+                  << desafios.size() << ")\n"
+                  << texto("  [4] Remover desafio não oficial\n"
+                           "  [5] Voltar\n",
+                           "  [4] Remove unofficial challenge\n"
+                           "  [5] Back\n");
+
+        const auto linha = p.terminal.ler(texto("criativo> ", "creative> "), Canal::campo, nullptr, false);
+        if (!linha) {
+            return Cena::sair;
+        }
+        const auto cmd = minusculas(aparar(*linha));
+        if (cmd.empty() || cmd == "5" || cmd == "voltar" || cmd == "back" || cmd == "/voltar" || cmd == "/back") {
+            return std::nullopt;
+        }
+        if (cmd == "limpar" || cmd == "/limpar" || cmd == "clear" || cmd == "/clear") {
+            p.terminal.limpar();
+            continue;
+        }
+        try {
+            if (cmd == "1" || cmd == "bancada" || cmd == "workbench") {
+                executarBancadaLivre(p);
+            } else if (cmd == "2" || cmd == "criar" || cmd == "create") {
+                criarDesafioAssistente(p);
+            } else if (cmd == "3" || cmd == "jogar" || cmd == "play") {
+                if (const auto idx = escolherDesafio(p, desafios, texto("Jogar desafio não oficial", "Play unofficial challenge"))) {
+                    jogarDesafioCustom(p, desafios[*idx]);
+                }
+            } else if (cmd == "4" || cmd == "remover" || cmd == "remove") {
+                if (const auto idx = escolherDesafio(p, desafios, texto("Remover desafio não oficial", "Remove unofficial challenge"))) {
+                    if (removerDesafioCustom(p.saves.pastaBase(), desafios[*idx].id)) {
+                        std::cout << texto("  Desafio removido.\n", "  Challenge removed.\n");
+                    }
+                }
+            } else {
+                std::cout << texto("  Escolha uma opção de 1 a 5.\n", "  Choose an option from 1 to 5.\n");
+            }
+        } catch (const std::exception& e) {
+            std::cerr << "  " << limpo(e.what()) << '\n';
+        }
+    }
+}

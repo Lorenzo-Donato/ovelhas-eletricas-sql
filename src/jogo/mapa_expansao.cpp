@@ -128,6 +128,14 @@ int primeiraPendente(const Partida& p, const Faixa& f, int inicio, int fim) {
 
 bool abrir(Partida& p, const Faixa& f) {
     if (!p.jornada.concluiuVigilia()) {
+        if (const auto liberadora = p.saves.jornadaComVigiliaConcluida()) {
+            p.trocarJornada(p.saves.abrir(*liberadora));
+            p.terminal.esquecer();
+            std::cout << texto("  Abrindo com a Jornada ", "  Opening with Journey ") << *liberadora
+                      << texto(" (Vigília concluída).\n", " (Vigil completed).\n");
+        }
+    }
+    if (!p.jornada.concluiuVigilia()) {
         const auto restantes = totalSalas - p.jornada.historia();
         if (restantes > 0) {
             std::cout << "  " << f.em(f.titulo) << texto(" abre ao concluir a Vigília. Salas restantes: ",
@@ -199,6 +207,11 @@ constexpr ComandoDeCena comandosDaExpansao[] = {
         return std::nullopt;
     }},
     {"m|lista|list", [](Partida& p) -> std::optional<Cena> {
+        desenhar(p, faixaDe(p.jornada.selecao.sala));
+        return std::nullopt;
+    }},
+    {"limpar|/limpar|clear|/clear", [](Partida& p) -> std::optional<Cena> {
+        p.terminal.limpar();
         desenhar(p, faixaDe(p.jornada.selecao.sala));
         return std::nullopt;
     }},

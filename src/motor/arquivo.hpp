@@ -26,6 +26,7 @@ public:
 
     Jornada carregar() const;
     bool existe() const;
+    const std::filesystem::path& caminho() const { return caminho_; }
     void salvar(const Jornada& jornada) const;
     void apagar() const;
     std::filesystem::path isolar() const;

@@ -1,4 +1,5 @@
 #include "jogo/sala_console.hpp"
+#include "campanha/arte.hpp"
 #include "campanha/guia.hpp"
 #include "jogo/painel.hpp"
 #include "jogo/comandos.hpp"
@@ -325,6 +326,30 @@ constexpr ComandoDaSala comandosDaSala[] = {
     }},
     {"/licao|/lição|/lesson", [](Partida& p, BancadaSql& b, std::string_view, std::string_view titulo) {
         apresentarSala(p, b, titulo);
+        return seguir();
+    }},
+    {"/limpar|/clear", [](Partida& p, BancadaSql& b, std::string_view, std::string_view titulo) {
+        p.terminal.limpar();
+        const auto& m = b.missao();
+        const auto cab = titulo.empty()
+            ? rotuloDaSala(p.jornada.selecao.sala) + " / " + std::string(nomeDaFaixa(p.jornada.selecao)) + " · " + std::string(m.titulo)
+            : std::string(titulo);
+        p.terminal.titulo(cab);
+        p.terminal.paragrafo(m.objetivo);
+        if (!p.semAjudas() && !m.dados.empty()) {
+            std::cout << m.dados << '\n';
+        }
+        return seguir();
+    }},
+    {"/cena|/scene", [](Partida& p, BancadaSql& b, std::string_view, std::string_view) {
+        const int n = p.jornada.selecao.sala;
+        const auto& local = distrito(fazParteDeExpansao(n) ? totalDistritos - 1 : n / salasPorDistrito);
+        std::cout << '\n';
+        p.terminal.animar(revelar(semMargens(local.arte)), 30, "36");
+        if (!b.missao().fala.empty()) {
+            std::cout << '\n' << p.terminal.cor(b.missao().personagem, "1;93") << '\n';
+            p.terminal.paragrafo(b.missao().fala);
+        }
         return seguir();
     }},
     {"/conversar|/talk", [](Partida& p, BancadaSql& b, std::string_view, std::string_view titulo) {

@@ -64,6 +64,28 @@ std::vector<int> Jornadas::listar() const {
     return numeros;
 }
 
+std::filesystem::path Jornadas::pastaBase() const {
+    auto dir = principal_.caminho().parent_path();
+    return dir.empty() ? std::filesystem::path{"."} : dir;
+}
+
+std::optional<int> Jornadas::jornadaComVigiliaConcluida() const {
+    for (const int n : listar()) {
+        try {
+            const auto arquivo = n == 1 ? principal_.caminho() : caminhoDe(n);
+            std::ifstream entrada(arquivo);
+            if (!entrada) {
+                continue;
+            }
+            if (lerJornada(entrada).concluiuVigilia()) {
+                return n;
+            }
+        } catch (...) {
+        }
+    }
+    return std::nullopt;
+}
+
 void Jornadas::criar(const Jornada& inicial) {
     if (!atual().existe()) {
         atual().salvar(inicial);

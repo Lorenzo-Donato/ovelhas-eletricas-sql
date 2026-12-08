@@ -181,6 +181,11 @@ std::optional<Cena> abrirDevorador(Partida& p) {
             if (baixa == "/voltar" || baixa == "/back" || baixa == "/sair" || baixa == "/quit") {
                 return Cena::mapa;
             }
+            if (baixa == "/limpar" || baixa == "/clear") {
+                p.terminal.limpar();
+                desenharHudInicial(p.terminal, *batalha);
+                continue;
+            }
             if (baixa == "/reset") {
                 break;
             }

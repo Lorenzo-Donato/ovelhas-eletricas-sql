@@ -213,6 +213,14 @@ void Terminal::pulso(std::string_view texto) const {
     std::cout << cor("[ * ]", "1;92") << ' ' << texto << '\n';
 }
 
+void Terminal::limpar() const {
+    if (interativo_) {
+        std::cout << "\033[2J\033[H" << std::flush;
+    } else {
+        std::cout << "\n---\n";
+    }
+}
+
 void Terminal::animar(std::span<const std::string> quadros, int intervaloMs, std::string_view estilo) const {
     // Cada linha apaga o resto da linha anterior (\033[K), para quadros de larguras diferentes.
     const auto desenhar = [&](std::string_view quadro, bool limpar) {
