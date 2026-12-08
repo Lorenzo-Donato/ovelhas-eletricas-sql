@@ -13,8 +13,8 @@ namespace {
 using namespace encontro;
 Chefe pasto(Idioma idioma) {
     const Roteiro r{idioma, {"A Ovelha Anômala", "The Anomalous Sheep"},
-        {"Uma ovelha aparece dos dois lados da cerca. Oito segura o portão enquanto você confere os crachás.",
-         "A sheep appears on both sides of the fence. Oito holds the gate while you check the badges."}};
+        {"Mal o último crachá do pasto acende, a cerca range e uma silhueta de lã aparece dos dois lados do portão ao mesmo tempo. Cada passo dela dispara duas leituras diferentes no contador. Oito segura a tranca com o ombro: «Se essa ovelha atravessar sem conferência, o portão vai trancar o rebanho aqui dentro. Separe os crachás sem sinal e escolha quem guia a fila.»",
+         "Barely has the pasture's last badge lit up when the fence groans and a wool silhouette appears on both sides of the gate at once. Every step triggers two conflicting readings on the counter. Oito braces the latch with her shoulder: “If that sheep crosses unchecked, the gate will lock the flock inside. Separate the unread badges and pick who leads the line.”"}};
     auto identificar = consulta(r.objetivo(
         {"Crachás sem sinal", "Badges with no signal"},
         {"«Se passar um crachá sem leitura, o contador vai abrir o portão duas vezes.»",
@@ -68,8 +68,8 @@ INSERT INTO badges VALUES
 
 Chefe estacao(Idioma idioma) {
     const Roteiro r{idioma, {"O Pastor de Três Cabeças", "The Three-Headed Shepherd"},
-        {"Três vozes emitem ordens diferentes no mesmo alto-falante. Duna passa uma lista de setores.",
-         "Three voices give different orders through the same speaker. Duna hands you a list of sectors."}};
+        {"Quando os quadros da Estação voltam a bater, os alto-falantes da plataforma estalam e uma figura de três cabeças toma a cabine de controle. Cada boca dita uma rota oposta para os mesmos setores, prendendo os trens sobre a água. Duna ergue os cartões de embarque acima do ruído: «Vamos confirmar quem realmente tem saída antes de cortar a cabeça que sequestrou o canal.»",
+         "As the Station boards finally settle, the platform speakers crackle and a three-headed figure takes the control booth. Each mouth shouts a conflicting route for the same sectors, stranding the trains above the water. Duna holds the boarding cards above the din: “Let's confirm who actually has a way out before we cut off the head that hijacked the channel.”"}};
     auto pastor = r.confronto({"A cabeça que dominava a estação perde o canal. As outras duas finalmente deixam Duna falar.",
                         "The head controlling the Station loses its channel. The other two finally let Duna speak."}, R"SQL(
 CREATE TABLE sectors (id integer PRIMARY KEY, head_id integer NOT NULL);
@@ -143,8 +143,8 @@ INSERT INTO route_cards VALUES
 
 Chefe oficina(Idioma idioma) {
     const Roteiro r{idioma, {"A Tesoura de Íris", "Íris's Shears"},
-        {"A máquina de tosquia fechou o corredor. Íris abre uma passagem por trás das baias.",
-         "The shearing machine seals off the corridor. Íris opens a passage behind the pens."}};
+        {"Com os reparos da bancada concluídos, as lâminas gigantes da máquina de tosquia despencam no meio do corredor, tentando aparar todo o cadastro de uma só vez. Íris desliza por trás das baias com o martelo na boca: «A Tesoura só obedece a estruturas fechadas. Se montarmos baias com regras firmes, chaves íntegras e bilhetes conferidos, ela trava sozinha.»",
+         "Once the bench repairs finish, the giant blades of the shearing machine slam down across the corridor, trying to trim the entire registry at once. Íris slips behind the pens with a hammer between her teeth: “The Shears only yield to tight structures. If we build pens with firm rules, sound keys, and verified notes, it will jam on its own.”"}};
     // Os três objetivos cobram as três salas do distrito: CREATE TABLE (G), chave
     // estrangeira com ALTER TABLE (H) e DML a partir de outra tabela (I). A tabela pens só
     // existe depois do CREATE TABLE do jogador: query_to_xml adia a leitura das linhas
@@ -251,8 +251,8 @@ INSERT INTO moves VALUES ('copper','north'), ('dune','south'), ('cloud','south')
 
 Chefe arquivo(Idioma idioma) {
     const Roteiro r{idioma, {"O Arquivista", "The Archivist"},
-        {"Toda ordem carimbada no Arquivo vira uma ordem no rádio. Cobre encontrou uma pilha de testes em cima dos originais.",
-         "Every order stamped in the Archive goes out over the radio. Cobre found a stack of test orders on top of the originals."}};
+        {"Os rolos do Arquivo param de repente e uma silhueta feita de carimbos e fichas dobradas emerge detrás das estantes. Tudo o que o Arquivista carimba vai direto para o rádio do pasto — e ele empilhou ordens de teste em cima das originais. Cobre empurra o terminal para você: «Tranque o que ele pode alterar, ensaie sem gravar lixo e só confirme quando o diário estiver limpo.»",
+         "The Archive reels stop dead and a figure made of stamps and folded index cards steps out from behind the shelves. Everything the Archivist stamps goes straight to the pasture radio—and he has piled test orders on top of the originals. Cobre pushes the terminal toward you: “Lock down what he can change, rehearse without committing junk, and confirm only when the ledger is clean.”"}};
     constexpr std::string_view direitos = "GRANT SELECT ON orders TO guard; REVOKE UPDATE ON orders FROM guard;";
     return r.confronto({"Cobre lê a correção pelo rádio. Os rascunhos ficam no Arquivo.",
                         "Cobre reads the correction over the radio. The drafts stay in the Archive."}, R"SQL(
@@ -349,8 +349,8 @@ CREATE TRIGGER audit_order AFTER UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION 
 
 Chefe subsolo(Idioma idioma) {
     const Roteiro r{idioma, {"O Relojoeiro", "The Clockmaker"},
-        {"O Relojoeiro reinicia a ponte sempre que o relógio chega a zero. Há tempo para passar um grupo de cada vez.",
-         "The Clockmaker resets the bridge every time the clock hits zero. There is time to cross one group at a time."}};
+        {"No fundo da escada, um pêndulo colossal corta o escuro e o Relojoeiro aparece atrás do mostrador, segurando a alavanca da ponte. Sempre que o ponteiro zera, ele desfaz a travessia e empurra o rebanho de volta à margem. Faísca marca o primeiro degrau com giz: «Vamos passar um grupo de cada vez, guardando pontos de retorno para que nenhum erro jogue tudo fora.»",
+         "At the bottom of the stair, a colossal pendulum slices the dark and the Clockmaker steps from behind the dial, hand on the bridge lever. Whenever the hand hits zero, he rewinds the crossing and shoves the flock back to the bank. Faísca marks the first step in chalk: “We cross one group at a time, setting savepoints so no single mistake throws everything away.”"}};
     return r.confronto({"O Relojoeiro ouve as últimas patas na ponte e finalmente deixa o relógio parar.",
                         "The Clockmaker hears the last hooves cross the bridge and finally lets the clock stop."}, R"SQL(
 CREATE TABLE arrivals(id integer PRIMARY KEY, lane text NOT NULL, urgency integer NOT NULL);
@@ -461,8 +461,8 @@ CREATE TRIGGER audit_signal AFTER UPDATE ON signals FOR EACH ROW EXECUTE FUNCTIO
 
 Chefe farol(Idioma idioma) {
     const Roteiro r{idioma, {"O Deus Astronauta", "The Astronaut God"},
-        {"No alto do Farol há um traje do tamanho da torre. Seu braço intercepta o sinal e seu refletor varre o rebanho.",
-         "A suit as tall as the tower stands atop the Lighthouse. Its arm blocks the signal and its searchlight sweeps the flock."}};
+        {"No topo da torre, o facho gira contra um capacete espelhado do tamanho do próprio Farol. O Deus Astronauta segura o cabo principal no punho e varre o pasto com um feixe cegante, repetindo a ordem incompleta do despertar em eco infinito. Oito dá um passo à frente: «Primeiro escolhemos onde abrigar o rebanho; depois seguimos o sinal dele até desligar esse eco.»",
+         "At the top of the tower, the beam spins across a mirrored visor the size of the Lighthouse itself. The Astronaut God grips the main cable in its fist and sweeps the pasture with a blinding glare, looping the incomplete wake-up order forever. Oito steps forward: “First we choose where to shelter the flock; then we trace its signal until that echo stops.”"}};
     auto portas = consulta(r.objetivo(
         {"Porta de transmissão", "Transmission port"},
         {"«Cada circuito abriu um canal na viseira. Descubra o nome da porta no lado em que você está.»",

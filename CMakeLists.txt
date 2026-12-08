@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(ovelhas_eletricas VERSION 2.3 LANGUAGES CXX)
+project(ovelhas_eletricas VERSION 3.0 LANGUAGES CXX)
 
 find_package(PostgreSQL REQUIRED)
 # No Windows não há libedit: src/terminal/entrada_windows.cpp edita a linha pela API do console.

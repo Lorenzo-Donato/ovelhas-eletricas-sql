@@ -1,5 +1,7 @@
 # Progressão de dificuldade e coerência temática
 
+> Registro histórico da revisão da curva pedagógica até a Operação Aurora 2.4. O acompanhamento atual da versão 3.0 e das entregas didáticas posteriores está em [operacao-didatica.md](operacao-didatica.md) e [roadmap-3.0.md](roadmap-3.0.md).
+
 As seções 1–8 registram a revisão iniciada na `main` em `175f421`. A seção 9 acompanha as mudanças da Operação Aurora 2.4 sobre `49303f7`.
 
 ## 1. A curva da Vigília

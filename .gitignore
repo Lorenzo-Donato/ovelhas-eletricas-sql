@@ -9,3 +9,5 @@
 /.ovelhas-save.invalido*
 /handoff-antigravity/
 /handoff*/
+__pycache__/
+*.pyc
