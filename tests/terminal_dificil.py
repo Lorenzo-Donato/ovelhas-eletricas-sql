@@ -102,7 +102,7 @@ def testar_pesadelo_e_revisao(pasta):
     assert linhas[0] == "ovelhas-13" and linhas[1].split()[5] == "2" and linhas[1].split()[7] == "2"
     # Depois dos lobos, do coliseu e de Gênesis vêm as estatísticas das salas.
     assert linhas[3].split() == ["0"] * 6
-    assert linhas[4] == "genesis inicio cronos 0 leviata 0 horizonte 0 apoteose 0"
+    assert linhas[4] == "genesis inicio cronos 0 leviata 0 horizonte 0 apoteose 0 devorador 0 0"
     estatistica = linhas[5].split()
     assert estatistica[1:4] == ["2", "1", "2"] and int(estatistica[6]) > 1
 
@@ -343,7 +343,7 @@ def testar_jardim(pasta):
     for trecho in ("Complete Horizon to unlock Apotheosis.", "Local simulation with three replicas",
                    "Apotheosis is available.", "Defend the recovery", "Shepherd of Eternity"):
         assert trecho in final, (trecho, final[-5000:])
-    assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 2 horizonte 3 apoteose 2"
+    assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 2 horizonte 3 apoteose 2 devorador 0 0"
     assert "City of Dreams restored" not in final, final[-5000:]
 
     defesa = executar(save, "continue\nhorizon\n2\napotheosis\n1\n2\n1\n3\napotheosis\nquit\n")
@@ -351,7 +351,7 @@ def testar_jardim(pasta):
                    "try a different justification", "City of Dreams restored", "has been restored"):
         assert trecho in defesa, (trecho, defesa[-5000:])
     assert "Objective 1/2" not in defesa and "Objective 2/2" not in defesa, defesa[-5000:]
-    assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 2 horizonte 4 apoteose 3"
+    assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 2 horizonte 4 apoteose 3 devorador 0 0"
 
     sistemas = executar(save, (
         "continue\nleviata\n"
@@ -382,7 +382,7 @@ def testar_jardim(pasta):
         assert trecho in sistemas, (trecho, sistemas[-7000:])
     assert sistemas.count("Objective cleared") == 4, sistemas[-7000:]
     assert "failed on a second dataset" in sistemas, sistemas[-7000:]
-    assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 4 horizonte 6 apoteose 3"
+    assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 4 horizonte 6 apoteose 3 devorador 0 0"
 
     oficina_modelos = executar(save, (
         "continue\ngenesis\n"
@@ -407,13 +407,13 @@ def testar_jardim(pasta):
                    "Model Workshop complete"):
         assert trecho in oficina_modelos, (trecho, oficina_modelos[-6000:])
     assert oficina_modelos.count("Objective cleared") == 3, oficina_modelos[-6000:]
-    assert save.read_text().splitlines()[4] == "genesis arquivo-desnormalizacao cronos 6 leviata 4 horizonte 6 apoteose 3"
+    assert save.read_text().splitlines()[4] == "genesis arquivo-desnormalizacao cronos 6 leviata 4 horizonte 6 apoteose 3 devorador 0 0"
 
     cronos_recuperacao = executar(save, "continue\ncronos\n1\n2\n1\nquit\n")
     for trecho in ("Partial recovery inside a transaction", "23505", "25P02",
                    "Crash before and after COMMIT", "terminate_backend(A)", "Cronos complete"):
         assert trecho in cronos_recuperacao, (trecho, cronos_recuperacao[-6000:])
-    assert save.read_text().splitlines()[4] == "genesis arquivo-desnormalizacao cronos 8 leviata 4 horizonte 6 apoteose 3"
+    assert save.read_text().splitlines()[4] == "genesis arquivo-desnormalizacao cronos 8 leviata 4 horizonte 6 apoteose 3 devorador 0 0"
 
 
 if __name__ == "__main__":
