@@ -56,14 +56,18 @@ SELECT EXISTS (SELECT FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid JOIN
 )SQL", {"CREATE INDEX", "EXPLAIN"}),
         consultaExtra(base[2], {
             "O menor número de saltos", "«Quero avisar quem está perto primeiro. O caminho mais curto pode mudar a ordem da chamada.»",
-            "Quando a linha recursiva carrega profundidade, UNION sozinho não impede ciclos. Guarde os nós já visitados em um array e evite revisitas no mesmo caminho.",
+            "Quando a linha recursiva carrega profundidade, UNION sozinho não impede ciclos. Guarde os nós já visitados em um array. "
+            "Em um trajeto A → B, 'A' = ANY(ARRAY['A','B']) retorna true, então o passo rejeita o retorno a A. "
+            "Para seguir a um ponto novo, ARRAY['A','B'] || 'C'::text devolve {A,B,C}. Cada caminho guarda seu próprio array.",
             "Mostre ponto alcançável a partir de farol e o menor número de enlaces para chegar até ele. Farol tem distância 0. Ignore pontos desconectados.",
             "Na âncora use ARRAY['farol'::text]. No passo recursivo, impeça que o destino já esteja em ANY(trilha) e incremente a distância. Depois use MIN.",
             "WITH RECURSIVE caminhos(ponto, passos, trilha) AS (\n VALUES ('farol'::text, 0, ARRAY['farol'::text])\n UNION ALL SELECT e.destino, c.passos+1, c.trilha || e.destino\n FROM caminhos c JOIN enlaces e ON e.origem=c.ponto WHERE NOT e.destino=ANY(c.trilha)\n) SELECT ponto, MIN(passos) FROM caminhos GROUP BY ponto;"
         }, {"WITH RECURSIVE", "MIN", "GROUP BY"}),
         consultaExtra(base[2], {
             "Quantos caminhos chegam até aqui?", "Oito ouve o mesmo chamado duas vezes, de cabos diferentes. «Quantos caminhos levaram essa voz?»",
-            "CYCLE marca as linhas que repetem um ponto no mesmo caminho e impede que elas continuem a recursão. Com UNION ALL, caminhos simples diferentes continuam contáveis.",
+            "CYCLE marca as linhas que repetem um ponto no mesmo caminho e impede que elas continuem a recursão. "
+            "Depois do parêntese da CTE, escreva CYCLE ponto SET ciclo USING trilha. A coluna ciclo é booleana e trilha guarda a sequência visitada. "
+            "Em A → B → A, a segunda visita a A fica marcada. Na consulta externa, WHERE NOT ciclo remove essa linha. UNION ALL preserva caminhos diferentes para contar.",
             "Para cada ponto alcançável, mostre o nome, a distância mínima e a quantidade de caminhos simples a partir de farol. A âncora é um caminho de comprimento zero. Use CYCLE e descarte as linhas marcadas.",
             "Acrescente CYCLE ponto SET ciclo USING trilha depois do fechamento da CTE. Na consulta externa, use WHERE NOT ciclo, MIN e COUNT.",
             "WITH RECURSIVE caminhos(ponto, passos) AS (\n VALUES ('farol'::text, 0)\n UNION ALL SELECT e.destino, c.passos+1 FROM caminhos c JOIN enlaces e ON e.origem=c.ponto\n) CYCLE ponto SET ciclo USING trilha\nSELECT ponto, MIN(passos), COUNT(*) FROM caminhos WHERE NOT ciclo GROUP BY ponto;"

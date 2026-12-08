@@ -25,7 +25,9 @@ DistritoExtras arquivoExtras(const DistritoBase& base) {
         }, canaisMais, {"INSERT"}, {"ON CONFLICT", "DO UPDATE", "WHERE"}),
         estadoExtra(base[1], {
             "Uma coluna de cada vez", "Cobre só precisa contar os IDs. O texto de cada ocorrência fica com quem escreveu.",
-            "GRANT pode indicar colunas. Uma permissão de tabela daria acesso a todas elas, inclusive as acrescentadas depois.",
+            "GRANT pode indicar colunas. Por exemplo, GRANT SELECT (titulo) ON boletins TO leitor concede leitura de titulo. "
+            "Se leitor já possui SELECT na tabela inteira, esse privilégio continua dando acesso às demais colunas. "
+            "has_column_privilege('leitor', 'boletins', 'rascunho', 'SELECT') também considera permissões obtidas por outros papéis ou por PUBLIC.",
             "Conceda ao vigia leitura de ocorrencias.id, sem acesso a mensagem. Revogue o privilégio UPDATE que ele já tem.",
             "Use GRANT SELECT (id) ON ocorrencias TO vigia. Verifique com /checar.",
             "GRANT SELECT (id) ON ocorrencias TO vigia;\nREVOKE UPDATE ON ocorrencias FROM vigia;"

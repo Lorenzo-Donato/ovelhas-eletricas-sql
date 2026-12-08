@@ -358,6 +358,11 @@ bool conferirExemplosDidaticos(const char* conexao) {
         {"SELECT n, LAG(n) OVER (ORDER BY n), SUM(n) OVER (ORDER BY n ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) "
          "FROM (VALUES (2),(4),(8)) AS v(n) ORDER BY n;",
          {{"2", std::nullopt, "2"}, {"4", "2", "6"}, {"8", "4", "12"}}},
+        {"SELECT 'A' = ANY(ARRAY['A','B']), ARRAY['A','B'] || 'C'::text;", {{"t", "{A,B,C}"}}},
+        {"WITH RECURSIVE walk(n, hops) AS (VALUES ('A'::text,0) UNION ALL "
+         "SELECT CASE WHEN n='A' THEN 'B' ELSE 'A' END, hops+1 FROM walk) "
+         "CYCLE n SET looped USING trail SELECT n, looped FROM walk ORDER BY hops;",
+         {{"A", "f"}, {"B", "f"}, {"A", "t"}}},
     };
     for (const auto& exemplo : exemplos) {
         const auto resultado = lab.executar(exemplo.sql);

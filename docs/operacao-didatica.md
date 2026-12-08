@@ -91,8 +91,18 @@ O catálogo compilado apresentou objetivo, lição, dados e dica em português e
 | Q14 | `LAG` e média móvel por `ROWS` | O exemplo separa a ordem da janela e o tamanho do quadro de linhas |
 | Q15 | Normalização textual e duplicados | Voltar às linhas originais com a chave normalizada e o canal |
 
+## Verificação pelo terminal
+
+A suíte [terminal_rotas](../tests/terminal_rotas.py) cruza português e inglês, as três dificuldades e as duas escolhas de abrigo em doze Vigílias. A rota da crista passa pelo Eco e pela Aurora de A antes de seguir a campanha. A rota do túnel segue só a Vigília. O teste confirma os seis chefes, os seis lobos, a escolha no epílogo e a reabertura do save.
+
+Nas seis combinações de idioma e dificuldade pela crista, o percurso conclui os 54 sinais, as duas trilhas de QUERIES e a Hidra. O Coliseu percorre os seis chefes nos graus I a III nos dois idiomas. Uma derrota por perda das três vidas verifica que a nova luta começa pela primeira etapa. O CTF tem verificação de navegação no quadro e de conclusão das três missões defensivas nos dois idiomas.
+
+O SQL de A, dos seus graus extras e da escolha do túnel é enviado pelo próprio roteiro. Nos demais objetivos, o comando de QA executa o modelo pela mesma bancada PostgreSQL e passa pelo mesmo validador usados no jogo. Esse percurso confirma que os objetivos são jogáveis e que as ajudas aparecem conforme a dificuldade. Para medir se cada lição prepara um jogador novo para escrever a consulta por conta própria, ainda são necessárias partidas de observação.
+
+A bancada exibe os avisos do SQL do jogador e mantém silenciosas as sessões internas de preparação e validação. As lições de K Eco, M Aurora e R Eco e Aurora passaram a explicar, respectivamente, privilégios efetivos, a diferença entre soltar uma marca e confirmar, arrays de visitados e descarte de ciclos.
+
+As sete suítes CTest passaram em Linux com PostgreSQL 17.12 descartável. A suíte de rotas levou 64 segundos nessa execução.
+
 ## Verificação em aberto
 
-- Reproduzir a preparação só com as rotas disponíveis a jogadores novos em cada dificuldade e idioma. A presença de um campo no catálogo não comprova que a explicação é suficiente.
-- Revisar em jogo a transferência das técnicas para chefes, lobos, Coliseu e CTFs, incluindo a navegação, os feedbacks e as regras especiais dos encontros.
-- Aprofundar os exemplos independentes de privilégios efetivos, `RELEASE SAVEPOINT`, caminhos recursivos com arrays e `CYCLE`.
+- Observar jogadores novos usando apenas as informações disponíveis no jogo e registrar em quais objetivos eles precisam recorrer ao modelo.
