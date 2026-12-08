@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.OvelhasTerminal" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0A0E14</item>
+        <item name="android:colorBackground">#0A0E14</item>
+        <item name="android:statusBarColor">#0F1622</item>
+        <item name="android:navigationBarColor">#0F1622</item>
+        <item name="android:textColorPrimary">#D9E6F2</item>
+        <item name="android:textColorSecondary">#8CA0B8</item>
+        <item name="android:colorAccent">#2EF2A5</item>
+    </style>
+</resources>

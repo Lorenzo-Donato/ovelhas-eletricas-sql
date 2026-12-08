@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Corpo de nuvem elétrica da ovelha -->
+    <path
+        android:fillColor="#2EF2A5"
+        android:pathData="M7,9.5C5.6,9.5 4.5,10.6 4.5,12C4.5,13.4 5.6,14.5 7,14.5H15.5C16.9,14.5 18,13.4 18,12C18,10.7 17,9.7 15.8,9.5C15.5,7.8 14,6.5 12.2,6.5C10.9,6.5 9.8,7.2 9.1,8.2C8.5,7.9 7.8,8.5 7,9.5Z" />
+    <!-- Cabeça e orelha -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M17.5,10.2C18.9,10.2 20,11.1 20,12.4C20,13.6 19,14.5 17.8,14.5H16.6V11.2L17.5,10.2Z" />
+    <!-- Raio elétrico sobre a lã -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M12.6,7.4L10.3,11.2H12.1L11.2,14.2L14.2,10.1H12.3L12.6,7.4Z" />
+    <!-- Pernas -->
+    <path
+        android:fillColor="#D9E6F2"
+        android:pathData="M8,14.5H9.4V18H8V14.5ZM14.2,14.5H15.6V18H14.2V14.5Z" />
+</vector>
