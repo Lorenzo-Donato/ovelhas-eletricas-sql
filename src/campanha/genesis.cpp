@@ -1,7 +1,12 @@
 #include "campanha/genesis.hpp"
+#include "campanha/chefes.hpp"
 #include "i18n/idioma.hpp"
 
+#include <algorithm>
 #include <array>
+#include <deque>
+#include <map>
+#include <utility>
 
 namespace {
 constexpr std::string_view registros = R"SQL(
@@ -33,17 +38,17 @@ const std::string conferirBaias = dadosEsperados + R"SQL(
 SELECT
   ARRAY(SELECT attname || ':' || format_type(atttypid,atttypmod) || CASE WHEN attnotnull THEN '!' ELSE '' END
         FROM pg_attribute WHERE attrelid = 'sectors'::regclass AND attnum > 0 AND NOT attisdropped ORDER BY attname)
-    = ARRAY['code:text!', 'name:text!']
+    = ARRAY(SELECT x FROM unnest(ARRAY['code:text!', 'name:text!']) AS x ORDER BY x COLLATE "C")
     AND EXISTS (SELECT FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND c.conkey = ARRAY[a.attnum]
                 WHERE c.conrelid = 'sectors'::regclass AND c.contype = 'p' AND a.attname = 'code')
     AS "Defina as colunas e a chave de sectors",
   ARRAY(SELECT attname || ':' || format_type(atttypid,atttypmod) || CASE WHEN attnotnull THEN '!' ELSE '' END
         FROM pg_attribute WHERE attrelid = 'pens'::regclass AND attnum > 0 AND NOT attisdropped ORDER BY attname)
-    = ARRAY['capacity:integer!', 'pen_no:integer!', 'sector_code:text!']
+    = ARRAY(SELECT x FROM unnest(ARRAY['capacity:integer!', 'pen_no:integer!', 'sector_code:text!']) AS x ORDER BY x COLLATE "C")
     AND EXISTS (SELECT FROM pg_constraint c WHERE c.conrelid = 'pens'::regclass AND c.contype = 'p'
                 AND ARRAY(SELECT a.attname::text FROM pg_attribute a
                           WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) ORDER BY a.attname)
-                    = ARRAY['pen_no', 'sector_code'])
+                    = ARRAY(SELECT x FROM unnest(ARRAY['pen_no', 'sector_code']) AS x ORDER BY x COLLATE "C"))
     AS "Identifique cada baia pelo setor e número",
   EXISTS (SELECT FROM pg_constraint c
           JOIN pg_attribute a ON a.attrelid = c.conrelid AND c.conkey = ARRAY[a.attnum]
@@ -67,7 +72,7 @@ reconstructed AS (
 SELECT
   ARRAY(SELECT attname || ':' || format_type(atttypid,atttypmod) || CASE WHEN attnotnull THEN '!' ELSE '' END
         FROM pg_attribute WHERE attrelid = 'sheep'::regclass AND attnum > 0 AND NOT attisdropped ORDER BY attname)
-    = ARRAY['id:integer!', 'name:text!', 'pen_no:integer!', 'sector_code:text!']
+    = ARRAY(SELECT x FROM unnest(ARRAY['id:integer!', 'name:text!', 'pen_no:integer!', 'sector_code:text!']) AS x ORDER BY x COLLATE "C")
     AND EXISTS (SELECT FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND c.conkey = ARRAY[a.attnum]
                 WHERE c.conrelid = 'sheep'::regclass AND c.contype = 'p' AND a.attname = 'id')
     AS "Defina as colunas e a chave de sheep",
@@ -77,7 +82,7 @@ SELECT
                       FROM unnest(c.conkey, c.confkey) AS k(src, dst)
                       JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.src
                       JOIN pg_attribute b ON b.attrelid = c.confrelid AND b.attnum = k.dst ORDER BY a.attname)
-                = ARRAY['pen_no=pen_no', 'sector_code=sector_code'])
+                = ARRAY(SELECT x FROM unnest(ARRAY['pen_no=pen_no', 'sector_code=sector_code']) AS x ORDER BY x COLLATE "C"))
     AS "Referencie a chave composta de pens",
   NOT EXISTS (SELECT * FROM expected EXCEPT ALL SELECT * FROM reconstructed)
     AND (SELECT COUNT(*) FROM reconstructed) = (SELECT COUNT(*) FROM expected)
@@ -123,7 +128,74 @@ constexpr std::array<EtapaJardim, etapasDoJardim> en{{
 
 Missao prepararCapituloGenesis(int etapa);
 
+namespace {
+// Na jornada em português, as tabelas e colunas do Gênesis também ficam em português,
+// como no resto da campanha. O SQL de referência, os dados e as verificações passam pelo
+// mesmo dicionário, então continuam coerentes entre si.
+using Par = std::pair<std::string_view, std::string_view>;
+constexpr Par nomesEmPortugues[] = {
+    {"attr", "atributo"}, {"attrs", "atributos"}, {"badge", "cracha"}, {"beacon", "sinal"},
+    {"beacons", "sinais"}, {"capacity", "capacidade"}, {"channel", "canal"}, {"channels", "canais"},
+    {"charge", "carga"}, {"closure", "fecho"}, {"code", "codigo"}, {"cols", "colunas"},
+    {"complete", "completo"}, {"courier", "entregador"}, {"courier_permit", "entregador_licenca"},
+    {"deliveries", "entregas"}, {"dependencies", "dependencias"}, {"description", "descricao"},
+    {"dispatches", "despachos"}, {"district", "bairro"}, {"expected", "esperado"}, {"flock", "rebanho"},
+    {"inspector", "inspetor"}, {"intake", "registro_entrada"}, {"keys", "chaves"},
+    {"ledger_entries", "lancamentos"}, {"legacy_shifts", "turnos_antigos"}, {"name", "nome"},
+    {"new_attrs", "novos_atributos"}, {"notebook", "caderno"}, {"orbit", "orbita"},
+    {"orbit_channels", "orbita_canais"}, {"pen_no", "baia_num"}, {"pens", "baias"}, {"permit", "licenca"},
+    {"post_code", "posto_codigo"}, {"post_shifts", "turnos_posto"}, {"posts", "postos"}, {"probe", "sonda"},
+    {"probe_assignments", "atribuicoes_sonda"}, {"probe_orbits", "sonda_orbitas"}, {"protocol", "protocolo"},
+    {"radio_channels", "radio_canais"}, {"raw_assignments", "atribuicoes_brutas"}, {"rebuilt", "remontado"},
+    {"reconstructed", "reconstruido"}, {"registry", "cadastro"}, {"required_protocols", "protocolos_exigidos"},
+    {"route", "rota"}, {"route_courier", "rota_entregador"}, {"route_permit", "rota_licenca"},
+    {"sector", "setor"}, {"sector_code", "setor_codigo"}, {"sector_name", "setor_nome"},
+    {"sector_totals", "totais_setor"}, {"sectors", "setores"}, {"sheep", "ovelhas"}, {"sheep_id", "ovelha_id"},
+    {"sheep_name", "ovelha_nome"}, {"source", "origem"}, {"spurious", "espurios"},
+    {"start_attributes", "atributos_iniciais"}, {"station", "estacao"}, {"station_protocols", "estacao_protocolos"},
+    {"sync_sector_totals", "sincronizar_totais_setor"}, {"target", "alvo"}, {"total_charge", "carga_total"},
+    {"trg_sync_sector_totals", "trg_sincronizar_totais_setor"}, {"watch", "vigia"}, {"watches", "vigias"},
+};
+
+std::string_view nomeEmPortugues(std::string_view nome) {
+    const auto it = std::ranges::find(nomesEmPortugues, nome, &Par::first);
+    return it == std::end(nomesEmPortugues) ? nome : it->second;
+}
+
+std::string traduzir(std::string_view trecho) {
+    return localizarTrecho(trecho, nomeEmPortugues);
+}
+
+Missao emPortugues(Missao m, std::deque<std::string>& textos) {
+    const auto trocar = [&](std::string_view& trecho) { trecho = textos.emplace_back(traduzir(trecho)); };
+    for (auto* trecho : {&m.titulo, &m.tema, &m.fala, &m.licao, &m.objetivo, &m.dados, &m.dica, &m.exemplo,
+                         &m.verificacao, &m.recompensa, &m.exemploDidatico, &m.explicacaoDoModelo}) {
+        trocar(*trecho);
+    }
+    for (auto& passo : m.passos) {
+        trocar(passo);
+    }
+    m.seed = traduzir(m.seed);
+    m.seedAlternativo = traduzir(m.seedAlternativo);
+    return m;
+}
+}
+
+Missao montarEtapaGenesis(int etapa);
+
 Missao prepararEtapaGenesis(int etapa) {
+    if (idiomaAtual() != Idioma::portugues) {
+        return montarEtapaGenesis(etapa);
+    }
+    static std::deque<std::string> textos;
+    static std::map<int, Missao> cache;
+    if (const auto it = cache.find(etapa); it != cache.end()) {
+        return it->second;
+    }
+    return cache.emplace(etapa, emPortugues(montarEtapaGenesis(etapa), textos)).first->second;
+}
+
+Missao montarEtapaGenesis(int etapa) {
     if (etapa >= etapasDoJardim) {
         return prepararCapituloGenesis(etapa - etapasDoJardim);
     }

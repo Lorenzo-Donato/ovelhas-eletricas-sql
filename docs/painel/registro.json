@@ -74,6 +74,11 @@
     },
     {
       "data": "2026-12-08",
+      "titulo": "Verificações com ARRAY ordenado dependiam da língua",
+      "detalhe": "As checagens do Gênesis comparavam ARRAY(... ORDER BY attname) com um literal já ordenado em inglês. Com os nomes em português a ordem mudava. O literal agora é ordenado no próprio SQL (COLLATE \"C\"), o que vale para qualquer idioma."
+    },
+    {
+      "data": "2026-12-08",
       "titulo": "O Kotlin do app dá para compilar e testar sem o SDK do Android",
       "detalhe": "kotlinc 2.0.21 com o android-all da Robolectric no classpath compila o app inteiro (com um R stub). Os catálogos de chips e comandos e a paleta ficaram em Kotlin puro, então têm teste na JVM (CatalogsTest)."
     }
@@ -188,8 +193,8 @@
       },
       {
         "titulo": "Gênesis com identificadores em PT",
-        "estado": "a fazer",
-        "onde": ""
+        "estado": "feito",
+        "onde": "main"
       },
       {
         "titulo": "Hub do pós-jogo",
