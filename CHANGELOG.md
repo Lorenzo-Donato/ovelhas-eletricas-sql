@@ -1,5 +1,12 @@
 # Changelog
 
+## Ciência dos Sonhos 3.0 · Validação das rotas didáticas
+
+- A suíte de terminal percorre os dois abrigos e os dois finais da Vigília em português e inglês, nos modos Normal, Difícil e Pesadelo. Também verifica os 54 sinais, QUERIES, Hidra, Coliseu e a Defesa do Rebanho.
+- As lições de privilégio por coluna, savepoints e recursão ganharam exemplos e explicações nos dois idiomas.
+- O terminal mantém os avisos do SQL do jogador na bancada. Avisos das sessões internas de preparação e validação deixam de aparecer fora do resultado.
+- Os atalhos de QA preservam as capturas de lobos já registradas. Saves usados para testar o Coliseu podem ser reabertos preservando o progresso.
+
 ## Ciência dos Sonhos 3.0 · Páginas, recuperação e modelos de dados
 
 - Leviatã mede páginas reais e pede a reconstrução de um arquivo a partir de um checkpoint e de um diário simplificado. Horizonte permanece disponível depois dos exercícios de índices.

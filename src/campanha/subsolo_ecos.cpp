@@ -14,7 +14,8 @@ SELECT (SELECT array_agg(carga ORDER BY circuito = 'sino') FROM painel)=ARRAY[45
         {"ROLLBACK TO"}),
         estadoExtra(base[0], {
             "A marca que desaparece", "Oito apaga o risco interno no giz. «O risco de fora ainda está lá. Podemos voltar mais um.»",
-            "RELEASE SAVEPOINT descarta uma marca sem confirmar a transação. Um ROLLBACK TO a uma marca anterior ainda pode desfazer o trabalho da marca removida.",
+            "RELEASE SAVEPOINT descarta uma marca sem confirmar a transação. Imagine a sequência BEGIN → SAVEPOINT fora → alteração A → SAVEPOINT dentro → alteração B → RELEASE SAVEPOINT dentro. "
+            "As alterações A e B continuam pendentes. ROLLBACK TO fora desfaz as duas. Depois você pode fazer outras alterações e confirmar apenas o que restou com COMMIT.",
             "Em uma transação, crie marco, grave 35 no sino, crie interno e teste 99 na ponte. Libere interno, volte a marco, grave só 50 na ponte e confirme. O sino volta a 10.",
             "Use RELEASE SAVEPOINT interno antes de ROLLBACK TO marco.",
             "BEGIN;\nSAVEPOINT marco;\nUPDATE painel SET carga=35 WHERE circuito='sino';\nSAVEPOINT interno;\nUPDATE painel SET carga=99 WHERE circuito='ponte';\nRELEASE SAVEPOINT interno;\nROLLBACK TO marco;\nUPDATE painel SET carga=50 WHERE circuito='ponte';\nCOMMIT;"

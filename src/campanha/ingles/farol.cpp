@@ -45,12 +45,16 @@ const DistritoIngles& farolEmIngles() {
          "The radio clicks. Different voices come from the reachable points. Oito turns the bell down to the volume of a conversation.",
          "links(origin, destination). The graph has directed edges, cycles, and multiple paths to a node.", "WITH RECURSIVE / UNION / cycles"},
         {"The smallest number of hops", "“Let’s warn the nearby stations first. The shortest route might change the calling order.”",
-         "With depth in the recursive row, UNION alone cannot eliminate revisits. Track a path as an array and skip nodes already on that path.",
+         "With depth in the recursive row, UNION alone cannot eliminate revisits. Track a path as an array. "
+         "On a route A → B, 'A' = ANY(ARRAY['A','B']) is true, so the step rejects going back to A. "
+         "For a new node, ARRAY['A','B'] || 'C'::text returns {A,B,C}. Each path keeps its own array.",
          "Show each point reachable from lighthouse and the minimum number of edges to reach it. lighthouse is at distance 0. Exclude disconnected points.",
          "Use ARRAY['lighthouse'::text] in the anchor, NOT e.destination = ANY(trail) in the recursive step, then MIN.",
          {}, "links(origin, destination). The graph has directed edges, cycles, and multiple paths to a node."},
         {"How many ways can a voice get here?", "Oito hears one call twice from different cables. “How many routes carried that voice?”",
-         "CYCLE marks rows that repeat a node on their current route and stops expanding them. UNION ALL preserves distinct simple paths for counting.",
+         "CYCLE marks rows that revisit a node on the current path and stops expanding them. "
+         "After the CTE's closing parenthesis, write CYCLE node SET is_cycle USING trail. is_cycle is Boolean and trail records the visited nodes. "
+         "On A → B → A, the second visit to A is marked. In the outer query, WHERE NOT is_cycle removes that row. UNION ALL preserves different paths for counting.",
          "For each reachable point, show the name, minimum distance, and number of simple paths from lighthouse. The anchor represents one zero-length path. Use CYCLE and exclude marked rows.",
          "Add CYCLE node SET is_cycle USING trail after the CTE. Use WHERE NOT is_cycle, MIN, and COUNT in the outer query.", {},
          "links(origin, destination). The graph has directed edges, cycles, and multiple paths to a node."}

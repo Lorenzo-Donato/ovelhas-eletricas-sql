@@ -5,11 +5,11 @@ import sys
 import tempfile
 
 
-def executar(save, comandos, qa=False):
+def executar(save, comandos, qa=False, idioma="en", timeout=10):
     resultado = subprocess.run(
-        [sys.argv[1]], input=comandos, text=True, capture_output=True, timeout=10,
+        [sys.argv[1], "--sem-animacao"], input=comandos, text=True, capture_output=True, timeout=timeout,
         env=dict(os.environ, OVE_DB=os.environ["OVE_TEST_DB"], OVE_SAVE=str(save), NO_COLOR="1",
-                 OVE_LANG="en", OVE_QA="1" if qa else "0"),
+                 OVE_LANG=idioma, OVE_QA="1" if qa else "0"),
     )
     assert resultado.returncode == 0 and not resultado.stderr, (resultado.stderr, resultado.stdout[-3000:])
     return resultado.stdout
