@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <vector>
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__ANDROID__)
 #include <histedit.h>
 
 #include <cerrno>
@@ -79,7 +79,7 @@ std::optional<std::string> editarEmPrograma(Terminal& terminal, std::string_view
         std::cout << texto("  O editor externo precisa de um terminal interativo. Use /editor aqui.\n", "  The external editor needs an interactive terminal. Use /editor here.\n");
         return std::nullopt;
     }
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__ANDROID__)
     ArquivoTemporario temporario;
     const auto caminho = temporario.sql();
     {

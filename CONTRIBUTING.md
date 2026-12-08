@@ -4,7 +4,7 @@ Obrigado pelo interesse em contribuir! Este projeto é open source sob a [Licen�
 
 ## Fluxo de contribuição
 
-As branches `main` (desktop e motor compartilhado) e `mobile` (app Android offline) são protegidas contra pushes diretos e exclusão. Toda alteração entra via **Pull Request**:
+A branch `main` guarda o desktop, o motor compartilhado e o app Android offline (`android/`, ADR 0020). As branches `main` e `mobile` são protegidas contra pushes diretos e exclusão. Toda alteração entra via **Pull Request**:
 
 1. Faça fork do repositório ou crie uma branch descritiva a partir de `main` (ex.: `feat/nova-ficha-guia`, `fix/parser-cte`).
 2. Mantenha commits pequenos, coesos e em português ou inglês claros.

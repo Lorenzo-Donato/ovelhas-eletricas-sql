@@ -1,9 +1,16 @@
 cmake_minimum_required(VERSION 3.18)
 project(ovelhas_eletricas VERSION 3.0 LANGUAGES CXX)
 
-find_package(PostgreSQL REQUIRED)
-# No Windows não há libedit: src/terminal/entrada_windows.cpp edita a linha pela API do console.
-if(NOT WIN32)
+if(ANDROID AND DEFINED OVE_PG_INCLUDE_DIR AND DEFINED OVE_PG_LIBRARY)
+    add_library(PostgreSQL::PostgreSQL UNKNOWN IMPORTED)
+    set_target_properties(PostgreSQL::PostgreSQL PROPERTIES
+        IMPORTED_LOCATION "${OVE_PG_LIBRARY}"
+        INTERFACE_INCLUDE_DIRECTORIES "${OVE_PG_INCLUDE_DIR}")
+else()
+    find_package(PostgreSQL REQUIRED)
+endif()
+# No Windows e no Android não há libedit: entrada_windows.cpp e entrada_android.cpp implementam a interface.
+if(NOT WIN32 AND NOT ANDROID)
     find_path(LibEdit_INCLUDE_DIR NAMES histedit.h REQUIRED)
     find_library(LibEdit_LIBRARY NAMES edit REQUIRED)
 endif()
@@ -62,6 +69,8 @@ add_library(terminal_sql STATIC
 target_link_libraries(terminal_sql PUBLIC idioma)
 if(WIN32)
     target_sources(terminal_sql PRIVATE src/terminal/entrada_windows.cpp)
+elseif(ANDROID)
+    target_sources(terminal_sql PRIVATE src/terminal/entrada_android.cpp)
 else()
     target_sources(terminal_sql PRIVATE src/terminal/entrada.cpp)
     target_link_libraries(terminal_sql PRIVATE "${LibEdit_LIBRARY}")
