@@ -405,7 +405,11 @@ Conexao Laboratorio::abrirConexaoChecagem() const {
 }
 
 Conexao Laboratorio::abrirSessaoDaBancada() const {
-    auto conn = abrirConexaoChecagem();
+    auto conn = conectarExecutor(dsn_, papelExecutor_, missao_.consulta);
+    if (!errosDetalhados_) {
+        PQsetErrorVerbosity(conn.get(), PQERRORS_TERSE);
+    }
+    PQsetNoticeReceiver(conn.get(), ignorarAvisoInterno, nullptr);
     exigir(conn, "SET search_path TO " + identificadorSql(conn, esquema_) + ", pg_temp;");
     return conn;
 }
@@ -538,6 +542,30 @@ std::size_t Laboratorio::contarObjetosNoEsquema() {
     const auto& s = *r.linhas.front().front();
     std::from_chars(s.data(), s.data() + s.size(), total);
     return total;
+}
+
+void Laboratorio::conferirArmazenamento(Conexao& conexao) {
+    // Tabelas, materializados e sequências têm armazenamento próprio. A função inclui
+    // índices e TOAST das tabelas, portanto esses objetos não entram uma segunda vez.
+    // A própria sessão enxerga alterações pendentes e sua tabela temporária.
+    const auto limite = std::to_string(limiteArmazenamentoBancada);
+    const std::string_view params[] = {esquema_, limite};
+    const auto medida = consultarParametros(conexao, R"SQL(
+SELECT COALESCE(pg_catalog.sum(pg_catalog.pg_total_relation_size(c.oid)), 0)
+       OPERATOR(pg_catalog.>) $2::pg_catalog.numeric
+FROM pg_catalog.pg_class c
+JOIN pg_catalog.pg_namespace n ON n.oid OPERATOR(pg_catalog.=) c.relnamespace
+WHERE (n.nspname OPERATOR(pg_catalog.=) $1::pg_catalog.name
+       OR n.oid OPERATOR(pg_catalog.=) pg_catalog.pg_my_temp_schema())
+  AND c.relkind OPERATOR(pg_catalog.=) ANY(ARRAY['r','m','S']::pg_catalog."char"[]);
+)SQL", params);
+    if (!medida.erro.empty() || medida.linhas.size() != 1 || medida.linhas.front().size() != 1
+        || !medida.linhas.front().front()) {
+        throw EnvioInterrompido(MotivoInterrupcao::medicao);
+    }
+    if (medida.linhas.front().front() == Celula{"t"}) {
+        throw EnvioInterrompido(MotivoInterrupcao::armazenamento);
+    }
 }
 
 void Laboratorio::sugerir(Resultado& r) {

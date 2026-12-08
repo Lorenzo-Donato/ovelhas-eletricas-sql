@@ -1022,6 +1022,99 @@ bool conferirLimpezaDeOrfaos(const char* conexao) {
     return true;
 }
 
+bool conferirPermissoesPorPerfil(const char* conexao) {
+    struct Caso {
+        PerfilLaboratorio perfil;
+        bool consulta;
+        bool papelDeTreino;
+    };
+    constexpr std::array casos{
+        Caso{PerfilLaboratorio::consulta, true, false}, Caso{PerfilLaboratorio::manipulacao, false, false},
+        Caso{PerfilLaboratorio::modelagem, false, false}, Caso{PerfilLaboratorio::transacoes, false, false},
+        Caso{PerfilLaboratorio::seguranca, false, true}, Caso{PerfilLaboratorio::desempenho, false, false},
+        Caso{PerfilLaboratorio::ctf, true, false}, Caso{PerfilLaboratorio::ctf, false, false},
+    };
+    for (const auto caso : casos) {
+        Missao missao;
+        missao.consulta = caso.consulta;
+        missao.perfil = caso.perfil;
+        missao.seed = "CREATE TABLE ficha (id int PRIMARY KEY); INSERT INTO ficha VALUES (1);";
+        missao.seedAlternativo = missao.seed;
+        missao.exemplo = "SELECT id FROM ficha;";
+        Laboratorio lab(conexao, missao);
+        auto exec = lab.abrirSessaoDaBancada();
+        const auto r = pg::exigir(exec, R"SQL(
+SELECT current_user = session_user AND current_user <> 'pastor',
+       has_schema_privilege(current_schema(), 'USAGE'),
+       has_schema_privilege(current_schema(), 'CREATE'),
+       has_table_privilege('ficha', 'SELECT'),
+       has_table_privilege('ficha', 'INSERT'),
+       current_setting('transaction_read_only') = 'on',
+       pg_has_role('vigia', 'SET') AND pg_has_role('guard', 'SET'),
+       pg_has_role('vigia', 'USAGE') OR pg_has_role('guard', 'USAGE'),
+       has_database_privilege(current_database(), 'CREATE') OR has_schema_privilege('public', 'CREATE'),
+       has_function_privilege('pg_catalog.lo_from_bytea(oid,bytea)', 'EXECUTE'),
+       has_function_privilege('pg_catalog.lo_put(oid,bigint,bytea)', 'EXECUTE');
+)SQL");
+        const auto escrita = caso.consulta ? "f" : "t";
+        const auto leitura = caso.consulta ? "t" : "f";
+        const auto treino = caso.papelDeTreino ? "t" : "f";
+        if (r.linhas != std::vector<Linha>{{"t", "t", escrita, "t", escrita, leitura, treino, "f", "f", "f", "f"}}) {
+            std::cerr << "Privilégios efetivos divergiram no perfil " << static_cast<int>(caso.perfil) << ".\n";
+            return false;
+        }
+        const auto temporaria = pg::consultar(exec, "CREATE TEMP TABLE marcador_de_perfil(id int);");
+        if (caso.consulta ? temporaria.codigo != "25006" : !temporaria.erro.empty()) {
+            std::cerr << "A criação de tabela temporária deve respeitar o modo de leitura do perfil.\n";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool conferirArmazenamentoDaBancada(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    const LicaoId id{6, Grau::vigilia};
+    for (const auto inicio : {"", "BEGIN; ", "CREATE TEMP TABLE temporaria (conteudo text); "}) {
+        Jornada jornada;
+        auto controle = pg::conectar(conexao);
+        std::string esquema;
+        {
+            BancadaSql bancada(conexao, jornada, id);
+            esquema = bancada.laboratorio().esquemaPrincipal();
+            bancada.enviar("CREATE TABLE marca(valor int); INSERT INTO marca VALUES (12);");
+            const bool temporaria = std::string_view(inicio).starts_with("CREATE");
+            const auto tabela = temporaria ? "temporaria" : "dados_grandes";
+            std::string roteiro = inicio;
+            if (!temporaria) {
+                roteiro += "CREATE TABLE dados_grandes(conteudo text); ";
+            }
+            roteiro += "ALTER TABLE " + std::string(tabela) + " ALTER COLUMN conteudo SET STORAGE PLAIN; ";
+            roteiro += "INSERT INTO " + std::string(tabela) + " SELECT repeat('x',7000) FROM generate_series(1,8500);";
+            try {
+                bancada.enviar(roteiro);
+                std::cerr << "A cota deve recusar tabelas grandes, inclusive temporárias e em transação aberta.\n";
+                return false;
+            } catch (const pg::EnvioInterrompido& erro) {
+                if (erro.motivo() != pg::MotivoInterrupcao::armazenamento || bancada.laboratorio().conectado()
+                    || bancada.rascunho().comandos.size() != 1 || bancada.estatistica().envios != 1) {
+                    std::cerr << "O envio acima da cota deve fechar a bancada sem entrar no histórico ou nas estatísticas.\n";
+                    return false;
+                }
+            }
+        }
+        const std::string_view params[] = {esquema};
+        const auto removido = pg::consultarParametros(controle, "SELECT to_regnamespace($1) IS NULL;", params);
+        BancadaSql reaberta(conexao, jornada, id);
+        if (removido.linhas != std::vector<Linha>{{"t"}}
+            || reaberta.laboratorio().amostra("marca").linhas != std::vector<Linha>{{"12"}}) {
+            std::cerr << "O esquema acima da cota deve ser removido. O último envio salvo deve ser recuperado.\n";
+            return false;
+        }
+    }
+    return true;
+}
+
 }
 
 int main() {
@@ -1056,9 +1149,12 @@ int main() {
     const bool protecaoDatasets = conferirProtecaoDosDatasetsEPrivilegios(conexao);
     const bool defesaValidador = conferirDefesaDoValidadorETrojan(conexao);
     const bool limpezaOrfaos = conferirLimpezaDeOrfaos(conexao);
+    const bool permissoesPorPerfil = conferirPermissoesPorPerfil(conexao);
+    const bool armazenamento = conferirArmazenamentoDaBancada(conexao);
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
         && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
         && oficinaEmIngles && guia && conjuntos && pontes && jardim && apoteose && exemplosDidaticos && inspecao && prazo
-        && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos ? 0 : 1;
+        && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos
+        && permissoesPorPerfil && armazenamento ? 0 : 1;
 }

@@ -29,7 +29,7 @@ Resultado consultar(Conexao& conn, std::string_view sql);
 Resultado consultarParametros(Conexao& conn, std::string_view sql, std::span<const std::string_view> parametros);
 
 enum class ProtocoloSql { consulta, roteiro };
-enum class MotivoInterrupcao { jogador, prazo };
+enum class MotivoInterrupcao { jogador, prazo, armazenamento, medicao };
 
 class EnvioInterrompido : public std::runtime_error {
 public:
