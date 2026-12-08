@@ -29,6 +29,7 @@ void encerrarConfronto(Partida& p, int indice, bool abriuFinal) {
     }
     p.terminal.pulso(texto("Chefe vencido", "Boss defeated"));
     p.terminal.paragrafo(chefeDoDistrito(indice).vitoria);
+    cenaDoDistrito(p, indice);
     if (abriuFinal) {
         std::cout << '\n';
         p.terminal.animar(varreduraDoFarol(), 160, "93");
@@ -121,9 +122,6 @@ Cena confronto(Partida& p) {
     }
     j.irParaProxima();
     p.salvar();
-    if (!jaTinhaFinal && j.concluiuVigilia()) {
-        cenaDoDistrito(p, indice);
-    }
     encerrarConfronto(p, indice, !jaTinhaFinal && j.concluiuVigilia());
     return Cena::mapa;
 }
