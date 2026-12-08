@@ -1,5 +1,10 @@
 # Changelog
 
+## Ciência dos Sonhos 3.0 · Oficina de Modelos e recuperação em Cronos
+
+- Gênesis ganha a Oficina de Modelos após o Arquivo de Íris, com três exercícios opcionais bilíngues: divisão na álgebra relacional, escolha de decomposição 3FN preservando dependências via chave estrangeira composta e desnormalização controlada sincronizada por trigger em `INSERT`, `UPDATE` e `DELETE`.
+- Cronos ganha dois experimentos de recuperação com sessões reais do PostgreSQL: recuperação parcial de transação abortada (`23505`/`25P02`) com `SAVEPOINT` e `ROLLBACK TO`, e contraste entre durabilidade do `COMMIT` e rollback automático após encerramento abrupto da sessão (`pg_terminate_backend`).
+
 ## Ciência dos Sonhos 3.0 · Parser de sessão e retomada de roteiros
 
 - O parser léxico, o prompt multilinha, o editor interno e o autocompletar passam a acompanhar alterações de `standard_conforming_strings` na sessão via `PQparameterStatus`, com testes reais para `standard_conforming_strings` e `backslash_quote`.

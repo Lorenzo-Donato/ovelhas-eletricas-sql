@@ -310,9 +310,9 @@ def testar_jardim(pasta):
         assert trecho in leviata, (trecho, leviata[-5000:])
     assert save.read_text().splitlines()[4].startswith("genesis deus-relatorio cronos 4 leviata 2 ")
 
-    cronos_avancado = executar(save, "continue\ncronos\n2\n1\n3\nquit\n")
+    cronos_avancado = executar(save, "continue\ncronos\n2\n1\n3\n\nquit\n")
     for trecho in ("Four levels, two reads", "READ UNCOMMITTED", "READ COMMITTED", "REPEATABLE READ",
-                   "SERIALIZABLE", "try again", "40001", "keeps the last station online", "Cronos complete"):
+                   "SERIALIZABLE", "try again", "40001", "keeps the last station online"):
         assert trecho in cronos_avancado, (trecho, cronos_avancado[-6000:])
     assert save.read_text().splitlines()[4].startswith("genesis deus-relatorio cronos 6 leviata 2 ")
 
@@ -383,6 +383,37 @@ def testar_jardim(pasta):
     assert sistemas.count("Objective cleared") == 4, sistemas[-7000:]
     assert "failed on a second dataset" in sistemas, sistemas[-7000:]
     assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 4 horizonte 6 apoteose 3"
+
+    oficina_modelos = executar(save, (
+        "continue\ngenesis\n"
+        "SELECT s.station FROM (SELECT DISTINCT station FROM station_protocols) AS s "
+        "WHERE NOT EXISTS (SELECT 1 FROM required_protocols r WHERE NOT EXISTS ("
+        "SELECT 1 FROM station_protocols sp WHERE sp.station=s.station AND sp.protocol=r.protocol)) ORDER BY s.station;\n"
+        "CREATE TABLE orbit_channels(orbit text PRIMARY KEY, channel text NOT NULL, UNIQUE (orbit, channel));\n"
+        "CREATE TABLE probe_assignments(probe text NOT NULL, channel text NOT NULL, orbit text NOT NULL, "
+        "PRIMARY KEY (probe, channel), FOREIGN KEY (orbit, channel) REFERENCES orbit_channels(orbit, channel));\n"
+        "INSERT INTO orbit_channels SELECT DISTINCT orbit, channel FROM raw_assignments;\n"
+        "INSERT INTO probe_assignments SELECT probe, channel, orbit FROM raw_assignments;\n/check\n"
+        "CREATE TABLE sector_totals(sector text PRIMARY KEY, total_charge integer NOT NULL);\n"
+        "INSERT INTO sector_totals SELECT sector, SUM(charge)::integer FROM ledger_entries GROUP BY sector;\n"
+        "CREATE FUNCTION sync_sector_totals() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+        "DELETE FROM sector_totals; INSERT INTO sector_totals SELECT sector, SUM(charge)::integer "
+        "FROM ledger_entries GROUP BY sector; RETURN NULL; END; $$;\n"
+        "CREATE TRIGGER trg_sync AFTER INSERT OR UPDATE OR DELETE ON ledger_entries "
+        "FOR EACH STATEMENT EXECUTE FUNCTION sync_sector_totals();\n/check\nquit\n"
+    ))
+    for trecho in ("Genesis · Model Workshop", "Division in relational algebra",
+                   "Choosing a decomposition: 3NF vs BCNF", "Controlled denormalization",
+                   "Model Workshop complete"):
+        assert trecho in oficina_modelos, (trecho, oficina_modelos[-6000:])
+    assert oficina_modelos.count("Objective cleared") == 3, oficina_modelos[-6000:]
+    assert save.read_text().splitlines()[4] == "genesis arquivo-desnormalizacao cronos 6 leviata 4 horizonte 6 apoteose 3"
+
+    cronos_recuperacao = executar(save, "continue\ncronos\n1\n2\n1\nquit\n")
+    for trecho in ("Partial recovery inside a transaction", "23505", "25P02",
+                   "Crash before and after COMMIT", "terminate_backend(A)", "Cronos complete"):
+        assert trecho in cronos_recuperacao, (trecho, cronos_recuperacao[-6000:])
+    assert save.read_text().splitlines()[4] == "genesis arquivo-desnormalizacao cronos 8 leviata 4 horizonte 6 apoteose 3"
 
 
 if __name__ == "__main__":

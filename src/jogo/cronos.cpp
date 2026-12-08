@@ -34,6 +34,12 @@ constexpr std::array<LicaoCronos, etapasDeCronos> pt{{
     {"Uma reserva precisa ficar", "A regra exige que pelo menos uma estação permaneça ativa. Em transações SERIALIZABLE, A e B contam duas estações. Cada sessão tenta desligar uma estação diferente. A confirma primeiro. O que B deve fazer se receber SQLSTATE 40001?",
      "[1] Reenviar apenas COMMIT\n[2] Reenviar apenas UPDATE\n[3] Abrir nova transação, contar de novo e decidir com o estado atualizado",
      "O PostgreSQL detecta que as duas decisões juntas não correspondem a uma execução em série. A repetição refaz a leitura e mantém a última estação ativa.", '3'},
+    {"Recuperação parcial na transação", "A abre uma transação, muda a carga da estação 1 para 35, cria SAVEPOINT antes_da_falha e tenta inserir outra estação 1 (erro 23505). Depois de falhar com 25P02 ao tentar ler, A executa ROLLBACK TO SAVEPOINT antes_da_falha e COMMIT. Qual carga B vê na estação 1?",
+     "[1] 20 (toda a transação foi perdida)\n[2] 35 (a alteração antes do savepoint sobreviveu e foi confirmada)\n[3] 99 (o INSERT duplicado foi aplicado)",
+     "Em erro dentro de transação, o PostgreSQL entra em estado abortado (25P02). ROLLBACK TO SAVEPOINT desfaz apenas o trecho posterior ao marcador, preservando o trabalho anterior até o COMMIT.", '2'},
+    {"Queda antes e depois do COMMIT", "As estações começam com carga 20 (estação 1) e 40 (estação 2). A confirma carga 35 na estação 1 com COMMIT. Em seguida, A abre nova transação, muda a estação 2 para 90, mas a sessão A é encerrada abruptamente antes do COMMIT. Quais cargas B lê nas estações 1 e 2 após a recuperação?",
+     "[1] 35 e 40 (o COMMIT sobrevive; a transação interrompida é desfeita)\n[2] 20 e 40 (a queda desfaz também o COMMIT anterior)\n[3] 35 e 90 (as duas alterações ficam gravadas)",
+     "Durabilidade garante que o COMMIT confirmado sobreviva à queda da sessão. Atomicidade garante que a transação aberta sem COMMIT seja automaticamente desfeita pelo PostgreSQL.", '1'},
 }};
 
 constexpr std::array<LicaoCronos, pt.size()> en{{
@@ -55,6 +61,12 @@ constexpr std::array<LicaoCronos, pt.size()> en{{
     {"Keep one reserve online", "At least one station must stay active. In SERIALIZABLE transactions, A and B both count two stations. They try to shut down different stations. A commits first. What should B do if it receives SQLSTATE 40001?",
      "[1] Retry only COMMIT\n[2] Retry only UPDATE\n[3] Open a new transaction, count again, and decide using the current state",
      "PostgreSQL detects that the two decisions cannot both succeed in any serial order. The retry reads again and keeps the last station online.", '3'},
+    {"Partial recovery inside a transaction", "A starts a transaction, sets station 1 charge to 35, creates SAVEPOINT antes_da_falha, and tries to insert a duplicate station 1 (23505). After a read fails with 25P02, A runs ROLLBACK TO SAVEPOINT antes_da_falha and COMMIT. What charge does B read for station 1?",
+     "[1] 20 (the whole transaction was lost)\n[2] 35 (the change before the savepoint survived and committed)\n[3] 99 (the duplicate INSERT was applied)",
+     "After an error inside a transaction, PostgreSQL enters the aborted state (25P02). ROLLBACK TO SAVEPOINT undoes only the work after the savepoint, preserving earlier changes for COMMIT.", '2'},
+    {"Crash before and after COMMIT", "Stations start at charge 20 (station 1) and 40 (station 2). A commits charge 35 on station 1. Next, A opens a new transaction and changes station 2 to 90, but session A is terminated abruptly before COMMIT. What charges does B read for stations 1 and 2 after recovery?",
+     "[1] 35 and 40 (the COMMIT survives; the interrupted transaction is rolled back)\n[2] 20 and 40 (the crash also undoes the earlier COMMIT)\n[3] 35 and 90 (both updates remain stored)",
+     "Durability ensures the committed update survives the session crash. Atomicity ensures the uncommitted transaction is automatically rolled back by PostgreSQL.", '1'},
 }};
 }
 
@@ -97,8 +109,8 @@ std::optional<Cena> abrirCronos(Partida& p) {
             p.salvar();
             p.terminal.pulso(texto("Previsão confirmada", "Prediction confirmed"));
             if (etapas == etapasFundamentaisCronos) {
-                p.terminal.paragrafo(texto("Leviatã disponível. Você pode continuar com os dois experimentos avançados ou voltar ao mapa.",
-                                          "Leviathan is available. Continue with two advanced experiments or return to the map."));
+                p.terminal.paragrafo(texto("Leviatã disponível. Você pode continuar com os experimentos avançados ou voltar ao mapa.",
+                                          "Leviathan is available. Continue with the advanced experiments or return to the map."));
             }
         } else {
             p.terminal.paragrafo(texto("Use a observação das duas sessões e tente novamente.", "Use what you observed in the two sessions and try again."));

@@ -3,12 +3,18 @@
 #include "sql/laboratorio.hpp"
 
 #include <array>
+#include <chrono>
 #include <stdexcept>
+#include <thread>
 
 namespace {
-std::string carga(pg::Conexao& sessao) {
-    const auto leitura = pg::exigir(sessao, "SELECT charge FROM reserves WHERE station = 1;");
+std::string cargaDaEstacao(pg::Conexao& sessao, int estacao) {
+    const auto leitura = pg::exigir(sessao, "SELECT charge FROM reserves WHERE station = " + std::to_string(estacao) + ";");
     return leitura.linhas.at(0).at(0).value();
+}
+
+std::string carga(pg::Conexao& sessao) {
+    return cargaDaEstacao(sessao, 1);
 }
 
 void exigirObservacao(bool correta) {
@@ -76,6 +82,60 @@ void repetirAposSerializacao(pg::Conexao& a, pg::Conexao& b, Resultado& saida) {
                    {"A", "UPDATE + COMMIT", "OK"}, {"B", "UPDATE + COMMIT", tentativa.codigo},
                    {"B", "BEGIN + SELECT COUNT", novaLeitura}, {"B", "COMMIT", "OK"},
                    {"A", "SELECT COUNT", final}};
+}
+
+void recuperarParcial(pg::Conexao& a, pg::Conexao& b, Resultado& saida) {
+    pg::exigir(a, "BEGIN; UPDATE reserves SET charge = 35 WHERE station = 1; SAVEPOINT antes_da_falha;");
+    const auto duplicado = pg::consultar(a, "INSERT INTO reserves VALUES (1, 99);");
+    const auto abortado = pg::consultar(a, "SELECT charge FROM reserves WHERE station = 1;");
+    exigirObservacao(duplicado.codigo == "23505" && abortado.codigo == "25P02"
+                     && PQtransactionStatus(a.get()) == PQTRANS_INERROR);
+    pg::exigir(a, "ROLLBACK TO SAVEPOINT antes_da_falha; COMMIT;");
+    const auto apos = cargaDaEstacao(b, 1);
+    exigirObservacao(apos == "35");
+    saida.linhas = {
+        {"A", "UPDATE + SAVEPOINT", "35"},
+        {"A", "INSERT (1, 99)", duplicado.codigo},
+        {"A", "SELECT", abortado.codigo},
+        {"A", "ROLLBACK TO + COMMIT", "OK"},
+        {"B", "SELECT", apos},
+    };
+}
+
+void recuperarAposQueda(std::string_view conexao, pg::Conexao& a, pg::Conexao& b, Resultado& saida) {
+    pg::exigir(a, "BEGIN; UPDATE reserves SET charge = 35 WHERE station = 1; COMMIT;");
+    pg::exigir(a, "BEGIN; UPDATE reserves SET charge = 90 WHERE station = 2;");
+    const int pidA = PQbackendPID(a.get());
+    exigirObservacao(pidA > 0);
+    const auto pidTexto = std::to_string(pidA);
+    const std::string_view params[] = {pidTexto};
+    auto controle = pg::conectar(conexao);
+    const auto encerrado = pg::consultarParametros(controle,
+        "SELECT pg_catalog.pg_terminate_backend($1::integer);", params);
+    exigirObservacao(encerrado.erro.empty() && encerrado.linhas == std::vector<Linha>{{"t"}});
+    using namespace std::chrono_literals;
+    const auto limite = std::chrono::steady_clock::now() + 1s;
+    while (std::chrono::steady_clock::now() < limite) {
+        const auto ativo = pg::consultarParametros(controle,
+            "SELECT EXISTS (SELECT FROM pg_catalog.pg_stat_activity"
+            "               WHERE pid = $1::integer AND datname = pg_catalog.current_database());",
+            params);
+        if (!ativo.linhas.empty() && ativo.linhas.front().front() == Celula{"f"}) {
+            break;
+        }
+        std::this_thread::sleep_for(15ms);
+    }
+    a.reset();
+    const auto estacao1 = cargaDaEstacao(b, 1);
+    const auto estacao2 = cargaDaEstacao(b, 2);
+    exigirObservacao(estacao1 == "35" && estacao2 == "40");
+    saida.linhas = {
+        {"A", "UPDATE 1 + COMMIT", "35"},
+        {"A", "BEGIN + UPDATE 2", "90"},
+        {mensagem("controle", "control"), "terminate_backend(A)", "t"},
+        {"B", "SELECT station = 1", estacao1},
+        {"B", "SELECT station = 2", estacao2},
+    };
 }
 }
 
@@ -148,6 +208,12 @@ Resultado executarExperimentoCronos(std::string_view conexao, ExperimentoCronos 
             break;
         case ExperimentoCronos::serializacao:
             repetirAposSerializacao(a, b, saida);
+            break;
+        case ExperimentoCronos::recuperacao_parcial:
+            recuperarParcial(a, b, saida);
+            break;
+        case ExperimentoCronos::recuperacao_sessao:
+            recuperarAposQueda(conexao, a, b, saida);
             break;
         case ExperimentoCronos::total:
             throw std::out_of_range("Experimento Cronos");

@@ -4,6 +4,7 @@
 #include "campanha/pontes.hpp"
 #include "i18n/idioma.hpp"
 #include "motor/bancada.hpp"
+#include "sql/cronos.hpp"
 #include "sql/limites.hpp"
 #include "sql/tokenizacao.hpp"
 
@@ -324,6 +325,53 @@ bool conferirJardim(const char* conexao) {
     const auto perdida = lab.checar();
     if (perdida.venceu || perdida.pendencias != transferida.pendencias) {
         return mostrarFalha(missao, perdida);
+    }
+
+    // Álgebra relacional: contagem simples sem cruzar com required_protocols deve falhar.
+    {
+        const auto algebra = prepararEtapaGenesis(9);
+        Laboratorio labAlg(conexao, algebra);
+        const auto contagemIngenua = labAlg.executar(
+            "SELECT station FROM station_protocols GROUP BY station"
+            " HAVING COUNT(*) >= (SELECT COUNT(*) FROM required_protocols) ORDER BY station;");
+        if (contagemIngenua.venceu) {
+            std::cerr << "A divisão relacional deve rejeitar estações com protocolos extras que não cobrem todos os obrigatórios.\n";
+            return false;
+        }
+    }
+
+    // Escolha da decomposição (3FN): ambas as dependências funcionais devem ser barradas pelo banco.
+    {
+        const auto decomp = prepararEtapaGenesis(10);
+        Laboratorio labDecomp(conexao, decomp);
+        labDecomp.executar(decomp.exemplo);
+        if (!labDecomp.checar().venceu) {
+            std::cerr << "A decomposição 3FN de referência deve validar.\n";
+            return false;
+        }
+        const auto violaChave = labDecomp.executar("INSERT INTO probe_assignments VALUES ('p1','red','o2');");
+        const auto violaOrbita = labDecomp.executar("INSERT INTO probe_assignments VALUES ('p3','blue','o1');");
+        if (violaChave.resultados.empty() || violaChave.resultados.front().codigo != "23505"
+            || violaOrbita.resultados.empty() || violaOrbita.resultados.front().codigo != "23503") {
+            std::cerr << "A decomposição 3FN deve barrar violações de (probe, channel) -> orbit e orbit -> channel.\n";
+            return false;
+        }
+    }
+
+    // Desnormalização controlada: resumo estático sem trigger deve falhar a prova de deriva.
+    {
+        mudarIdioma(Idioma::ingles);
+        const auto desnorm = prepararEtapaGenesis(11);
+        Laboratorio labDesnorm(conexao, desnorm);
+        labDesnorm.executar(
+            "CREATE TABLE sector_totals(sector text PRIMARY KEY, total_charge integer NOT NULL);"
+            "INSERT INTO sector_totals SELECT sector, SUM(charge)::integer FROM ledger_entries GROUP BY sector;");
+        const auto semTrigger = labDesnorm.checar();
+        if (semTrigger.venceu
+            || semTrigger.pendencias != std::vector<std::string>{"Synchronize sector_totals after INSERT, UPDATE, and DELETE."}) {
+            return mostrarFalha(desnorm, semTrigger);
+        }
+        mudarIdioma(Idioma::portugues);
     }
     return true;
 }
@@ -1258,6 +1306,18 @@ bool conferirRetomadaDeRoteiros(const char* conexao) {
     return retomada.resumoRetomada().reaplicados == 0 && cargaDoSino(retomada.laboratorio()) == Celula{"10"};
 }
 
+bool conferirCronos(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    for (int i = 0; i < etapasDeCronos; ++i) {
+        const auto resultado = executarExperimentoCronos(conexao, static_cast<ExperimentoCronos>(i));
+        if (!resultado.erro.empty() || resultado.linhas.empty()) {
+            std::cerr << "Experimento Cronos " << i << " falhou: " << resultado.erro << '\n';
+            return false;
+        }
+    }
+    return true;
+}
+
 }
 
 int main() {
@@ -1296,10 +1356,11 @@ int main() {
     const bool armazenamento = conferirArmazenamentoDaBancada(conexao);
     const bool configuracoesParser = conferirConfiguracoesDoParser(conexao);
     const bool retomadaRoteiros = conferirRetomadaDeRoteiros(conexao);
+    const bool cronos = conferirCronos(conexao);
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
         && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
         && oficinaEmIngles && guia && conjuntos && pontes && jardim && apoteose && exemplosDidaticos && inspecao && prazo
         && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos
-        && permissoesPorPerfil && armazenamento && configuracoesParser && retomadaRoteiros ? 0 : 1;
+        && permissoesPorPerfil && armazenamento && configuracoesParser && retomadaRoteiros && cronos ? 0 : 1;
 }
