@@ -18,7 +18,10 @@ constexpr std::array capitulos{
     Capitulo{4, "Gênesis · Cidade", "Genesis · City", "Cidade registrada", "City registered"},
     Capitulo{5, "Gênesis · Pântano", "Genesis · Swamp", "Rádios do Pântano ligados", "Swamp radios restored"},
     Capitulo{6, "Gênesis · Catedral", "Genesis · Cathedral", "Catedral restaurada", "Cathedral restored"},
-    Capitulo{etapasDeGenesis, "Gênesis · Deus da Redundância", "Genesis · God of Redundancy", "Gênesis concluído", "Genesis complete"},
+    Capitulo{etapasFundamentaisGenesis, "Gênesis · Deus da Redundância", "Genesis · God of Redundancy",
+        "Gênesis concluído · Cronos disponível", "Genesis complete · Cronos available"},
+    Capitulo{etapasDeGenesis, "Gênesis · Arquivo de Íris", "Genesis · Iris's archive",
+        "Arquivo de Íris restaurado", "Iris's archive restored"},
 };
 }
 
