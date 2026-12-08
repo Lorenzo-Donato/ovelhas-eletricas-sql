@@ -71,6 +71,11 @@
       "data": "2026-12-08",
       "titulo": "Kotlin entrou nas métricas",
       "detalhe": "TerminalContextParser.parse tem CCN 92, ElectricSheepBannerView.onDraw tem 207 linhas e MainActivity.kt tem cerca de 2000 linhas. Todos ficaram na catraca."
+    },
+    {
+      "data": "2026-12-08",
+      "titulo": "O Kotlin do app dá para compilar e testar sem o SDK do Android",
+      "detalhe": "kotlinc 2.0.21 com o android-all da Robolectric no classpath compila o app inteiro (com um R stub). Os catálogos de chips e comandos e a paleta ficaram em Kotlin puro, então têm teste na JVM (CatalogsTest)."
     }
   ],
   "direcoes": [
@@ -204,12 +209,12 @@
       {
         "titulo": "Android na main (ADR 0020)",
         "estado": "em PR",
-        "onde": "android-na-main"
+        "onde": "android-sobre-a-main"
       },
       {
         "titulo": "Dividir MainActivity.kt",
-        "estado": "a fazer",
-        "onde": ""
+        "estado": "em PR",
+        "onde": "dividir-mainactivity"
       }
     ],
     "pendencias": [
@@ -218,8 +223,8 @@
         "estado": "aguarda o Lorenzo"
       },
       {
-        "titulo": "MainActivity.kt com cerca de 2000 linhas",
-        "estado": "a dividir"
+        "titulo": "MainActivity.kt passou de 1997 para 1625 linhas",
+        "estado": "em PR"
       },
       {
         "titulo": "Jogo sem --version; CHANGELOG põe a mobile 3.0.3 dentro da 3.0.2",

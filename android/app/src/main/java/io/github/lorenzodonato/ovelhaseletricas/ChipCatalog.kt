@@ -1,0 +1,169 @@
+package io.github.lorenzodonato.ovelhaseletricas
+
+internal data class ChipSpec(
+    val label: String,
+    val payload: String,
+    val accentColor: Int,
+    val immediate: Boolean = false,
+    val isInterrupt: Boolean = false,
+    val replacePrefix: Boolean = false,
+)
+
+// Catálogo dos chips do construtor de SQL e das barras de ação, separado da Activity.
+// Depende só do contexto lido do terminal, então é testável na JVM.
+internal object ChipCatalog {
+    val keywords: List<ChipSpec> = listOf(
+        ChipSpec("SELECT", "SELECT ", COLOR_SQL_CHIP),
+        ChipSpec("DISTINCT", "DISTINCT ", COLOR_SQL_CHIP),
+        ChipSpec("FROM", "FROM ", COLOR_SQL_CHIP),
+        ChipSpec("WHERE", "WHERE ", COLOR_SQL_CHIP),
+        ChipSpec("JOIN", "JOIN ", COLOR_SQL_CHIP),
+        ChipSpec("LEFT JOIN", "LEFT JOIN ", COLOR_SQL_CHIP),
+        ChipSpec("ON", "ON ", COLOR_SQL_CHIP),
+        ChipSpec("USING", "USING (", COLOR_SQL_CHIP),
+        ChipSpec("GROUP BY", "GROUP BY ", COLOR_SQL_CHIP),
+        ChipSpec("HAVING", "HAVING ", COLOR_SQL_CHIP),
+        ChipSpec("ORDER BY", "ORDER BY ", COLOR_SQL_CHIP),
+        ChipSpec("DESC", "DESC ", COLOR_SQL_CHIP),
+        ChipSpec("LIMIT", "LIMIT ", COLOR_SQL_CHIP),
+        ChipSpec("WITH", "WITH ", COLOR_SQL_CHIP),
+        ChipSpec("AS", "AS ", COLOR_SQL_CHIP),
+        ChipSpec("UNION", "UNION ", COLOR_SQL_CHIP),
+        ChipSpec("EXCEPT", "EXCEPT ", COLOR_SQL_CHIP),
+        ChipSpec("FETCH TIES", "FETCH FIRST 1 ROW WITH TIES", COLOR_SQL_CHIP),
+    )
+
+    val operators: List<ChipSpec> = listOf(
+        ChipSpec("*", "* ", COLOR_AMBER),
+        ChipSpec(",", ", ", COLOR_AMBER),
+        ChipSpec(";", ";", COLOR_AMBER),
+        ChipSpec("(", "(", COLOR_AMBER),
+        ChipSpec(")", ")", COLOR_AMBER),
+        ChipSpec("'", "'", COLOR_AMBER),
+        ChipSpec("=", " = ", COLOR_AMBER),
+        ChipSpec("<>", " <> ", COLOR_AMBER),
+        ChipSpec("<", " < ", COLOR_AMBER),
+        ChipSpec("<=", " <= ", COLOR_AMBER),
+        ChipSpec(">", " > ", COLOR_AMBER),
+        ChipSpec(">=", " >= ", COLOR_AMBER),
+        ChipSpec("AND", "AND ", COLOR_SQL_CHIP),
+        ChipSpec("OR", "OR ", COLOR_SQL_CHIP),
+        ChipSpec("NOT", "NOT ", COLOR_SQL_CHIP),
+        ChipSpec("IS NULL", "IS NULL ", COLOR_SQL_CHIP),
+        ChipSpec("IS NOT NULL", "IS NOT NULL ", COLOR_SQL_CHIP),
+        ChipSpec("BETWEEN", "BETWEEN ", COLOR_SQL_CHIP),
+        ChipSpec("IN (", "IN (", COLOR_SQL_CHIP),
+        ChipSpec("LIKE '", "LIKE '", COLOR_SQL_CHIP),
+        ChipSpec(".", ".", COLOR_AMBER),
+    )
+
+    val functions: List<ChipSpec> = listOf(
+        ChipSpec("COUNT(*)", "COUNT(*) ", COLOR_FUNC_CHIP),
+        ChipSpec("SUM(", "SUM(", COLOR_FUNC_CHIP),
+        ChipSpec("AVG(", "AVG(", COLOR_FUNC_CHIP),
+        ChipSpec("MIN(", "MIN(", COLOR_FUNC_CHIP),
+        ChipSpec("MAX(", "MAX(", COLOR_FUNC_CHIP),
+        ChipSpec("COALESCE(", "COALESCE(", COLOR_FUNC_CHIP),
+        ChipSpec("NULLIF(", "NULLIF(", COLOR_FUNC_CHIP),
+        ChipSpec("LOWER(", "LOWER(", COLOR_FUNC_CHIP),
+        ChipSpec("BTRIM(", "BTRIM(", COLOR_FUNC_CHIP),
+        ChipSpec("CASE WHEN", "CASE WHEN ", COLOR_FUNC_CHIP),
+        ChipSpec("THEN", "THEN ", COLOR_FUNC_CHIP),
+        ChipSpec("ELSE", "ELSE ", COLOR_FUNC_CHIP),
+        ChipSpec("END", "END ", COLOR_FUNC_CHIP),
+        ChipSpec("CREATE INDEX", "CREATE INDEX ", COLOR_TABLE_CHIP),
+        ChipSpec("INCLUDE (", "INCLUDE (", COLOR_TABLE_CHIP),
+        ChipSpec("DROP INDEX", "DROP INDEX ", COLOR_DANGER_CHIP),
+        ChipSpec("EXPLAIN", "EXPLAIN (ANALYZE, BUFFERS) ", COLOR_CMD_CHIP),
+        ChipSpec("BEGIN;", "BEGIN; ", COLOR_CMD_CHIP),
+        ChipSpec("COMMIT;", "COMMIT;", COLOR_CMD_CHIP),
+        ChipSpec("ROLLBACK;", "ROLLBACK;", COLOR_DANGER_CHIP),
+    )
+
+    fun schema(context: TerminalContextParser.Context): List<ChipSpec> {
+        val out = ArrayList<ChipSpec>()
+        for (tbl in context.tables) {
+            out.add(ChipSpec("▤ $tbl", "$tbl ", COLOR_TABLE_CHIP))
+        }
+        for (col in context.columns) {
+            out.add(ChipSpec(col, "$col ", COLOR_AMBER))
+        }
+        if (out.isEmpty()) {
+            out.add(ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true))
+            out.add(ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true))
+        }
+        out.add(ChipSpec("*", "* ", COLOR_SQL_CHIP))
+        out.add(ChipSpec(",", ", ", COLOR_SQL_CHIP))
+        out.add(ChipSpec("AS", "AS ", COLOR_SQL_CHIP))
+        out.add(ChipSpec(";", ";", COLOR_SQL_CHIP))
+        return out
+    }
+
+    fun commands(mode: TerminalContextParser.ScreenMode): List<ChipSpec> = when (mode) {
+        TerminalContextParser.ScreenMode.DEVOURER -> listOf(
+            ChipSpec("/atacar", "/atacar", COLOR_PHOSPHOR, immediate = true),
+            ChipSpec("/plano", "/plano", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/indices", "/indices", COLOR_TABLE_CHIP, immediate = true),
+            ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/dica", "/dica", COLOR_AMBER, immediate = true),
+            ChipSpec("/reset", "/reset", COLOR_DANGER_CHIP, immediate = true),
+            ChipSpec("/voltar", "/voltar", COLOR_MUTED, immediate = true),
+            ChipSpec("Ctrl-C", "", COLOR_DANGER_CHIP, isInterrupt = true),
+        )
+        TerminalContextParser.ScreenMode.CRONOS -> listOf(
+            ChipSpec("a: ", "a: ", COLOR_PHOSPHOR),
+            ChipSpec("b: ", "b: ", COLOR_CMD_CHIP),
+            ChipSpec("/a", "/a", COLOR_PHOSPHOR, immediate = true),
+            ChipSpec("/b", "/b", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/locks", "/locks", COLOR_TABLE_CHIP, immediate = true),
+            ChipSpec("/cancelar a", "/cancelar a", COLOR_DANGER_CHIP, immediate = true),
+            ChipSpec("/cancelar b", "/cancelar b", COLOR_DANGER_CHIP, immediate = true),
+            ChipSpec("/receitas", "/receitas", COLOR_AMBER, immediate = true),
+            ChipSpec("/reset", "/reset", COLOR_DANGER_CHIP, immediate = true),
+            ChipSpec("/voltar", "/voltar", COLOR_MUTED, immediate = true),
+            ChipSpec("Ctrl-C", "", COLOR_DANGER_CHIP, isInterrupt = true),
+        )
+        else -> listOf(
+            ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/dica", "/dica", COLOR_AMBER, immediate = true),
+            ChipSpec("/checar", "/checar", COLOR_PHOSPHOR, immediate = true),
+            ChipSpec("/explicacao", "/explicacao", COLOR_FUNC_CHIP, immediate = true),
+            ChipSpec("/expandir", "/expandir", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/preencher", "/preencher", COLOR_TABLE_CHIP, immediate = true),
+            ChipSpec("/plano", "/plano", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/guia", "/guia", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/editor", "/editor", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/limpar", "/limpar", COLOR_AMBER, immediate = true),
+            ChipSpec("/cena", "/cena", COLOR_TABLE_CHIP, immediate = true),
+            ChipSpec("/comandos", "/comandos", COLOR_MUTED, immediate = true),
+            ChipSpec("/voltar", "/voltar", COLOR_MUTED, immediate = true),
+            ChipSpec("Ctrl-C", "", COLOR_DANGER_CHIP, isInterrupt = true),
+        )
+    }
+
+    fun sqlCompact(context: TerminalContextParser.Context): List<ChipSpec> {
+        val chips = ArrayList<ChipSpec>()
+        chips.add(ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true))
+        chips.add(ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true))
+        chips.add(ChipSpec("/dica", "/dica", COLOR_AMBER, immediate = true))
+        chips.add(ChipSpec("/checar", "/checar", COLOR_PHOSPHOR, immediate = true))
+        chips.add(ChipSpec("/limpar", "/limpar", COLOR_AMBER, immediate = true))
+        chips.add(ChipSpec("/cena", "/cena", COLOR_TABLE_CHIP, immediate = true))
+        chips.add(ChipSpec("Ctrl-C", "", COLOR_DANGER_CHIP, isInterrupt = true))
+        for (tbl in context.tables.take(2)) {
+            chips.add(ChipSpec("▤ $tbl", "$tbl ", COLOR_TABLE_CHIP))
+        }
+        for (col in context.columns.take(4)) {
+            chips.add(ChipSpec(col, "$col ", COLOR_AMBER))
+        }
+        if (context.tables.isEmpty()) {
+            chips.add(ChipSpec("SELECT", "SELECT ", COLOR_SQL_CHIP))
+            chips.add(ChipSpec("FROM", "FROM ", COLOR_SQL_CHIP))
+            chips.add(ChipSpec("WHERE", "WHERE ", COLOR_SQL_CHIP))
+            chips.add(ChipSpec(";", ";", COLOR_AMBER))
+        }
+        return chips
+    }
+}
