@@ -31,6 +31,33 @@ FROM ovelhas;
     return missao;
 }
 
+Missao assentoAMais(Missao base) {
+    auto missao = consultaExtra(std::move(base), {
+        "Um assento a mais", "«Se duas baterias empatarem na última vaga, as duas vão. A ponte aguenta.»",
+        "FETCH FIRST 1 ROW WITH TIES mantém todas as linhas empatadas com a primeira segundo o ORDER BY da mesma consulta. Se as cargas forem 9, 9 e 7, ordenar só por carga decrescente mantém as duas de carga 9. Se incluir o nome no ORDER BY interno, nomes diferentes quebram esse empate.\n\n"
+        "Uma subconsulta no FROM (tabela derivada) fica entre parênteses e exige um alias, como FROM (SELECT ...) AS vagas. A consulta de fora ordena as vagas escolhidas sem mudar quais linhas passaram no corte.\n\n"
+        "Experimente esta consulta independente:\n"
+        "SELECT nome, carga FROM (\n"
+        "  SELECT nome, carga FROM (VALUES ('Lume', 9), ('Duna', 9), ('Nuvem', 7)) AS t(nome, carga)\n"
+        "  ORDER BY carga DESC FETCH FIRST 1 ROW WITH TIES\n"
+        ") AS vagas ORDER BY carga DESC, nome;\n"
+        "A consulta interna seleciona os dois empates de carga 9 (Lume e Duna) e a consulta externa ordena por nome (Duna, Lume).",
+        "Mostre nome e carga das duas maiores posições por carga e inclua empates na segunda posição. Ordene a saída por carga decrescente e depois nome crescente.",
+        "Use uma subconsulta que ordena só por carga e aplica FETCH FIRST 2 ROWS WITH TIES. Desempate pelo nome do lado de fora.",
+        "SELECT nome, carga FROM (\n  SELECT nome, carga FROM ovelhas ORDER BY carga DESC FETCH FIRST 2 ROWS WITH TIES\n) vagas ORDER BY carga DESC, nome;"
+    }, {"ORDER BY", "FETCH FIRST", "WITH TIES"}, true);
+    missao.exemploDidatico =
+        "SELECT nome, carga FROM (\n"
+        "  SELECT nome, carga FROM (VALUES ('Lume', 9), ('Duna', 9), ('Nuvem', 7)) AS t(nome, carga)\n"
+        "  ORDER BY carga DESC FETCH FIRST 1 ROW WITH TIES\n"
+        ") AS vagas ORDER BY carga DESC, nome;\n"
+        "Devolve Duna (9) e Lume (9): a tabela derivada preserva o empate na carga e a consulta externa desempata pelo nome.";
+    missao.explicacaoDoModelo =
+        "A tabela derivada interna ordena apenas por carga DESC e usa FETCH FIRST 2 ROWS WITH TIES para manter todos os empates da segunda posição. "
+        "A consulta externa lê esse conjunto nomeado (vagas) e ordena por carga DESC, nome sem alterar quem passou no corte.";
+    return missao;
+}
+
 Missao sonhosEmBranco(Missao base) {
     base.seed += "UPDATE ovelhas SET sonho = '   ' WHERE id = 3;";
     base.seedAlternativo += "UPDATE ovelhas SET sonho = '' WHERE id = 2;";
@@ -65,14 +92,7 @@ DistritoExtras pastoExtras(const DistritoBase& base) {
             "Combine acordada com carga BETWEEN 40 AND 94, depois ordene por carga, nome.",
             "SELECT nome, carga FROM ovelhas\nWHERE acordada AND carga BETWEEN 40 AND 94\nORDER BY carga, nome LIMIT 3;"
         }, {"BETWEEN", "ORDER BY", "LIMIT"}, true),
-        consultaExtra(base[1], {
-            "Um assento a mais", "«Se duas baterias empatarem na última vaga, as duas vão. A ponte aguenta.»",
-            "FETCH FIRST 1 ROW WITH TIES mantém todas as linhas empatadas com a primeira segundo o ORDER BY da mesma consulta. Se as cargas forem 9, 9 e 7, ordenar só por carga decrescente mantém as duas de carga 9. Se incluir o nome no ORDER BY interno, nomes diferentes quebram esse empate.\n\n"
-            "Uma subconsulta no FROM fica entre parênteses e recebe um nome, como FROM (SELECT ...) AS vagas. A consulta de fora pode ordenar as vagas escolhidas sem mudar quais linhas passaram no corte.",
-            "Mostre nome e carga das duas maiores posições por carga e inclua empates na segunda posição. Ordene a saída por carga decrescente e depois nome crescente.",
-            "Use uma subconsulta que ordena só por carga e aplica FETCH FIRST 2 ROWS WITH TIES. Desempate pelo nome do lado de fora.",
-            "SELECT nome, carga FROM (\n  SELECT nome, carga FROM ovelhas ORDER BY carga DESC FETCH FIRST 2 ROWS WITH TIES\n) vagas ORDER BY carga DESC, nome;"
-        }, {"ORDER BY", "FETCH FIRST", "WITH TIES"}, true),
+        assentoAMais(base[1]),
         consultaExtra(base[2], {
             "Uma etiqueta para a ausência", "Nuvem quer uma linha para cada crachá, mesmo quando a lembrança sumiu.",
             "Uma condição também pode aparecer como coluna. IS NULL produz true ou false para cada linha.",

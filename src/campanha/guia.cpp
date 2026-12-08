@@ -217,9 +217,9 @@ ORDER BY reading_id;)SQL"
 
     static constexpr std::array<FichaSql, exemplosPt.size()> pt{{
         {"WHERE e HAVING · filtrar linhas antes e grupos depois",
-         "A tabela temporária ovelhas(nome, setor, acordada) lista quatro animais: dois acordados no Norte (Oito e Pixel) e dois no Sul (Nuvem dormindo e Duna acordada). "
-         "O PostgreSQL executa nesta ordem: FROM lê a tabela, WHERE filtra linha por linha ANTES de agrupar (aqui descarta Nuvem), GROUP BY reúne as linhas restantes por setor e HAVING filtra grupos prontos usando agregações como COUNT(*). "
-         "Por isso WHERE COUNT(*) >= 2 é erro de sintaxe: a contagem só existe depois do GROUP BY. Ao rodar com r, apenas o setor Norte (2 acordadas) sobrevive.",
+         "A relação nomeada ovelhas(nome, setor, acordada), criada pelo WITH só durante esta instrução, lista quatro animais: dois acordados no Norte (Oito e Pixel) e dois no Sul (Nuvem dormindo e Duna acordada). "
+         "O PostgreSQL executa nesta ordem: FROM lê a relação, WHERE filtra linha por linha ANTES de agrupar (aqui descarta Nuvem), GROUP BY reúne as linhas restantes por setor e HAVING filtra grupos prontos usando agregações como COUNT(*). "
+         "Por isso WHERE COUNT(*) >= 2 é um uso inválido de função de agregação nessa cláusula: a contagem só existe depois do GROUP BY. Ao rodar com r, apenas o setor Norte (2 acordadas) sobrevive.",
          exemplosPt[0]},
         {"NULL nas contagens e somas · COUNT(*), COUNT(col) e COALESCE",
          "A tabela leituras(sensor, carga) tem três linhas: S1 e S3 estão com carga NULL (ausente) e S2 registrou 7. "
@@ -267,9 +267,9 @@ ORDER BY reading_id;)SQL"
 
     static constexpr std::array<FichaSql, exemplosEn.size()> en{{
         {"WHERE and HAVING · filter rows first, groups after",
-         "The temporary table sheep(name, sector, awake) lists four animals: two awake in North (Oito and Pixel) and two in South (Nuvem asleep, Duna awake). "
-         "PostgreSQL runs clauses in this order: FROM reads the table, WHERE filters individual rows BEFORE grouping (dropping Nuvem), GROUP BY buckets remaining rows by sector, and HAVING filters finished groups using aggregates like COUNT(*). "
-         "That is why WHERE COUNT(*) >= 2 is invalid: the count only exists after GROUP BY. Running r returns only North (2 awake).",
+         "The named relation sheep(name, sector, awake), created by WITH only for this statement, lists four animals: two awake in North (Oito and Pixel) and two in South (Nuvem asleep, Duna awake). "
+         "PostgreSQL runs clauses in this order: FROM reads the relation, WHERE filters individual rows BEFORE grouping (dropping Nuvem), GROUP BY buckets remaining rows by sector, and HAVING filters finished groups using aggregates like COUNT(*). "
+         "That is why WHERE COUNT(*) >= 2 is an invalid use of an aggregate function inside WHERE: the count only exists after GROUP BY. Running r returns only North (2 awake).",
          exemplosEn[0]},
         {"NULL in counts and sums · COUNT(*), COUNT(col), and COALESCE",
          "The table readings(sensor, charge) has three rows: S1 and S3 have NULL (missing) charge and S2 recorded 7. "
