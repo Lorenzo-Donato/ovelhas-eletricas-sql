@@ -1169,6 +1169,95 @@ bool conferirConfiguracoesDoParser(const char* conexao) {
     return true;
 }
 
+bool conferirRetomadaDeRoteiros(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    Jornada jornada;
+    const LicaoId id{11, Grau::vigilia};
+
+    {
+        BancadaSql b(conexao, jornada, id);
+        // 1. Erro isolado fora de transação não deve poluir o histórico de retomada.
+        const auto erroPuro = b.enviar("UPDATE painel SET coluna_inexistente = 1;");
+        if (erroPuro.resultados.empty() || erroPuro.resultados.front().erro.empty()
+            || !b.rascunho().comandos.empty() || b.estatistica().errosSql != 1) {
+            std::cerr << "Falha isolada fora de transação não deve entrar no histórico de retomada.\n";
+            return false;
+        }
+
+        // 2a. Multi-instrução sem COMMIT roda em transação implícita: erro desfaz tudo e não entra no histórico.
+        const auto implicito = b.enviar(
+            "UPDATE painel SET carga = 14 WHERE circuito = 'sino'; UPDATE painel SET coluna_inexistente = 1;");
+        const bool explicouImplicita = std::ranges::any_of(implicito.alertas, [](const std::string& a) {
+            return a.find("transação implícita") != a.npos;
+        });
+        if (!explicouImplicita || !b.rascunho().comandos.empty() || cargaDoSino(b.laboratorio()) != Celula{"10"}) {
+            std::cerr << "Erro em transação implícita deve explicar o rollback e manter histórico limpo.\n";
+            return false;
+        }
+
+        // 2b. Efeito parcial real (COMMIT antes do erro) deve alertar e ser registrado para reconstrução fiel.
+        const auto parcial = b.enviar(
+            "BEGIN; UPDATE painel SET carga = 15 WHERE circuito = 'sino'; COMMIT; UPDATE painel SET coluna_inexistente = 1;");
+        const bool alertouParcial = std::ranges::any_of(parcial.alertas, [](const std::string& a) {
+            return a.find("Efeito parcial") != a.npos;
+        });
+        if (!alertouParcial || b.rascunho().comandos.size() != 1 || cargaDoSino(b.laboratorio()) != Celula{"15"}) {
+            std::cerr << "Roteiro com efeito parcial deve alertar e preservar o efeito no histórico.\n";
+            return false;
+        }
+
+        // 3. Literal ou comentário mencionando random() não é função volátil.
+        const auto literalTexto = b.enviar("SELECT 'random()' AS nota; -- clock_timestamp()");
+        const bool falsoVolatil = std::ranges::any_of(literalTexto.alertas, [](const std::string& a) {
+            return a.find("variam entre execuções") != a.npos;
+        });
+        if (falsoVolatil) {
+            std::cerr << "Literais e comentários não devem disparar alerta de função volátil.\n";
+            return false;
+        }
+
+        // 4. Função volátil real deve emitir alerta e ser contabilizada na retomada.
+        const auto volatil = b.enviar(
+            "CREATE TABLE sorteio(valor double precision, instante timestamptz);"
+            " INSERT INTO sorteio VALUES (random(), clock_timestamp());");
+        const bool alertouVolatil = std::ranges::any_of(volatil.alertas, [](const std::string& a) {
+            return a.find("variam entre execuções") != a.npos;
+        });
+        if (!alertouVolatil) {
+            std::cerr << "Envio com random()/clock_timestamp() deve emitir alerta de não determinismo.\n";
+            return false;
+        }
+
+        // 5. Efeito parcial dentro de transação abortada deve alertar sobre ROLLBACK / ROLLBACK TO.
+        const auto abortada = b.enviar(
+            "BEGIN; UPDATE painel SET carga = 77 WHERE circuito = 'sino'; SELECT 1/0;");
+        const bool alertouAbortada = std::ranges::any_of(abortada.alertas, [](const std::string& a) {
+            return a.find("transação ficou abortada") != a.npos;
+        });
+        if (!alertouAbortada || b.laboratorio().estadoDaTransacao() != PQTRANS_INERROR) {
+            std::cerr << "Falha no meio de transação deve alertar sobre transação abortada.\n";
+            return false;
+        }
+    }
+
+    // Reabre a bancada e verifica o resumo de retomada e o estado reconstruído.
+    BancadaSql retomada(conexao, jornada, id);
+    const auto& resumo = retomada.resumoRetomada();
+    if (resumo.reaplicados != 4 || resumo.comErro != 2 || resumo.comEfeitoParcial != 2 || resumo.comVolateis != 1
+        || retomada.laboratorio().estadoDaTransacao() != PQTRANS_INERROR) {
+        std::cerr << "Resumo da retomada não refletiu erros parciais, funções voláteis e transação abortada.\n";
+        return false;
+    }
+    retomada.enviar("ROLLBACK;");
+    if (retomada.laboratorio().estadoDaTransacao() != PQTRANS_IDLE
+        || cargaDoSino(retomada.laboratorio()) != Celula{"15"}) {
+        std::cerr << "Após ROLLBACK na bancada retomada, o efeito parcial anterior (15) deve permanecer.\n";
+        return false;
+    }
+    retomada.reiniciar();
+    return retomada.resumoRetomada().reaplicados == 0 && cargaDoSino(retomada.laboratorio()) == Celula{"10"};
+}
+
 }
 
 int main() {
@@ -1206,10 +1295,11 @@ int main() {
     const bool permissoesPorPerfil = conferirPermissoesPorPerfil(conexao);
     const bool armazenamento = conferirArmazenamentoDaBancada(conexao);
     const bool configuracoesParser = conferirConfiguracoesDoParser(conexao);
+    const bool retomadaRoteiros = conferirRetomadaDeRoteiros(conexao);
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
         && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
         && oficinaEmIngles && guia && conjuntos && pontes && jardim && apoteose && exemplosDidaticos && inspecao && prazo
         && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos
-        && permissoesPorPerfil && armazenamento && configuracoesParser ? 0 : 1;
+        && permissoesPorPerfil && armazenamento && configuracoesParser && retomadaRoteiros ? 0 : 1;
 }
