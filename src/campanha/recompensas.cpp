@@ -13,16 +13,16 @@ constexpr Recompensa investigacao{};
 
 // O fecho de cada Eco e Aurora, na ordem das salas: {Eco, Aurora}.
 constexpr std::array<std::array<Recompensa, 2>, totalSalas> extras{{
-    {{{"Oito anota cada data ao lado da pilha. «Daqui a uma semana, a gente confere de novo.»",
-       "Oito writes each date next to its battery. “A week from now, we check again.”"},
+    {{{"Quatro setores respondem no rádio, e um chiado sem setor nenhum. Oito anota as vozes uma vez cada.",
+       "Four sectors answer on the radio, plus a hiss from no sector at all. Oito writes each voice down once."},
       {"Duna cola a última etiqueta. A fila prioritária se forma sem empurrões.",
        "Duna sticks on the last label. The priority line forms without any shoving."}}},
-    {{{"Três ovelhas do meio sobem no trem. As de bateria cheia acenam da janela.",
-       "Three sheep from the middle board the train. The fully charged ones wave from the window."},
+    {{{"Os passageiros da linha T1 sobem no trem. As de bateria cheia acenam do vagão de carga.",
+       "The line T1 passengers board the train. The fully charged ones wave from the freight car."},
       {"As duas empatadas sobem juntas. A ponte range, mas aguenta, como Oito disse.",
        "Both tied sheep climb aboard together. The bridge creaks but holds, just as Oito said."}}},
-    {{{"Nuvem lê a lista em voz alta. Quem perdeu o sonho ganha um 'sem registro' e um lugar na fila.",
-       "Nuvem reads the list aloud. Whoever lost a dream gets a 'no record' and a place in line."},
+    {{{"Oito anota cada data ao lado da pilha e circula as que nunca foram marcadas. «Essas a gente agenda hoje.»",
+       "Oito writes each date next to its battery and circles the ones never scheduled. “We book those today.”"},
       {"Os três espaços somem da fita. Nuvem ri baixinho. «Então era só silêncio.»",
        "The three spaces vanish from the tape. Nuvem laughs quietly. “So it was only silence.”"}}},
     {{{"Faísca chama a patrulha pelo rádio. Uma voz responde bem na hora da chamada.",

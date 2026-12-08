@@ -309,10 +309,11 @@ def jogar(programa, pasta, conexao):
     assert not (Path(pasta) / "jornada.jornadas" / "2.save").exists()
 
 
-def jogar_eco_a(programa, pasta, conexao):
+def jogar_ecos_do_pasto(programa, pasta, conexao):
     save = Path(pasta) / "jornada"
+    # OVE_QA libera o atalho do Pastor que pula direto para o Eco de C.
     ambiente = dict(os.environ, OVE_DB=conexao, OVE_SAVE=str(save), TERM="xterm",
-                    OVE_ANIMACAO="0", NO_COLOR="1", OVE_MODO="emacs", OVE_LANG="pt")
+                    OVE_ANIMACAO="0", NO_COLOR="1", OVE_MODO="emacs", OVE_LANG="pt", OVE_QA="1")
     console = Console(programa, ambiente)
     try:
         console.esperar("estação> ")
@@ -325,10 +326,20 @@ def jogar_eco_a(programa, pasta, conexao):
         console.enviar("SELECT nome, carga FROM ovelhas;")
         console.esperar("Eco liberado nesta sala")
         console.esperar("pasto> ")
+        # Eco A: DISTINCT, ainda sem WHERE.
         console.enviar("ir A 2")
         console.esperar("pasto> ")
         console.enviar("e")
-        console.esperar("Uma view é uma consulta guardada com um nome.")
+        console.esperar("DISTINCT logo depois de SELECT")
+        console.esperar("sql> ")
+        console.enviar("SELECT DISTINCT setor_id FROM ovelhas;")
+        console.esperar("Sinal restaurado")
+        console.esperar("pasto> ")
+        # Eco C: a view agenda_revisoes, contas com DATE e IS NULL.
+        console.enviar("pastor sala c 2")
+        console.esperar("pasto> ")
+        console.enviar("e")
+        console.esperar("A revisão que não existe")
         console.esperar("sql> ")
         console.enviar("/dados")
         console.esperar("Relações disponíveis")
@@ -341,7 +352,7 @@ def jogar_eco_a(programa, pasta, conexao):
         console.esperar("dia_revisao")
         console.esperar("date")
         console.esperar("sql> ")
-        console.enviar("SELECT nome, carga + 5, dia_revisao + 7 FROM ovelhas;")
+        console.enviar("SELECT nome, dia_revisao + 7, dia_revisao IS NULL FROM ovelhas;")
         console.esperar('column "dia_revisao" does not exist')
         console.esperar("tem a coluna dia_revisao")
         console.esperar("sql> ")
@@ -349,21 +360,21 @@ def jogar_eco_a(programa, pasta, conexao):
         console.esperar("retorno = 2142-05-21")
         console.esperar("sql> ")
         console.enviar("/dica")
-        console.esperar("Um cálculo produz 22")
+        console.esperar("a data ausente continua ausente")
         console.esperar("sql> ")
         console.enviar("/dica")
-        console.esperar("Comece pelo nome da view em FROM")
+        console.esperar("dia_revisao IS NULL como segunda e terceira")
         console.esperar("sql> ")
         console.enviar("/dica")
         console.esperar("Formato da solução")
         console.esperar("sql> ")
         console.enviar("/dica")
-        console.esperar("FROM escolhe a agenda")
+        console.esperar("essas linhas com true")
         console.esperar("sql> ")
-        console.enviar("SELECT 20 + 2 AS teste, DATE '2142-05-18' + 3 AS retorno;")
+        console.enviar("SELECT DATE '2142-05-18' + 3 AS retorno, NULL::date + 3 AS sem_data;")
         console.esperar("2142-05-21")
         console.esperar("sql> ")
-        console.enviar("SELECT ag.nome, ag.carga + 5, ag.dia_revisao + 7 FROM agenda_revisoes ag ORDER BY ag.dia_r\t;")
+        console.enviar("SELECT ag.nome, ag.dia_revisao + 7, ag.dia_revisao IS NULL FROM agenda_revisoes ag ORDER BY ag.dia_r\t;")
         console.esperar("Sinal restaurado")
         console.esperar("pasto> ")
         console.enviar("sair")
@@ -372,7 +383,7 @@ def jogar_eco_a(programa, pasta, conexao):
         console.fechar()
 
     ingles = subprocess.run(
-        [programa], input=("continue\ngo A 2\ne\n/relations\n/schema review_schedule\n"
+        [programa], input=("continue\ngo C 2\ne\n/relations\n/schema review_schedule\n"
                            "/data review_schedule\nSELECT review_date FROM sheep;\n/explanation\n/quit\n"),
         env=dict(ambiente, OVE_LANG="en"), text=True, capture_output=True, timeout=10, check=True,
     ).stdout
@@ -582,7 +593,7 @@ if __name__ == "__main__":
         jogar_transacao(sys.argv[1], temporario, banco)
 
     with tempfile.TemporaryDirectory(prefix="ovelhas-eco-a-") as temporario:
-        jogar_eco_a(sys.argv[1], temporario, banco)
+        jogar_ecos_do_pasto(sys.argv[1], temporario, banco)
 
     with tempfile.TemporaryDirectory(prefix="ovelhas-isolamento-") as temporario:
         jogar_isolamento_com_painel(sys.argv[1], temporario, banco)
