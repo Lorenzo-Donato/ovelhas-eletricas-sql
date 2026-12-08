@@ -9,7 +9,23 @@
 
 namespace {
 // O que um iniciante precisa saber sobre os erros mais comuns do PostgreSQL, por SQLSTATE.
-std::string explicarErro(std::string_view codigo) {
+std::string explicarErro(std::string_view codigo, std::string_view detalhe) {
+    if (codigo == "57014") {
+        const auto textoBaixo = minusculas(std::string(detalhe));
+        if (textoBaixo.find("statement timeout") != textoBaixo.npos
+            || textoBaixo.find("tempo limite") != textoBaixo.npos) {
+            return mensagem("O PostgreSQL encerrou a instrução pelo limite de tempo (statement_timeout). Confira junções sem condição ou recursões sem parada.",
+                            "PostgreSQL stopped the statement due to statement_timeout. Check for missing join conditions or non-terminating recursion.");
+        }
+        if (textoBaixo.find("user request") != textoBaixo.npos
+            || textoBaixo.find("solicitação do usuário") != textoBaixo.npos
+            || textoBaixo.find("pedido do usuário") != textoBaixo.npos) {
+            return mensagem("A instrução foi cancelada pelo usuário. A bancada continua pronta para o próximo comando.",
+                            "The statement was canceled at the user's request. The workbench is ready for the next command.");
+        }
+        return mensagem("O PostgreSQL interrompeu a instrução. Em uma recursão, confira a condição de parada.",
+                        "PostgreSQL stopped the statement. For a recursive query, check the stopping condition.");
+    }
     struct Explicacao {
         std::string_view codigo, pt, en;
     };
@@ -34,6 +50,10 @@ std::string explicarErro(std::string_view codigo) {
                   "PostgreSQL could not deduce a value's data type; specify it explicitly with ::type."},
         {"22P02", "Um valor não pôde ser lido como o tipo da coluna. Textos vão entre aspas simples.",
                   "A value couldn't be read as the column's type. Text values use single quotes."},
+        {"22P06", "Uso não padrão de barra invertida em texto. Prefira aspas dobradas ('') ou literais E'...' com standard_conforming_strings = on.",
+                  "Nonstandard backslash escape in a string literal. Prefer doubled quotes ('') or E'...' literals with standard_conforming_strings = on."},
+        {"22021", "Sequência de bytes inválida para a codificação UTF-8 do banco.",
+                  "Invalid byte sequence for the database UTF-8 encoding."},
         {"22012", "Divisão por zero. Use NULLIF(divisor, 0) para devolver NULL quando o denominador for zero.",
                   "Division by zero. Use NULLIF(divisor, 0) to return NULL when the denominator is zero."},
         {"22003", "Valor numérico fora da faixa do tipo. Tipos como bigint ou numeric comportam números maiores que integer.",
@@ -75,10 +95,22 @@ std::string explicarErro(std::string_view codigo) {
                   "Out of memory for this operation. Filter or reduce intermediate rows."},
         {"53400", "Limite de configuração atingido (como temp_file_limit de 64 MB). Evite cruzamentos sem condição de junção.",
                   "Configuration limit exceeded (such as the 64 MB temp_file_limit). Check for missing join conditions."},
-        {"57014", "O PostgreSQL interrompeu a instrução. Em uma recursão, confira a condição de parada.",
-                  "PostgreSQL stopped the statement. For a recursive query, check the stopping condition."},
+        {"25001", "Esta configuração de transação precisa ser definida antes da primeira consulta da transação.",
+                  "This transaction setting must be set before the first query in the transaction."},
         {"25006", "Esta missão é só de leitura: escreva uma consulta, sem alterar dados.",
                   "This mission is read-only: write a query without changing data."},
+        {"08000", "Falha de conexão com o PostgreSQL. Volte ao mapa e reabra a bancada para reconectar.",
+                  "PostgreSQL connection failure. Return to the map and reopen the console to reconnect."},
+        {"08003", "A conexão com o PostgreSQL não está ativa. Volte ao mapa e reabra a bancada.",
+                  "The PostgreSQL connection is not active. Return to the map and reopen the console."},
+        {"08006", "A conexão com o PostgreSQL foi encerrada. Volte ao mapa e reabra a bancada.",
+                  "The PostgreSQL connection was closed. Return to the map and reopen the console."},
+        {"57P01", "A sessão do PostgreSQL foi encerrada pelo servidor. Volte ao mapa para abrir outra bancada.",
+                  "The PostgreSQL session was terminated by the server. Return to the map to open a fresh console."},
+        {"57P02", "O servidor PostgreSQL reiniciou após uma falha interna. Volte ao mapa e reabra a bancada.",
+                  "The PostgreSQL server restarted after an internal crash. Return to the map and reopen the console."},
+        {"57P03", "O PostgreSQL ainda não está aceitando conexões. Aguarde um instante e tente de novo.",
+                  "PostgreSQL is not accepting connections yet. Wait a moment and try again."},
     };
     const auto it = std::ranges::find(explicacoes, codigo, &Explicacao::codigo);
     return it == std::end(explicacoes) ? std::string{} : mensagem(it->pt, it->en);
@@ -197,7 +229,7 @@ void mostrarErro(const Terminal& terminal, const Resultado& r, bool explicar) {
     if (!r.sugestao.empty()) {
         std::cout << "  " << terminal.cor(limpo(r.sugestao), "1;93") << '\n';
     }
-    if (const auto explicacao = explicarErro(r.codigo); !explicacao.empty()) {
+    if (const auto explicacao = explicarErro(r.codigo, r.erro); !explicacao.empty()) {
         terminal.paragrafo(explicacao, 2);
     }
 }

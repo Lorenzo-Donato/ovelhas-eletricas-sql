@@ -98,7 +98,7 @@ struct ContextoExtraido {
     std::vector<std::pair<std::string, std::string>> apelidos;
 };
 
-ContextoExtraido analisarPrefixo(std::string_view sql) {
+ContextoExtraido analisarPrefixo(std::string_view sql, bool stringsConformes) {
     ContextoExtraido ctx;
     std::vector<TokenContexto> tokens;
     int nivel = 0;
@@ -129,7 +129,7 @@ ContextoExtraido analisarPrefixo(std::string_view sql) {
             continue;
         }
         if (c == '\'' || c == '"') {
-            const auto fim = lexico::fimDoTexto(sql, i);
+            const auto fim = lexico::fimDoTexto(sql, i, stringsConformes);
             if (fim == sql.npos) {
                 ctx.dentroDeLiteralOuComentario = true;
                 return ctx;
@@ -425,7 +425,8 @@ std::string completarAtalho(std::string_view linhaAparadaEsquerda, Canal canal, 
 }
 }
 
-std::string complemento(std::string_view prefixo, Canal canal, std::span<const TabelaCatalogo> catalogo) {
+std::string complemento(std::string_view prefixo, Canal canal, std::span<const TabelaCatalogo> catalogo,
+                        bool stringsConformes) {
     const auto primeiroVisivel = prefixo.find_first_not_of(" \t\n\r");
     if (primeiroVisivel == prefixo.npos) {
         return {};
@@ -435,7 +436,7 @@ std::string complemento(std::string_view prefixo, Canal canal, std::span<const T
         return completarAtalho(desdeInicio, canal, catalogo);
     }
 
-    const auto contexto = analisarPrefixo(prefixo);
+    const auto contexto = analisarPrefixo(prefixo, stringsConformes);
     if (contexto.dentroDeLiteralOuComentario) {
         return {};
     }

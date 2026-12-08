@@ -203,7 +203,8 @@ FluxoSala dica(Partida& p, BancadaSql& b, std::string_view, std::string_view) {
 
 FluxoSala editorInterno(Partida& p, BancadaSql& b, std::string_view, std::string_view) {
     auto& r = b.rascunho();
-    if (auto resultado = editarEmLinhas(p.terminal, r.texto, reconheceComandoDaSala)) {
+    if (auto resultado = editarEmLinhas(p.terminal, r.texto, reconheceComandoDaSala,
+                                        b.laboratorio().stringsConformes())) {
         r.texto = std::move(resultado->texto);
         if (resultado->rodar) {
             return mostrarEnvio(p, b, b.rodarRascunho());

@@ -5,6 +5,7 @@
 #include "i18n/idioma.hpp"
 #include "motor/bancada.hpp"
 #include "sql/limites.hpp"
+#include "sql/tokenizacao.hpp"
 
 #include <pg_config.h>
 
@@ -1115,6 +1116,148 @@ bool conferirArmazenamentoDaBancada(const char* conexao) {
     return true;
 }
 
+bool conferirConfiguracoesDoParser(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    Laboratorio lab(conexao, licao({8, Grau::vigilia}));
+    if (!lab.stringsConformes()) {
+        std::cerr << "standard_conforming_strings deve iniciar ligado na bancada.\n";
+        return false;
+    }
+    const auto desliga = lab.executar("SET standard_conforming_strings = off;");
+    if (!desliga.resultados.empty() && !desliga.resultados.front().erro.empty()) {
+        std::cerr << "A bancada deve permitir alternar standard_conforming_strings na sessão.\n";
+        return false;
+    }
+    if (lab.stringsConformes()) {
+        std::cerr << "Laboratorio::stringsConformes deve refletir SET standard_conforming_strings = off.\n";
+        return false;
+    }
+    // Com standard_conforming_strings = off, 'sino\'eco' é um literal completo tanto no parser quanto no PostgreSQL.
+    if (sqlIncompleto("SELECT 'sino\\'eco';", lab.stringsConformes())) {
+        std::cerr << "O detector de instrução incompleta deve fechar literais com \\' quando standard_conforming_strings = off.\n";
+        return false;
+    }
+    const auto literal = lab.executar("SELECT 'sino\\'eco';");
+    if (literal.resultados.size() != 1 || !literal.resultados.front().erro.empty()
+        || literal.resultados.front().linhas != std::vector<Linha>{{"sino'eco"}}) {
+        std::cerr << "Com standard_conforming_strings = off, SELECT 'sino\\'eco' deve retornar sino'eco.\n";
+        return false;
+    }
+    // backslash_quote = off deve recusar \' dentro de string de escape com SQLSTATE 22P06.
+    lab.executar("SET backslash_quote = off;");
+    const auto recusado = lab.executar("SELECT 'sino\\'eco';");
+    if (recusado.resultados.size() != 1 || recusado.resultados.front().codigo != "22P06") {
+        std::cerr << "SET backslash_quote = off deve produzir SQLSTATE 22P06 para \\' em literal.\n";
+        return false;
+    }
+    // SET LOCAL dentro de transação revertida deve restaurar o estado anterior no PQparameterStatus.
+    lab.executar("RESET ALL;");
+    if (!lab.stringsConformes()) {
+        std::cerr << "RESET ALL deve restaurar standard_conforming_strings = on.\n";
+        return false;
+    }
+    lab.executar("BEGIN; SET LOCAL standard_conforming_strings = off;");
+    if (lab.stringsConformes()) {
+        std::cerr << "SET LOCAL standard_conforming_strings = off deve valer durante a transação.\n";
+        return false;
+    }
+    lab.executar("ROLLBACK;");
+    if (!lab.stringsConformes()) {
+        std::cerr << "ROLLBACK deve restaurar standard_conforming_strings = on.\n";
+        return false;
+    }
+    return true;
+}
+
+bool conferirRetomadaDeRoteiros(const char* conexao) {
+    mudarIdioma(Idioma::portugues);
+    Jornada jornada;
+    const LicaoId id{11, Grau::vigilia};
+
+    {
+        BancadaSql b(conexao, jornada, id);
+        // 1. Erro isolado fora de transação não deve poluir o histórico de retomada.
+        const auto erroPuro = b.enviar("UPDATE painel SET coluna_inexistente = 1;");
+        if (erroPuro.resultados.empty() || erroPuro.resultados.front().erro.empty()
+            || !b.rascunho().comandos.empty() || b.estatistica().errosSql != 1) {
+            std::cerr << "Falha isolada fora de transação não deve entrar no histórico de retomada.\n";
+            return false;
+        }
+
+        // 2a. Multi-instrução sem COMMIT roda em transação implícita: erro desfaz tudo e não entra no histórico.
+        const auto implicito = b.enviar(
+            "UPDATE painel SET carga = 14 WHERE circuito = 'sino'; UPDATE painel SET coluna_inexistente = 1;");
+        const bool explicouImplicita = std::ranges::any_of(implicito.alertas, [](const std::string& a) {
+            return a.find("transação implícita") != a.npos;
+        });
+        if (!explicouImplicita || !b.rascunho().comandos.empty() || cargaDoSino(b.laboratorio()) != Celula{"10"}) {
+            std::cerr << "Erro em transação implícita deve explicar o rollback e manter histórico limpo.\n";
+            return false;
+        }
+
+        // 2b. Efeito parcial real (COMMIT antes do erro) deve alertar e ser registrado para reconstrução fiel.
+        const auto parcial = b.enviar(
+            "BEGIN; UPDATE painel SET carga = 15 WHERE circuito = 'sino'; COMMIT; UPDATE painel SET coluna_inexistente = 1;");
+        const bool alertouParcial = std::ranges::any_of(parcial.alertas, [](const std::string& a) {
+            return a.find("Efeito parcial") != a.npos;
+        });
+        if (!alertouParcial || b.rascunho().comandos.size() != 1 || cargaDoSino(b.laboratorio()) != Celula{"15"}) {
+            std::cerr << "Roteiro com efeito parcial deve alertar e preservar o efeito no histórico.\n";
+            return false;
+        }
+
+        // 3. Literal ou comentário mencionando random() não é função volátil.
+        const auto literalTexto = b.enviar("SELECT 'random()' AS nota; -- clock_timestamp()");
+        const bool falsoVolatil = std::ranges::any_of(literalTexto.alertas, [](const std::string& a) {
+            return a.find("variam entre execuções") != a.npos;
+        });
+        if (falsoVolatil) {
+            std::cerr << "Literais e comentários não devem disparar alerta de função volátil.\n";
+            return false;
+        }
+
+        // 4. Função volátil real deve emitir alerta e ser contabilizada na retomada.
+        const auto volatil = b.enviar(
+            "CREATE TABLE sorteio(valor double precision, instante timestamptz);"
+            " INSERT INTO sorteio VALUES (random(), clock_timestamp());");
+        const bool alertouVolatil = std::ranges::any_of(volatil.alertas, [](const std::string& a) {
+            return a.find("variam entre execuções") != a.npos;
+        });
+        if (!alertouVolatil) {
+            std::cerr << "Envio com random()/clock_timestamp() deve emitir alerta de não determinismo.\n";
+            return false;
+        }
+
+        // 5. Efeito parcial dentro de transação abortada deve alertar sobre ROLLBACK / ROLLBACK TO.
+        const auto abortada = b.enviar(
+            "BEGIN; UPDATE painel SET carga = 77 WHERE circuito = 'sino'; SELECT 1/0;");
+        const bool alertouAbortada = std::ranges::any_of(abortada.alertas, [](const std::string& a) {
+            return a.find("transação ficou abortada") != a.npos;
+        });
+        if (!alertouAbortada || b.laboratorio().estadoDaTransacao() != PQTRANS_INERROR) {
+            std::cerr << "Falha no meio de transação deve alertar sobre transação abortada.\n";
+            return false;
+        }
+    }
+
+    // Reabre a bancada e verifica o resumo de retomada e o estado reconstruído.
+    BancadaSql retomada(conexao, jornada, id);
+    const auto& resumo = retomada.resumoRetomada();
+    if (resumo.reaplicados != 4 || resumo.comErro != 2 || resumo.comEfeitoParcial != 2 || resumo.comVolateis != 1
+        || retomada.laboratorio().estadoDaTransacao() != PQTRANS_INERROR) {
+        std::cerr << "Resumo da retomada não refletiu erros parciais, funções voláteis e transação abortada.\n";
+        return false;
+    }
+    retomada.enviar("ROLLBACK;");
+    if (retomada.laboratorio().estadoDaTransacao() != PQTRANS_IDLE
+        || cargaDoSino(retomada.laboratorio()) != Celula{"15"}) {
+        std::cerr << "Após ROLLBACK na bancada retomada, o efeito parcial anterior (15) deve permanecer.\n";
+        return false;
+    }
+    retomada.reiniciar();
+    return retomada.resumoRetomada().reaplicados == 0 && cargaDoSino(retomada.laboratorio()) == Celula{"10"};
+}
+
 }
 
 int main() {
@@ -1151,10 +1294,12 @@ int main() {
     const bool limpezaOrfaos = conferirLimpezaDeOrfaos(conexao);
     const bool permissoesPorPerfil = conferirPermissoesPorPerfil(conexao);
     const bool armazenamento = conferirArmazenamentoDaBancada(conexao);
+    const bool configuracoesParser = conferirConfiguracoesDoParser(conexao);
+    const bool retomadaRoteiros = conferirRetomadaDeRoteiros(conexao);
     return falhasPt + falhasEn + falhasPesadeloPt + falhasPesadeloEn == 0
         && limites && resultadosCompletos && equivalenciaNumerica && orcamentoDeResultados
         && protecoesDoBanco && sonhoProcedural && bancada && isolamento && rascunho
         && oficinaEmIngles && guia && conjuntos && pontes && jardim && apoteose && exemplosDidaticos && inspecao && prazo
         && isolamentoBancadas && protecaoDatasets && defesaValidador && limpezaOrfaos
-        && permissoesPorPerfil && armazenamento ? 0 : 1;
+        && permissoesPorPerfil && armazenamento && configuracoesParser && retomadaRoteiros ? 0 : 1;
 }

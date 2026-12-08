@@ -15,7 +15,7 @@ std::string maiusculas(std::string_view palavra) {
 }
 }
 
-std::vector<std::string> palavras(std::string_view sql) {
+std::vector<std::string> palavras(std::string_view sql, bool stringsConformes) {
     std::vector<std::string> tokens;
     for (std::size_t i = 0; i < sql.size();) {
         const char c = sql[i];
@@ -29,7 +29,7 @@ std::vector<std::string> palavras(std::string_view sql) {
             i = std::min(fimDoComentario(sql, i), sql.size());
         } else if (c == '\'' || c == '"') {
             tokens.emplace_back(1, c);
-            i = std::min(fimDoTexto(sql, i), sql.size());
+            i = std::min(fimDoTexto(sql, i, stringsConformes), sql.size());
         } else if (c == '$') {
             const auto marca = marcaDeCifrao(sql, i);
             i = marca.empty() ? i + 1 : std::min(fimDoCifrao(sql, i, marca), sql.size());
@@ -48,15 +48,15 @@ std::vector<std::string> palavras(std::string_view sql) {
     return tokens;
 }
 
-EstadoSql estadoSql(std::string_view sql) {
-    const auto parenteses = saldoDeParenteses(sql);
+EstadoSql estadoSql(std::string_view sql, bool stringsConformes) {
+    const auto parenteses = saldoDeParenteses(sql, stringsConformes);
     if (!parenteses) {
         return EstadoSql::textoAberto;
     }
     if (*parenteses > 0) {
         return EstadoSql::incompleto;
     }
-    const auto tokens = palavras(sql);
+    const auto tokens = palavras(sql, stringsConformes);
     if (tokens.empty() || tokens.back() == ";") {
         return EstadoSql::completo;
     }
@@ -79,7 +79,7 @@ EstadoSql estadoSql(std::string_view sql) {
         ? EstadoSql::incompleto : EstadoSql::completo;
 }
 
-std::string esqueleto(std::string_view sql) {
+std::string esqueleto(std::string_view sql, bool stringsConformes) {
     static constexpr std::string_view mantidas[] = {
         "ADD", "AFTER", "ALL", "ALTER", "ALWAYS", "ANALYZE", "AND", "ANY", "ARRAY", "ARRAY_AGG", "AS", "ASC",
         "AT", "AUTHORIZATION", "AVG", "BEFORE", "BEGIN", "BETWEEN", "BIGINT", "BOOL_AND", "BOOL_OR", "BOOLEAN",
@@ -116,7 +116,7 @@ std::string esqueleto(std::string_view sql) {
         } else if (atual.starts_with("/*")) {
             i = std::min(fimDoComentario(sql, i), sql.size());
         } else if (c == '\'' || c == '"') {
-            i = std::min(fimDoTexto(sql, i), sql.size());
+            i = std::min(fimDoTexto(sql, i, stringsConformes), sql.size());
             saida += c == '\'' ? "'___'" : "___";
         } else if (std::isdigit(static_cast<unsigned char>(c)) && (i == 0 || !caracterePalavra(sql[i - 1]))) {
             while (i < sql.size() && (std::isalnum(static_cast<unsigned char>(sql[i])) || sql[i] == '.')) {

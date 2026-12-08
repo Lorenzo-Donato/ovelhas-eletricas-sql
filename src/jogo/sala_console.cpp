@@ -7,22 +7,23 @@
 #include <iostream>
 #include <utility>
 
-std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, bool completar, std::string_view estado) {
+std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, bool completar,
+                                           std::string_view estado, bool stringsConformes) {
     auto primeira = terminal.ler(std::string(estado) + "sql> ", Canal::sql, nullptr, completar);
     if (!primeira) {
         return primeira;
     }
     bool cancelado = false;
     std::string sql = std::move(*primeira);
-    const auto terminou = [](std::string_view texto) {
-        const auto tokens = palavras(texto);
-        return !tokens.empty() && tokens.back() == ";" && !sqlIncompleto(texto);
+    const auto terminou = [stringsConformes](std::string_view texto) {
+        const auto tokens = palavras(texto, stringsConformes);
+        return !tokens.empty() && tokens.back() == ";" && !sqlIncompleto(texto, stringsConformes);
     };
     // No envio automático, uma linha completa sem ';' já vai ao banco. Numa colagem de várias
     // linhas (como a do /modelo), as seguintes já estão esperando: a instrução continua até o
     // ';', uma linha vazia ou /rodar, como uma instrução em aberto.
     const auto continuar = [&] {
-        return sqlIncompleto(sql) || (!terminou(sql) && terminal.entradaPendente());
+        return sqlIncompleto(sql, stringsConformes) || (!terminou(sql) && terminal.entradaPendente());
     };
     const auto entrada = aparar(sql);
     if (!entrada.empty() && !entrada.starts_with('/')
@@ -38,7 +39,7 @@ std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, b
                 return std::nullopt;
             }
             const auto linha = aparar(*mais);
-            if ((linha.empty() || linha.starts_with('/')) && estadoSql(sql) != EstadoSql::textoAberto) {
+            if ((linha.empty() || linha.starts_with('/')) && estadoSql(sql, stringsConformes) != EstadoSql::textoAberto) {
                 const auto comando = minusculas(linha);
                 if (comando.empty() || comando == "/rodar" || comando == "/run") {
                     if (envio != EnvioSql::delimitado) {
