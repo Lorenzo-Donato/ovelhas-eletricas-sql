@@ -97,14 +97,88 @@ std::string amostra(const std::vector<Linha>& linhas) {
     return texto;
 }
 
-// Quais linhas faltam e quais sobram, comparando como multiconjuntos.
+// Verifica se permutar as colunas de 'resultado' faz as linhas coincidirem com 'esperado'
+// (sinal clássico de SELECT col2, col1 em vez de SELECT col1, col2).
+bool colunasTrocadas(const Resultado& resultado, const Resultado& esperado) {
+    const std::size_t ncols = resultado.colunas.size();
+    if (ncols < 2 || ncols > 6 || ncols != esperado.colunas.size()
+        || resultado.linhas.empty() || resultado.linhas.size() != esperado.linhas.size()) {
+        return false;
+    }
+    std::vector<std::size_t> perm(ncols);
+    for (std::size_t i = 0; i < ncols; ++i) {
+        perm[i] = i;
+    }
+    const auto alvo = normalizar(esperado, false);
+    while (std::next_permutation(perm.begin(), perm.end())) {
+        bool tiposOk = true;
+        for (std::size_t i = 0; i < ncols; ++i) {
+            if (familia(resultado.tipos[perm[i]]) != familia(esperado.tipos[i])) {
+                tiposOk = false;
+                break;
+            }
+        }
+        if (!tiposOk) {
+            continue;
+        }
+        Resultado permutado;
+        permutado.colunas.resize(ncols);
+        permutado.tipos.resize(ncols);
+        for (std::size_t i = 0; i < ncols; ++i) {
+            permutado.colunas[i] = resultado.colunas[perm[i]];
+            permutado.tipos[i] = resultado.tipos[perm[i]];
+        }
+        permutado.linhas.reserve(resultado.linhas.size());
+        for (const auto& linha : resultado.linhas) {
+            Linha nova(ncols);
+            for (std::size_t i = 0; i < ncols; ++i) {
+                nova[i] = linha[perm[i]];
+            }
+            permutado.linhas.push_back(std::move(nova));
+        }
+        permutado.total = resultado.total;
+        if (normalizar(permutado, false) == alvo) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Quais linhas faltam e quais sobram, comparando como multiconjuntos, com diagnóstico de proximidade.
 std::string diferencas(const Resultado& resultado, const Resultado& esperado) {
     const auto veio = normalizar(resultado, false);
     const auto alvo = normalizar(esperado, false);
     std::vector<Linha> faltam, sobram;
     std::ranges::set_difference(alvo, veio, std::back_inserter(faltam));
     std::ranges::set_difference(veio, alvo, std::back_inserter(sobram));
+
     std::string texto;
+    if (veio.size() > alvo.size()) {
+        auto veioUnico = veio;
+        veioUnico.erase(std::unique(veioUnico.begin(), veioUnico.end()), veioUnico.end());
+        auto alvoUnico = alvo;
+        alvoUnico.erase(std::unique(alvoUnico.begin(), alvoUnico.end()), alvoUnico.end());
+        if (veioUnico == alvoUnico) {
+            texto += mensagem(
+                "\n   Diagnóstico: os valores distintos já batem, mas há linhas duplicadas — verifique se faltou DISTINCT, GROUP BY ou uma condição no JOIN.",
+                "\n   Diagnosis: the distinct values already match, but there are duplicate rows — check if you need DISTINCT, GROUP BY, or a tighter JOIN condition.");
+        }
+    }
+    if (sobram.empty() && !faltam.empty() && !veio.empty()) {
+        texto += mensagem("\n   Diagnóstico: todas as ", "\n   Diagnosis: all ")
+            + std::to_string(veio.size())
+            + mensagem(" linhas retornadas estão corretas, mas o filtro está restritivo demais (faltam ",
+                       " returned rows are correct, but your filter is too restrictive (missing ")
+            + std::to_string(faltam.size()) + ").";
+    } else if (faltam.empty() && !sobram.empty() && !alvo.empty()) {
+        texto += mensagem("\n   Diagnóstico: todas as ", "\n   Diagnosis: all ")
+            + std::to_string(alvo.size())
+            + mensagem(" linhas esperadas já estão presentes, mas sobram ",
+                       " expected rows are present, but there are ")
+            + std::to_string(sobram.size())
+            + mensagem(" extras — refine o WHERE, HAVING ou LIMIT.",
+                       " extra rows — refine WHERE, HAVING, or LIMIT.");
+    }
     if (!faltam.empty()) {
         texto += mensagem("\n   Faltam linhas como:", "\n   Missing rows such as:") + amostra(faltam);
     }
@@ -120,6 +194,10 @@ std::string comparar(const Resultado& resultado, const Resultado& esperado, bool
         return mensagem("Mostre ", "Show ") + std::to_string(esperado.colunas.size())
             + (esperado.colunas.size() == 1 ? mensagem(" coluna.", " column.") : mensagem(" colunas, na ordem do enunciado.", " columns in the requested order."))
             + mensagem(" Sua consulta trouxe ", " Your query returned ") + std::to_string(resultado.colunas.size()) + ".";
+    }
+    if (colunasTrocadas(resultado, esperado)) {
+        return mensagem("Os dados estão certos, mas a ordem das colunas no SELECT está trocada. Reordene as colunas conforme o enunciado.",
+                        "The values match, but the column order in SELECT is swapped. Reorder the columns to match the prompt.");
     }
     for (std::size_t i = 0; i < resultado.tipos.size(); ++i) {
         if (familia(resultado.tipos[i]) != familia(esperado.tipos[i])) {

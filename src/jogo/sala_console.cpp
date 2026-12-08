@@ -83,7 +83,11 @@ std::optional<std::string> lerInstrucaoSql(Terminal& terminal, EnvioSql envio, b
 
 namespace {
 void ajudaNormal(const Missao& missao, bool breve) {
-    std::cout << '\n' << (missao.consulta ? mensagem("  Envie a consulta para verificar.", "  Submit a query to check it.") : mensagem("  Envie SQL e use /checar para verificar o estado.", "  Run SQL and use /check to verify the database state."))
+    std::cout << '\n' << (missao.consulta
+        ? mensagem("  Envie a consulta para verificar (não há uma única forma certa: qualquer SQL equivalente que devolva o resultado exato passa).",
+                   "  Submit a query to check it (there is no single right way: any equivalent SQL returning the exact result passes).")
+        : mensagem("  Envie SQL e use /checar para verificar o estado (qualquer roteiro que atinja o estado exato pedido é aceito).",
+                   "  Run SQL and use /check to verify the database state (any script reaching the exact required state is accepted)."))
               << texto("\n  ↑↓ histórico · Tab completa · /dados · /dica · /editor · /voltar", "\n  ↑↓ history · Tab completes · /data · /hint · /editor · /back");
     if (missao.preencher) {
         std::cout << texto(" · /preencher", " · /fill");

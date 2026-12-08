@@ -33,6 +33,8 @@ void outraForma(const Partida& p, const Missao& m, const Rascunho& r) {
         return;
     }
     std::cout << '\n' << p.terminal.cor(texto("Outra forma de chegar lá", "Another way to get there"), "1;97") << '\n'
+              << p.terminal.cor(texto("  Não existe uma única consulta certa — sua solução passou por outro caminho igualmente válido:\n",
+                                      "  There is no single right query — your solution passed via another equally valid path:\n"), "2")
               << p.terminal.cor(m.exemplo, "2") << '\n';
 }
 
@@ -117,8 +119,8 @@ void restaurar(Partida& p, BancadaSql& b) {
     p.terminal.paragrafo(b.missao().recompensa);
     outraForma(p, b.missao(), b.rascunho());
     if (!p.semAjudas()) {
-        p.terminal.paragrafo(texto("Ao revisitar a sala, use /explicacao para rever o objetivo e seu modelo.",
-                                  "When you revisit the room, use /explanation to review the objective and its model."), 2);
+        p.terminal.paragrafo(texto("Ao revisitar a sala, use /explicacao para comparar outras formas de resolver e seus trade-offs no PostgreSQL.",
+                                  "When you revisit the room, use /explanation to compare alternative ways to solve it and their PostgreSQL trade-offs."), 2);
     }
     if (fazParteDoCtf(id.sala)) {
         marcosDoCtf(p, id);
