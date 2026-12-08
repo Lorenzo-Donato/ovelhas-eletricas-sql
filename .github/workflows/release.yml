@@ -79,12 +79,20 @@ jobs:
       - name: Joga pelo jogar.cmd do pacote
         shell: cmd
         run: |
+          set "LOCALAPPDATA=%RUNNER_TEMP%\ovelhas-appdata"
+          set "OVE_LANG=pt"
+          set "OVE_ANIMACAO=0"
           cd ovelhas-eletricas-windows
-          echo sair| jogar.cmd > saida.txt 2>&1
-          type saida.txt
-          findstr /c:"Novo jogo" /c:"New game" saida.txt >nul || (type "%LOCALAPPDATA%\OvelhasEletricas\servidor.log" & exit /b 1)
-          if exist .ovelhas-save del .ovelhas-save
-          del saida.txt
+          (echo 1&echo 1&echo e&echo SELECT nome, carga FROM ovelhas;&echo sair) | jogar.cmd > saida1.txt 2>&1
+          type saida1.txt
+          findstr /c:"Sinal restaurado" saida1.txt >nul || (type "%LOCALAPPDATA%\OvelhasEletricas\servidor.log" & exit /b 1)
+          if exist "%LOCALAPPDATA%\OvelhasEletricas\servidor" (echo Diretorio temporario do PostgreSQL nao foi removido. & exit /b 1)
+          if not exist "%LOCALAPPDATA%\OvelhasEletricas\.ovelhas-save" (echo Save nao foi gravado em LOCALAPPDATA. & exit /b 1)
+          (echo 1&echo sair) | jogar.cmd > saida2.txt 2>&1
+          type saida2.txt
+          findstr /c:"1/54 sinais" saida2.txt >nul || (type "%LOCALAPPDATA%\OvelhasEletricas\servidor.log" & exit /b 1)
+          if exist "%LOCALAPPDATA%\OvelhasEletricas\servidor" (echo Diretorio temporario do PostgreSQL nao foi removido na retomada. & exit /b 1)
+          del saida1.txt saida2.txt
 
       - uses: actions/upload-artifact@v5
         with:
@@ -104,11 +112,16 @@ jobs:
       - name: Joga pelo jogar.sh do pacote
         shell: bash
         run: |
+          set -euo pipefail
           useradd -m jogador
           cp -r ovelhas-eletricas-linux /home/jogador/pacote
           chown -R jogador /home/jogador/pacote
-          su jogador -c "cd /home/jogador/pacote && echo sair | ./jogar.sh" | tee saida.txt
-          grep -Eq "Novo jogo|New game" saida.txt
+          su jogador -c "cd /home/jogador/pacote && printf '1\n1\ne\nSELECT nome, carga FROM ovelhas;\nsair\n' | OVE_LANG=pt OVE_ANIMACAO=0 ./jogar.sh" | tee saida1.txt
+          grep -q "Sinal restaurado" saida1.txt
+          test -f /home/jogador/pacote/.ovelhas-save
+          su jogador -c "cd /home/jogador/pacote && printf '1\nsair\n' | OVE_LANG=pt OVE_ANIMACAO=0 ./jogar.sh" | tee saida2.txt
+          grep -q "1/54 sinais" saida2.txt
+          ! ps -u jogador -o comm= | grep -qx postgres
 
       - name: Compacta
         run: tar -czf ovelhas-eletricas-linux-x86_64.tar.gz ovelhas-eletricas-linux

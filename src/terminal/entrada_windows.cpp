@@ -27,6 +27,9 @@ std::wstring largo(std::string_view texto) {
         return {};
     }
     const int n = MultiByteToWideChar(CP_UTF8, 0, texto.data(), static_cast<int>(texto.size()), nullptr, 0);
+    if (n <= 0) {
+        return {};
+    }
     std::wstring resultado(static_cast<std::size_t>(n), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, texto.data(), static_cast<int>(texto.size()), resultado.data(), n);
     return resultado;
@@ -37,6 +40,9 @@ std::string estreito(std::wstring_view texto) {
         return {};
     }
     const int n = WideCharToMultiByte(CP_UTF8, 0, texto.data(), static_cast<int>(texto.size()), nullptr, 0, nullptr, nullptr);
+    if (n <= 0) {
+        return {};
+    }
     std::string resultado(static_cast<std::size_t>(n), '\0');
     WideCharToMultiByte(CP_UTF8, 0, texto.data(), static_cast<int>(texto.size()), resultado.data(), n, nullptr, nullptr);
     return resultado;
@@ -243,21 +249,35 @@ struct Terminal::Edicao {
                         const auto resto = complemento(estreito(std::wstring_view(buffer).substr(0, cursor)),
                                                        canal, atual, conformes);
                         if (resto.empty()) {
-                            escrever(L"");
+                            escrever(L"\a");
                         } else {
                             const auto inserido = largo(resto);
-                            buffer.insert(cursor, inserido);
-                            cursor += inserido.size();
+                            if (buffer.size() + inserido.size() <= limiteSql) {
+                                buffer.insert(cursor, inserido);
+                                cursor += inserido.size();
+                            }
                         }
                     }
                     break;
                 default:
                     if (ctrl && (c == 1 || c == 5)) { // Ctrl-A / Ctrl-E, como no terminal
                         cursor = c == 1 ? 0 : buffer.size();
+                    } else if (ctrl && c == 11) { // Ctrl-K apaga até o fim da linha
+                        buffer.erase(cursor);
                     } else if (ctrl && c == 21) { // Ctrl-U apaga até o começo
                         buffer.erase(0, cursor);
                         cursor = 0;
-                    } else if (c >= 32 || c == L'\t') {
+                    } else if (ctrl && c == 23) { // Ctrl-W apaga a palavra anterior
+                        std::size_t de = cursor;
+                        while (de > 0 && (buffer[de - 1] == L' ' || buffer[de - 1] == L'\t')) {
+                            --de;
+                        }
+                        while (de > 0 && buffer[de - 1] != L' ' && buffer[de - 1] != L'\t') {
+                            --de;
+                        }
+                        buffer.erase(de, cursor - de);
+                        cursor = de;
+                    } else if ((c >= 32 || c == L'\t') && buffer.size() < limiteSql) {
                         buffer.insert(cursor, 1, c);
                         ++cursor;
                     }
@@ -272,8 +292,10 @@ struct Terminal::Edicao {
 };
 
 Terminal::Terminal(bool animar) : interativo_(console(STD_INPUT_HANDLE) && console(STD_OUTPUT_HANDLE)), cores_(false), animar_(false) {
-    if (interativo_) {
+    if (console(STD_OUTPUT_HANDLE)) {
         SetConsoleOutputCP(CP_UTF8);
+    }
+    if (interativo_) {
         SetConsoleCP(CP_UTF8);
         const HANDLE saida = GetStdHandle(STD_OUTPUT_HANDLE);
         DWORD modo = 0;
