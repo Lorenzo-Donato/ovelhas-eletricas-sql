@@ -137,7 +137,7 @@ void desenhar(const Partida& p) {
             std::cout << texto("  horizonte abre a simulação de réplicas (", "  horizon opens the replica simulation (")
                       << j.etapasDeHorizonteVencidas << '/' << etapasDeHorizonte << ").\n";
         }
-        if (j.etapasDeHorizonteVencidas == etapasDeHorizonte) {
+        if (j.etapasDeHorizonteVencidas >= etapasFundamentaisHorizonte) {
             std::cout << texto("  apoteose abre a Cidade dos Sonhos (", "  apotheosis opens the City of Dreams (")
                       << j.etapasDaApoteoseVencidas << '/' << etapasDaApoteose << ").\n";
         }

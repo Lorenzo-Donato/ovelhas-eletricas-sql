@@ -1,5 +1,10 @@
 # Changelog
 
+## Ciência dos Sonhos 3.0 · Conciliação e defesa da recuperação
+
+- Horizonte simula uma partição com dois escritores. Relógios vetoriais preservam as duas versões concorrentes até a resolução.
+- Apoteose encerra com três decisões sobre quórum, ordem de versões e repetição segura. Saves antigos retomam a defesa depois dos objetivos já vencidos.
+
 ## Ciência dos Sonhos 3.0 · Modelagem e isolamento
 
 - Dois experimentos opcionais com PostgreSQL comparam os quatro níveis de isolamento e repetem uma transação rejeitada com `40001`. Leviatã segue disponível após os quatro experimentos iniciais.
