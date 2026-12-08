@@ -207,38 +207,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: |
-            set -euo pipefail
-            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            adb logcat -c
-            adb shell am start -W -n io.github.lorenzodonato.ovelhaseletricas/.MainActivity
-            pronto=false
-            for i in $(seq 1 45); do
-              sleep 2
-              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-              ui="$(adb shell cat /sdcard/ui.xml 2>/dev/null || true)"
-              if echo "$ui" | grep -qiE 'pronto|ready'; then
-                if echo "$ui" | grep -qiE 'nova jornada|new journey|sonham com sql|dream in sql|pasto|pasture'; then
-                  echo "==> App iniciou PostgreSQL 17 e abriu o jogo com sucesso na iteração $i!"
-                  pronto=true
-                  break
-                fi
-              fi
-              if echo "$ui" | grep -qiE '\[ERRO\]|Erro ao iniciar|Startup error'; then
-                echo "==> ERRO detectado na tela do app:" >&2
-                echo "$ui" >&2
-                adb logcat -d -t 200 >&2
-                exit 1
-              fi
-            done
-            if [[ "$pronto" != true ]]; then
-              echo "==> Timeout aguardando o jogo iniciar no emulador." >&2
-              adb shell cat /sdcard/ui.xml 2>/dev/null >&2 || true
-              adb logcat -d -t 200 >&2
-              exit 1
-            fi
-            echo "==> Trecho da tela do terminal no emulador:"
-            adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -iE 'PostgreSQL|vigília|Ovelhas|jornada|menu|pasto|1\)' | head -20 || true
+          script: bash empacotar/android-pg/smoke_emulador.sh android/app/build/outputs/apk/debug/app-debug.apk
 
   desktop-check:
     runs-on: ubuntu-latest
