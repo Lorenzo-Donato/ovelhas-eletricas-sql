@@ -3,7 +3,7 @@
 const BolsoIngles& bolsoEmIngles() {
     static constexpr BolsoIngles missoes{{
         {"The tag beneath the soot", "Íris blows dust off a cable. “Two letters and three digits. Anything else is probably soot in the scanner.”",
-         "Trim and normalize the text before testing it. The ^ and $ anchors delimit the whole string. Parentheses capture parts that regexp_matches returns as an array. Without a match the function returns zero rows, so CROSS JOIN LATERAL drops that input.\n\n"
+         "Trim and normalize the text before testing it. The ^ and $ anchors delimit the whole string. Quantifiers control repetition: + requires one or more, {n} requires exactly n occurrences (e.g. [A-Z]{2} matches two letters), and ? makes the preceding item optional (0 or 1 occurrence). Parentheses capture parts that regexp_matches returns as an array. Without a match the function returns zero rows, so CROSS JOIN LATERAL drops that input.\n\n"
          "Run SELECT parts[1], parts[2]::integer FROM regexp_matches('T-07', '^([A-Z])-([0-9]+)$') AS m(parts); to get T and 7. Array positions start at 1.",
          "Show id, uppercase prefix and integer number for valid tags. Trim spaces and normalize case before accepting exactly two A–Z letters, a hyphen and three digits. Exclude NULL and invalid tags. Sort by id.",
          "CROSS JOIN LATERAL to regexp_matches on UPPER(BTRIM(...)). The first capture is the prefix and the second is the number.",

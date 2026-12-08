@@ -6,7 +6,7 @@ Missao etiquetas() {
     return desafio({
         "A etiqueta sob a fuligem", "BTRIM / UPPER / regexp_matches", "Íris",
         "Íris sopra a fuligem de um cabo. «A etiqueta tem duas letras e três números. O resto parece poeira do scanner.»",
-        "Limpe e normalize o texto antes do teste. As âncoras ^ e $ delimitam a string inteira. Parênteses capturam partes que regexp_matches devolve em um array. Sem correspondência, a função devolve zero linhas, então CROSS JOIN LATERAL descarta essa entrada.\n\n"
+        "Limpe e normalize o texto antes do teste. As âncoras ^ e $ delimitam a string inteira. Quantificadores controlam repetições: + exige um ou mais, {n} exige exatamente n ocorrências (ex.: [A-Z]{2} exige duas letras) e ? torna o item anterior opcional (0 ou 1 ocorrência). Parênteses capturam partes que regexp_matches devolve em um array. Sem correspondência, a função devolve zero linhas, então CROSS JOIN LATERAL descarta essa entrada.\n\n"
         "Execute SELECT parts[1], parts[2]::integer FROM regexp_matches('T-07', '^([A-Z])-([0-9]+)$') AS m(parts); O resultado é T e 7. A contagem de posições do array começa em 1.",
         "Mostre id, prefixo em maiúsculas e número inteiro das etiquetas válidas. Ignore espaços nas pontas. Depois de normalizar a caixa, aceite exatamente duas letras de A a Z, um hífen e três dígitos. Descarte NULL e formatos inválidos. Ordene pelo id.",
         "leituras(id, leitura_bruta). Exemplo de placa válida: 'rx-007'.",

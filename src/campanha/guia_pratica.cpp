@@ -154,18 +154,25 @@ constexpr PraticaSql escalar{
     "( SELECT"};
 constexpr PraticaSql existencia{
     estacoes,
-    "SELECT st.name FROM stations AS st\n"
-    "WHERE EXISTS (SELECT 1 FROM signals AS sg WHERE sg.station_id = st.id)\nORDER BY st.name;",
-    "SELECT st.name FROM stations AS st\n"
-    "WHERE NOT EXISTS (SELECT 1 FROM signals AS sg WHERE sg.station_id = st.id)\nORDER BY st.name;",
+    "SELECT stations.name FROM stations\n"
+    "WHERE EXISTS (\n"
+    "    SELECT 1 FROM signals WHERE signals.station_id = stations.id\n"
+    ")\nORDER BY stations.name;",
+    "SELECT stations.name FROM stations\n"
+    "WHERE NOT EXISTS (\n"
+    "    SELECT 1 FROM signals WHERE signals.station_id = stations.id\n"
+    ")\nORDER BY stations.name;",
     "NOT EXISTS"};
 constexpr PraticaSql juncaoCompleta{
     estacoes,
-    "SELECT st.name, sg.label\nFROM stations AS st FULL OUTER JOIN signals AS sg ON st.id = sg.station_id\n"
-    "ORDER BY st.name NULLS LAST, sg.label NULLS LAST;",
-    "SELECT COALESCE(st.id, sg.station_id) AS id, st.name, sg.label\n"
-    "FROM stations AS st FULL OUTER JOIN signals AS sg ON st.id = sg.station_id\n"
-    "ORDER BY id NULLS LAST, sg.label NULLS LAST;",
+    "SELECT stations.name, signals.label\n"
+    "FROM stations\n"
+    "FULL OUTER JOIN signals ON stations.id = signals.station_id\n"
+    "ORDER BY stations.name NULLS LAST, signals.label NULLS LAST;",
+    "SELECT COALESCE(stations.id, signals.station_id) AS id, stations.name, signals.label\n"
+    "FROM stations\n"
+    "FULL OUTER JOIN signals ON stations.id = signals.station_id\n"
+    "ORDER BY id NULLS LAST, signals.label NULLS LAST;",
     "FULL"};
 
 constexpr PraticaSql instantes{
@@ -186,72 +193,87 @@ constexpr PraticaSql cte{
     "    SELECT station_id FROM signals WHERE charge IS NOT NULL\n"
     "), totals AS (\n"
     "    SELECT station_id, COUNT(*) AS readings FROM measured GROUP BY station_id\n"
-    ")\nSELECT st.name, COALESCE(t.readings, 0) AS readings\n"
-    "FROM stations AS st LEFT JOIN totals AS t ON t.station_id = st.id\n"
-    "ORDER BY st.name;",
+    ")\nSELECT stations.name, COALESCE(totals.readings, 0) AS readings\n"
+    "FROM stations LEFT JOIN totals ON totals.station_id = stations.id\n"
+    "ORDER BY stations.name;",
     "WITH"};
 
 constexpr PraticaSql granularidade{
     usinas,
-    "SELECT st.name, COALESCE(SUM(t.mw), 0) AS inflated_mw, COUNT(a.id) AS inflated_alerts\n"
-    "FROM stations AS st\n"
-    "LEFT JOIN turbines AS t ON t.station_id = st.id\n"
-    "LEFT JOIN alerts AS a ON a.station_id = st.id\n"
-    "GROUP BY st.id, st.name\n"
-    "ORDER BY st.name;",
+    "SELECT stations.name,\n"
+    "       COALESCE(SUM(turbines.mw), 0) AS inflated_mw,\n"
+    "       COUNT(alerts.id) AS inflated_alerts\n"
+    "FROM stations\n"
+    "LEFT JOIN turbines ON turbines.station_id = stations.id\n"
+    "LEFT JOIN alerts   ON alerts.station_id = stations.id\n"
+    "GROUP BY stations.id, stations.name\n"
+    "ORDER BY stations.name;",
     "WITH power_by_station AS (\n"
     "    SELECT station_id, SUM(mw) AS total_mw FROM turbines GROUP BY station_id\n"
     "), alerts_by_station AS (\n"
     "    SELECT station_id, COUNT(*) AS alert_count FROM alerts GROUP BY station_id\n"
-    ")\nSELECT st.name, COALESCE(p.total_mw, 0) AS total_mw, COALESCE(a.alert_count, 0) AS alert_count\n"
-    "FROM stations AS st\n"
-    "LEFT JOIN power_by_station AS p ON p.station_id = st.id\n"
-    "LEFT JOIN alerts_by_station AS a ON a.station_id = st.id\n"
-    "ORDER BY st.name;",
+    ")\nSELECT stations.name,\n"
+    "       COALESCE(power_by_station.total_mw, 0) AS total_mw,\n"
+    "       COALESCE(alerts_by_station.alert_count, 0) AS alert_count\n"
+    "FROM stations\n"
+    "LEFT JOIN power_by_station  ON power_by_station.station_id = stations.id\n"
+    "LEFT JOIN alerts_by_station ON alerts_by_station.station_id = stations.id\n"
+    "ORDER BY stations.name;",
     "WITH"};
 
 constexpr PraticaSql chavesCompostas{
     escalas,
-    "SELECT sector_code, slot_no, r.capacity, a.operator_name\n"
-    "FROM racks AS r\n"
-    "JOIN assignments AS a USING (sector_code, slot_no)\n"
-    "ORDER BY sector_code, slot_no, a.operator_name;",
-    "SELECT sector_code, slot_no, r.capacity, COUNT(a.operator_name) AS operators\n"
-    "FROM racks AS r\n"
-    "LEFT JOIN assignments AS a USING (sector_code, slot_no)\n"
-    "GROUP BY sector_code, slot_no, r.capacity\n"
+    "SELECT sector_code, slot_no, racks.capacity, assignments.operator_name\n"
+    "FROM racks\n"
+    "JOIN assignments USING (sector_code, slot_no)\n"
+    "ORDER BY sector_code, slot_no, assignments.operator_name;",
+    "SELECT sector_code, slot_no, racks.capacity, COUNT(assignments.operator_name) AS operators\n"
+    "FROM racks\n"
+    "LEFT JOIN assignments USING (sector_code, slot_no)\n"
+    "GROUP BY sector_code, slot_no, racks.capacity\n"
     "ORDER BY sector_code, slot_no;",
     "USING"};
 
 constexpr PraticaSql filtroNaJuncao{
     estacoes,
-    "SELECT st.name, sg.label\n"
-    "FROM stations AS st LEFT JOIN signals AS sg ON sg.station_id = st.id AND sg.charge >= 60\n"
-    "ORDER BY st.name, sg.label;",
-    "SELECT st.name, COUNT(sg.label) AS readings\n"
-    "FROM stations AS st LEFT JOIN signals AS sg ON sg.station_id = st.id AND sg.charge >= 40\n"
-    "GROUP BY st.id, st.name ORDER BY st.name;",
+    "SELECT stations.name, signals.label\n"
+    "FROM stations\n"
+    "LEFT JOIN signals ON signals.station_id = stations.id AND signals.charge >= 60\n"
+    "ORDER BY stations.name, signals.label;",
+    "SELECT stations.name, COUNT(signals.label) AS readings\n"
+    "FROM stations\n"
+    "LEFT JOIN signals ON signals.station_id = stations.id AND signals.charge >= 40\n"
+    "GROUP BY stations.id, stations.name\n"
+    "ORDER BY stations.name;",
     "LEFT"};
 
 constexpr PraticaSql semijuncao{
     estacoes,
-    "SELECT st.name FROM stations AS st\n"
-    "WHERE EXISTS (SELECT 1 FROM signals AS sg WHERE sg.station_id = st.id AND sg.charge >= 90)\n"
-    "ORDER BY st.name;",
-    "SELECT st.name FROM stations AS st\n"
-    "WHERE EXISTS (SELECT 1 FROM signals AS sg WHERE sg.station_id = st.id AND sg.charge >= 40)\n"
-    "ORDER BY st.name;",
+    "SELECT stations.name FROM stations\n"
+    "WHERE EXISTS (\n"
+    "    SELECT 1 FROM signals\n"
+    "    WHERE signals.station_id = stations.id AND signals.charge >= 90\n"
+    ")\nORDER BY stations.name;",
+    "SELECT stations.name FROM stations\n"
+    "WHERE EXISTS (\n"
+    "    SELECT 1 FROM signals\n"
+    "    WHERE signals.station_id = stations.id AND signals.charge >= 40\n"
+    ")\nORDER BY stations.name;",
     "EXISTS"};
 
 constexpr PraticaSql muitosParaMuitos{
     equipes,
-    "SELECT b.name AS bridge, c.name AS crew\n"
-    "FROM bridge_crews AS bc JOIN bridges AS b ON b.id = bc.bridge_id\n"
-    "JOIN crews AS c ON c.id = bc.crew_id ORDER BY b.name, bc.crew_id;",
-    "SELECT b.name AS bridge, COUNT(c.id) AS crew_count\n"
-    "FROM bridges AS b LEFT JOIN bridge_crews AS bc ON bc.bridge_id = b.id\n"
-    "LEFT JOIN crews AS c ON c.id = bc.crew_id\n"
-    "GROUP BY b.id, b.name ORDER BY b.name;",
+    "SELECT bridges.name AS bridge, crews.name AS crew\n"
+    "FROM bridge_crews\n"
+    "JOIN bridges ON bridges.id = bridge_crews.bridge_id\n"
+    "JOIN crews   ON crews.id   = bridge_crews.crew_id\n"
+    "ORDER BY bridges.name, bridge_crews.crew_id;",
+    "SELECT bridges.name AS bridge, COUNT(crews.id) AS crew_count\n"
+    "FROM bridges\n"
+    "LEFT JOIN bridge_crews ON bridge_crews.bridge_id = bridges.id\n"
+    "LEFT JOIN crews        ON crews.id = bridge_crews.crew_id\n"
+    "GROUP BY bridges.id, bridges.name\n"
+    "ORDER BY bridges.name;",
     "JOIN"};
 
 constexpr FichaSql ficha(const PraticaSql& pratica, std::string_view titulo, std::string_view ideia,
@@ -263,133 +285,203 @@ constexpr FichaSql ficha(const PraticaSql& pratica, std::string_view titulo, std
 std::span<const FichaSql> fichasDePraticaSql() {
     static constexpr std::array pt{
         ficha(uniao, "UNION · um catálogo sem duplicatas",
-              "Escreva um SELECT de cada lado do UNION. O PostgreSQL combina as linhas na vertical e mantém uma única cópia de cada linha completa. Os SELECTs precisam devolver o mesmo número de colunas, com tipos compatíveis na mesma posição. Use ORDER BY no fim para ordenar tudo.",
+              "As tabelas radio_a(code, sector) e radio_b(code, sector) guardam transmissões captadas por dois rádios distintos. "
+              "UNION empilha verticalmente o resultado de dois SELECTs e remove automaticamente linhas inteiras repetidas (mesmo se a repetição já existia dentro de radio_a ou entre radio_a e radio_b). "
+              "Os dois SELECTs precisam devolver a mesma quantidade de colunas com tipos compatíveis na mesma posição; os nomes das colunas vêm do primeiro SELECT e o ORDER BY final ordena o conjunto combinado. "
+              "No exemplo (r), os setores das duas tabelas aparecem sem repetições, com NULL no fim.",
               "Liste em uma coluna todos os códigos que aparecem em radio_a ou em radio_b. Use UNION para mostrar cada código uma vez. Ordene por code.",
               "Selecione code nas duas tabelas. Escreva UNION entre os SELECTs e coloque um único ORDER BY code ao final."),
         ficha(uniaoComCopias, "UNION ALL · uma linha por leitura",
-              "UNION ALL reúne as linhas preservando todas as cópias, inclusive quando a mesma linha aparece várias vezes numa única fonte. Use quando cada linha representa uma ocorrência que precisa ser contada.",
+              "Usando as mesmas tabelas radio_a(code, sector) e radio_b(code, sector), UNION ALL empilha todas as linhas dos dois SELECTs sem gastar tempo deduplicando e preservando cada ocorrência. "
+              "Use UNION ALL sempre que cada linha representar um evento real que precisa ser contado (ou quando você já sabe que os conjuntos não se sobrepõem). "
+              "Compare o resultado de r aqui com a ficha 10: setores repetidos aparecem tantas vezes quantas foram captados nos dois rádios.",
               "Mostre code de todas as leituras em radio_a e radio_b. Use UNION ALL para manter cada ocorrência e ordene por code.",
               "Use o mesmo formato da união simples, com UNION ALL no meio. O exemplo mantém setores repetidos de propósito."),
         ficha(intersecao, "INTERSECT · só o que aparece dos dois lados",
-              "INTERSECT devolve as linhas completas que aparecem nas duas consultas. Por padrão, cada linha em comum aparece uma vez. INTERSECT ALL mantém tantas cópias quantas forem compartilhadas pelos dois lados.",
+              "Sobre radio_a(code, sector) e radio_b(code, sector), INTERSECT devolve apenas as linhas completas que existem simultaneamente nos dois resultados. "
+              "Por padrão cada linha compartilhada sai uma única vez (INTERSECT ALL preserva o mínimo de cópias presentes nos dois lados). Valores NULL são tratados como iguais entre si pelo INTERSECT. "
+              "No exemplo (r), saem somente os setores registrados tanto em radio_a quanto em radio_b.",
               "Mostre code dos códigos detectados pelos dois rádios, uma vez cada. Use INTERSECT e ordene por code.",
               "Selecione code separadamente de radio_a e radio_b. O operador entre os SELECTs faz a comparação."),
         ficha(diferenca, "EXCEPT · o que sobra à esquerda",
-              "EXCEPT retira do resultado da esquerda as linhas que também aparecem à direita. A direção importa. Por padrão, a saída elimina duplicatas. EXCEPT ALL desconta uma cópia por ocorrência à direita.",
+              "Aqui existem três tabelas: radio_a(code, sector), radio_b(code, sector) e closed_signals(code) (códigos já encerrados). "
+              "A EXCEPT B devolve as linhas de A que NÃO aparecem em B, eliminando duplicatas (EXCEPT ALL desconta uma cópia por ocorrência em B). "
+              "A ordem importa: radio_b EXCEPT radio_a devolve o que só o rádio B ouviu, enquanto radio_a EXCEPT closed_signals devolve o que o rádio A ouviu e ainda não foi encerrado.",
               "Liste os códigos de radio_a que não aparecem em closed_signals. Use EXCEPT e devolva cada code uma vez, em ordem crescente.",
               "Ponha SELECT code FROM radio_a à esquerda e SELECT code FROM closed_signals à direita. Ordene o resultado final."),
         ficha(distintos, "DISTINCT · o que torna uma linha única",
-              "SELECT DISTINCT remove duplicatas das colunas selecionadas em conjunto. Um código pode aparecer duas vezes se foi registrado em setores diferentes. O exemplo seleciona apenas o setor, então cada setor aparece uma vez.",
+              "Em radio_a(code, sector), o mesmo código pode aparecer várias vezes — às vezes no mesmo setor (duplicata exata, como 'A-12' em 'N') e às vezes em setores diferentes ('A-12' em 'N' e em 'S'). "
+              "SELECT DISTINCT olha a combinação COMPLETA de todas as colunas listadas no SELECT: DISTINCT sector devolve um setor por linha, enquanto DISTINCT code, sector mantém um código duas vezes se ele apareceu em dois setores diferentes. "
+              "Duas linhas com NULL na mesma coluna são consideradas iguais para DISTINCT.",
               "Mostre code e sector de radio_a sem repetir o mesmo par. Preserve códigos com mais de um setor. Ordene por code e depois por sector, com NULL no fim.",
               "Use SELECT DISTINCT code, sector. A segunda coluna participa da deduplicação e do desempate."),
-        ficha(padroes, "LIKE e ILIKE · padrões de texto",
-              "LIKE compara texto com um padrão. % representa zero ou mais caracteres e _ representa um caractere. ILIKE, no PostgreSQL, faz a comparação sem distinguir maiúsculas de minúsculas.",
+        ficha(padroes, "LIKE, ILIKE e curingas do SQL (% e _ vs ?)",
+              "As tabelas radio_a(code, sector) e radio_b(code, sector) guardam códigos de rádio como 'A-12', 'rx-12', 'RX-AB' e 'RX-123'. "
+              "LIKE compara texto contra um padrão usando dois curingas: '%' casa ZERO ou mais caracteres quaisquer (como '*' no terminal) e '_' (sublinhado) casa EXATAMENTE UM caractere qualquer. "
+              "Atenção importante: no SQL padrão e no PostgreSQL, o curinga de um caractere é '_', e NÃO '?' (usado em glob de shell ou Access; no PostgreSQL, '?' aparece em expressões regulares como opcional '0 ou 1' — veja a ficha 4 — e em operadores JSONB). "
+              "LIKE diferencia maiúsculas de minúsculas ('rx-12' não casa com 'RX-%'); ILIKE é a versão do PostgreSQL que ignora maiúsculas/minúsculas. Para buscar '%' ou '_' literais, escape com barra invertida (ou ESCAPE '\\').",
               "Em radio_b, mostre code de cada leitura que começa com RX- e tem exatamente dois caracteres depois do hífen. Use ILIKE, mantenha repetições e ordene por code.",
-              "O padrão deve usar dois sublinhados depois do hífen. Use uma condição WHERE sobre code."),
+              "O padrão 'RX-__' usa dois sublinhados (_) depois do hífen para exigir exatamente dois caracteres. Aplique WHERE code ILIKE 'RX-__'."),
         ficha(escalar, "Subconsulta escalar · comparar com a média",
-              "Uma subconsulta escalar entra numa expressão entre parênteses. Devolve uma coluna e no máximo uma linha. Sem linhas, o valor é NULL. Aqui AVG produz uma linha e ignora cargas NULL.",
+              "A tabela signals(station_id, label, charge) registra sinais com rótulo e carga numérica (algumas cargas podem ser NULL). "
+              "Uma subconsulta escalar fica entre parênteses e deve devolver exatamente 1 coluna e no máximo 1 linha (se devolver 0 linhas, vale NULL; se devolver 2+, ocorre erro 21000). "
+              "No exemplo (r), (SELECT AVG(charge) FROM signals) calcula primeiro a média global (ignorando NULL) e depois o WHERE compara cada linha de signals contra esse número único.",
               "Mostre label e charge dos sinais com carga acima da média de todos os sinais em signals. Calcule a média em uma subconsulta e ordene por label.",
               "Compare charge com (SELECT AVG(charge) FROM signals). Inverter o operador do exemplo muda quais leituras passam."),
-        ficha(existencia, "EXISTS e NOT EXISTS · testar se há uma linha",
-              "IN (SELECT ...) procura um valor entre as linhas de uma coluna. EXISTS testa se a subconsulta devolve alguma linha. Uma subconsulta correlacionada pode usar valores da consulta externa. Com NOT EXISTS, cada estação passa se nenhum sinal combina com seu ID. NOT IN pode dar NULL quando a lista contém NULL e não há correspondência.",
+        ficha(existencia, "EXISTS e NOT EXISTS · testar se há correspondência",
+              "Temos stations(id, name) (todas as estações) e signals(station_id, label, charge) (sinais recebidos, alguns sem estação ou com station_id NULL). "
+              "EXISTS (SELECT 1 FROM ...) retorna true assim que encontra pelo menos UMA linha correspondente na subconsulta correlacionada (onde signals.station_id = stations.id referencia a tabela externa stations), sem multiplicar linhas da consulta externa. "
+              "NOT EXISTS retorna true quando NENHUMA linha casa — e funciona corretamente mesmo quando signals.station_id contém NULL! Já NOT IN (SELECT station_id FROM signals) falha silenciosamente devolvendo 0 linhas se houver um único NULL na subconsulta.",
               "Liste name das estações que não têm sinal correspondente. Use NOT EXISTS para comparar as tabelas pelo ID da estação e ordene por name.",
               "Dê aliases a stations e signals. Use a mesma comparação de station_id com id do exemplo, agora dentro de NOT EXISTS."),
         ficha(juncaoCompleta, "FULL OUTER JOIN · preservar os dois lados",
-              "FULL OUTER JOIN preserva as correspondências e as linhas sem par dos dois lados. Onde falta um par, as colunas desse lado ficam NULL. Neste exemplo há estações sem sinais e sinais sem uma estação correspondente.",
-              "Mostre id da estação, name e label usando FULL OUTER JOIN. Use COALESCE(st.id, sg.station_id) AS id para recuperar o ID disponível. Ordene por id e label, ambos com NULLS LAST.",
+              "Em stations(id, name) há estações sem sinal (como West = 3) e em signals(station_id, label, charge) há sinais órfãos (station_id = 9 não existe em stations, e 'quiet' tem station_id NULL). "
+              "INNER JOIN só mostra quem casa; LEFT JOIN preserva stations; FULL OUTER JOIN preserva TODOS os registros dos dois lados, preenchendo com NULL as colunas do lado que ficou sem par. "
+              "Quando precisa exibir o ID vindo de qualquer lado disponível, use COALESCE(stations.id, signals.station_id).",
+              "Mostre id da estação, name e label usando FULL OUTER JOIN. Use COALESCE(stations.id, signals.station_id) AS id para recuperar o ID disponível. Ordene por id e label, ambos com NULLS LAST.",
               "Use a ligação do exemplo e adicione o ID com COALESCE. O id de um sinal cujo station_id é NULL continua NULL."),
-        ficha(instantes, "TIMESTAMP, TIMESTAMPTZ e Instant",
-              "TIMESTAMP guarda a leitura de um relógio local. Com o fuso da estação, AT TIME ZONE transforma essa leitura em TIMESTAMPTZ e identifica um instante na linha do tempo, o mesmo conceito de java.time.Instant. O PostgreSQL exibe TIMESTAMPTZ no fuso da sessão. Para o dia local do registro, extraia o DATE da leitura local.",
+        ficha(instantes, "TIMESTAMP, TIMESTAMPTZ e AT TIME ZONE",
+              "A tabela time_logs(label, wall_time, station_zone, recorded_at) compara o relógio local da estação (wall_time, tipo TIMESTAMP sem fuso) com o instante absoluto gravado no servidor (recorded_at, tipo TIMESTAMPTZ, equivalente a java.time.Instant). "
+              "AT TIME ZONE funciona nos dois sentidos: aplicado a um TIMESTAMP sem fuso — (wall_time AT TIME ZONE station_zone) — ele interpreta aquele horário local no fuso indicado e produz um TIMESTAMPTZ comparável diretamente com recorded_at. "
+              "Aplicado a um TIMESTAMPTZ (recorded_at AT TIME ZONE 'UTC'), converte o instante para o relógio local daquele fuso. Para obter o dia local da estação, use wall_time::date.",
               "Liste label e a data local das leituras em que wall_time, interpretado no fuso station_zone, representa o mesmo instante de recorded_at. Ordene por label.",
               "Compare (wall_time AT TIME ZONE station_zone) com recorded_at. Na saída, use wall_time::date para preservar o dia da estação."),
         ficha(cte, "CTE com WITH · nomear as etapas da consulta",
-              "Uma CTE (Common Table Expression) dá nome ao resultado de uma etapa, que pode aparecer no FROM da consulta principal ou de outra CTE. Esse nome só existe na instrução atual. No exemplo, strong guarda uma linha por sinal com carga de pelo menos 60. Para conferir a CTE, troque o SELECT final por SELECT * FROM strong. Pré-agregar em uma CTE também permite chegar a uma linha por estação antes de juntar com outros dados. Uma CTE ajuda a organizar a lógica; o plano do PostgreSQL decide como executar a consulta, e usar WITH por si só não garante ganho de desempenho.",
+              "Uma CTE (Common Table Expression) define uma tabela temporária nomeada com WITH nome AS (SELECT ...) que existe apenas durante aquela instrução SQL e pode ser lida no FROM da consulta principal ou de outra CTE seguinte. "
+              "Sobre stations(id, name) e signals(station_id, label, charge), o exemplo (r) cria a CTE strong contendo apenas sinais com carga >= 60 e depois lista seus rótulos. "
+              "No exercício, encadeie CTEs para primeiro filtrar/contar sinais por station_id (1 linha por estação) e só depois fazer LEFT JOIN em stations com COALESCE(..., 0), mantendo estações sem leitura.",
               "Mostre name e o número de leituras com carga conhecida para cada estação, inclusive estações com zero. Use WITH e ordene por name. Ignore leituras sem uma estação cadastrada.",
               "Separe as leituras com carga em uma CTE e conte por station_id. Na consulta final, preserve stations com LEFT JOIN e use COALESCE para exibir zero."),
         ficha(granularidade, "Granularidade e fan-out · cruzar duas relações 1:N",
-              "Cada tabela tem uma granularidade: o que uma única linha representa. Quando stations se liga a duas tabelas 1:N independentes (turbines e alerts), juntar as três de uma vez multiplica cada turbina por cada alerta da mesma estação (fan-out). Rode o exemplo com r: North tem 70 MW (30 + 40) e 3 alertas, mas o JOIN direto produz 2 × 3 = 6 linhas e infla a soma para 210 MW! Para preservar a verdade dos dados, agregue cada ramo separadamente até ter uma linha por station_id antes de juntar.",
+              "Cada tabela tem uma granularidade (o que 1 linha representa): stations(id, name) tem 1 linha por estação, enquanto turbines(id, station_id, mw) e alerts(id, station_id, kind) são duas tabelas 1:N independentes ligadas à mesma estação. "
+              "Rode o exemplo com r para ver o erro de fan-out acontecendo: North tem 2 turbinas (30 + 40 = 70 MW) e 3 alertas, mas fazer LEFT JOIN nas duas tabelas juntas multiplica 2 × 3 = 6 linhas e infla a soma para 210 MW! "
+              "A solução correta é pré-agregar cada ramo em uma CTE separada (GROUP BY station_id) para reduzir ambos à granularidade de 1 linha por estação ANTES de juntar com stations.",
               "Mostre name, a soma real de mw das turbinas e a contagem real de alertas para cada estação em stations (exibindo 0 quando não houver turbinas ou alertas). Use WITH para pré-agregar na granularidade da estação e ordene por name.",
               "Crie uma CTE que some mw por station_id em turbines e outra que conte linhas por station_id em alerts. Depois faça LEFT JOIN das duas CTEs a partir de stations e aplique COALESCE(..., 0)."),
         ficha(chavesCompostas, "Chaves compostas e USING · identidade em várias colunas",
-              "Nem toda entidade usa um id isolado: em racks, a chave primária é o par (sector_code, slot_no), porque o slot 1 existe tanto no setor N quanto no setor S. A tabela associativa assignments referencia as duas colunas na chave estrangeira. Juntar apenas por slot_no misturaria setores distintos! A cláusula USING (sector_code, slot_no) exige igualdade no par completo e expõe cada coluna da chave uma única vez no resultado.",
+              "Em racks(sector_code, slot_no, capacity), a chave primária é o par (sector_code, slot_no), porque o slot 1 existe no setor 'N', no setor 'S' e no setor 'W'. "
+              "A tabela assignments(sector_code, slot_no, operator_name) referencia as duas colunas juntas. Se você fizer JOIN usando só slot_no, operadores do setor N vão se misturar com o rack do setor S! "
+              "Escrever USING (sector_code, slot_no) exige igualdade no par completo e devolve cada coluna da chave uma única vez (sem precisar escrever racks.sector_code).",
               "Para cada bancada em racks, mostre sector_code, slot_no, capacity e quantos operadores estão alocados nela em assignments (0 quando não houver nenhum). Use LEFT JOIN ... USING (sector_code, slot_no) e ordene por sector_code e slot_no.",
-              "Faça LEFT JOIN assignments AS a USING (sector_code, slot_no) a partir de racks AS r, agrupe por sector_code, slot_no e r.capacity, e conte a.operator_name (que vale 0 nas bancadas sem operador)."),
+              "Faça LEFT JOIN assignments USING (sector_code, slot_no) a partir de racks, agrupe por sector_code, slot_no e racks.capacity, e conte assignments.operator_name (que vale 0 nas bancadas sem operador)."),
         ficha(filtroNaJuncao, "LEFT JOIN · filtrar as correspondências em ON",
-              "O LEFT JOIN inclui todas as estações. O filtro em ON decide quais sinais correspondem. Uma estação que só tem sinais fracos aparece com NULL nas colunas do sinal. COUNT(label) conta os sinais encontrados e devolve zero nessa estação. Um filtro em WHERE aplicado à carga depois da junção elimina essa linha.",
+              "Sobre stations(id, name) e signals(station_id, label, charge), queremos preservar TODAS as estações (North, South e West) mesmo quando nenhuma leitura atinge o corte de carga. "
+              "No exemplo (r), colocar AND signals.charge >= 60 dentro do ON faz apenas sinais fortes casarem; estações sem sinal forte (South e West) continuam no resultado com signals.label = NULL. "
+              "Ao agrupar por estação no exercício, COUNT(signals.label) ignora NULL e produz 0 para essas estações (ao passo que COUNT(*) contaria 1 linha!). Se o filtro fosse posto no WHERE, South e West sumiriam.",
               "Mostre name e a quantidade de sinais com charge de pelo menos 40 para cada estação, inclusive com zero. Use LEFT JOIN e ordene por name.",
-              "Inclua sg.charge >= 40 na condição ON, agrupe por estação e conte sg.label."),
+              "Inclua signals.charge >= 40 na condição ON, agrupe por estação e conte signals.label."),
         ficha(semijuncao, "Semijunção com EXISTS · basta uma correspondência",
-              "Use EXISTS quando só precisa saber se há algum registro correspondente. A subconsulta decide se cada estação entra no resultado. Dez sinais fortes da mesma estação produzem a mesma resposta verdadeira e a estação aparece uma vez. Veja a ficha 17 para o teste de ausência com NOT EXISTS.",
+              "Sobre stations(id, name) e signals(station_id, label, charge), um JOIN direto repetiria o nome da estação se ela tivesse dois ou dez sinais fortes, obrigando a usar DISTINCT. "
+              "A semijunção com WHERE EXISTS (SELECT 1 FROM signals WHERE signals.station_id = stations.id AND signals.charge >= ...) apenas responde sim/não para cada linha de stations: basta existir um sinal compatível para a estação aparecer exatamente uma vez. "
+              "Veja a ficha 17 para o caso inverso (ausência de correspondência com NOT EXISTS).",
               "Liste name de cada estação que tenha pelo menos um sinal com charge de pelo menos 40. Use EXISTS, devolva cada estação uma vez e ordene por name.",
               "Use a mesma correlação por station_id do exemplo e aplique o novo limite de carga dentro da subconsulta."),
         ficha(muitosParaMuitos, "Muitos para muitos · ler a tabela de vínculos",
-              "Uma ponte pode ter várias equipes, e uma equipe pode cuidar de várias pontes. Bridge_crews guarda uma linha por par de IDs. O exemplo atravessa essa tabela para mostrar os nomes. Duas equipes podem ter o mesmo nome e ainda ser entidades diferentes.",
+              "Numa relação muitos-para-muitos (N:N), uma ponte em bridges(id, name) pode ter várias equipes e uma equipe em crews(id, name) pode atender várias pontes. "
+              "A tabela associativa bridge_crews(bridge_id, crew_id) liga os dois lados guardando uma linha por vínculo. "
+              "O exemplo (r) atravessa bridge_crews com dois JOINs para exibir os pares ponte e equipe. "
+              "No exercício, comece por bridges com LEFT JOIN para manter pontes sem equipe (como Pier = 0) e conte pelo ID (não pelo nome, pois duas equipes distintas podem ter o mesmo nome!).",
               "Mostre o nome de cada ponte e a quantidade de equipes alocadas a ela, inclusive com zero. Use JOIN para percorrer os vínculos em bridge_crews e ordene pelo nome da ponte.",
               "Comece em bridges, preserve suas linhas com LEFT JOIN e use COUNT numa coluna do vínculo que fica NULL quando a ponte não tem equipe.")
     };
     static constexpr std::array en{
         ficha(uniao, "UNION · one catalog without duplicates",
-              "Write a SELECT on each side of UNION. PostgreSQL stacks the rows and keeps one copy of each complete row. Both SELECTs need the same number of columns, with compatible types at each position. Put ORDER BY at the end to sort the whole result.",
+              "The tables radio_a(code, sector) and radio_b(code, sector) store transmissions captured by two receivers. "
+              "UNION stacks the output of both SELECTs vertically and automatically removes duplicate complete rows (whether repeated inside one table or shared across both). "
+              "Both SELECTs must return the same number of columns with compatible types in each position; column names come from the first SELECT, and a single ORDER BY at the end sorts the combined set. "
+              "Running r shows every distinct sector across both radios with NULLs last.",
               "Show all codes found in radio_a or radio_b in one column. Use UNION to show each code once, then sort by code.",
               "Select code from both tables. Put UNION between the SELECTs and a single ORDER BY code at the end."),
         ficha(uniaoComCopias, "UNION ALL · one row per reading",
-              "UNION ALL combines the rows and keeps every copy, including repeated rows within a single source. Use it when each row represents an occurrence that must count.",
+              "Using the same radio_a(code, sector) and radio_b(code, sector) tables, UNION ALL stacks every row from both SELECTs without deduplicating. "
+              "Use UNION ALL whenever each row represents an event that must be counted (or when you already know both sides are disjoint). "
+              "Compare r here with card 10: repeated sectors stay visible once per reading across both radios.",
               "Show code for every reading in radio_a and radio_b. Use UNION ALL to keep every occurrence and sort by code.",
               "Use the same shape as UNION, with UNION ALL in the middle. The example keeps repeated sectors on purpose."),
         ficha(intersecao, "INTERSECT · only what both sides share",
-              "INTERSECT returns complete rows found in both queries. By default, each shared row appears once. INTERSECT ALL keeps as many copies as the two sides share.",
+              "Over radio_a(code, sector) and radio_b(code, sector), INTERSECT returns only complete rows present in BOTH query results. "
+              "By default each shared row appears once (INTERSECT ALL keeps the smaller copy count shared by both sides). NULL values match NULL under INTERSECT. "
+              "Running r returns only the sectors recorded by both radios.",
               "Show code for the codes detected by both radios, once each. Use INTERSECT and sort by code.",
               "Select code separately from radio_a and radio_b. The operator between the SELECTs does the matching."),
         ficha(diferenca, "EXCEPT · what remains on the left",
-              "EXCEPT removes rows from the left result when they also appear on the right. The direction matters. By default, the result removes duplicates. EXCEPT ALL subtracts one copy for each occurrence on the right.",
+              "Three tables are loaded here: radio_a(code, sector), radio_b(code, sector), and closed_signals(code) (retired codes). "
+              "A EXCEPT B returns rows from A that do NOT appear in B, removing duplicates (EXCEPT ALL subtracts one copy per match in B). "
+              "Direction matters: radio_b EXCEPT radio_a shows codes heard only by radio B, whereas radio_a EXCEPT closed_signals shows radio A codes that are still open.",
               "List the codes in radio_a that are absent from closed_signals. Use EXCEPT to return each code once, sorted in ascending order.",
               "Put SELECT code FROM radio_a on the left and SELECT code FROM closed_signals on the right. Sort the final result."),
         ficha(distintos, "DISTINCT · what makes a row unique",
-              "SELECT DISTINCT removes duplicates across all selected columns together. A code can appear twice when it was recorded in different sectors. The example selects only the sector, so each sector appears once.",
+              "In radio_a(code, sector), the same code can appear multiple times—sometimes in the same sector (an exact duplicate such as 'A-12' in 'N') and sometimes in different sectors ('A-12' in 'N' and 'S'). "
+              "SELECT DISTINCT evaluates the FULL tuple of selected columns together: DISTINCT sector returns one row per sector, whereas DISTINCT code, sector keeps a code twice when it belongs to two different sectors. "
+              "NULLs in the same column are grouped together as equal by DISTINCT.",
               "Show code and sector from radio_a without repeating the same pair. Keep codes recorded in multiple sectors. Sort by code, then by sector with NULLs last.",
               "Use SELECT DISTINCT code, sector. The second column participates in deduplication and breaks ties in the sort."),
-        ficha(padroes, "LIKE and ILIKE · text patterns",
-              "LIKE compares text with a pattern. % matches zero or more characters and _ matches one character. PostgreSQL's ILIKE matches without regard to letter case.",
+        ficha(padroes, "LIKE, ILIKE, and SQL wildcards (% and _ vs ?)",
+              "The tables radio_a(code, sector) and radio_b(code, sector) store codes such as 'A-12', 'rx-12', 'RX-AB', and 'RX-123'. "
+              "LIKE matches text against a pattern with two wildcards: '%' matches ZERO or more characters (like '*' in a shell) and '_' (underscore) matches EXACTLY ONE character. "
+              "Important note: in standard SQL and PostgreSQL, the single-character wildcard is '_', NOT '?' (used in shell globs or Access; in PostgreSQL, '?' appears in regular expressions as the optional '0 or 1' quantifier—see card 4—and in JSONB operators). "
+              "LIKE is case-sensitive ('rx-12' fails 'RX-%'); PostgreSQL's ILIKE ignores letter case. To match a literal '%' or '_', escape it with a backslash (or ESCAPE '\\').",
               "From radio_b, show code for every reading that starts with RX- and has exactly two characters after the dash. Use ILIKE, keep duplicates and sort by code.",
-              "The pattern needs two underscores after the dash. Put the condition on code in WHERE."),
+              "The pattern 'RX-__' uses two underscores (_) after the dash to require exactly two characters. Filter with WHERE code ILIKE 'RX-__'."),
         ficha(escalar, "Scalar subquery · compare against the average",
-              "A scalar subquery is an expression in parentheses. It returns one column and at most one row. Zero rows give NULL. Here AVG produces one row and ignores NULL charges.",
+              "The table signals(station_id, label, charge) records signals with a label and numeric charge (some charges are NULL). "
+              "A scalar subquery sits in parentheses and must return 1 column and at most 1 row (0 rows yield NULL; 2+ rows raise error 21000). "
+              "In the example (r), (SELECT AVG(charge) FROM signals) computes the overall average first (skipping NULL) and the outer WHERE compares each row against that single number.",
               "Show label and charge for signals whose charge is greater than the average charge of all signals. Compute the average with a subquery and sort by label.",
               "Compare charge with (SELECT AVG(charge) FROM signals). Reversing the example's comparison changes which readings pass."),
         ficha(existencia, "EXISTS and NOT EXISTS · test for a row",
-              "IN (SELECT ...) looks for a value among the rows of one column. EXISTS tests whether its subquery returns any row. A correlated subquery can use values from the outer query. With NOT EXISTS, a station passes if no signal matches its ID. NOT IN can yield NULL when its list contains NULL and there is no match.",
+              "We have stations(id, name) (all stations) and signals(station_id, label, charge) (readings, some with an unknown or NULL station_id). "
+              "EXISTS (SELECT 1 FROM ...) returns true as soon as at least ONE matching row exists in the correlated subquery (where signals.station_id = stations.id references the outer table stations), without duplicating outer rows. "
+              "NOT EXISTS returns true when NO row matches—and stays safe even when signals.station_id contains NULL! By contrast, NOT IN (SELECT station_id FROM signals) silently returns 0 rows if the subquery contains a single NULL.",
               "List name for stations with no matching signal. Use NOT EXISTS to compare the tables by station ID and sort by name.",
               "Alias stations and signals. Use the example's comparison of station_id with id, now inside NOT EXISTS."),
         ficha(juncaoCompleta, "FULL OUTER JOIN · keep both sides",
-              "FULL OUTER JOIN keeps matching rows plus unmatched rows from both sides. Missing counterparts get NULL columns. The example has stations without signals and signals without a matching station.",
-              "Show station id, name and label using FULL OUTER JOIN. Use COALESCE(st.id, sg.station_id) AS id to retrieve the available ID. Sort by id and label, both with NULLS LAST.",
+              "In stations(id, name) some stations have no signals (West = 3), and in signals(station_id, label, charge) some signals have no registered station (station_id = 9 does not exist, and 'quiet' has station_id NULL). "
+              "INNER JOIN keeps only matches; LEFT JOIN keeps all stations; FULL OUTER JOIN preserves ALL rows from both tables, filling the unmatched side with NULL. "
+              "Use COALESCE(stations.id, signals.station_id) to display whichever side provides an ID.",
+              "Show station id, name and label using FULL OUTER JOIN. Use COALESCE(stations.id, signals.station_id) AS id to retrieve the available ID. Sort by id and label, both with NULLS LAST.",
               "Use the same join as the example and add the ID with COALESCE. A signal with a NULL station_id still has a NULL ID."),
-        ficha(instantes, "TIMESTAMP, TIMESTAMPTZ and Instant",
-              "TIMESTAMP stores a wall-clock reading. Given the station's time zone, AT TIME ZONE turns that reading into TIMESTAMPTZ and identifies a point on the timeline, the same concept as java.time.Instant. PostgreSQL displays TIMESTAMPTZ in the session's time zone. Extract DATE from the wall-clock reading to get the station's local day.",
+        ficha(instantes, "TIMESTAMP, TIMESTAMPTZ, and AT TIME ZONE",
+              "The table time_logs(label, wall_time, station_zone, recorded_at) compares a station's wall-clock reading (wall_time, TIMESTAMP without time zone) against the server's absolute instant (recorded_at, TIMESTAMPTZ, the same concept as java.time.Instant). "
+              "AT TIME ZONE works in both directions: on a TIMESTAMP without time zone—(wall_time AT TIME ZONE station_zone)—it interprets that local reading in the given zone and produces a TIMESTAMPTZ directly comparable to recorded_at. "
+              "On a TIMESTAMPTZ (recorded_at AT TIME ZONE 'UTC'), it converts that instant to local clock time in that zone. Use wall_time::date to extract the station's local calendar day.",
               "List label and the local date of readings where wall_time, interpreted in station_zone, represents the same instant as recorded_at. Sort by label.",
               "Compare (wall_time AT TIME ZONE station_zone) with recorded_at. Return wall_time::date to preserve the station's local day."),
         ficha(cte, "CTEs with WITH · name the steps of a query",
-              "A CTE (Common Table Expression) names an intermediate result that can appear in the FROM of the main query or another CTE. The name exists only in this statement. In the example, strong has one row per signal with a charge of at least 60. To check the CTE, replace the final SELECT with SELECT * FROM strong. Pre-aggregating in a CTE can also give you one row per station before joining other data. A CTE organizes the logic; the PostgreSQL planner decides how to execute it, and WITH alone guarantees no speedup.",
+              "A CTE (Common Table Expression) defines a named temporary result via WITH name AS (SELECT ...) that exists only for that statement and can be read in the main FROM or by later CTEs. "
+              "Over stations(id, name) and signals(station_id, label, charge), the example (r) builds a CTE named strong with signals having charge >= 60 and lists their labels. "
+              "In the exercise, chain CTEs to filter and count known charges per station_id (1 row per station) before LEFT JOINing onto stations with COALESCE(..., 0) so stations with zero readings still appear.",
               "Show name and the number of readings with a known charge for every station, including stations with zero. Use WITH and sort by name. Skip readings without a registered station.",
               "Filter readings with known charges in a CTE and count by station_id. In the final query, preserve stations with LEFT JOIN and use COALESCE to display zero."),
         ficha(granularidade, "Granularity and fan-out · joining two 1:N branches",
-              "Every table has a grain: what one row represents. When stations connects to two independent 1:N tables (turbines and alerts), joining all three at once multiplies every turbine by every alert of the same station (fan-out). Run the example with r: North has 70 MW (30 + 40) and 3 alerts, yet a flat JOIN produces 2 × 3 = 6 rows and inflates the sum to 210 MW! To keep numbers truthful, pre-aggregate each branch to one row per station_id before joining.",
+              "Every table has a grain (what 1 row represents): stations(id, name) has 1 row per station, while turbines(id, station_id, mw) and alerts(id, station_id, kind) are two independent 1:N tables referencing the same station. "
+              "Run the example with r to watch fan-out happen: North has 2 turbines (30 + 40 = 70 MW) and 3 alerts, yet LEFT JOINing both tables at once multiplies 2 × 3 = 6 rows and inflates the sum to 210 MW! "
+              "Fix it by pre-aggregating each branch in its own CTE (GROUP BY station_id) down to 1 row per station BEFORE joining onto stations.",
               "Show name, the true sum of turbine mw, and the true alert count for every station in stations (displaying 0 when a station has no turbines or no alerts). Use WITH to pre-aggregate at the station grain and sort by name.",
               "Write one CTE summing mw by station_id from turbines and another counting rows by station_id from alerts. LEFT JOIN both CTEs onto stations and wrap the totals in COALESCE(..., 0)."),
         ficha(chavesCompostas, "Composite keys and USING · multi-column identity",
-              "Not every table uses a single surrogate ID: in racks, the primary key is the pair (sector_code, slot_no), because slot 1 exists in sector N and in sector S. The associative table assignments references both columns in its foreign key. Joining on slot_no alone would cross-match different sectors! USING (sector_code, slot_no) matches the full composite key and outputs each key column once.",
+              "In racks(sector_code, slot_no, capacity), the primary key is the pair (sector_code, slot_no) because slot 1 exists in sectors 'N', 'S', and 'W'. "
+              "The table assignments(sector_code, slot_no, operator_name) references both columns together. Joining on slot_no alone cross-matches operators from sector N onto sector S! "
+              "USING (sector_code, slot_no) matches the complete composite key and emits each key column once (no racks.sector_code qualifier needed).",
               "For every rack in racks, show sector_code, slot_no, capacity, and how many operators are assigned to it in assignments (0 when there are none). Use LEFT JOIN ... USING (sector_code, slot_no) and sort by sector_code and slot_no.",
-              "LEFT JOIN assignments AS a USING (sector_code, slot_no) onto racks AS r, group by sector_code, slot_no, and r.capacity, and count a.operator_name (which yields 0 for unassigned racks)."),
+              "LEFT JOIN assignments USING (sector_code, slot_no) onto racks, group by sector_code, slot_no, and racks.capacity, and count assignments.operator_name (which yields 0 for unassigned racks)."),
         ficha(filtroNaJuncao, "LEFT JOIN · filter matching rows in ON",
-              "A LEFT JOIN includes every station. The ON filter decides which signals match. A station with only weak signals gets NULL in the signal columns. COUNT(label) counts the matching signals and returns zero for that station. A WHERE filter on charge after the join removes that row.",
+              "Over stations(id, name) and signals(station_id, label, charge), we want to keep EVERY station (North, South, and West) even when none of its readings meet the charge threshold. "
+              "In the example (r), placing AND signals.charge >= 60 inside ON lets only strong signals match; stations without strong signals (South and West) survive with signals.label = NULL. "
+              "When grouping in the exercise, COUNT(signals.label) ignores NULL and returns 0 for those stations (whereas COUNT(*) would return 1!). Putting the filter in WHERE would erase South and West.",
               "Show name and the number of signals with charge of at least 40 for every station, including stations with zero. Use LEFT JOIN and sort by name.",
-              "Put sg.charge >= 40 in the ON condition, group by station, and count sg.label."),
+              "Put signals.charge >= 40 in the ON condition, group by station, and count signals.label."),
         ficha(semijuncao, "Semijoin with EXISTS · one match is enough",
-              "Use EXISTS when you only need to know whether a matching row exists. The subquery decides whether each station belongs in the result. Ten strong signals from one station give the same true answer and the station appears once. See card 17 for testing absence with NOT EXISTS.",
+              "Over stations(id, name) and signals(station_id, label, charge), a plain JOIN would repeat a station's name if it had two or ten strong signals, forcing a DISTINCT. "
+              "A semijoin with WHERE EXISTS (SELECT 1 FROM signals WHERE signals.station_id = stations.id AND signals.charge >= ...) simply tests yes/no per station: one matching signal is enough for the station to appear once. "
+              "See card 17 for the opposite check (testing absence with NOT EXISTS).",
               "List name for each station with at least one signal whose charge is at least 40. Use EXISTS, return each station once, and sort by name.",
               "Keep the example's correlation on station_id and apply the new charge threshold inside the subquery."),
         ficha(muitosParaMuitos, "Many to many · read the junction table",
-              "A bridge may have several crews, and a crew may work on several bridges. Bridge_crews stores one row per pair of IDs. The example goes through that table to display the names. Distinct crews may share the same name.",
+              "In a many-to-many (N:N) relationship, one bridge in bridges(id, name) can have several crews and one crew in crews(id, name) can serve several bridges. "
+              "The junction table bridge_crews(bridge_id, crew_id) links both sides with one row per assignment. "
+              "The example (r) traverses bridge_crews with two JOINs to list bridge and crew names. "
+              "In the exercise, start from bridges with LEFT JOIN to keep unassigned bridges (Pier = 0) and count by ID rather than name, because two distinct crews can share the same name!",
               "Show each bridge's name and number of assigned crews, including bridges with zero. Use JOIN to follow the links in bridge_crews and sort by bridge name.",
               "Start from bridges, keep its rows with LEFT JOIN, and use COUNT on a link column that is NULL for a bridge with no crews.")
     };
