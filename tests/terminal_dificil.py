@@ -321,19 +321,27 @@ def testar_jardim(pasta):
     assert save.read_text().splitlines()[4].startswith("genesis arquivo-5fn cronos 6 leviata 2 ")
 
     final = executar(save, (
-        "continue\napotheosis\nhorizon\n2\n1\n3\napotheosis\n"
+        "continue\napotheosis\nhorizon\n2\n1\n3\n\napotheosis\n"
         "WITH confirmed AS (SELECT station, version, charge FROM votes GROUP BY station, version, charge "
         "HAVING COUNT(DISTINCT replica) >= 2) SELECT s.id, v.version, v.charge FROM stations s "
         "LEFT JOIN LATERAL (SELECT version, charge FROM confirmed WHERE station=s.id ORDER BY version DESC LIMIT 1) v ON true "
         "ORDER BY s.id;\n"
         "INSERT INTO ledger SELECT * FROM recovered ON CONFLICT (station) DO UPDATE SET "
         "version=EXCLUDED.version, charge=EXCLUDED.charge WHERE EXCLUDED.version>ledger.version;\n"
-        "/check\nquit\n"
+        "/check\n\nquit\n"
     ))
-    for trecho in ("Complete Horizon to unlock Apotheosis.", "Local simulation with three replicas", "Horizon complete",
-                   "City of Dreams restored", "Shepherd of Eternity"):
+    for trecho in ("Complete Horizon to unlock Apotheosis.", "Local simulation with three replicas",
+                   "Apotheosis is available.", "Defend the recovery", "Shepherd of Eternity"):
         assert trecho in final, (trecho, final[-5000:])
     assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 2 horizonte 3 apoteose 2"
+    assert "City of Dreams restored" not in final, final[-5000:]
+
+    defesa = executar(save, "continue\nhorizon\n2\napotheosis\n1\n2\n1\n3\napotheosis\nquit\n")
+    for trecho in ("Two writers, two versions", "[2,1] · 50", "Horizon complete", "Defend the recovery",
+                   "try a different justification", "City of Dreams restored", "has been restored"):
+        assert trecho in defesa, (trecho, defesa[-5000:])
+    assert "Objective 1/2" not in defesa and "Objective 2/2" not in defesa, defesa[-5000:]
+    assert save.read_text().splitlines()[4] == "genesis arquivo-5fn cronos 6 leviata 2 horizonte 4 apoteose 3"
 
 
 if __name__ == "__main__":
