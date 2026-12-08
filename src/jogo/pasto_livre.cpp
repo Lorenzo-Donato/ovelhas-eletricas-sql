@@ -217,7 +217,7 @@ void criarDesafioAssistente(Partida& p) {
     std::cout << texto("  Prévia do resultado esperado:\n", "  Preview of expected result:\n");
     tabela(p.terminal, validacao.previa);
     const auto arquivo = salvarDesafioCustom(p.saves.pastaBase(), desafio);
-    p.terminal.pulso(mensagem("[Não oficial] Desafio salvo: ", "[Unofficial] Challenge saved: ") + desafio.titulo);
+    p.terminal.pulso(mensagem("[Não oficial] Desafio salvo: ", "[Unofficial] Challenge saved: ") + limpo(desafio.titulo));
     std::cout << "  " << limpo(arquivo.string()) << '\n';
 }
 
@@ -226,8 +226,8 @@ void jogarDesafioCustom(Partida& p, const DesafioCustom& desafio) {
     Laboratorio lab(p.conexao, m);
 
     const auto cabecalho = [&] {
-        p.terminal.titulo(mensagem("[Não oficial] ", "[Unofficial] ") + desafio.titulo);
-        p.terminal.paragrafo(desafio.objetivo);
+        p.terminal.titulo(mensagem("[Não oficial] ", "[Unofficial] ") + limpo(desafio.titulo));
+        p.terminal.paragrafo(limpo(desafio.objetivo, true));
         std::cout << texto("  Comandos: /dados · /esquema · /dica · /modelo · /limpar · /voltar\n",
                            "  Commands: /data · /schema · /hint · /solution · /clear · /back\n");
     };
@@ -260,11 +260,11 @@ void jogarDesafioCustom(Partida& p, const DesafioCustom& desafio) {
             continue;
         }
         if (cmd == "/dica" || cmd == "/hint") {
-            p.terminal.paragrafo(m.dica);
+            p.terminal.paragrafo(limpo(m.dica, true));
             continue;
         }
         if (cmd == "/modelo" || cmd == "/solution") {
-            std::cout << '\n' << desafio.solucao << '\n';
+            std::cout << '\n' << limpo(desafio.solucao, true) << '\n';
             continue;
         }
         try {

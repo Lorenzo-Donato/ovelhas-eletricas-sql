@@ -158,6 +158,11 @@ Cena interagir(Partida& p, BancadaSql& b) {
                 "Atenção: o histórico reaplicado contém funções que variam entre execuções (como random() ou relógio); valores gerados podem diferir da sessão anterior.",
                 "Notice: the replayed history contains functions that vary across runs (such as random() or clock values); generated values may differ from the previous session."), 2);
         }
+        if (resumo.idiomaDiferente) {
+            p.terminal.paragrafo(texto(
+                "Atenção: este histórico foi gravado em outro idioma e foi reaplicado sem tradução automática para preservar seu SQL original. Use /reiniciar se quiser recomeçar no idioma atual.",
+                "Notice: this history was recorded in another language and was replayed verbatim without automatic translation to preserve your original SQL. Use /reset if you want to restart in the current language."), 2);
+        }
         p.terminal.lembrar(Canal::sql, b.rascunho().ultimoEnvio);
     }
     const int historia = p.jornada.historia();

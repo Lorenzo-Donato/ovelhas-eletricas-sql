@@ -40,10 +40,13 @@ struct Estatistica {
     void conferir(bool aceito, DiaDeRevisao hoje = diaAtual());
 };
 
+enum class IdiomaBancada { legado = 0, portugues = 1, ingles = 2 };
+
 struct Rascunho {
     std::string texto;
     std::string ultimoEnvio;
     std::vector<std::string> comandos;
+    IdiomaBancada idioma = IdiomaBancada::legado;
 
     bool cabeNoHistorico(std::string_view sql) const;
     bool vazio() const;

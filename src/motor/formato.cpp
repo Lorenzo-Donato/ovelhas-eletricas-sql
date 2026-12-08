@@ -75,6 +75,7 @@ void lerDados(std::istream& entrada, Estatistica& s, Rascunho& r, bool temRevisa
     }
     r.texto = lerTextoSql(entrada);
     r.ultimoEnvio = lerTextoSql(entrada);
+    r.idioma = IdiomaBancada::legado;
     exigir(static_cast<bool>(entrada >> n) && s.primeiroAcerto <= s.tentativas
         && s.errosSql <= s.envios && n <= limiteComandos);
     for (std::size_t i = 0; i < n; ++i) {
@@ -87,8 +88,7 @@ void lerDados(std::istream& entrada, Estatistica& s, Rascunho& r, bool temRevisa
 void escreverDados(std::ostream& saida, const Estatistica& s, const Rascunho& r) {
     saida << s.envios << ' ' << s.tentativas << ' ' << s.acertos << ' ' << s.primeiroAcerto
           << ' ' << s.errosSql << ' ' << s.dicas << ' ' << s.revisarEm << ' ' << s.etapaRevisao << '\n'
-          << std::quoted(r.texto) << '\n' << std::quoted(r.ultimoEnvio) << '\n'
-          << r.comandos.size() << '\n';
+          << std::quoted(r.texto) << '\n' << std::quoted(r.ultimoEnvio) << '\n' << r.comandos.size() << '\n';
     for (const auto& sql : r.comandos) {
         saida << std::quoted(sql) << '\n';
     }
@@ -110,6 +110,7 @@ struct FormatoDoSave {
     bool coliseu;
     enum class Genesis { ausente, jardim, marcos } genesis = Genesis::ausente;
     bool devorador = false;
+    bool idiomaBancada = false;
 };
 
 constexpr FormatoDoSave formatos[] = {
@@ -125,6 +126,7 @@ constexpr FormatoDoSave formatos[] = {
     {"ovelhas-11", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::jardim},
     {"ovelhas-12", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos},
     {"ovelhas-13", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true},
+    {"ovelhas-14", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true, true},
 };
 constexpr std::string_view versaoAtual = formatos[std::size(formatos) - 1].versao;
 
@@ -290,6 +292,20 @@ Jornada lerJornada(std::istream& entrada) {
     };
     lerExpansao(totalSalas, f.consultas);
     lerExpansao(inicioCtf, f.ctf);
+    if (f.idiomaBancada) {
+        std::string marcador;
+        exigir(static_cast<bool>(entrada >> marcador) && marcador == "idiomas");
+        for (int i = 0; i < totalSalas; ++i) {
+            for (int g = 0; g < totalGraus; ++g) {
+                jornada.bancada({i, static_cast<Grau>(g)}).idioma =
+                    lerEnum(entrada, IdiomaBancada::legado, IdiomaBancada::ingles);
+            }
+        }
+        for (int i = totalSalas; i < inicioCtf + totalCtf; ++i) {
+            jornada.bancada({i, Grau::vigilia}).idioma =
+                lerEnum(entrada, IdiomaBancada::legado, IdiomaBancada::ingles);
+        }
+    }
     exigir((!jornada.dentroDeSala && !fazParteDeExpansao(jornada.selecao.sala)) || jornada.liberada(jornada.selecao));
     exigir(jornada.final == Final::nenhum || jornada.concluiuVigilia());
     exigir(jornada.coliseuAberto() || jornada.vitoriasNoColiseu(1) == 0);
@@ -331,4 +347,14 @@ void escreverJornada(std::ostream& saida, const Jornada& jornada) {
         const LicaoId id{i, Grau::vigilia};
         escreverDados(saida, jornada.stats(id), jornada.bancada(id));
     }
+    saida << "idiomas";
+    for (int i = 0; i < totalSalas; ++i) {
+        for (int j = 0; j < totalGraus; ++j) {
+            saida << ' ' << static_cast<int>(jornada.bancada({i, static_cast<Grau>(j)}).idioma);
+        }
+    }
+    for (int i = totalSalas; i < inicioCtf + totalCtf; ++i) {
+        saida << ' ' << static_cast<int>(jornada.bancada({i, Grau::vigilia}).idioma);
+    }
+    saida << '\n';
 }

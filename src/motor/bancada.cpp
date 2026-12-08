@@ -79,8 +79,15 @@ BancadaSql::BancadaSql(std::string_view conexao, Jornada& jornada, LicaoId id)
     : BancadaSql(conexao, licao(id), jornada.bancada(id), jornada.stats(id), !jornada.dificil(),
           jornada.dificuldade == Dificuldade::pesadelo
           ? dadosProcedurais(id, jornada.semente, jornada.versaoProcedural) : std::string{}) {
+    const auto idiomaCorrente = idiomaAtual() == Idioma::ingles ? IdiomaBancada::ingles : IdiomaBancada::portugues;
+    const bool traduzirLegado = rascunho_.idioma == IdiomaBancada::legado && idiomaAtual() == Idioma::ingles;
+    if (!rascunho_.comandos.empty() && rascunho_.idioma != IdiomaBancada::legado && rascunho_.idioma != idiomaCorrente) {
+        resumoRetomada_.idiomaDiferente = true;
+    }
     for (const auto& sql : rascunho_.comandos) {
-        const auto efetivo = idiomaAtual() == Idioma::ingles ? sqlEmIngles(sql) : sql;
+        // Preserva literalmente o SQL gravado pelo jogador (sem traduzir literais ou dollar-quoting).
+        // A tradução automática só é usada para migração de saves legados sem idioma registrado.
+        const auto efetivo = traduzirLegado ? sqlEmIngles(sql) : sql;
         const bool conformes = laboratorio_->stringsConformes();
         if (contemFuncoesVolateis(efetivo, conformes)) {
             ++resumoRetomada_.comVolateis;
@@ -148,6 +155,9 @@ Tentativa BancadaSql::enviar(std::string sql) {
                     "The error rolled back this submission's implicit transaction: none of its earlier changes were kept."));
             }
         } else {
+            if (rascunho_.comandos.empty()) {
+                rascunho_.idioma = idiomaAtual() == Idioma::ingles ? IdiomaBancada::ingles : IdiomaBancada::portugues;
+            }
             rascunho_.comandos.push_back(sql);
             if (analise.houveErro && (analise.houveCommitAntesDoErro || analise.houveSucesso)) {
                 t.alertas.push_back(estadoDepois == PQTRANS_INERROR
@@ -203,6 +213,7 @@ std::optional<std::pair<Resultado, Tentativa>> BancadaSql::plano() {
 void BancadaSql::reiniciar() {
     laboratorio_ = std::make_unique<Laboratorio>(conexao_, missao_, errosDetalhados_, dadosProcedurais_);
     rascunho_.comandos.clear();
+    rascunho_.idioma = idiomaAtual() == Idioma::ingles ? IdiomaBancada::ingles : IdiomaBancada::portugues;
     resumoRetomada_ = {};
     ultimoResultado_.reset();
     cursorResultado_ = 0;
