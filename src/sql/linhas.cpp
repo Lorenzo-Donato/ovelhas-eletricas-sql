@@ -195,12 +195,12 @@ std::string comparar(const Resultado& resultado, const Resultado& esperado, bool
             + (esperado.colunas.size() == 1 ? mensagem(" coluna.", " column.") : mensagem(" colunas, na ordem do enunciado.", " columns in the requested order."))
             + mensagem(" Sua consulta trouxe ", " Your query returned ") + std::to_string(resultado.colunas.size()) + ".";
     }
-    if (colunasTrocadas(resultado, esperado)) {
-        return mensagem("Os dados estão certos, mas a ordem das colunas no SELECT está trocada. Reordene as colunas conforme o enunciado.",
-                        "The values match, but the column order in SELECT is swapped. Reorder the columns to match the prompt.");
-    }
     for (std::size_t i = 0; i < resultado.tipos.size(); ++i) {
         if (familia(resultado.tipos[i]) != familia(esperado.tipos[i])) {
+            if (colunasTrocadas(resultado, esperado)) {
+                return mensagem("Os dados estão certos, mas a ordem das colunas no SELECT está trocada. Reordene as colunas conforme o enunciado.",
+                                "The values match, but the column order in SELECT is swapped. Reorder the columns to match the prompt.");
+            }
             return mensagem("O tipo da coluna ", "Column ") + std::to_string(i + 1)
                 + mensagem(" não corresponde ao que a missão pede: veio ", " has the wrong type: got ")
                 + nomeDoTipo(resultado.tipos[i]) + mensagem(", esperado ", ", expected ") + nomeDoTipo(esperado.tipos[i]) + ".";
@@ -213,6 +213,10 @@ std::string comparar(const Resultado& resultado, const Resultado& esperado, bool
     }
     if (normalizar(resultado, ordenado) == normalizar(esperado, ordenado)) {
         return {};
+    }
+    if (colunasTrocadas(resultado, esperado)) {
+        return mensagem("Os dados estão certos, mas a ordem das colunas no SELECT está trocada. Reordene as colunas conforme o enunciado.",
+                        "The values match, but the column order in SELECT is swapped. Reorder the columns to match the prompt.");
     }
     if (ordenado && normalizar(resultado, false) == normalizar(esperado, false)) {
         const auto veio = normalizar(resultado, true);
