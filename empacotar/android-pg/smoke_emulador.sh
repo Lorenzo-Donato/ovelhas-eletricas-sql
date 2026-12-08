@@ -24,7 +24,9 @@ for i in $(seq 1 45); do
     if echo "$ui" | grep -qiE '\[ERRO\]|Erro ao iniciar|Startup error'; then
         echo "==> ERRO detectado na tela do app:" >&2
         echo "$ui" | tr '>' '\n' | grep -iE 'text=' >&2 || true
-        adb logcat -d -t 200 >&2
+        echo "==> Logcat crash buffer:" >&2
+        adb logcat -d -b crash >&2 || true
+        adb logcat -d -t 120 >&2
         exit 1
     fi
 done

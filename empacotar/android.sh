@@ -116,7 +116,7 @@ for abi in "${abis[@]}"; do
         -o "$shmem_prefix/lib/libandroid-shmem.so" \
         -landroid -llog
 
-    # Compila PostgreSQL 17 para a ABI alvo.
+    # Compila PostgreSQL 17 para a ABI alvo (Makefile.shlib já gera libpq.so sem versão em linux-android).
     cp -a "$pg_src_base" "$pg_build"
     (
         cd "$pg_build"
@@ -157,20 +157,18 @@ for abi in "${abis[@]}"; do
         make -s install
     )
 
-    # Ajusta SONAME da libpq.so (Android só extrai arquivos lib*.so, nunca libpq.so.5).
+    # Copia binários e bibliotecas gerados direto pelo LLD (sem patchelf, que corrompe ELF Android 16 KB).
     jni_dir="$app_main/jniLibs/$abi"
     rm -rf "$jni_dir"
     mkdir -p "$jni_dir"
 
     cp "$shmem_prefix/lib/libandroid-shmem.so" "$jni_dir/libandroid-shmem.so"
     cp -L "$pg_prefix/lib/libpq.so" "$jni_dir/libpq.so"
-    patchelf --set-soname libpq.so "$jni_dir/libpq.so"
 
     cp "$pg_prefix/bin/postgres" "$jni_dir/libpostgres.so"
     cp "$pg_prefix/bin/initdb" "$jni_dir/libinitdb.so"
     cp "$pg_prefix/bin/pg_ctl" "$jni_dir/libpg_ctl.so"
     cp "$pg_prefix/bin/psql" "$jni_dir/libpsql.so"
-    patchelf --replace-needed libpq.so.5 libpq.so "$jni_dir/libpsql.so"
 
     # Módulos carregáveis do PostgreSQL (plpgsql, dict_snowball, conversões utf8_* etc.).
     for mod in "$pg_prefix/lib/postgresql/"*.so; do
@@ -181,9 +179,6 @@ for abi in "${abis[@]}"; do
             alvo="$jni_dir/lib$base"
         fi
         cp "$mod" "$alvo"
-        if "$readelf_bin" -d "$alvo" | grep -q 'libpq\.so\.5'; then
-            patchelf --replace-needed libpq.so.5 libpq.so "$alvo"
-        fi
     done
 
     # Compila o jogo C++20 `ovelhas` com o toolchain CMake oficial do NDK.
@@ -200,14 +195,6 @@ for abi in "${abis[@]}"; do
     cmake --build "$abi_dir/ovelhas-build" --parallel
 
     cp "$abi_dir/ovelhas-build/ovelhas" "$jni_dir/libovelhas.so"
-    if "$readelf_bin" -d "$jni_dir/libovelhas.so" | grep -q 'libpq\.so\.5'; then
-        patchelf --replace-needed libpq.so.5 libpq.so "$jni_dir/libovelhas.so"
-    fi
-
-    # Garante $ORIGIN no RUNPATH para que o linker Android ache libpq.so/libandroid-shmem.so mesmo sem LD_LIBRARY_PATH.
-    for elf in "$jni_dir/"*.so; do
-        patchelf --set-rpath '$ORIGIN' "$elf" || true
-    done
 
     # Remove símbolos de debug (preservando .dynsym de libpostgres.so para módulos carregáveis).
     "$strip_bin" --strip-debug "$jni_dir/"*.so || true
