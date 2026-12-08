@@ -244,9 +244,14 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
     }
     t.venceu = t.pendencias.empty();
     const int pontos = t.venceu ? 100 : std::min(25 + tecnica + pontosDasLinhas(r, principal.esperado, missao_.ordemImporta), 95);
-    const auto confirmado = conjuntos_.size() < 3
-        ? texto("Resultado confirmado nos dois conjuntos", "Result confirmed against both datasets")
-        : texto("Resultado confirmado nos três conjuntos", "Result confirmed against all three datasets");
+    const auto confirmado = conjuntos_.size() <= 1
+        ? mensagem("Resultado confirmado no conjunto único da missão", "Result confirmed against the mission's single dataset")
+        : conjuntos_.size() == 2
+            ? mensagem("Resultado confirmado nos 2 conjuntos", "Result confirmed against both datasets")
+            : conjuntos_.size() == 3
+                ? mensagem("Resultado confirmado nos 3 conjuntos", "Result confirmed against all three datasets")
+                : mensagem("Resultado confirmado nos " + std::to_string(conjuntos_.size()) + " conjuntos",
+                           "Result confirmed against all " + std::to_string(conjuntos_.size()) + " datasets");
     const auto proximidade = pontos >= 85
         ? mensagem("Quase lá · ajuste fino (ordem, desempate, coluna ou caso de borda)",
                    "Almost there · fine-tune ordering, tie-breakers, columns, or edge cases")

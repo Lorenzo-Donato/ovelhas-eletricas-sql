@@ -54,7 +54,9 @@ void desenharHudInicial(Terminal& terminal, const BatalhaDevorador& batalha) {
     terminal.paragrafo(info.objetivo, 2);
     std::cout << "\n  " << terminal.cor(texto("HP do inimigo: ", "Boss HP: "), "1;91") << barraHp(100) << '\n'
               << "  " << texto("Linha de base:  ", "Baseline:       ")
-              << formatarMs(base.tempoMs) << " · " << base.blocosLidos << texto(" lidos", " read");
+              << formatarMs(base.tempoMs) << " · " << base.blocosLidos
+              << texto(" blocos (", " buffers (") << base.blocosCache << texto(" cache / ", " hit / ")
+              << base.blocosDisco << texto(" disco)", " disk)");
     if (base.blocosModificados > 0) {
         std::cout << " · " << base.blocosModificados << texto(" mod.", " dirtied");
     }
@@ -83,9 +85,12 @@ void desenharHudAvaliacao(Terminal& terminal, const BatalhaDevorador& batalha, c
               << "  " << texto("Tempo (mediana):   ", "Time (median):     ")
               << formatarMs(av.base.tempoMs) << " -> " << formatarMs(av.atual.tempoMs)
               << " (" << std::fixed << std::setprecision(1) << av.aceleracao << "x)\n"
-              << "  " << texto("Blocos lidos:      ", "Buffers read:      ")
+              << "  " << texto("Blocos acessados:  ", "Buffers accessed:  ")
               << av.base.blocosLidos << " -> " << av.atual.blocosLidos
-              << " (" << std::fixed << std::setprecision(1) << (av.reducaoBlocos * 100.0) << "%)\n";
+              << " (" << std::fixed << std::setprecision(1) << (av.reducaoBlocos * 100.0) << "%)\n"
+              << "  " << texto("  Cache / disco:   ", "  Hit / disk read: ")
+              << av.base.blocosCache << "/" << av.base.blocosDisco
+              << " -> " << av.atual.blocosCache << "/" << av.atual.blocosDisco << '\n';
     if (av.base.blocosModificados > 0 || av.atual.blocosModificados > 0 || av.base.blocosEscritos > 0 || av.atual.blocosEscritos > 0) {
         std::cout << "  " << texto("Blocos mod./escr.: ", "Dirtied/written:   ")
                   << av.base.blocosModificados << "/" << av.base.blocosEscritos
@@ -95,7 +100,10 @@ void desenharHudAvaliacao(Terminal& terminal, const BatalhaDevorador& batalha, c
               << av.base.plano << " -> " << av.atual.plano << '\n';
     if (batalha.info().focaEscrita) {
         std::cout << "  " << texto("Leitura crítica:   ", "Critical read:     ")
-                  << av.leituraAtual.plano << " (" << av.leituraAtual.blocosLidos << texto(" lidos)", " read)") << '\n';
+                  << av.leituraAtual.plano << " (" << av.leituraAtual.blocosLidos
+                  << texto(" blocos: ", " buffers: ") << av.leituraAtual.blocosCache
+                  << texto(" cache / ", " hit / ") << av.leituraAtual.blocosDisco
+                  << texto(" disco)", " disk)") << '\n';
     }
     std::cout << "  " << texto("Integridade dados: ", "Data integrity:    ")
               << (av.integridadeOk && av.equivalenciaOk ? terminal.cor("100%", "1;92") : terminal.cor(texto("VIOLADA", "BROKEN"), "1;91"))
@@ -236,8 +244,11 @@ std::optional<Cena> abrirDevorador(Partida& p) {
             }
             if (baixa == "/atacar" || baixa == "/attack" || baixa == "/checar" || baixa == "/check") {
                 try {
-                    p.terminal.pulso(texto("Executando benchmark real (aquecimento + 5 rodadas)",
-                                           "Running live benchmark (warmup + 5 runs)"));
+                    p.terminal.pulso(batalha->info().focaEscrita
+                        ? texto("Executando benchmark real de escrita (aquecimento + 3 rodadas em ROLLBACK + leitura crítica)",
+                                "Running live write benchmark (warmup + 3 rolled-back runs + critical read)")
+                        : texto("Executando benchmark real (aquecimento + 5 rodadas)",
+                                "Running live benchmark (warmup + 5 runs)"));
                     const auto av = batalha->avaliar();
                     desenharHudAvaliacao(p.terminal, *batalha, av);
                     if (av.venceu) {
