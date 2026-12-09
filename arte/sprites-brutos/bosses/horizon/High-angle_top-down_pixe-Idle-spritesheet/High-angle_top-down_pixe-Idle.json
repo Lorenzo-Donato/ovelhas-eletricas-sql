@@ -1,0 +1,53 @@
+{
+  "character": {
+    "id": "a79e2281-d0ae-4633-a388-8685cbf7b200",
+    "name": "Idle",
+    "prompt": "High-angle top-down pixel art design of Horizon, a mysterious distributed technological consciousness.\n\nA collection of several independent floating biomechanical cores arranged in a wide orbital formation. Each core contains a miniature mechanical eye, glowing circuitry and a fragmented copy of a central consciousness.\n\nThin luminous communication pathways connect the modules. Some connections are interrupted, delayed or fragmented, while certain cores display different color states.\n\nThere is no single central body. The entity exists through cooperation between physically separated components.\n\nSurreal distributed consciousness, cosmic cyberpunk, analog networking, melancholic science fiction.\n\nDeep blue, pale cyan, lavender, muted orange and charcoal.\n\nDetailed handcrafted 32-bit pixel art, steep 75-degree high-angle top-down orthographic projection, modular 256x256 entity composition, neutral background, no text, no UI, no isometric perspective.",
+    "size": {
+      "width": 48,
+      "height": 48
+    },
+    "directions": 8,
+    "view": "low top-down"
+  },
+  "spritesheet": {
+    "path": "High-angle_top-down_pixe-Idle.png",
+    "cell_size": {
+      "width": 64,
+      "height": 64
+    },
+    "sheet_size": {
+      "width": 512,
+      "height": 128
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      },
+      {
+        "row": 1,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Idle",
+        "animation_group_id": "4fc79534-4512-4328-935c-7527454d6430",
+        "direction": "south"
+      }
+    ]
+  },
+  "export_version": "1.0",
+  "export_date": "2026-12-08T19:25:53.289238+00:00"
+}

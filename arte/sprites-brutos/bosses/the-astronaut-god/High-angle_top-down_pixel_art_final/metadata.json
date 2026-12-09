@@ -1,0 +1,49 @@
+{
+  "group_id": "9fc6abdd-ae63-40ed-a5bd-ee5b02439844",
+  "states": [
+    {
+      "character": {
+        "id": "8b68aea9-ab2c-46a7-81bb-24488b7a934a",
+        "name": "Idle",
+        "prompt": "High-angle top-down pixel art final boss design of The Astronaut God from the existential cyberpunk RPG \"Do Electric Sheep Dream of SQL?\"\n\nA colossal, incomprehensibly ancient astronaut-like cosmic deity wearing a monumental retrofuturistic space suit. Its massive body combines weathered ivory ceramic armor, dark metallic mechanical joints, exposed circuitry, damaged communication equipment, industrial cables and forgotten technological artifacts.\n\nIts enormous spherical helmet contains no visible face. Behind the dark visor lies an impossible black cosmic void filled with tiny distant stars and subtle digital interference.\n\nMassive articulated arms, giant mechanical gloves, ancient warning symbols without readable text, damaged armor plates and exposed glowing circuitry. One monumental arm extends forward as if obstructing a lighthouse transmission.\n\nAn enormous halo-like structure made of broken satellite antennas, orbital communication rings and ancient mechanical components surrounds the helmet.\n\nThe entity should feel divine, tragic, majestic, lonely and incomprehensible. A forgotten god of information and communication, not a conventional evil robot.\n\nVisual direction: existential cosmic horror, pastoral cyberpunk, analog space exploration, Soviet-era retrofuturism, surreal science fiction and industrial religious iconography.\n\nWeathered ivory, lunar gray, pitch-black visor, muted gold, cold cyan circuitry and restrained crimson warning lights.\n\nMasterfully handcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down orthographic projection, enormous readable silhouette, precise pixel clusters, selective outlining, atmospheric shading and subtle dithering.\n\n256x256 or 320x320 monumental final boss sprite, approximately ten times taller than ordinary sheep. Include intact armor, damaged armor, transmission-blocking arm and exposed circuit states.\n\nNeutral background, full-body composition, no cropped limbs, no gore, no text, no UI, no official log",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-08T18:54:37.581975+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Idle": {
+            "south": [
+              "Idle/animations/Idle/south/frame_000.png",
+              "Idle/animations/Idle/south/frame_001.png",
+              "Idle/animations/Idle/south/frame_002.png",
+              "Idle/animations/Idle/south/frame_003.png",
+              "Idle/animations/Idle/south/frame_004.png",
+              "Idle/animations/Idle/south/frame_005.png",
+              "Idle/animations/Idle/south/frame_006.png",
+              "Idle/animations/Idle/south/frame_007.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-08T19:19:11.548534"
+}

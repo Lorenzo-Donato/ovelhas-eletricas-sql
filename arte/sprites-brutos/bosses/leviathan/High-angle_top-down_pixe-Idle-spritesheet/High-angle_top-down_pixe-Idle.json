@@ -1,0 +1,53 @@
+{
+  "character": {
+    "id": "48fc5218-344e-4f1a-bc65-4c1684fb3e4f",
+    "name": "Idle",
+    "prompt": "High-angle top-down pixel art design of Leviathan, a colossal subterranean biomechanical serpent embodying the physical storage engine of a forgotten database.\n\nAn enormous armored creature composed of segmented metallic data pages, rotating magnetic disks, layered storage plates, branching tree-like circuitry and ancient industrial machinery.\n\nIts broad back contains interconnected storage chambers and luminous pathways branching into smaller structures. A long segmented tail resembles a mechanical chain of persistent records.\n\nDeep obsidian, steel gray, cold cyan, amber and weathered copper.\n\nAbyssal industrial science fiction, existential cyberpunk, subterranean computational mythology.\n\nDetailed handcrafted 32-bit pixel art, steep 75-degree high-angle top-down orthographic projection, 320x320 boss-scale sprite, precise pixel clusters, neutral background, no text, no UI, no isometric perspective.",
+    "size": {
+      "width": 48,
+      "height": 48
+    },
+    "directions": 8,
+    "view": "low top-down"
+  },
+  "spritesheet": {
+    "path": "High-angle_top-down_pixe-Idle.png",
+    "cell_size": {
+      "width": 68,
+      "height": 68
+    },
+    "sheet_size": {
+      "width": 544,
+      "height": 136
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      },
+      {
+        "row": 1,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Idle",
+        "animation_group_id": "a40f6808-00d7-4c14-ba42-8cc64f90464f",
+        "direction": "south"
+      }
+    ]
+  },
+  "export_version": "1.0",
+  "export_date": "2026-12-08T19:25:15.257270+00:00"
+}

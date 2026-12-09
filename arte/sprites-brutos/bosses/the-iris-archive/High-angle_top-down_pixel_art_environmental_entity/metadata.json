@@ -1,0 +1,49 @@
+{
+  "group_id": "fd2715ce-464d-4cca-b4ad-9dd01168d16b",
+  "states": [
+    {
+      "character": {
+        "id": "eace9f74-0b50-45ac-93ae-b3aa28e11200",
+        "name": "Idle",
+        "prompt": "High-angle top-down pixel art environmental entity design of The Iris Archive from \"Do Electric Sheep Dream of SQL?\"\n\nA gigantic living circular archive resembling an ancient mechanical eye surrounded by independent modular libraries. A luminous central iris is composed of concentric optical lenses and articulated geometric plates.\n\nSeveral symmetrical archival structures orbit the core, connected by precise glowing pathways. Each module contains fragmented records, ancient data cartridges, miniature filing systems and optical machinery.\n\nThe entire structure should resemble a sacred technological library designed by an unknown civilization. Elegant, mathematical, mysterious and meticulously organized.\n\nSurreal architectural science fiction, analog technology, industrial sacred geometry, existential cyberpunk.\n\nIvory ceramic, deep midnight blue, muted violet, cyan pathways and antique gold.\n\nMasterfully handcrafted 32-bit pixel art, steep high-angle top-down orthographic projection, intricate modular geometry, precise pixel clusters and controlled illumination.\n\n256x256 or 512x512 environmental entity asset. Neutral background, no text, no UI, no isometric perspective.",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "custom",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-08T18:55:14.381085+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Idle": {
+            "south": [
+              "Idle/animations/Idle/south/frame_000.png",
+              "Idle/animations/Idle/south/frame_001.png",
+              "Idle/animations/Idle/south/frame_002.png",
+              "Idle/animations/Idle/south/frame_003.png",
+              "Idle/animations/Idle/south/frame_004.png",
+              "Idle/animations/Idle/south/frame_005.png",
+              "Idle/animations/Idle/south/frame_006.png",
+              "Idle/animations/Idle/south/frame_007.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-08T19:21:33.754011"
+}

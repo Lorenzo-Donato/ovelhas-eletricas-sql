@@ -1,0 +1,49 @@
+{
+  "group_id": "9d7f57b3-de0f-4297-a790-e39f2c9c2b18",
+  "states": [
+    {
+      "character": {
+        "id": "b8f6d794-d084-42b7-b0f0-17318e06ed93",
+        "name": "Idle",
+        "prompt": "High-angle top-down pixel art boss design of The Archivist from \"Do Electric Sheep Dream of SQL?\"\n\nAn ancient, tall and hunched bureaucratic biomechanical entity whose body is composed of antique filing cabinets, worn books, magnetic tapes, paper documents, mechanical drawers and forgotten computer hardware.\n\nA pale porcelain mask with narrow glowing optical sensors conceals its face. Multiple thin articulated mechanical arms manipulate stamps, keys, documents and miniature data cartridges. A large mechanical ledger is embedded in its chest.\n\nSome drawers contain illuminated temporary records, while others are securely locked. Small green and amber indicator lights suggest an ancient transactional system.\n\nThe creature should feel obsessive, meticulous, melancholic and unsettling rather than openly evil. A living archive that has forgotten why information needs to be preserved.\n\nAnalog bureaucratic horror, retrocomputing, existential cyberpunk, surreal industrial mythology.\n\nHandcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, readable silhouette, precise pixel clusters, restrained lighting and subtle dithering.\n\n128x128 or 160x160 boss sprite. Neutral background, no text, no UI, no isometric perspective, no smooth digital painting.",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "custom",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-08T18:54:18.701773+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Idle": {
+            "south": [
+              "Idle/animations/Idle/south/frame_000.png",
+              "Idle/animations/Idle/south/frame_001.png",
+              "Idle/animations/Idle/south/frame_002.png",
+              "Idle/animations/Idle/south/frame_003.png",
+              "Idle/animations/Idle/south/frame_004.png",
+              "Idle/animations/Idle/south/frame_005.png",
+              "Idle/animations/Idle/south/frame_006.png",
+              "Idle/animations/Idle/south/frame_007.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-08T19:18:01.578986"
+}

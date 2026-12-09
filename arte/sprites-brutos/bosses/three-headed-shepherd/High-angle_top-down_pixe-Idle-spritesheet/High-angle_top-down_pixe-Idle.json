@@ -1,0 +1,45 @@
+{
+  "character": {
+    "id": "83f921cb-3d0e-4e43-8b59-aa8e7fdcbbfc",
+    "name": "Idle",
+    "prompt": "High-angle top-down pixel art boss design of The Three-Headed Shepherd, an ancient biomechanical guardian from \"Do Electric Sheep Dream of SQL?\"\n\nA massive quadrupedal sheep-like creature with three independently articulated long mechanical necks emerging from a single heavy body covered in dark gray wool and weathered industrial armor.\n\nEach of its three heads has a unique mechanical mask and distinct visual personality: one symmetrical cyan-eyed head, one hollow amber-eyed head with missing components, and one green-eyed head surrounded by clustered optical sensors.\n\nExposed cables connect the three necks to a central electrical core. Massive metallic legs resemble railway support pillars. Broken bells, old identification tags and industrial components hang beneath its body.\n\nThe creature should feel ancient, contradictory, majestic and confused, like three incompatible minds trapped within a single organism.\n\nSurreal industrial mythology, pastoral cyberpunk, retrofuturism and mechanical existential horror.\n\nDetailed handcrafted 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, strong three-headed silhouette, precise pixel clusters, subtle dithering.\n\n128x128 or 192x192 boss sprite, all three heads clearly visible without overlapping. Neutral background, no text, no UI, no isometric perspective.",
+    "size": {
+      "width": 48,
+      "height": 48
+    },
+    "directions": 8,
+    "view": "low top-down"
+  },
+  "spritesheet": {
+    "path": "High-angle_top-down_pixe-Idle.png",
+    "cell_size": {
+      "width": 48,
+      "height": 48
+    },
+    "sheet_size": {
+      "width": 384,
+      "height": 48
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      }
+    ]
+  },
+  "export_version": "1.0",
+  "export_date": "2026-12-08T19:12:46.858285+00:00"
+}

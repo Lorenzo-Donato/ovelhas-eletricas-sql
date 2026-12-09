@@ -1,0 +1,49 @@
+{
+  "group_id": "1fa73df5-45cb-48a9-8a1d-6c562f8927d2",
+  "states": [
+    {
+      "character": {
+        "id": "1cc143a7-ccb0-4804-81a5-b58e1003b9a0",
+        "name": "Idle",
+        "prompt": "High-angle top-down pixel art design of The Eternal Shepherd, the cosmic manifestation of Apotheosis from \"Do Electric Sheep Dream of SQL?\"\n\nAn enormous gentle celestial biomechanical sheep with luminous ivory wool containing tiny stars, recovered memories, glowing circuitry and miniature fragments of technological landscapes.\n\nIts rounded body appears partially composed of cosmic dust and carefully interconnected mechanical structures. A peaceful face, soft golden eyes, delicate metallic legs and a radiant circular halo formed by restored communication pathways.\n\nThe creature should convey wisdom, recovery, tenderness, intellectual enlightenment and quiet hope after a long melancholic journey.\n\nExistential pastoral science fiction, celestial cyberpunk, technological mythology, nostalgic warmth and surreal beauty.\n\nIvory, pale gold, celestial blue, soft cyan and restrained violet.\n\nMasterfully handcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, majestic readable silhouette, 256x256 entity sprite, neutral background, no text, no UI, no isometric perspective.",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-08T18:59:26.208676+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Idle": {
+            "south": [
+              "Idle/animations/Idle/south/frame_000.png",
+              "Idle/animations/Idle/south/frame_001.png",
+              "Idle/animations/Idle/south/frame_002.png",
+              "Idle/animations/Idle/south/frame_003.png",
+              "Idle/animations/Idle/south/frame_004.png",
+              "Idle/animations/Idle/south/frame_005.png",
+              "Idle/animations/Idle/south/frame_006.png",
+              "Idle/animations/Idle/south/frame_007.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-08T19:26:23.135929"
+}

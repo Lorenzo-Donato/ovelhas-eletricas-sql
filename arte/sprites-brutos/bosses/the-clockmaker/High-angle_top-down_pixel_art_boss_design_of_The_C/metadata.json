@@ -1,0 +1,49 @@
+{
+  "group_id": "1add1ecc-34dd-460f-a4b5-7fdbcb72e48c",
+  "states": [
+    {
+      "character": {
+        "id": "80053df5-92cb-4e8b-b787-2947a81f7114",
+        "name": "Idle",
+        "prompt": "High-angle top-down pixel art boss design of The Clockmaker from \"Do Electric Sheep Dream of SQL?\"\n\nAn ancient mechanical timekeeping deity assembled from antique clocks, brass gears, pendulums, analog measuring instruments, damaged computer hardware and concentric rotating rings.\n\nIts head is a large antique clock with several independently moving hands. Thin articulated mechanical arms emerge from a circular clockwork body. A massive pendulum extends beneath its central structure.\n\nSeveral translucent afterimages of the entity appear in slightly different positions, suggesting that multiple moments coexist around it. Small floating clock fragments and illuminated temporal pathways surround its body.\n\nThe entity should feel elegant, obsessive, tragic and incomprehensibly old, as if it has spent centuries attempting to restore a forgotten moment.\n\nSurreal time distortion, existential science fiction, analog cyberpunk, industrial clockwork mythology, nostalgic melancholy.\n\nWeathered brass, copper, muted gold, dark teal and restrained violet lighting.\n\nHandcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, strong circular silhouette, precise pixel clusters and subtle dithering.\n\n160x160 or 192x192 boss sprite. Include normal, rewinding and fragmented temporal states. Neutral background, no text, no UI, no isometric perspective.",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "custom",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-08T18:54:29.381838+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Idle": {
+            "south": [
+              "Idle/animations/Idle/south/frame_000.png",
+              "Idle/animations/Idle/south/frame_001.png",
+              "Idle/animations/Idle/south/frame_002.png",
+              "Idle/animations/Idle/south/frame_003.png",
+              "Idle/animations/Idle/south/frame_004.png",
+              "Idle/animations/Idle/south/frame_005.png",
+              "Idle/animations/Idle/south/frame_006.png",
+              "Idle/animations/Idle/south/frame_007.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-08T19:18:26.829659"
+}

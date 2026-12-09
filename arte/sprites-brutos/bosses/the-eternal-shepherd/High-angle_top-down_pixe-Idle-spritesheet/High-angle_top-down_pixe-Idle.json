@@ -1,0 +1,53 @@
+{
+  "character": {
+    "id": "1cc143a7-ccb0-4804-81a5-b58e1003b9a0",
+    "name": "Idle",
+    "prompt": "High-angle top-down pixel art design of The Eternal Shepherd, the cosmic manifestation of Apotheosis from \"Do Electric Sheep Dream of SQL?\"\n\nAn enormous gentle celestial biomechanical sheep with luminous ivory wool containing tiny stars, recovered memories, glowing circuitry and miniature fragments of technological landscapes.\n\nIts rounded body appears partially composed of cosmic dust and carefully interconnected mechanical structures. A peaceful face, soft golden eyes, delicate metallic legs and a radiant circular halo formed by restored communication pathways.\n\nThe creature should convey wisdom, recovery, tenderness, intellectual enlightenment and quiet hope after a long melancholic journey.\n\nExistential pastoral science fiction, celestial cyberpunk, technological mythology, nostalgic warmth and surreal beauty.\n\nIvory, pale gold, celestial blue, soft cyan and restrained violet.\n\nMasterfully handcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, majestic readable silhouette, 256x256 entity sprite, neutral background, no text, no UI, no isometric perspective.",
+    "size": {
+      "width": 48,
+      "height": 48
+    },
+    "directions": 8,
+    "view": "low top-down"
+  },
+  "spritesheet": {
+    "path": "High-angle_top-down_pixe-Idle.png",
+    "cell_size": {
+      "width": 68,
+      "height": 68
+    },
+    "sheet_size": {
+      "width": 544,
+      "height": 136
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      },
+      {
+        "row": 1,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Idle",
+        "animation_group_id": "481e2e36-a88b-4eb4-a717-89a3dbd0ef4c",
+        "direction": "south"
+      }
+    ]
+  },
+  "export_version": "1.0",
+  "export_date": "2026-12-08T19:26:23.168840+00:00"
+}

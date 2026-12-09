@@ -1,0 +1,53 @@
+{
+  "character": {
+    "id": "eace9f74-0b50-45ac-93ae-b3aa28e11200",
+    "name": "Idle",
+    "prompt": "High-angle top-down pixel art environmental entity design of The Iris Archive from \"Do Electric Sheep Dream of SQL?\"\n\nA gigantic living circular archive resembling an ancient mechanical eye surrounded by independent modular libraries. A luminous central iris is composed of concentric optical lenses and articulated geometric plates.\n\nSeveral symmetrical archival structures orbit the core, connected by precise glowing pathways. Each module contains fragmented records, ancient data cartridges, miniature filing systems and optical machinery.\n\nThe entire structure should resemble a sacred technological library designed by an unknown civilization. Elegant, mathematical, mysterious and meticulously organized.\n\nSurreal architectural science fiction, analog technology, industrial sacred geometry, existential cyberpunk.\n\nIvory ceramic, deep midnight blue, muted violet, cyan pathways and antique gold.\n\nMasterfully handcrafted 32-bit pixel art, steep high-angle top-down orthographic projection, intricate modular geometry, precise pixel clusters and controlled illumination.\n\n256x256 or 512x512 environmental entity asset. Neutral background, no text, no UI, no isometric perspective.",
+    "size": {
+      "width": 48,
+      "height": 48
+    },
+    "directions": 8,
+    "view": "low top-down"
+  },
+  "spritesheet": {
+    "path": "High-angle_top-down_pixe-Idle.png",
+    "cell_size": {
+      "width": 68,
+      "height": 68
+    },
+    "sheet_size": {
+      "width": 544,
+      "height": 136
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      },
+      {
+        "row": 1,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Idle",
+        "animation_group_id": "9a5b082b-860b-4a7f-bef1-e5735703b745",
+        "direction": "south"
+      }
+    ]
+  },
+  "export_version": "1.0",
+  "export_date": "2026-12-08T19:21:33.873655+00:00"
+}

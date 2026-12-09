@@ -1,0 +1,36 @@
+{
+  "group_id": "48a6ad7a-fab1-4fb9-990d-74beeff7da96",
+  "states": [
+    {
+      "character": {
+        "id": "83f921cb-3d0e-4e43-8b59-aa8e7fdcbbfc",
+        "name": "Idle",
+        "prompt": "High-angle top-down pixel art boss design of The Three-Headed Shepherd, an ancient biomechanical guardian from \"Do Electric Sheep Dream of SQL?\"\n\nA massive quadrupedal sheep-like creature with three independently articulated long mechanical necks emerging from a single heavy body covered in dark gray wool and weathered industrial armor.\n\nEach of its three heads has a unique mechanical mask and distinct visual personality: one symmetrical cyan-eyed head, one hollow amber-eyed head with missing components, and one green-eyed head surrounded by clustered optical sensors.\n\nExposed cables connect the three necks to a central electrical core. Massive metallic legs resemble railway support pillars. Broken bells, old identification tags and industrial components hang beneath its body.\n\nThe creature should feel ancient, contradictory, majestic and confused, like three incompatible minds trapped within a single organism.\n\nSurreal industrial mythology, pastoral cyberpunk, retrofuturism and mechanical existential horror.\n\nDetailed handcrafted 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, strong three-headed silhouette, precise pixel clusters, subtle dithering.\n\n128x128 or 192x192 boss sprite, all three heads clearly visible without overlapping. Neutral background, no text, no UI, no isometric perspective.",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "dog",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-08T18:53:43.031954+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-08T19:12:46.458362"
+}

@@ -1,0 +1,36 @@
+{
+  "group_id": "d07683cf-43e6-4355-af12-7e7f6d644519",
+  "states": [
+    {
+      "character": {
+        "id": "7320ad2e-cbdd-4c95-aee9-5e34175f2dd4",
+        "name": "Idle",
+        "prompt": "High-angle top-down pixel art boss design of The Anomalous Sheep from \"Do Electric Sheep Dream of SQL?\"\n\nA small, adorable yet deeply unsettling biomechanical sheep whose existence appears corrupted. Thick ivory wool, tiny mechanical legs, asymmetrical glowing digital eyes, fragmented identification tag and duplicated body parts slightly displaced from their original positions.\n\nA translucent ghostly copy of the sheep overlaps its body, suggesting that the creature simultaneously exists in contradictory states. Small violet and cyan glitch fragments float around its wool. Its expression conveys innocence, confusion and quiet sadness.\n\nExistential cyberpunk, corrupted reality, surreal pastoral science fiction, restrained digital horror and melancholy.\n\nHandcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down view, orthographic projection, readable silhouette, precise pixel clusters, selective outlining and subtle dithering.\n\n64x64 or 96x96 boss sprite, isolated on a neutral background. No text, no UI, no isometric perspective, no anti-aliasing.",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "custom",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-08T18:53:25.186867+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-08T19:12:02.839439"
+}
