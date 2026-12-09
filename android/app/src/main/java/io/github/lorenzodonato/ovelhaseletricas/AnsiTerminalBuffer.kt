@@ -99,8 +99,14 @@ class AnsiTerminalBuffer(
     private var parseState = ParseState.TEXT
     private val csiBuf = StringBuilder()
 
+    // Quantas vezes a tela foi limpa (ESC[2J ou reinício): a revelação sabe que a cena é nova.
+    @Volatile
+    var clears: Int = 0
+        private set
+
     @Synchronized
     fun clear() {
+        clears += 1
         lines.clear()
         lines.add(TerminalLine())
         row = 0

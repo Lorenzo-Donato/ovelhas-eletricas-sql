@@ -96,6 +96,11 @@
       "data": "2026-12-09",
       "titulo": "A revisão Sonho Lúcido não compilava no Android",
       "detalhe": "ElectricSheepBannerView pública recebia SpriteBank internal. Corrigido junto com o teste de arquitetura: Pasto Livre virou uma classe com rotas, paginar, main, conquistas, visor, mapa e PostgresRuntime foram divididos, e D-Pad e folha de comandos saíram da MainActivity (1616 linhas)."
+    },
+    {
+      "data": "2026-12-09",
+      "titulo": "Prender a tela no fim escondia o começo das cenas",
+      "detalhe": "Com a tela sempre no fim, uma cena maior que a tela chegava inteira de uma vez e o jogador via só o final, tendo de rolar para cima. E o teclado do sistema, aberto a cada toque no campo, empurrava a cena para fora da tela de cima."
     }
   ],
   "direcoes": [
@@ -123,6 +128,11 @@
       "titulo": "Sprites do PixelLab no app",
       "estado": "em PR",
       "detalhe": "Oito e os chefes em assets/sprites, desenhados sem filtro; o chefe em cena toma o lugar do Farol e o mapa virou tabuleiro tátil. No terminal do desktop a decisão é não usar sprites."
+    },
+    {
+      "titulo": "Tela dupla estilo 3DS no celular",
+      "estado": "em PR",
+      "detalhe": "Em cima fica a cena, que revela o texto novo aos poucos, a partir de onde ele começa, com ▼ a cada tela cheia (velocidade ▶ / ▶▶ / ⏭). Embaixo fica a bancada tátil: campo da consulta, fileira do próximo passo (tabelas, apelido AS s, s.nome AS setores_nome, ON, operadores), abas de peças e um teclado numérico próprio. O teclado do sistema só abre pelo botão ⌨ ABC."
     }
   ],
   "politicas": [
@@ -156,10 +166,14 @@
     {
       "titulo": "Sem Co-Authored-By do Claude nos commits",
       "detalhe": "A main reescrita não tem nenhum; os commits novos seguem assim."
+    },
+    {
+      "titulo": "Assistente de toque não entrega a resposta",
+      "detalhe": "As sugestões do próximo passo mostram só as peças que cabem naquele ponto da consulta: todas as colunas da tabela, todos os operadores e apelidos derivados do que o jogador já escolheu. Nunca a condição do JOIN, o filtro ou a consulta pronta."
     }
   ],
   "ovelhas": {
-    "versao": "v3.0.2",
+    "versao": "v3.1.0",
     "conteudo": {
       "Salas": "18",
       "Desafios de sala (Vigília, Eco, Aurora)": "54",
@@ -240,6 +254,11 @@
         "titulo": "Dividir MainActivity.kt",
         "estado": "em PR",
         "onde": "dividir-mainactivity"
+      },
+      {
+        "titulo": "Reforma mobile estilo 3DS (tela dupla, revelação, bancada tátil)",
+        "estado": "em PR",
+        "onde": "claude/project-thread-78v5zu"
       }
     ],
     "pendencias": [
@@ -277,6 +296,10 @@
       {
         "data": "2026-12-08",
         "titulo": "PR 56 portado para a 3.x: estrelas no coliseu, Ecos do Pasto (DISTINCT, LIKE/BETWEEN, DATE/NULL), dicas citando o Caderno, /modelo com linha em branco"
+      },
+      {
+        "data": "2026-12-09",
+        "titulo": "Celular com tela dupla: a cena revela o texto aos poucos e a bancada tátil traz o próximo passo, apelidos e o teclado numérico"
       }
     ]
   }

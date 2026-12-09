@@ -82,13 +82,12 @@ class MainActivity : Activity() {
     // ela para de puxar e mostra o botão ▼ agora até ele voltar ao fim.
     private var followTail = true
     private var userScrollAt = 0L
-    private lateinit var terminalView: TextView
+    private lateinit var terminalView: RevealTextView
+    private lateinit var reveal: SceneReveal
+    private lateinit var revealButton: Button
     private lateinit var contextDeckContainer: LinearLayout
-    private lateinit var builderDrawer: LinearLayout
-    private lateinit var builderGridScroll: ScrollView
-    private lateinit var builderSizeButton: Button
-    private lateinit var builderTabRow: LinearLayout
-    private lateinit var builderGridContainer: LinearLayout
+    private lateinit var bench: SqlBench
+    private lateinit var chipRows: ChipRows
     private lateinit var builderToggleButton: Button
     private lateinit var inputField: EditText
     private lateinit var sendButton: Button
@@ -100,9 +99,10 @@ class MainActivity : Activity() {
     private var fontSizeSp: Float = 11.5f
     private var lastMeasuredCols: Int = 46
     private var bannerVisible: Boolean = true
-    private var builderVisible: Boolean = false
-    private var builderSizeLevel: Int = 0 // 0 = Normal, 1 = Grande, 2 = Amplo
-    private var activeBuilderTab: Int = 0
+    // Teclado do sistema aberto: a bancada recolhe e a cena perde o visor para não sumir.
+    private var imeVisible: Boolean = false
+    private var lastClears: Int = -1
+    private val prefs by lazy { getSharedPreferences("ovelhas_ui", Context.MODE_PRIVATE) }
     private var currentContext = TerminalContextParser.Context(
         mode = TerminalContextParser.ScreenMode.GENERIC,
         menuOptions = emptyList(),
@@ -138,7 +138,6 @@ class MainActivity : Activity() {
         terminalView.post {
             updatePtySizeAndRerender()
             refreshContextDeck(force = true)
-            if (builderVisible) rebuildBuilderGrid()
         }
     }
 
@@ -188,6 +187,7 @@ class MainActivity : Activity() {
                 setOnApplyWindowInsetsListener { view, insets ->
                     val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
                     view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                    onImeVisibility(insets.isVisible(WindowInsets.Type.ime()))
                     WindowInsets.CONSUMED
                 }
             }
@@ -233,6 +233,8 @@ class MainActivity : Activity() {
         expandButton = makeBarButton("⊞", COLOR_CMD_CHIP) { toggleExpandedTableView() }
         topBar.addView(expandButton)
         topBar.addView(makeBarButton("☰", COLOR_TEXT_BRIGHT) { commandSheet.showCommands(currentContext.mode) })
+        revealButton = makeBarButton(RevealSpeed.NORMAL.icon, COLOR_PHOSPHOR) { cycleRevealSpeed() }
+        topBar.addView(revealButton)
         topBar.addView(makeBarButton("A-", COLOR_TEXT) { adjustFontSize(-0.8f) })
         topBar.addView(makeBarButton("A+", COLOR_TEXT) { adjustFontSize(+0.8f) })
         topBar.addView(makeBarButton("↻", COLOR_AMBER) { confirmRestart() })
@@ -286,7 +288,7 @@ class MainActivity : Activity() {
         terminalBezel.addView(bannerView)
 
         // Miniterminal direto dentro do ScrollView: ZERO scroll horizontal!
-        terminalView = TextView(this).apply {
+        terminalView = RevealTextView(this).apply {
             typeface = monoRegular
             setTextColor(COLOR_TEXT)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
@@ -304,6 +306,13 @@ class MainActivity : Activity() {
                 if ((right - left) != (oldRight - oldLeft) && (right - left) > 0) {
                     post { updatePtySizeAndRerender() }
                 }
+            }
+            val tap = GestureDetector(this@MainActivity, object : GestureDetector.SimpleOnGestureListener() {
+                override fun onSingleTapUp(e: MotionEvent): Boolean = reveal.onTap()
+            })
+            setOnTouchListener { _, event ->
+                tap.onTouchEvent(event)
+                false
             }
         }
 
@@ -336,6 +345,11 @@ class MainActivity : Activity() {
                 swipe.onTouchEvent(event) && currentContext.pager
             }
             setOnScrollChangeListener { _, _, _, _, _ ->
+                // Durante a revelação quem rola é ela; só o dedo do jogador a interrompe.
+                if (reveal.active) {
+                    if (android.os.SystemClock.uptimeMillis() - userScrollAt > 400) return@setOnScrollChangeListener
+                    reveal.finish(toEnd = false)
+                }
                 val near = TerminalFollow.isNearBottom(scrollY, height, terminalView.height, dp(24))
                 followTail = TerminalFollow.keepsFollowing(near, followTail, android.os.SystemClock.uptimeMillis() - userScrollAt)
                 nowButton.visibility = if (followTail) View.GONE else View.VISIBLE
@@ -359,6 +373,29 @@ class MainActivity : Activity() {
             ).apply { setMargins(0, 0, dp(10), dp(10)) }
             setOnClickListener { jumpToNow() }
         }
+        val continueButton = Button(this).apply {
+            text = "▼"
+            setTextColor(COLOR_PHOSPHOR)
+            typeface = monoBold
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(14), 0, dp(14), 0)
+            background = roundedRect(COLOR_LCD_BG, COLOR_PHOSPHOR, dp(15))
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(dp(56), dp(32), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                .apply { bottomMargin = dp(8) }
+            setOnClickListener { reveal.onTap() }
+            startAnimation(android.view.animation.AlphaAnimation(1f, 0.25f).apply {
+                duration = 520
+                repeatMode = android.view.animation.Animation.REVERSE
+                repeatCount = android.view.animation.Animation.INFINITE
+            })
+        }
+        reveal = SceneReveal(terminalView, scrollView, continueButton).apply {
+            speed = RevealSpeed.of(prefs.getString("reveal", null))
+        }
+        revealButton.text = reveal.speed.icon
         val screenFrame = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -367,6 +404,7 @@ class MainActivity : Activity() {
             )
             addView(scrollView)
             addView(nowButton)
+            addView(continueButton)
         }
         terminalBezel.addView(screenFrame)
         terminalPane.addView(terminalBezel)
@@ -400,20 +438,14 @@ class MainActivity : Activity() {
         hingeStrip.addView(hingeModeLabel)
         controlsPane.addView(hingeStrip)
 
-        // Área adaptativa do deck inferior (Grade de Menu / D-Pad do Mapa / Grade SQL & Autocomplete)
+        // Área adaptativa do deck inferior (Menu / D-Pad do Mapa / Próximo passo do SQL)
         contextDeckContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(COLOR_DECK_BG)
             setPadding(dp(6), dp(5), dp(6), dp(4))
         }
-        controlsPane.addView(contextDeckContainer)
-
-        // Gaveta expansível "Montar SQL"
-        builderDrawer = buildSqlBuilderDrawer()
-        builderDrawer.visibility = View.GONE
-        controlsPane.addView(builderDrawer)
-
-        controlsPane.addView(makeDivider(COLOR_BORDER))
+        chipRows = ChipRows(this, monoRegular, ::dp)
+        bench = SqlBench(this, monoBold, ::dp, benchHost)
 
         // 5. Barra de entrada portátil: [SQL] [↑] [↓] [EditText] [↵]
         val inputBar = LinearLayout(this).apply {
@@ -423,7 +455,7 @@ class MainActivity : Activity() {
             setPadding(dp(6), dp(5), dp(6), dp(6))
         }
 
-        builderToggleButton = makeSmallActionButton("SQL", COLOR_PHOSPHOR) { toggleBuilderDrawer() }.apply {
+        builderToggleButton = makeSmallActionButton("SQL", COLOR_PHOSPHOR) { toggleBench() }.apply {
             layoutParams = LinearLayout.LayoutParams(dp(42), dp(40)).apply {
                 marginEnd = dp(4)
             }
@@ -443,6 +475,8 @@ class MainActivity : Activity() {
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
                 InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
             imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            // A bancada tátil é o teclado padrão; o do sistema só abre pelo botão ⌨ ABC.
+            showSoftInputOnFocus = false
             maxLines = 5
             isVerticalScrollBarEnabled = true
             minHeight = dp(40)
@@ -488,6 +522,9 @@ class MainActivity : Activity() {
         inputBar.addView(sendButton)
 
         controlsPane.addView(inputBar)
+        controlsPane.addView(makeDivider(COLOR_BORDER))
+        controlsPane.addView(contextDeckContainer)
+        controlsPane.addView(bench.view)
         contentHost.addView(controlsPane)
         root.addView(contentHost)
         applyOrientationLayout(resources.configuration.orientation)
@@ -507,24 +544,14 @@ class MainActivity : Activity() {
             splitDivider.layoutParams = LinearLayout.LayoutParams(dp(1).coerceAtLeast(1), ViewGroup.LayoutParams.MATCH_PARENT)
             controlsPane.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f)
             bannerView.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34))
-            if (!builderVisible && (currentContext.mode == TerminalContextParser.ScreenMode.SQL ||
-                    currentContext.mode == TerminalContextParser.ScreenMode.DEVOURER ||
-                    currentContext.mode == TerminalContextParser.ScreenMode.CRONOS)
-            ) {
-                builderVisible = true
-                builderDrawer.visibility = View.VISIBLE
-                builderToggleButton.background = roundedDrawable(COLOR_PHOSPHOR, COLOR_PHOSPHOR, dp(7))
-                builderToggleButton.setTextColor(COLOR_LCD_BG)
-                rebuildBuilderTabs()
-                rebuildBuilderGrid()
-            }
+            if (isSqlMode && !bench.visible) toggleBench(true)
         } else {
             terminalPane.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             splitDivider.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1).coerceAtLeast(1))
             controlsPane.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             bannerView.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58))
         }
-        applyBuilderHeight()
+        if (bench.visible) bench.rebuild()
         contentHost.requestLayout()
     }
 
@@ -550,213 +577,100 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun cycleBuilderHeight() {
-        builderSizeLevel = (builderSizeLevel + 1) % 3
-        applyBuilderHeight()
-        rebuildBuilderGrid()
-    }
-
-    private fun applyBuilderHeight() {
-        val landscape = isLandscape()
-        if (landscape) {
-            builderDrawer.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            builderGridScroll.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
-                topMargin = dp(5)
-                bottomMargin = dp(5)
-            }
-            builderSizeButton.text = if (builderSizeLevel == 0) "⇕ Normal" else "⇕ Grande"
-        } else {
-            val targetDp = when (builderSizeLevel) {
-                1 -> 244
-                2 -> 332
-                else -> 156
-            }
-            builderDrawer.layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            builderGridScroll.layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(targetDp),
-            ).apply {
-                topMargin = dp(5)
-                bottomMargin = dp(5)
-            }
-            builderSizeButton.text = when (builderSizeLevel) {
-                1 -> "⇕ Grande"
-                2 -> "⇕ Amplo"
-                else -> "⇕ Normal"
-            }
-        }
-    }
-
-    private fun buildSqlBuilderDrawer(): LinearLayout {
-        val drawer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(COLOR_DRAWER_BG)
-            setPadding(dp(6), dp(6), dp(6), dp(6))
-        }
-
-        val headerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        val tabScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        builderTabRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        tabScroll.addView(builderTabRow)
-        headerRow.addView(tabScroll)
-
-        builderSizeButton = makeBarButton("⇕ Normal", COLOR_AMBER) { cycleBuilderHeight() }.apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-        }
-        headerRow.addView(builderSizeButton)
-        drawer.addView(headerRow)
-
-        builderGridScroll = ScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(156),
-            ).apply {
-                topMargin = dp(5)
-                bottomMargin = dp(5)
-            }
-        }
-        builderGridContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        }
-        builderGridScroll.addView(builderGridContainer)
-        drawer.addView(builderGridScroll)
-
-        val footer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        footer.addView(makeFooterButton("⌫ Palavra", COLOR_AMBER) { deleteLastToken() })
-        footer.addView(makeFooterButton("⤢ Editor", COLOR_FUNC_CHIP) { commandSheet.showEditor() })
-        footer.addView(makeFooterButton("Limpar", COLOR_DANGER_CHIP) { inputField.setText("") })
-        footer.addView(makeFooterButton("⌨ Teclado", COLOR_CMD_CHIP) {
-            toggleBuilderDrawer(show = false)
-            inputField.requestFocus()
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-            imm?.showSoftInput(inputField, InputMethodManager.SHOW_IMPLICIT)
-        })
-        footer.addView(makeFooterButton("▶ Enviar", COLOR_PHOSPHOR) { submitCurrentInput() })
-        drawer.addView(footer)
-
-        return drawer
-    }
-
-    private fun toggleBuilderDrawer(show: Boolean = !builderVisible) {
-        builderVisible = show
-        builderDrawer.visibility = if (show) View.VISIBLE else View.GONE
-        builderToggleButton.background = roundedDrawable(
-            if (show) COLOR_PHOSPHOR else COLOR_CHIP_BG,
-            COLOR_PHOSPHOR,
-            dp(8),
-        )
+    private fun toggleBench(show: Boolean = !bench.visible) {
+        bench.toggle(show)
+        builderToggleButton.background = roundedDrawable(if (show) COLOR_PHOSPHOR else COLOR_CHIP_BG, COLOR_PHOSPHOR, dp(8))
         builderToggleButton.setTextColor(if (show) COLOR_LCD_BG else COLOR_PHOSPHOR)
         if (show) {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-            imm?.hideSoftInputFromWindow(inputField.windowToken, 0)
-            applyBuilderHeight()
-            rebuildBuilderTabs()
-            rebuildBuilderGrid()
+            inputField.showSoftInputOnFocus = false
+            hideSystemKeyboard()
         }
     }
 
-    private fun rebuildBuilderTabs() {
-        builderTabRow.removeAllViews()
-        val tabs = if (currentContext.isEnglish) {
-            listOf("Tables & Cols", "Clauses", "Operators", "Functions & DDL", "Commands")
-        } else {
-            listOf("Tabelas & Cols", "Cláusulas", "Operadores", "Funções & DDL", "Comandos")
-        }
-        tabs.forEachIndexed { idx, title ->
-            val selected = idx == activeBuilderTab
-            val btn = Button(this).apply {
-                text = title
-                typeface = if (selected) monoBold else monoRegular
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                isAllCaps = false
-                setTextColor(if (selected) COLOR_LCD_BG else COLOR_TEXT)
-                minHeight = dp(29)
-                minimumHeight = dp(29)
-                setPadding(dp(10), 0, dp(10), 0)
-                background = roundedDrawable(
-                    if (selected) COLOR_PHOSPHOR else COLOR_CHIP_BG,
-                    if (selected) COLOR_PHOSPHOR else COLOR_BORDER,
-                    dp(14),
-                )
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    dp(29),
-                ).apply { marginEnd = dp(6) }
-                setOnClickListener {
-                    activeBuilderTab = idx
-                    rebuildBuilderTabs()
-                    rebuildBuilderGrid()
-                }
-            }
-            builderTabRow.addView(btn)
-        }
+    private val isSqlMode: Boolean
+        get() = currentContext.mode == TerminalContextParser.ScreenMode.SQL ||
+            currentContext.mode == TerminalContextParser.ScreenMode.DEVOURER ||
+            currentContext.mode == TerminalContextParser.ScreenMode.CRONOS
+
+    // Ao entrar numa bancada SQL a tela de baixo já abre com as peças; fora dela, recolhe.
+    private fun syncBenchWithMode(previous: TerminalContextParser.ScreenMode) {
+        if (previous == currentContext.mode || imeVisible) return
+        if (isSqlMode != bench.visible) toggleBench(isSqlMode)
     }
 
-    private fun rebuildBuilderGrid() {
-        builderGridContainer.removeAllViews()
-        val chips = when (activeBuilderTab) {
-            0 -> ChipCatalog.schema(currentContext)
-            1 -> ChipCatalog.keywords
-            2 -> ChipCatalog.operators
-            3 -> ChipCatalog.functions
-            else -> ChipCatalog.commands(currentContext.mode)
+    private val benchHost = object : SqlBench.Host {
+        override val context get() = currentContext
+        override fun onChip(spec: ChipSpec) = handleChip(spec)
+        override fun onNumKey(key: String) = typeNumKey(key)
+        override fun onFooter(action: SqlBench.Footer) = when (action) {
+            SqlBench.Footer.WORD_BACK -> deleteLastToken()
+            SqlBench.Footer.EDITOR -> commandSheet.showEditor()
+            SqlBench.Footer.CLEAR -> inputField.setText("")
+            SqlBench.Footer.KEYBOARD -> showSystemKeyboard()
+            SqlBench.Footer.SEND -> submitCurrentInput()
         }
-
-        populateWrappedChips(builderGridContainer, chips, chipHeightDp = if (builderSizeLevel >= 1) 38 else 33)
-    }
-
-    private fun populateWrappedChips(container: LinearLayout, chips: List<ChipSpec>, chipHeightDp: Int = 31) {
-        val availWidth = controlsPane.width.takeIf { it > 0 }
+        override fun widthPx() = controlsPane.width.takeIf { it > 0 }
             ?: if (isLandscape()) (resources.displayMetrics.widthPixels * 0.42f).toInt() else resources.displayMetrics.widthPixels
-        val maxRowWidthPx = (availWidth - dp(16)).coerceAtLeast(200)
-        var currentRow = newChipRow()
-        var usedWidth = 0
-        container.addView(currentRow)
+        override fun landscape() = isLandscape()
+        override fun maxGridPx() = (resources.displayMetrics.heightPixels * 0.24f).toInt()
+    }
 
-        for (spec in chips) {
-            val btn = makeTouchChip(spec, heightDp = chipHeightDp)
-            btn.measure(
-                View.MeasureSpec.makeMeasureSpec(maxRowWidthPx, View.MeasureSpec.AT_MOST),
-                View.MeasureSpec.makeMeasureSpec(dp(chipHeightDp), View.MeasureSpec.EXACTLY),
-            )
-            val needed = btn.measuredWidth + dp(5)
-            if (usedWidth > 0 && usedWidth + needed > maxRowWidthPx) {
-                currentRow = newChipRow()
-                container.addView(currentRow)
-                usedWidth = 0
-            }
-            currentRow.addView(btn)
-            usedWidth += needed
+    private fun handleChip(spec: ChipSpec) {
+        when {
+            spec.isInterrupt -> sendCtrlC()
+            spec.immediate -> sendLineToPty(spec.payload)
+            else -> insertAtCursor(spec.payload, replaceActivePrefix = spec.replacePrefix)
         }
     }
 
-    private fun newChipRow(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { bottomMargin = dp(4) }
+    private fun typeNumKey(key: String) {
+        val editable = inputField.text ?: return
+        val cursor = inputField.selectionStart.coerceIn(0, editable.length)
+        if (key == NumPad.BACKSPACE) {
+            if (cursor > 0) editable.delete(cursor - 1, cursor)
+            return
+        }
+        val ins = NumPad.insertion(editable.substring(0, cursor), key)
+        editable.replace(ins.start, cursor, ins.text)
+        inputField.setSelection((ins.start + ins.text.length).coerceAtMost(editable.length))
+    }
+
+    // Teclado do sistema só para texto livre (literais, nomes novos). Ao fechar, volta a bancada.
+    private fun showSystemKeyboard() {
+        inputField.showSoftInputOnFocus = true
+        inputField.requestFocus()
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.showSoftInput(inputField, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    private fun hideSystemKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(inputField.windowToken, 0)
+    }
+
+    private fun onImeVisibility(visible: Boolean) {
+        if (visible == imeVisible) return
+        imeVisible = visible
+        bannerView.visibility = if (visible || !bannerVisible) View.GONE else View.VISIBLE
+        if (visible) {
+            bench.view.visibility = View.GONE
+        } else {
+            inputField.showSoftInputOnFocus = false
+            bench.view.visibility = if (bench.visible) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun cycleRevealSpeed() {
+        reveal.finish()
+        reveal.speed = reveal.speed.next()
+        prefs.edit().putString("reveal", reveal.speed.name).apply()
+        revealButton.text = reveal.speed.icon
+        val label = when (reveal.speed) {
+            RevealSpeed.NORMAL -> "Texto aos poucos, com ▼ a cada tela (toque na cena para seguir)"
+            RevealSpeed.FAST -> "Texto rápido, sem paradas"
+            RevealSpeed.INSTANT -> "Texto instantâneo (salta para o fim)"
+        }
+        Toast.makeText(this, label, Toast.LENGTH_SHORT).show()
     }
 
     /**
@@ -768,49 +682,29 @@ class MainActivity : Activity() {
      */
     private fun refreshContextDeck(force: Boolean = false) {
         val input = inputField.text?.toString().orEmpty()
-        val cursor = inputField.selectionStart.coerceAtLeast(0)
+        val cursor = inputField.selectionStart.coerceIn(0, input.length)
+        val before = input.substring(0, cursor)
         val (_, prefix) = TerminalContextParser.activePrefix(input, cursor)
 
-        val key = "${currentContext.mode}|$prefix|${currentContext.menuOptions.joinToString(",")}|" +
+        val key = "${currentContext.mode}|${if (isSqlMode) before else prefix}|${currentContext.menuOptions.joinToString(",")}|" +
             "${currentContext.tables.joinToString(",")}|${currentContext.columns.joinToString(",")}|" +
             "${currentContext.hasDevorador}|${currentContext.hasChefe}|${currentContext.hasLobo}|${isLandscape()}|" +
             "${currentContext.map}|${currentContext.pager}"
         if (!force && key == lastContextKey) return
         lastContextKey = key
 
-        updateHingeLabel(prefix)
+        updateHingeLabel(prefix, before)
         contextDeckContainer.removeAllViews()
 
-        // 1. Autocomplete ao vivo quando o jogador está digitando no SQL / Cronos / Devorador
-        if (prefix.isNotEmpty() && (currentContext.mode == TerminalContextParser.ScreenMode.SQL ||
-                currentContext.mode == TerminalContextParser.ScreenMode.CRONOS ||
-                currentContext.mode == TerminalContextParser.ScreenMode.DEVOURER)
-        ) {
-            val suggestions = TerminalContextParser.autocomplete(currentContext, prefix).take(8)
-            if (suggestions.isNotEmpty()) {
-                val chips = suggestions.map { s ->
-                    val color = when (s.kind) {
-                        TerminalContextParser.TokenKind.TABLE -> COLOR_TABLE_CHIP
-                        TerminalContextParser.TokenKind.COLUMN -> COLOR_AMBER
-                        TerminalContextParser.TokenKind.KEYWORD -> COLOR_SQL_CHIP
-                        TerminalContextParser.TokenKind.FUNCTION -> COLOR_FUNC_CHIP
-                        TerminalContextParser.TokenKind.COMMAND -> COLOR_CMD_CHIP
-                        TerminalContextParser.TokenKind.ACTION -> COLOR_ACTION_CHIP
-                    }
-                    val label = if (s.kind == TerminalContextParser.TokenKind.TABLE) "▤ ${s.label}" else s.label
-                    ChipSpec(label, s.insertText, color, immediate = s.immediate, replacePrefix = !s.immediate)
-                }
-                populateWrappedChips(contextDeckContainer, chips, chipHeightDp = 31)
-                return
-            }
-        }
-
-        // 2. Cena em páginas: barra de virar página, como num livro de bolso.
-        if (currentContext.pager) {
+        // 1. Cena em páginas: barra de virar página, como num livro de bolso.
+        if (currentContext.pager && prefix.isEmpty()) {
             val c = currentContext
             contextDeckContainer.addView(PagerDeck.build(this, PagerDeck.Style(monoBold, ::dp), c.pagerPage, c.pagerTotal, c.isEnglish) { sendLineToPty(it) })
             return
         }
+
+        // 2. Bancada SQL: autocompletar da palavra em curso ou as peças do próximo passo.
+        if (isSqlMode && fillSqlSteps(before, prefix)) return
 
         // 3. Deck tátil dedicado por tela (estilo DS / 3DS / PSP, ZERO scroll horizontal!)
         when (currentContext.mode) {
@@ -848,9 +742,26 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun updateHingeLabel(prefix: String) {
+    private fun fillSqlSteps(before: String, prefix: String): Boolean {
+        val chips = when {
+            prefix.isNotEmpty() -> ChipCatalog.completions(currentContext, before, prefix)
+            before.isBlank() && currentContext.mode != TerminalContextParser.ScreenMode.SQL -> return false
+            else -> {
+                val advice = SqlAssist.advise(before, currentContext)
+                if (advice.wantsNumber) bench.showNumPad()
+                ChipCatalog.nextSteps(advice, before.isBlank(), currentContext)
+            }
+        }
+        if (chips.isEmpty()) return false
+        chipRows.populate(contextDeckContainer, chips, benchHost.widthPx(), 31, maxRows = 2, onChip = ::handleChip)
+        return true
+    }
+
+    private fun updateHingeLabel(prefix: String, before: String) {
+        val pt = !currentContext.isEnglish
         val (label, color) = when {
-            prefix.isNotEmpty() -> "● AUTOCOMPLETE · TOQUE PARA INSERIR" to COLOR_PHOSPHOR
+            prefix.isNotEmpty() -> (if (pt) "● AUTOCOMPLETE · TOQUE PARA INSERIR" else "● AUTOCOMPLETE · TAP TO INSERT") to COLOR_PHOSPHOR
+            isSqlMode && before.isNotBlank() -> (if (pt) "● PRÓXIMO PASSO · VOCÊ ESCOLHE A PEÇA" else "● NEXT STEP · YOU PICK THE PIECE") to COLOR_PHOSPHOR
             currentContext.mode == TerminalContextParser.ScreenMode.MENU ->
                 (if (currentContext.isEnglish) "● STATION · TOUCH DECK" else "● ESTAÇÃO · TOQUE PARA ESCOLHER") to COLOR_PHOSPHOR
             currentContext.mode == TerminalContextParser.ScreenMode.MAP ->
@@ -1057,7 +968,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildWrappedActionDeck(chips: List<ChipSpec>) {
-        populateWrappedChips(contextDeckContainer, chips, chipHeightDp = 30)
+        chipRows.populate(contextDeckContainer, chips, benchHost.widthPx(), 30, onChip = ::handleChip)
     }
 
     private fun makePrimaryPadButton(label: String, bgColor: Int, weight: Float, onClick: () -> Unit): Button =
@@ -1338,12 +1249,14 @@ class MainActivity : Activity() {
             }
         }
         historyIndex = commandHistory.size
+        reveal.finish()
         jumpToNow()
         sendLineToPty(text)
     }
 
     private fun sendLineToPty(line: String) {
         if (destroyed.get()) return
+        if (reveal.active) reveal.finish()
         if (!followTail) uiHandler.post { jumpToNow() }
         val normalized = JourneyBackup.normalizeTerminalSql(line)
         val session = synchronized(ptyLock) { activeSession } ?: return
@@ -1458,11 +1371,16 @@ class MainActivity : Activity() {
             val previousScroll = scrollView.scrollY
             val cols = estimateColumns()
             lastMeasuredCols = cols
+            val oldText = terminalView.text
+            val clears = terminalBuffer.clears
             val rendered = terminalBuffer.render(maxCols = cols)
             terminalView.text = rendered
+            val sceneCleared = lastClears != -1 && clears != lastClears
+            lastClears = clears
             val newCtx = TerminalContextParser.parse(terminalBuffer.recentPlainLines(80))
             val schemaChanged = newCtx.tables != currentContext.tables || newCtx.columns != currentContext.columns ||
                 newCtx.mode != currentContext.mode
+            val previousMode = currentContext.mode
             currentContext = newCtx
             bannerView.mode = newCtx.mode
             bannerView.mood = newCtx.mood
@@ -1470,21 +1388,21 @@ class MainActivity : Activity() {
             bannerView.progressBadge = newCtx.progressBadge
             bannerView.portrait = newCtx.portrait
             refreshContextDeck(force = false)
-            if (builderVisible && schemaChanged) {
-                rebuildBuilderTabs()
-                rebuildBuilderGrid()
-            }
-            keepScrollAfterLayout(previousScroll)
+            syncBenchWithMode(previousMode)
+            if (bench.visible && schemaChanged) bench.rebuild()
+            keepScrollAfterLayout(previousScroll, oldText, rendered, sceneCleared)
         }, 28L)
     }
 
     // Depois do novo texto, a próxima passada de desenho decide a posição: no fim, se a tela
     // acompanhava o presente; onde o jogador estava, se ele lia o histórico.
-    private fun keepScrollAfterLayout(previousScroll: Int) {
+    // Texto novo grande com a tela no presente: a revelação assume (aos poucos, do começo dele).
+    private fun keepScrollAfterLayout(previousScroll: Int, old: CharSequence, new: CharSequence, sceneCleared: Boolean) {
         val observer = scrollView.viewTreeObserver
         observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 scrollView.viewTreeObserver.removeOnPreDrawListener(this)
+                if (followTail && reveal.onContentChanged(old, new, sceneCleared)) return true
                 val bottom = (terminalView.height - scrollView.height).coerceAtLeast(0)
                 scrollView.scrollTo(0, if (followTail) bottom else previousScroll.coerceAtMost(bottom))
                 return true
@@ -1542,65 +1460,13 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    private fun makeFooterButton(label: String, accent: Int, onClick: () -> Unit): Button = Button(this).apply {
-        text = label
-        setTextColor(accent)
-        typeface = monoBold
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-        isAllCaps = false
-        minHeight = dp(33)
-        minimumHeight = dp(33)
-        setPadding(dp(6), 0, dp(6), 0)
-        background = roundedDrawable(COLOR_CHIP_BG, accent, dp(8))
-        layoutParams = LinearLayout.LayoutParams(0, dp(33), 1f).apply {
-            marginEnd = dp(4)
-        }
-        setOnClickListener { onClick() }
-    }
-
-    private fun makeTouchChip(spec: ChipSpec, heightDp: Int): Button = Button(this).apply {
-        text = spec.label
-        setTextColor(spec.accentColor)
-        typeface = monoRegular
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-        isAllCaps = false
-        minWidth = dp(32)
-        minimumWidth = dp(32)
-        minHeight = dp(heightDp)
-        minimumHeight = dp(heightDp)
-        setPadding(dp(8), 0, dp(8), 0)
-        background = roundedDrawable(COLOR_CHIP_BG, spec.accentColor, dp(7))
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            dp(heightDp),
-        ).apply {
-            marginEnd = dp(5)
-        }
-        setOnClickListener {
-            when {
-                spec.isInterrupt -> sendCtrlC()
-                spec.immediate -> sendLineToPty(spec.payload)
-                else -> insertAtCursor(spec.payload, replaceActivePrefix = spec.replacePrefix)
-            }
-        }
-    }
-
     private fun makeDivider(color: Int = COLOR_BORDER): View = View(this).apply {
         setBackgroundColor(color)
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1)
     }
 
-    private fun roundedDrawable(
-        fill: Int,
-        stroke: Int,
-        radiusPx: Int,
-        strokePx: Int = 1,
-    ): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        setColor(fill)
-        setStroke(strokePx, stroke)
-        cornerRadius = radiusPx.toFloat()
-    }
+    private fun roundedDrawable(fill: Int, stroke: Int, radiusPx: Int, strokePx: Int = 1): GradientDrawable =
+        roundedRect(fill, stroke, radiusPx, strokePx)
 
     private fun circleDrawable(color: Int): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.OVAL

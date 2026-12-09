@@ -4,6 +4,14 @@ Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam re
 
 ## [Não lançado]
 
+### Android
+- Tela dupla no estilo 3DS: a cena fica em cima e a bancada tátil embaixo, com o campo da consulta acima das peças, como num teclado de celular. O teclado do sistema não abre mais a cada toque no campo, só pelo botão ⌨ ABC. Com ele aberto, a bancada recolhe e o visor some para a cena continuar à vista.
+- Texto revelado aos poucos: uma cena ou resposta maior que 40% da tela aparece a partir do começo dela, de cima para baixo, e para com ▼ a cada tela cheia. Um toque na cena completa a página ou segue para a próxima. Um comando novo ou arrastar o dedo mostra tudo. O botão ▶ / ▶▶ / ⏭ no topo troca a velocidade, e a escolha fica salva.
+- Fileira do próximo passo: depois de FROM e JOIN vêm as tabelas da sala, depois da tabela vem o apelido (`AS s`), depois do JOIN vem `ON` com as colunas de cada apelido, e uma coluna qualificada ganha o apelido pronto (`s.nome` → `AS setores_nome`). `s.` completa só as colunas da tabela de `s`. Nada disso monta a condição, o filtro ou a consulta.
+- Teclado numérico próprio (aba 123), que abre sozinho depois de `=`, `>`, `<`, `LIMIT`, `OFFSET` e `BETWEEN`.
+- O leitor de contexto liga cada coluna à sua tabela (assinaturas `tabela(a, b)` e fichas `[TABELA]` do `/dados`) e guarda os nomes em snake_case citados na cena como candidatos a apelido.
+- A bancada (`SqlBench`), os chips (`ChipRows`), o teclado numérico, o assistente (`SqlAssist`) e a revelação (`SceneReveal`) saíram da `MainActivity`, que caiu de 1616 para 1482 linhas.
+
 ## [3.1.0] — 2026-12-09 (Operação Sonho Lúcido)
 
 ### Android

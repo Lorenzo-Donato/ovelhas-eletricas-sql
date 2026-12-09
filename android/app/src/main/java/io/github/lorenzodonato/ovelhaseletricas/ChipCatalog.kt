@@ -211,4 +211,39 @@ internal object ChipCatalog {
         }
         return chips
     }
+
+    private fun colorOf(kind: SqlAssist.Kind): Int = when (kind) {
+        SqlAssist.Kind.TABLE, SqlAssist.Kind.ALIAS -> COLOR_TABLE_CHIP
+        SqlAssist.Kind.COLUMN -> COLOR_AMBER
+        SqlAssist.Kind.KEYWORD -> COLOR_SQL_CHIP
+        SqlAssist.Kind.NAME -> COLOR_FUNC_CHIP
+        SqlAssist.Kind.COMMAND -> COLOR_CMD_CHIP
+    }
+
+    fun fromSteps(steps: List<SqlAssist.Step>, replacePrefix: Boolean = false): List<ChipSpec> =
+        steps.map { ChipSpec(it.label, it.insert, colorOf(it.kind), replacePrefix = replacePrefix) }
+
+    // Fileira do "próximo passo". Com a linha vazia, os comandos da sala vêm primeiro.
+    fun nextSteps(advice: SqlAssist.Advice, inputEmpty: Boolean, context: TerminalContextParser.Context): List<ChipSpec> {
+        val head = if (inputEmpty) sqlCompact(context).filter { it.immediate || it.isInterrupt } else emptyList()
+        return head + fromSteps(advice.steps)
+    }
+
+    private fun kindColor(kind: TerminalContextParser.TokenKind): Int = when (kind) {
+        TerminalContextParser.TokenKind.TABLE -> COLOR_TABLE_CHIP
+        TerminalContextParser.TokenKind.COLUMN -> COLOR_AMBER
+        TerminalContextParser.TokenKind.KEYWORD -> COLOR_SQL_CHIP
+        TerminalContextParser.TokenKind.FUNCTION -> COLOR_FUNC_CHIP
+        TerminalContextParser.TokenKind.COMMAND -> COLOR_CMD_CHIP
+        TerminalContextParser.TokenKind.ACTION -> COLOR_ACTION_CHIP
+    }
+
+    // Autocompletar da palavra em curso; `apelido.` usa só as colunas da tabela do apelido.
+    fun completions(context: TerminalContextParser.Context, beforeCursor: String, prefix: String): List<ChipSpec> {
+        SqlAssist.qualified(beforeCursor, prefix, context)?.let { return fromSteps(it, replacePrefix = true) }
+        return TerminalContextParser.autocomplete(context, prefix).take(8).map { s ->
+            val label = if (s.kind == TerminalContextParser.TokenKind.TABLE) "▤ ${s.label}" else s.label
+            ChipSpec(label, s.insertText, kindColor(s.kind), immediate = s.immediate, replacePrefix = !s.immediate)
+        }
+    }
 }
