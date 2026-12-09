@@ -11,23 +11,26 @@ void logo(const Terminal& t) {
               << "          =================================\n";
 }
 
-void prefacio(const Terminal& t) {
-    t.titulo(texto("Prefácio · um minuto antes das cinco", "Prologue · one minute to five"));
-    t.paragrafo(texto("O turno sempre começava com dois ruídos. Primeiro, um estalo no Farol. Depois, "
-                     "o sino avisando que quem quisesse podia acordar. Naquela manhã, o estalo aconteceu "
-                     "e o sino congelou no meio da primeira batida.",
-                     "The shift always started with two sounds. First, a click from the Lighthouse. Then the bell, "
-                     "letting anyone who wanted to wake up know that it was time. That morning, the click came and the bell froze mid-strike."));
-    t.paragrafo(texto("Quando você pisa no pasto, Oito está acordada. A lã dela estala na chuva. "
-                     "Em volta, as outras ovelhas repetem o mesmo movimento, como se estivessem "
-                     "tentando pular uma cerca que só existe no sonho.",
-                     "Oito is awake when you step into the pasture. Her wool crackles in the rain. Around her, "
-                     "the other sheep repeat the same motion, as if jumping a fence that only exists in their dreams."));
-    t.paragrafo(texto("«A máquina se lembra de tudo. O ruim é que se lembra por partes.» Oito limpa "
-                     "a tela do primeiro terminal com a ponta da orelha. «Vamos buscar um crachá de cada vez?»",
-                     "“The machine remembers everything. It just remembers in pieces.” Oito wipes the first "
-                     "terminal's screen with the tip of her ear. “Shall we look up one tag at a time?”"));
-    std::cout << '\n';
+void prefacio(Terminal& t) {
+    const auto titulo = texto("Prefácio · um minuto antes das cinco", "Prologue · one minute to five");
+    t.titulo(titulo);
+    const std::string_view paginas[] = {
+        texto("O turno sempre começava com dois ruídos. Primeiro, um estalo no Farol. Depois, "
+              "o sino avisando que quem quisesse podia acordar. Naquela manhã, o estalo aconteceu "
+              "e o sino congelou no meio da primeira batida.",
+              "The shift always started with two sounds. First, a click from the Lighthouse. Then the bell, "
+              "letting anyone who wanted to wake up know that it was time. That morning, the click came and the bell froze mid-strike."),
+        texto("Quando você pisa no pasto, Oito está acordada. A lã dela estala na chuva. "
+              "Em volta, as outras ovelhas repetem o mesmo movimento, como se estivessem "
+              "tentando pular uma cerca que só existe no sonho.",
+              "Oito is awake when you step into the pasture. Her wool crackles in the rain. Around her, "
+              "the other sheep repeat the same motion, as if jumping a fence that only exists in their dreams."),
+        texto("«A máquina se lembra de tudo. O ruim é que se lembra por partes.» Oito limpa "
+              "a tela do primeiro terminal com a ponta da orelha. «Vamos buscar um crachá de cada vez?»",
+              "“The machine remembers everything. It just remembers in pieces.” Oito wipes the first "
+              "terminal's screen with the tip of her ear. “Shall we look up one tag at a time?”"),
+    };
+    folhear(t, titulo, paginas);
     t.pulso(texto("Terminal A voltou a ouvir.", "Terminal A is listening again."));
 }
 

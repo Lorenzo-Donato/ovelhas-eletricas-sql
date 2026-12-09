@@ -83,7 +83,7 @@ add_executable(ovelhas src/main.cpp
     src/jogo/revisao.cpp src/jogo/chefe.cpp
     src/jogo/encontro.cpp src/jogo/lobo.cpp src/jogo/coliseu.cpp src/jogo/pontes.cpp src/jogo/genesis.cpp src/jogo/cronos.cpp
     src/jogo/leviata.cpp src/jogo/horizonte.cpp src/jogo/apoteose.cpp src/jogo/devorador.cpp
-    src/jogo/pasto_livre.cpp src/jogo/cenas.cpp src/jogo/segredos.cpp src/jogo/trilhas.cpp)
+    src/jogo/pasto_livre.cpp src/jogo/cenas.cpp src/jogo/segredos.cpp src/jogo/trilhas.cpp src/jogo/folhear.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
 target_compile_definitions(ovelhas PRIVATE OVE_VERSAO="${PROJECT_VERSION}")
 if(WIN32)

@@ -8,7 +8,7 @@ package io.github.lorenzodonato.ovelhaseletricas
  * - sugestões inteligentes de autocomplete, incluindo colunas qualificadas (`o.carga`).
  */
 object TerminalContextParser {
-    enum class ScreenMode { MENU, MAP, SQL, CRONOS, DEVOURER, CREATIVE, GENERIC }
+    enum class ScreenMode { MENU, MAP, SQL, CRONOS, DEVOURER, CREATIVE, SCENE, GENERIC }
 
     enum class SheepMood { IDLE, HAPPY, THINKING, ALERT }
 
@@ -113,6 +113,7 @@ object TerminalContextParser {
         listOf("devorador>", "devourer>") to ScreenMode.DEVOURER,
         listOf("cronos [") to ScreenMode.CRONOS,
         listOf("criativo>", "creative>") to ScreenMode.CREATIVE,
+        listOf("cena>", "scene>") to ScreenMode.SCENE,
         listOf("estação>", "station>", "trilhas>", "tracks>") to ScreenMode.MENU,
         listOf("pasto>", "pasture>", "queries>", "ctf>") to ScreenMode.MAP,
     )
@@ -220,6 +221,7 @@ object TerminalContextParser {
             ScreenMode.DEVOURER -> if (isEnglish) "DEVOURER" else "DEVORADOR"
             ScreenMode.CREATIVE -> if (isEnglish) "SANDBOX" else "PASTO LIVRE"
             ScreenMode.SQL -> "SQL"
+            ScreenMode.SCENE -> if (isEnglish) "SCENE" else "CENA"
             ScreenMode.GENERIC -> "PG 17"
         }
     }

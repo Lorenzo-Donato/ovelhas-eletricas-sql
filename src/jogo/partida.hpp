@@ -1,5 +1,7 @@
 #pragma once
 
+#include <span>
+
 #include "motor/jornadas.hpp"
 #include "i18n/idioma.hpp"
 #include "terminal/terminal.hpp"
@@ -65,7 +67,9 @@ bool pontesLiberadas(const Jornada& jornada);
 bool abrirRevisao(Partida& partida);
 void guiaSql(Partida& partida, std::string_view inicial = {});
 void logo(const Terminal& terminal);
-void prefacio(const Terminal& terminal);
+void prefacio(Terminal& terminal);
+// Mostra páginas de uma cena com ‹ › (ou o texto inteiro, sem terminal interativo).
+void folhear(Terminal& terminal, std::string_view titulo, std::span<const std::string_view> paginas);
 void conversarComPersonagem(const Partida& partida);
 void epilogo(Partida& partida);
 // Cena de fim de distrito (a cada três salas da Vigília) e a lista para revê-las.

@@ -46,4 +46,12 @@ class SqlInputAndParserTest {
         assertEquals(listOf("ovelhas"), ctx.tables)
         assertEquals(listOf("nome", "carga", "setor"), ctx.columns)
     }
+
+    @Test
+    fun cenaPaginadaViraModoCena() {
+        val pt = TerminalContextParser.parse(listOf("Prefácio", "  ‹ 1/3 ›  Enter ou d avança · a volta · p pula", "cena> "))
+        assertEquals(TerminalContextParser.ScreenMode.SCENE, pt.mode)
+        val en = TerminalContextParser.parse(listOf("Preface", "  ‹ 2/3 ›", "scene> "))
+        assertEquals(TerminalContextParser.ScreenMode.SCENE, en.mode)
+    }
 }

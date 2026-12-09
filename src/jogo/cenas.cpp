@@ -187,12 +187,7 @@ void cenaDoDistrito(Partida& p, int distrito) {
     std::cout << '\n';
     t.animar(cena.quadros(), 140, cena.estilo);
     std::cout << '\n';
-    for (const auto trecho : cena.paragrafos[lingua()]) {
-        if (!trecho.empty()) {
-            t.paragrafo(trecho);
-            std::cout << '\n';
-        }
-    }
+    folhear(t, em(cena.titulo), cena.paragrafos[lingua()]);
     t.pulso(em(cena.pulso));
 }
 

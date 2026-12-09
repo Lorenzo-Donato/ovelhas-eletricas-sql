@@ -221,7 +221,7 @@ class MainActivity : Activity() {
         topBar.addView(bannerToggleButton)
         expandButton = makeBarButton("⊞", COLOR_CMD_CHIP) { toggleExpandedTableView() }
         topBar.addView(expandButton)
-        topBar.addView(makeBarButton("☰", COLOR_TEXT_BRIGHT) { showCommandSheet() })
+        topBar.addView(makeBarButton("☰", COLOR_TEXT_BRIGHT) { commandSheet.showCommands(currentContext.mode) })
         topBar.addView(makeBarButton("A-", COLOR_TEXT) { adjustFontSize(-0.8f) })
         topBar.addView(makeBarButton("A+", COLOR_TEXT) { adjustFontSize(+0.8f) })
         topBar.addView(makeBarButton("↻", COLOR_AMBER) { confirmRestart() })
@@ -306,6 +306,14 @@ class MainActivity : Activity() {
                 1f,
             )
             addView(terminalView)
+            setOnTouchListener(
+                SceneSwipe(
+                    this@MainActivity,
+                    ativo = { currentContext.mode == TerminalContextParser.ScreenMode.SCENE },
+                    avancar = { sendLineToPty("") },
+                    voltar = { sendLineToPty("a") },
+                ),
+            )
         }
         terminalBezel.addView(scrollView)
         terminalPane.addView(terminalBezel)
@@ -582,7 +590,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         footer.addView(makeFooterButton("⌫ Palavra", COLOR_AMBER) { deleteLastToken() })
-        footer.addView(makeFooterButton("⤢ Editor", COLOR_FUNC_CHIP) { showMultilineEditor() })
+        footer.addView(makeFooterButton("⤢ Editor", COLOR_FUNC_CHIP) { commandSheet.showEditor() })
         footer.addView(makeFooterButton("Limpar", COLOR_DANGER_CHIP) { inputField.setText("") })
         footer.addView(makeFooterButton("⌨ Teclado", COLOR_CMD_CHIP) {
             toggleBuilderDrawer(show = false)
@@ -748,6 +756,7 @@ class MainActivity : Activity() {
             TerminalContextParser.ScreenMode.MENU -> buildHandheldMenuDeck()
             TerminalContextParser.ScreenMode.MAP -> buildHandheldMapDeck()
             TerminalContextParser.ScreenMode.CREATIVE -> buildHandheldCreativeDeck()
+            TerminalContextParser.ScreenMode.SCENE -> buildSceneDeck()
             TerminalContextParser.ScreenMode.DEVOURER -> buildWrappedActionDeck(
                 listOf(
                     ChipSpec("⚡ /atacar", "/atacar", COLOR_PHOSPHOR, immediate = true),
@@ -790,6 +799,8 @@ class MainActivity : Activity() {
                 "● BOSS · O DEVORADOR DE MILISSEGUNDOS" to COLOR_DANGER_CHIP
             currentContext.mode == TerminalContextParser.ScreenMode.CRONOS ->
                 "● CRONOS · SESSÕES SIMULTÂNEAS A | B" to COLOR_CMD_CHIP
+            currentContext.mode == TerminalContextParser.ScreenMode.SCENE ->
+                (if (currentContext.isEnglish) "● SCENE · SWIPE OR TAP ◀ ▶" else "● CENA · DESLIZE OU TOQUE ◀ ▶") to COLOR_AMBER
             currentContext.mode == TerminalContextParser.ScreenMode.CREATIVE ->
                 "● PASTO LIVRE · LABORATÓRIO CRIATIVO" to COLOR_AMBER
             currentContext.mode == TerminalContextParser.ScreenMode.SQL ->
@@ -1007,6 +1018,16 @@ class MainActivity : Activity() {
         contextDeckContainer.addView(deckRow)
     }
 
+    // Cenas em páginas: ◀ volta, ▶ avança e o gesto de deslizar no terminal faz o mesmo.
+    private fun buildSceneDeck() {
+        val en = currentContext.isEnglish
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(makePrimaryPadButton(if (en) "◀ BACK" else "◀ VOLTAR", COLOR_CMD_CHIP, 1f) { sendLineToPty("a") })
+        row.addView(makePrimaryPadButton(if (en) "SKIP" else "PULAR", COLOR_MUTED, 0.7f) { sendLineToPty("p") })
+        row.addView(makePrimaryPadButton(if (en) "NEXT ▶" else "PRÓXIMA ▶", COLOR_PHOSPHOR, 1.3f) { sendLineToPty("") })
+        contextDeckContainer.addView(row)
+    }
+
     private fun buildHandheldCreativeDeck() {
         val r1 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1078,77 +1099,22 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    private fun showCommandSheet() {
-        val entries = CommandCatalog.entries(currentContext.mode)
-
-        val allEntries = entries + listOf(
-            ACTION_MULTILINE_EDITOR to "Abrir editor SQL expandido (multilinha)",
-            ACTION_EXPORT_SAVE to "Exportar backup completo das jornadas (.zip)",
-            ACTION_IMPORT_SAVE to "Importar backup (.zip ou .ovelhas-save)",
-        )
-
-        val labels = allEntries.map { (cmd, desc) ->
-            when (cmd) {
-                ACTION_MULTILINE_EDITOR -> "⤢ Editor SQL  —  $desc"
-                ACTION_EXPORT_SAVE -> "💾 Exportar backup  —  $desc"
-                ACTION_IMPORT_SAVE -> "📂 Importar backup  —  $desc"
-                else -> "$cmd  —  $desc"
+    private val commandSheet: CommandSheet by lazy {
+        CommandSheet(this, monoRegular, object : CommandSheet.Host {
+            override fun send(line: String) = sendLineToPty(line)
+            override fun currentInput() = inputField.text?.toString().orEmpty()
+            override fun setInput(text: String) {
+                inputField.setText(text)
+                inputField.setSelection(text.length)
             }
-        }.toTypedArray()
-
-        AlertDialog.Builder(this)
-            .setTitle("Comandos da tela atual")
-            .setItems(labels) { _, which ->
-                when (val cmd = allEntries[which].first) {
-                    ACTION_MULTILINE_EDITOR -> showMultilineEditor()
-                    ACTION_EXPORT_SAVE -> saveTransfer.launchExport()
-                    ACTION_IMPORT_SAVE -> saveTransfer.launchImport()
-                    else -> sendLineToPty(cmd)
-                }
+            override fun remember(sql: String) {
+                commandHistory.add(sql)
+                if (commandHistory.size > 160) commandHistory.removeAt(0)
+                historyIndex = commandHistory.size
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun showMultilineEditor() {
-        val editor = EditText(this).apply {
-            setText(inputField.text?.toString().orEmpty())
-            setSelection(text.length)
-            typeface = monoRegular
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(COLOR_TEXT_BRIGHT)
-            setHintTextColor(COLOR_MUTED)
-            hint = "Escreva SQL multilinha (termine com ; para enviar no modo auto)..."
-            setBackgroundColor(COLOR_LCD_BG)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            gravity = Gravity.TOP or Gravity.START
-            minLines = 7
-            maxLines = 14
-            isVerticalScrollBarEnabled = true
-            inputType = InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Editor SQL multilinha")
-            .setView(editor)
-            .setPositiveButton("Enviar") { _, _ ->
-                val rawSql = JourneyBackup.normalizeTerminalSql(editor.text?.toString().orEmpty())
-                inputField.setText("")
-                if (rawSql.trim().isNotEmpty()) {
-                    commandHistory.add(rawSql)
-                    if (commandHistory.size > 160) commandHistory.removeAt(0)
-                    historyIndex = commandHistory.size
-                }
-                sendLineToPty(rawSql)
-            }
-            .setNeutralButton("Aplicar no campo") { _, _ ->
-                val sql = JourneyBackup.normalizeTerminalSql(editor.text?.toString().orEmpty())
-                inputField.setText(sql)
-                inputField.setSelection(sql.length)
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+            override fun exportSave() = saveTransfer.launchExport()
+            override fun importSave() = saveTransfer.launchImport()
+        })
     }
 
     @Deprecated("Deprecated in Java")
@@ -1640,8 +1606,5 @@ class MainActivity : Activity() {
 
     companion object {
         private const val PTY_READ_TIMEOUT = -2
-        private const val ACTION_MULTILINE_EDITOR = "__action_multiline_editor__"
-        private const val ACTION_EXPORT_SAVE = "__action_export_save__"
-        private const val ACTION_IMPORT_SAVE = "__action_import_save__"
     }
 }
