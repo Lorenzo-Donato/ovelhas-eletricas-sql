@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string_view>
 #include <utility>
@@ -16,6 +17,10 @@
 #include "servidor_embutido.hpp"
 
 #include <windows.h>
+#endif
+
+#ifndef OVE_VERSAO
+#define OVE_VERSAO "dev"
 #endif
 
 namespace {
@@ -91,6 +96,33 @@ int validarArquivoDesafioCli(const std::filesystem::path& caminho) {
         return 1;
     }
 }
+
+// Lê as opções da linha de comando. Devolve o código de saída quando o jogo não deve abrir.
+std::optional<int> lerOpcoes(int argc, char* argv[], bool& animar) {
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view arg(argv[i]);
+        if (arg == "--help" || arg == "-h") {
+            std::cout << texto("Ovelhas Elétricas Sonham com SQL?\n  --sem-animacao desliga as transições em ASCII. --version mostra a versão.\n  OVE_DB configura o PostgreSQL; OVE_SAVE escolhe o arquivo de progresso.\n  OVE_MODO=vi inicia no modo vi. OVE_LANG=en inicia em inglês.\n", "Do Electric Sheep Dream in SQL?\n  --sem-animacao turns off ASCII transitions. --version prints the version.\n  OVE_DB configures PostgreSQL. OVE_SAVE selects the save path.\n  OVE_MODO=vi enables vi line editing. OVE_LANG=en starts in English.\n");
+            return 0;
+        }
+        if (arg == "--version" || arg == "--versao" || arg == "-V") {
+            std::cout << "ovelhas " << OVE_VERSAO << '\n';
+            return 0;
+        }
+        if (arg == "--sem-animacao") {
+            animar = false;
+        } else if (arg == "--validar-save" && i + 1 < argc) {
+            return validarArquivoSaveCli(argv[++i]);
+        } else if (arg == "--validar-desafio" && i + 1 < argc) {
+            return validarArquivoDesafioCli(argv[++i]);
+        } else {
+            std::cerr << texto("Opção desconhecida. Use --help.\n", "Unknown option. Use --help.\n");
+            return 2;
+        }
+    }
+    return std::nullopt;
+}
+
 }
 
 int main(int argc, char* argv[]) {
@@ -113,22 +145,8 @@ int main(int argc, char* argv[]) {
     const PreferenciaIdioma preferencia(caminhoSave);
     mudarIdioma(interpretarIdioma(ambiente("OVE_LANG", "")).value_or(preferencia.carregar()));
     bool animar = ambiente("OVE_ANIMACAO", "1") != "0";
-    for (int i = 1; i < argc; ++i) {
-        const std::string_view arg(argv[i]);
-        if (arg == "--help" || arg == "-h") {
-            std::cout << texto("Ovelhas Elétricas Sonham com SQL?\n  --sem-animacao desliga as transições em ASCII.\n  OVE_DB configura o PostgreSQL; OVE_SAVE escolhe o arquivo de progresso.\n  OVE_MODO=vi inicia no modo vi. OVE_LANG=en inicia em inglês.\n", "Do Electric Sheep Dream in SQL?\n  --sem-animacao turns off ASCII transitions.\n  OVE_DB configures PostgreSQL. OVE_SAVE selects the save path.\n  OVE_MODO=vi enables vi line editing. OVE_LANG=en starts in English.\n");
-            return 0;
-        }
-        if (arg == "--sem-animacao") {
-            animar = false;
-        } else if (arg == "--validar-save" && i + 1 < argc) {
-            return validarArquivoSaveCli(argv[++i]);
-        } else if (arg == "--validar-desafio" && i + 1 < argc) {
-            return validarArquivoDesafioCli(argv[++i]);
-        } else {
-            std::cerr << texto("Opção desconhecida. Use --help.\n", "Unknown option. Use --help.\n");
-            return 2;
-        }
+    if (const auto saida = lerOpcoes(argc, argv, animar)) {
+        return *saida;
     }
 
     auto conexao = ambiente("OVE_DB", "");

@@ -1369,6 +1369,7 @@ class MainActivity : Activity() {
             }
         }
         historyIndex = commandHistory.size
+        followOutput = true
         sendLineToPty(text)
     }
 
@@ -1405,8 +1406,9 @@ class MainActivity : Activity() {
             editable.replace(prefixStart, hi, snippet)
             inputField.setSelection((prefixStart + snippet.length).coerceAtMost(editable.length))
         } else {
-            editable.replace(lo, hi, snippet)
-            inputField.setSelection((lo + snippet.length).coerceAtMost(editable.length))
+            val edicao = SqlInput.inserir(editable.toString(), lo, hi, snippet)
+            editable.replace(0, editable.length, edicao.texto)
+            inputField.setSelection(edicao.cursor.coerceAtMost(editable.length))
         }
         inputField.requestFocus()
     }
@@ -1479,6 +1481,24 @@ class MainActivity : Activity() {
         scheduleRender()
     }
 
+    // A tela acompanha o que acabou de acontecer. Quem rolou para cima para ler o log
+    // não é puxado de volta; o próximo envio volta a acompanhar.
+    private var followOutput = true
+
+    private fun isNearBottom(): Boolean {
+        val child = scrollView.getChildAt(0) ?: return true
+        return scrollView.scrollY + scrollView.height >= child.height - dp(48)
+    }
+
+    private fun scrollToLatest() {
+        // scrollTo, e não fullScroll: fullScroll move o foco para o terminal, tira o teclado
+        // e faz a tela pular para o topo.
+        scrollView.post {
+            val child = scrollView.getChildAt(0) ?: return@post
+            scrollView.scrollTo(0, (child.height - scrollView.height).coerceAtLeast(0))
+        }
+    }
+
     private fun scheduleRender() {
         if (!renderPending.compareAndSet(false, true)) return
         uiHandler.postDelayed({
@@ -1486,6 +1506,7 @@ class MainActivity : Activity() {
             val cols = estimateColumns()
             lastMeasuredCols = cols
             val rendered = terminalBuffer.render(maxCols = cols)
+            val acompanhar = followOutput || isNearBottom()
             terminalView.text = rendered
             val newCtx = TerminalContextParser.parse(terminalBuffer.recentPlainLines(80))
             val schemaChanged = newCtx.tables != currentContext.tables || newCtx.columns != currentContext.columns ||
@@ -1500,7 +1521,8 @@ class MainActivity : Activity() {
                 rebuildBuilderTabs()
                 rebuildBuilderGrid()
             }
-            scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
+            if (acompanhar) scrollToLatest()
+            followOutput = false
         }, 28L)
     }
 

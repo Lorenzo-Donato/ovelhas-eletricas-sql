@@ -134,9 +134,9 @@ def testar_duas_trilhas(save, idioma, dificuldade):
     comandos.append("quit\n")
     saida = executar(save, "".join(comandos), qa=True, idioma=idioma, timeout=30)
     pt = idioma == "pt"
-    for trecho in (("Resolva a consulta anterior primeiro.", "Casos do Farol concluídos",
+    for trecho in (("Resolva a consulta anterior primeiro.", "A fita do Farol foi decifrada",
                     "Bancada de Bolso concluída", "Todas as consultas do Farol foram validadas.") if pt else
-                   ("Solve the previous query first.", "Lighthouse cases complete",
+                   ("Solve the previous query first.", "The Lighthouse tape is decoded",
                     "Pocket Workshop complete", "All Lighthouse queries have been validated.")):
         assert trecho in saida, (trecho, saida[-7000:])
     assert saida.count("Sinal restaurado" if pt else "Signal restored") == 15, (save.name, saida[-7000:])

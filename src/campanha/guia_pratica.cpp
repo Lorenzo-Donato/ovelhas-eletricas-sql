@@ -147,6 +147,11 @@ constexpr PraticaSql padroes{
     "SELECT code FROM radio_a WHERE code LIKE 'A-%' ORDER BY code;",
     "SELECT code FROM radio_b WHERE code ILIKE 'RX-__' ORDER BY code;",
     "ILIKE"};
+constexpr PraticaSql diferenca_de_valor{
+    radios,
+    "SELECT code, sector FROM radio_a WHERE sector <> 'N' ORDER BY code;",
+    "SELECT code, sector FROM radio_a WHERE sector <> 'N' OR sector IS NULL ORDER BY code;",
+    "NULL"};
 constexpr PraticaSql escalar{
     estacoes,
     "SELECT label, charge FROM signals\nWHERE charge < (SELECT AVG(charge) FROM signals)\nORDER BY label;",
@@ -382,7 +387,14 @@ std::span<const FichaSql> fichasDePraticaSql() {
               "O exemplo (r) atravessa bridge_crews com dois JOINs para exibir os pares ponte e equipe. "
               "No exercício, comece por bridges com LEFT JOIN para manter pontes sem equipe (como Pier = 0) e conte pelo ID (não pelo nome, pois duas equipes distintas podem ter o mesmo nome!).",
               "Mostre o nome de cada ponte e a quantidade de equipes alocadas a ela, inclusive com zero. Use JOIN para percorrer os vínculos em bridge_crews e ordene pelo nome da ponte.",
-              "Comece em bridges, preserve suas linhas com LEFT JOIN e use COUNT numa coluna do vínculo que fica NULL quando a ponte não tem equipe.")
+              "Comece em bridges, preserve suas linhas com LEFT JOIN e use COUNT numa coluna do vínculo que fica NULL quando a ponte não tem equipe."),
+        ficha(diferenca_de_valor, "<> e != · diferente de, e o NULL que escapa",
+              "<> é o operador de diferença do SQL padrão; != é um sinônimo aceito pelo PostgreSQL, com o mesmo resultado. "
+              "Em radio_a(code, sector), WHERE sector <> 'N' devolve as leituras de outros setores. Repare no exemplo (r): B-01, que não tem setor, some. "
+              "Comparar NULL com qualquer valor dá desconhecido (nem verdadeiro nem falso), e o WHERE só mantém o que é verdadeiro. "
+              "Para incluir quem não tem setor, some OR sector IS NULL. A forma compacta é sector IS DISTINCT FROM 'N', que trata NULL como um valor comum.",
+              "Mostre code e sector de cada leitura de radio_a fora do setor N, incluindo as leituras sem setor. Use <> e ordene por code.",
+              "Mantenha o filtro do exemplo e acrescente OR sector IS NULL para recuperar as linhas em que o setor é desconhecido.")
     };
     static constexpr std::array en{
         ficha(uniao, "UNION · one catalog without duplicates",
@@ -483,7 +495,14 @@ std::span<const FichaSql> fichasDePraticaSql() {
               "The example (r) traverses bridge_crews with two JOINs to list bridge and crew names. "
               "In the exercise, start from bridges with LEFT JOIN to keep unassigned bridges (Pier = 0) and count by ID rather than name, because two distinct crews can share the same name!",
               "Show each bridge's name and number of assigned crews, including bridges with zero. Use JOIN to follow the links in bridge_crews and sort by bridge name.",
-              "Start from bridges, keep its rows with LEFT JOIN, and use COUNT on a link column that is NULL for a bridge with no crews.")
+              "Start from bridges, keep its rows with LEFT JOIN, and use COUNT on a link column that is NULL for a bridge with no crews."),
+        ficha(diferenca_de_valor, "<> and != · not equal, and the NULL that slips away",
+              "<> is standard SQL's not-equal operator; != is a synonym PostgreSQL accepts with the same result. "
+              "In radio_a(code, sector), WHERE sector <> 'N' returns readings from other sectors. Notice in the example (r) that B-01, which has no sector, disappears. "
+              "Comparing NULL with any value yields unknown (neither true nor false), and WHERE keeps only true rows. "
+              "To include readings without a sector, add OR sector IS NULL. The compact form is sector IS DISTINCT FROM 'N', which treats NULL as an ordinary value.",
+              "Show code and sector for every radio_a reading outside sector N, including readings with no sector. Use <> and sort by code.",
+              "Keep the example's filter and add OR sector IS NULL to bring back the rows whose sector is unknown.")
     };
     return idiomaAtual() == Idioma::portugues ? std::span<const FichaSql>(pt) : std::span<const FichaSql>(en);
 }

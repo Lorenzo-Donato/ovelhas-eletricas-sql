@@ -5,13 +5,14 @@ internal object CommandCatalog {
     fun entries(mode: TerminalContextParser.ScreenMode): List<Pair<String, String>> = when (mode) {
         TerminalContextParser.ScreenMode.MENU -> listOf(
             "1" to "Continuar / Novo jogo",
-            "guia" to "Abrir o Caderno SQL (25 fichas + [B] Boas Práticas)",
+            "guia" to "Abrir o Caderno SQL (26 fichas + [B] Boas Práticas)",
             "revisao" to "Abrir revisão espaçada",
             "4" to "Estatísticas e conquistas",
         )
         TerminalContextParser.ScreenMode.MAP -> buildList {
             add("proxima" to "Seguir a história (próxima sala / chefe / lobo)")
             add("e" to "Entrar na sala selecionada")
+            add("trilhas" to "Hub do pós-jogo: todos os modos liberados e o progresso")
             add("1" to "Selecionar grau 1 · Vigília")
             add("2" to "Selecionar grau 2 · Eco")
             add("3" to "Selecionar grau 3 · Aurora")
@@ -33,7 +34,7 @@ internal object CommandCatalog {
             add("menu" to "Voltar ao menu principal")
         }
         TerminalContextParser.ScreenMode.DEVOURER -> listOf(
-            "/atacar" to "Executar benchmark real (mediana de 5 rodadas)",
+            "/atacar" to "Executar benchmark real (mediana de 5 rodadas; 3 nas fases de escrita)",
             "/plano" to "Ver EXPLAIN (ANALYZE, BUFFERS) da consulta alvo",
             "/indices" to "Listar índices atuais e tamanho em disco",
             "/esquema" to "Ver colunas e tipos da tabela",
