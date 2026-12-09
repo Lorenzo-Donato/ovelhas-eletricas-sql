@@ -2,6 +2,11 @@ package io.github.lorenzodonato.ovelhaseletricas
 
 // Regras puras da tela do terminal, separadas da Activity para rodar nos testes da JVM.
 internal object TerminalFollow {
+    // Só o dedo do jogador tira a tela do presente; texto novo, teclado e troca de deck
+    // mudam a altura e o scroll, mas não podem soltar a tela do fim.
+    fun keepsFollowing(nearBottom: Boolean, wasFollowing: Boolean, msSinceTouch: Long): Boolean =
+        nearBottom || (wasFollowing && msSinceTouch >= 1200)
+
     // A tela está "no presente" quando o fim do texto aparece, com uma folga para o dedo.
     fun isNearBottom(scrollY: Int, viewportHeight: Int, contentHeight: Int, slackPx: Int): Boolean =
         contentHeight <= viewportHeight || scrollY + viewportHeight >= contentHeight - slackPx
@@ -28,4 +33,11 @@ internal object SqlSnippet {
             (first.isLetterOrDigit() || first == '_' || first == '*')
         return Insertion(before.length, if (needsSpace) " $snippet" else snippet)
     }
+}
+
+// ScrollView que nunca rola sozinho para mostrar um filho focado. O terminal é um TextView
+// selecionável e mais alto que a tela: ao ganhar foco ou trocar de texto, o ScrollView padrão
+// rolava até o topo dele, e era isso que jogava a tela para cima depois de cada comando.
+internal class StickyScrollView(context: android.content.Context) : android.widget.ScrollView(context) {
+    override fun computeScrollDeltaToGetChildRectOnScreen(rect: android.graphics.Rect?): Int = 0
 }

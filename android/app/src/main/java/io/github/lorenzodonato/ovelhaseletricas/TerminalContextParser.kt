@@ -39,6 +39,9 @@ object TerminalContextParser {
         val map: MapBoard? = null,
         // Cena em páginas esperando o jogador (prompt ‹ 1/3 ›): deslizar troca de página.
         val pager: Boolean = false,
+        // Página atual e total da cena (0 quando não há cena paginada).
+        val pagerPage: Int = 0,
+        val pagerTotal: Int = 0,
     )
 
     enum class BossState { NONE, OPEN, BLOCKED, DEFEATED }
@@ -284,9 +287,12 @@ object TerminalContextParser {
 
     private val englishMarkers = listOf("New game", "Vigil map", "Your goal", "Your objective", "Query under attack")
 
-    private val pagerRegex = Regex("""^‹ \d+/\d+ ›""")
+    private val pagerRegex = Regex("""^‹ (\d+)/(\d+) ›""")
 
     internal fun isPagerPrompt(lastLine: String): Boolean = pagerRegex.containsMatchIn(lastLine.trim())
+
+    internal fun pagerPosition(lastLine: String): Pair<Int, Int> =
+        pagerRegex.find(lastLine.trim())?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() } ?: (0 to 0)
 
     private val mapCellRegex = Regex("""\[([@+>#])([A-R])]""")
 
@@ -341,6 +347,8 @@ object TerminalContextParser {
             portrait = detectPortrait(mode, recentTail),
             map = if (mode == ScreenMode.MAP) parseMapBoard(nonEmpty) else null,
             pager = isPagerPrompt(nonEmpty.lastOrNull().orEmpty()),
+            pagerPage = pagerPosition(nonEmpty.lastOrNull().orEmpty()).first,
+            pagerTotal = pagerPosition(nonEmpty.lastOrNull().orEmpty()).second,
         )
     }
 

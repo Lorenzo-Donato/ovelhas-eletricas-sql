@@ -57,7 +57,7 @@ void paginar(Terminal& t, std::span<const std::string_view> paginas) {
         const auto dica = atual + 1 < paginas.size()
             ? texto("Enter ou > segue · < volta · pular", "Enter or > next · < back · skip")
             : texto("Enter fecha · < volta", "Enter closes · < back");
-        std::cout << t.cor("  " + marca + std::string(dica), "2") << '\n';
+        std::cout << t.cor("  " + std::string(dica), "2") << '\n';
         const auto virada = lerVirada(t.ler("  " + marca, Canal::campo));
         mostrar = true;
         if (virada == Virada::volta) {
