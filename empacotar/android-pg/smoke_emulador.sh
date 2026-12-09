@@ -24,6 +24,12 @@ for i in $(seq 1 45); do
     if echo "$ui" | grep -qiE '\[ERRO\]|Erro ao iniciar|Startup error'; then
         echo "==> ERRO detectado na tela do app:" >&2
         echo "$ui" | tr '>' '\n' | grep -iE 'text=' >&2 || true
+        echo "==> Diagnóstico de pastas e binários:" >&2
+        adb shell run-as "$pkg" ls -la . no_backup files >&2 || true
+        libdir="$(adb shell dumpsys package "$pkg" | sed -n 's/.*legacyNativeLibraryDir=\(.*\)/\1/p' | head -1 | tr -d '\r')"
+        [[ -n "$libdir" ]] && adb shell ls -la "$libdir/x86_64" >&2 || true
+        echo "==> Logcat do app:" >&2
+        adb logcat -d | grep -iE 'ovelhas|initdb|postgres' | tail -80 >&2 || true
         echo "==> Logcat crash buffer:" >&2
         adb logcat -d -b crash >&2 || true
         adb logcat -d -t 120 >&2

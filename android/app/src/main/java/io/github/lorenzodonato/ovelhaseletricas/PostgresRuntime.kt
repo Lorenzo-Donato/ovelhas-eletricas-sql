@@ -105,10 +105,21 @@ class PostgresRuntime(private val context: Context) {
         recreatePrivateDir(dataDir)
     }
 
-    @Synchronized
+    // O cluster, o socket e o TMPDIR são do aplicativo, não da Activity. Se o Android recria a
+    // Activity, a instância antiga ainda pode estar no initdb quando a nova começa: sem um lock do
+    // processo inteiro, a nova apaga as pastas da antiga, e o initdb da antiga, ao ser cancelado,
+    // apaga o pgdata da nova. Era a falha intermitente do smoke test (shmget e exec com ENOENT).
     fun start(
         onProgress: (String) -> Unit,
         isCancelled: () -> Boolean = { false },
+    ) = synchronized(CICLO_DE_VIDA) {
+        android.util.Log.i("ovelhas", "PostgresRuntime.start em ${System.identityHashCode(this)}")
+        startLocked(onProgress, isCancelled)
+    }
+
+    private fun startLocked(
+        onProgress: (String) -> Unit,
+        isCancelled: () -> Boolean,
     ) {
         stop()
 
@@ -238,8 +249,9 @@ class PostgresRuntime(private val context: Context) {
         }
     }
 
-    @Synchronized
-    fun stop() {
+    fun stop() = synchronized(CICLO_DE_VIDA) { stopLocked() }
+
+    private fun stopLocked() {
         val proc = pgProcess
         pgProcess = null
 
@@ -440,5 +452,9 @@ class PostgresRuntime(private val context: Context) {
 
     private fun tailLogs(): String = synchronized(recentLogs) {
         if (recentLogs.isEmpty()) "(sem saída do PostgreSQL)" else recentLogs.joinToString("\n")
+    }
+
+    private companion object {
+        val CICLO_DE_VIDA = Any()
     }
 }

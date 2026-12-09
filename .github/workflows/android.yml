@@ -8,8 +8,9 @@ on:
     paths:
       - 'android/**'
       - 'empacotar/android*'
-      - 'src/terminal/entrada_android.cpp'
-      - 'src/terminal/editor_externo.cpp'
+      - 'src/**'
+      - 'db/**'
+      - 'bootstrap.sql'
       - 'CMakeLists.txt'
       - '.github/workflows/android.yml'
   workflow_dispatch:

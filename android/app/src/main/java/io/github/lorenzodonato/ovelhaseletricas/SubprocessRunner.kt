@@ -29,7 +29,11 @@ object SubprocessRunner {
         pb.directory(cwd)
         pb.redirectErrorStream(true)
         pb.environment().putAll(env)
-        val proc = pb.start()
+        val proc = try {
+            pb.start()
+        } catch (e: java.io.IOException) {
+            throw java.io.IOException("${e.message} [${diagnosticoDeExec(cmd.first(), cwd)}]", e)
+        }
 
         val sb = StringBuilder()
         val readerThread = Thread({
@@ -99,5 +103,17 @@ object SubprocessRunner {
         }
         runCatching { proc.inputStream.close() }
         runCatching { readerThread.join(800) }
+    }
+
+    // Um exec que falha com ENOENT não diz se faltou o binário, o interpretador ELF ou a pasta de trabalho.
+    // Este resumo vai junto da mensagem para que a falha seja diagnosticável no aparelho e no CI.
+    internal fun diagnosticoDeExec(programa: String, cwd: File): String {
+        val bin = File(programa)
+        val cabecalho = runCatching {
+            bin.inputStream().use { input -> ByteArray(4).also { input.read(it) } }
+        }.getOrNull()
+        val elf = cabecalho != null && cabecalho.contentEquals(byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte()))
+        return "bin existe=${bin.exists()} exec=${bin.canExecute()} tamanho=${bin.length()} elf=$elf; " +
+            "cwd existe=${cwd.exists()} dir=${cwd.isDirectory}"
     }
 }
