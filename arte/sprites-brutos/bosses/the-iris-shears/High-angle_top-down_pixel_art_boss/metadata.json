@@ -1,0 +1,36 @@
+{
+  "group_id": "2645503a-950a-401f-833c-0d423c6080ab",
+  "states": [
+    {
+      "character": {
+        "id": "0134c2e6-2a14-4ab9-b44c-69a33815b51b",
+        "name": "Idle",
+        "prompt": "High-angle top-down pixel art boss design of The Iris Shears, a colossal autonomous industrial sheep-shearing machine from \"Do Electric Sheep Dream of SQL?\"\n\nA surreal mechanical entity combining enormous antique scissors, agricultural machinery and a gigantic mechanical eye with an articulated camera aperture.\n\nTwo massive curved steel blades extend from a central armored optical core. Its circular iris opens and closes through concentric mechanical segments. Hydraulic pistons, rotating gears, exposed wiring, worn industrial panels and small warning lights surround the central eye.\n\nWeathered iron, oxidized red metal, pale ivory ceramic plates, amber warning lights and a restrained violet optical glow.\n\nThe machine should look like a forgotten agricultural maintenance device that has become an incomprehensible autonomous threat. Elegant, symmetrical, unsettling and strangely beautiful.\n\nPastoral industrial cyberpunk, mechanical surrealism, analog technology and retro science fiction.\n\nHandcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, clearly readable blade silhouette, precise pixel clusters and subtle dithering.\n\n128x128 or 192x192 boss sprite. Include open blades, closed blades and exposed iris variants. Neutral background, no gore, no text, no UI, no isometric perspective.",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-08T18:54:00.475026+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-08T19:13:26.360211"
+}

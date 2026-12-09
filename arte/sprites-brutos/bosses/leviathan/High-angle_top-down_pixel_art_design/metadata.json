@@ -1,0 +1,49 @@
+{
+  "group_id": "7a2a61e0-ee9c-42f8-b147-64eeacb1c07d",
+  "states": [
+    {
+      "character": {
+        "id": "48fc5218-344e-4f1a-bc65-4c1684fb3e4f",
+        "name": "Idle",
+        "prompt": "High-angle top-down pixel art design of Leviathan, a colossal subterranean biomechanical serpent embodying the physical storage engine of a forgotten database.\n\nAn enormous armored creature composed of segmented metallic data pages, rotating magnetic disks, layered storage plates, branching tree-like circuitry and ancient industrial machinery.\n\nIts broad back contains interconnected storage chambers and luminous pathways branching into smaller structures. A long segmented tail resembles a mechanical chain of persistent records.\n\nDeep obsidian, steel gray, cold cyan, amber and weathered copper.\n\nAbyssal industrial science fiction, existential cyberpunk, subterranean computational mythology.\n\nDetailed handcrafted 32-bit pixel art, steep 75-degree high-angle top-down orthographic projection, 320x320 boss-scale sprite, precise pixel clusters, neutral background, no text, no UI, no isometric perspective.",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-08T18:58:56.123160+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Idle": {
+            "south": [
+              "Idle/animations/Idle/south/frame_000.png",
+              "Idle/animations/Idle/south/frame_001.png",
+              "Idle/animations/Idle/south/frame_002.png",
+              "Idle/animations/Idle/south/frame_003.png",
+              "Idle/animations/Idle/south/frame_004.png",
+              "Idle/animations/Idle/south/frame_005.png",
+              "Idle/animations/Idle/south/frame_006.png",
+              "Idle/animations/Idle/south/frame_007.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-08T19:25:15.145223"
+}

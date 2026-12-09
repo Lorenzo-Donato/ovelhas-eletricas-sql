@@ -1,0 +1,53 @@
+{
+  "character": {
+    "id": "391f730e-1e76-4a18-bf70-48a856dc7711",
+    "name": "Idle",
+    "prompt": "High-angle top-down pixel art boss design of The God of Redundancy, an ancient data deity from \"Do Electric Sheep Dream of SQL?\"\n\nA colossal, grotesquely ornate biomechanical idol constructed from excessive repetitions of identical mechanical components. Multiple duplicated masks, redundant articulated arms, repeated armor plates, unnecessary drawers, intertwined cables and several seemingly identical electronic hearts.\n\nIts body resembles an enormous corrupted religious statue assembled from endlessly duplicated information.\n\nDespite its apparent complexity, the creature looks inefficient, unstable and burdened by its own unnecessary structure.\n\nBaroque industrial mythology, existential cyberpunk, surreal database horror and retrofuturistic religious iconography.\n\nAntique gold, ivory ceramic, dark crimson, oxidized copper and charcoal.\n\nHandcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, monumental symmetrical silhouette, precise pixel clusters and subtle dithering.\n\n256x256 boss sprite. Include overloaded redundant form and simplified decomposed form. Neutral background, no text, no UI, no isometric perspective.",
+    "size": {
+      "width": 48,
+      "height": 48
+    },
+    "directions": 8,
+    "view": "low top-down"
+  },
+  "spritesheet": {
+    "path": "High-angle_top-down_pixe-Idle.png",
+    "cell_size": {
+      "width": 64,
+      "height": 64
+    },
+    "sheet_size": {
+      "width": 512,
+      "height": 128
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      },
+      {
+        "row": 1,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Idle",
+        "animation_group_id": "716cb01d-b2ca-4593-b7a5-c423a1bc9f92",
+        "direction": "south"
+      }
+    ]
+  },
+  "export_version": "1.0",
+  "export_date": "2026-12-08T19:20:52.412976+00:00"
+}

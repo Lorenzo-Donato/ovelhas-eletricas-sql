@@ -1,0 +1,49 @@
+{
+  "group_id": "8b3629c2-6947-43ec-9b80-89fc6a7767c0",
+  "states": [
+    {
+      "character": {
+        "id": "aecaf84b-7df1-410b-986f-b892dbe2152f",
+        "name": "Idle",
+        "prompt": "High-angle top-down pixel art character design of an undercover biomechanical wolf from \"Do Electric Sheep Dream of SQL?\" A small cybernetic wolf disguised as an adorable electric sheep. In its disguised form, it has exactly the same rounded ivory wool, mechanical legs, digital eyes and identification tag as an ordinary electric sheep, with no visible clues revealing its true identity. In its revealed form, the false wool covering opens and falls away, exposing a dark graphite mechanical wolf with pointed ears, angular muzzle, thin articulated legs, glowing amber or crimson eyes and subtle corrupted circuitry. The wolf should feel intelligent, deceptive, mysterious and slightly sinister, while retaining the compact proportions of a small game character. Pastoral cyberpunk, retrofuturistic espionage, existential science fiction and technological camouflage. Handcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, clean readable silhouette, precise pixel clusters and subtle dithering. 48x48 or 64x64 sprite. Include identical disguised sheep form, transformation frames and revealed wolf form. Eight-direction movement. Neutral background, no text, no UI, no isometric perspective.\nIT MUST LOOK LIKE IT IS DISGUISED AS A SHEEP, CONSISTENTLY.",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "custom",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-08T19:00:39.879594+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Idle": {
+            "south": [
+              "Idle/animations/Idle/south/frame_000.png",
+              "Idle/animations/Idle/south/frame_001.png",
+              "Idle/animations/Idle/south/frame_002.png",
+              "Idle/animations/Idle/south/frame_003.png",
+              "Idle/animations/Idle/south/frame_004.png",
+              "Idle/animations/Idle/south/frame_005.png",
+              "Idle/animations/Idle/south/frame_006.png",
+              "Idle/animations/Idle/south/frame_007.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-08T19:26:49.729350"
+}

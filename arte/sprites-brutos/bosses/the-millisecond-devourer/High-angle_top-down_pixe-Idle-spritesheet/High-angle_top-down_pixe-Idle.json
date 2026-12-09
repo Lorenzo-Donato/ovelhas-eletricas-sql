@@ -1,0 +1,53 @@
+{
+  "character": {
+    "id": "e3403fcb-ce28-48ac-b47a-02602f062707",
+    "name": "Idle",
+    "prompt": "High-angle top-down pixel art secret superboss design of The Millisecond Devourer from \"Do Electric Sheep Dream of SQL?\"\n\nA colossal abyssal biomechanical parasite that feeds on wasted computational time. Its elongated segmented body combines an ancient industrial turbine, a deep-sea worm, corrupted computer hardware and impossible clockwork anatomy.\n\nA gigantic circular mouth made of concentric rotating metallic rings consumes luminous fragments of time. Broken clocks, damaged measuring instruments, mechanical teeth, optical sensors and exposed circuitry are embedded throughout its armored body.\n\nSmall fragments of surrounding pixels appear to stretch toward its mouth, suggesting that computational time itself is being consumed.\n\nThe entity should feel predatory, incomprehensible, relentless and ancient. A terrifying embodiment of inefficient computation rather than an ordinary monster.\n\nCosmic industrial horror, surreal retrocomputing, existential cyberpunk and abyssal science fiction.\n\nPitch black, gunmetal gray, dark crimson, incandescent orange and restrained violet interference.\n\nMasterfully handcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, powerful segmented silhouette, precise pixel clusters, selective outlining and sophisticated dithering.\n\n256x256 or 320x320 secret superboss sprite. Include dormant, feeding, enraged and weakened forms. Neutral background, no gore, no text, no UI, no isometric perspective.",
+    "size": {
+      "width": 48,
+      "height": 48
+    },
+    "directions": 8,
+    "view": "low top-down"
+  },
+  "spritesheet": {
+    "path": "High-angle_top-down_pixe-Idle.png",
+    "cell_size": {
+      "width": 56,
+      "height": 56
+    },
+    "sheet_size": {
+      "width": 448,
+      "height": 112
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      },
+      {
+        "row": 1,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Idle",
+        "animation_group_id": "28b24aa6-4f88-4ecd-83e9-64cd848c2e1e",
+        "direction": "south"
+      }
+    ]
+  },
+  "export_version": "1.0",
+  "export_date": "2026-12-08T19:23:45.261940+00:00"
+}

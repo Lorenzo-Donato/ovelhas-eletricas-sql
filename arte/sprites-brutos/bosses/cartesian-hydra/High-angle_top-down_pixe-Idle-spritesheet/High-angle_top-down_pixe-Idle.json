@@ -1,0 +1,53 @@
+{
+  "character": {
+    "id": "0f643834-c405-4ce6-a05b-47a63ee32e43",
+    "name": "Idle",
+    "prompt": "High-angle top-down pixel art boss design of The Cartesian Hydra from \"Do Electric Sheep Dream of SQL?\"\n\nA monstrous biomechanical hydra with numerous identical serpentine heads growing from recursively branching mechanical necks. Dark metallic scales, exposed cables, geometric joints, glowing crimson eyes and a central industrial core.\n\nIts branching anatomy forms a disturbing grid-like structure, suggesting uncontrolled multiplication and combinatorial growth. Some heads appear as imperfect duplicates of others.\n\nThe creature resembles a living relational error that has grown beyond its intended dimensions.\n\nSurreal mathematical horror, industrial cyberpunk, mechanical mythology and existential science fiction.\n\nDark teal, charcoal, crimson, muted amber and metallic gray.\n\nDetailed handcrafted 32-bit pixel art, steep 75-degree high-angle top-down orthographic projection, precise pixel clusters and clearly separated heads.\n\n192x192 boss sprite. Include small, expanded and overgrown variants. Neutral background, no text, no UI, no isometric perspective.",
+    "size": {
+      "width": 48,
+      "height": 48
+    },
+    "directions": 8,
+    "view": "low top-down"
+  },
+  "spritesheet": {
+    "path": "High-angle_top-down_pixe-Idle.png",
+    "cell_size": {
+      "width": 64,
+      "height": 64
+    },
+    "sheet_size": {
+      "width": 512,
+      "height": 128
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      },
+      {
+        "row": 1,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Idle",
+        "animation_group_id": "30ae4a3c-08be-4373-911f-3f31a435233a",
+        "direction": "south"
+      }
+    ]
+  },
+  "export_version": "1.0",
+  "export_date": "2026-12-08T19:19:57.668788+00:00"
+}

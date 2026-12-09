@@ -1,0 +1,49 @@
+{
+  "group_id": "81519f58-3309-4a1e-961c-1a3703ce17d4",
+  "states": [
+    {
+      "character": {
+        "id": "a79e2281-d0ae-4633-a388-8685cbf7b200",
+        "name": "Idle",
+        "prompt": "High-angle top-down pixel art design of Horizon, a mysterious distributed technological consciousness.\n\nA collection of several independent floating biomechanical cores arranged in a wide orbital formation. Each core contains a miniature mechanical eye, glowing circuitry and a fragmented copy of a central consciousness.\n\nThin luminous communication pathways connect the modules. Some connections are interrupted, delayed or fragmented, while certain cores display different color states.\n\nThere is no single central body. The entity exists through cooperation between physically separated components.\n\nSurreal distributed consciousness, cosmic cyberpunk, analog networking, melancholic science fiction.\n\nDeep blue, pale cyan, lavender, muted orange and charcoal.\n\nDetailed handcrafted 32-bit pixel art, steep 75-degree high-angle top-down orthographic projection, modular 256x256 entity composition, neutral background, no text, no UI, no isometric perspective.",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-08T18:59:15.666941+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Idle": {
+            "south": [
+              "Idle/animations/Idle/south/frame_000.png",
+              "Idle/animations/Idle/south/frame_001.png",
+              "Idle/animations/Idle/south/frame_002.png",
+              "Idle/animations/Idle/south/frame_003.png",
+              "Idle/animations/Idle/south/frame_004.png",
+              "Idle/animations/Idle/south/frame_005.png",
+              "Idle/animations/Idle/south/frame_006.png",
+              "Idle/animations/Idle/south/frame_007.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-08T19:25:52.937178"
+}

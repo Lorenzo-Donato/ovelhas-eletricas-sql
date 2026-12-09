@@ -1,0 +1,49 @@
+{
+  "group_id": "b586917d-b6db-4ca4-a878-64531af039a2",
+  "states": [
+    {
+      "character": {
+        "id": "391f730e-1e76-4a18-bf70-48a856dc7711",
+        "name": "Idle",
+        "prompt": "High-angle top-down pixel art boss design of The God of Redundancy, an ancient data deity from \"Do Electric Sheep Dream of SQL?\"\n\nA colossal, grotesquely ornate biomechanical idol constructed from excessive repetitions of identical mechanical components. Multiple duplicated masks, redundant articulated arms, repeated armor plates, unnecessary drawers, intertwined cables and several seemingly identical electronic hearts.\n\nIts body resembles an enormous corrupted religious statue assembled from endlessly duplicated information.\n\nDespite its apparent complexity, the creature looks inefficient, unstable and burdened by its own unnecessary structure.\n\nBaroque industrial mythology, existential cyberpunk, surreal database horror and retrofuturistic religious iconography.\n\nAntique gold, ivory ceramic, dark crimson, oxidized copper and charcoal.\n\nHandcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, monumental symmetrical silhouette, precise pixel clusters and subtle dithering.\n\n256x256 boss sprite. Include overloaded redundant form and simplified decomposed form. Neutral background, no text, no UI, no isometric perspective.",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "custom",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-08T18:54:59.329825+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Idle": {
+            "south": [
+              "Idle/animations/Idle/south/frame_000.png",
+              "Idle/animations/Idle/south/frame_001.png",
+              "Idle/animations/Idle/south/frame_002.png",
+              "Idle/animations/Idle/south/frame_003.png",
+              "Idle/animations/Idle/south/frame_004.png",
+              "Idle/animations/Idle/south/frame_005.png",
+              "Idle/animations/Idle/south/frame_006.png",
+              "Idle/animations/Idle/south/frame_007.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-08T19:20:50.399680"
+}

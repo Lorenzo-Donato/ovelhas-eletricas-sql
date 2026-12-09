@@ -1,0 +1,53 @@
+{
+  "character": {
+    "id": "b8f6d794-d084-42b7-b0f0-17318e06ed93",
+    "name": "Idle",
+    "prompt": "High-angle top-down pixel art boss design of The Archivist from \"Do Electric Sheep Dream of SQL?\"\n\nAn ancient, tall and hunched bureaucratic biomechanical entity whose body is composed of antique filing cabinets, worn books, magnetic tapes, paper documents, mechanical drawers and forgotten computer hardware.\n\nA pale porcelain mask with narrow glowing optical sensors conceals its face. Multiple thin articulated mechanical arms manipulate stamps, keys, documents and miniature data cartridges. A large mechanical ledger is embedded in its chest.\n\nSome drawers contain illuminated temporary records, while others are securely locked. Small green and amber indicator lights suggest an ancient transactional system.\n\nThe creature should feel obsessive, meticulous, melancholic and unsettling rather than openly evil. A living archive that has forgotten why information needs to be preserved.\n\nAnalog bureaucratic horror, retrocomputing, existential cyberpunk, surreal industrial mythology.\n\nHandcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, readable silhouette, precise pixel clusters, restrained lighting and subtle dithering.\n\n128x128 or 160x160 boss sprite. Neutral background, no text, no UI, no isometric perspective, no smooth digital painting.",
+    "size": {
+      "width": 48,
+      "height": 48
+    },
+    "directions": 8,
+    "view": "low top-down"
+  },
+  "spritesheet": {
+    "path": "High-angle_top-down_pixe-Idle.png",
+    "cell_size": {
+      "width": 68,
+      "height": 68
+    },
+    "sheet_size": {
+      "width": 544,
+      "height": 136
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      },
+      {
+        "row": 1,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Idle",
+        "animation_group_id": "1586b68f-29eb-491f-9619-0cde66cbb34e",
+        "direction": "south"
+      }
+    ]
+  },
+  "export_version": "1.0",
+  "export_date": "2026-12-08T19:18:01.195673+00:00"
+}

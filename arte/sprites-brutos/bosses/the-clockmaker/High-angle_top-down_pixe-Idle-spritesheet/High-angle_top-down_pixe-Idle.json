@@ -1,0 +1,53 @@
+{
+  "character": {
+    "id": "80053df5-92cb-4e8b-b787-2947a81f7114",
+    "name": "Idle",
+    "prompt": "High-angle top-down pixel art boss design of The Clockmaker from \"Do Electric Sheep Dream of SQL?\"\n\nAn ancient mechanical timekeeping deity assembled from antique clocks, brass gears, pendulums, analog measuring instruments, damaged computer hardware and concentric rotating rings.\n\nIts head is a large antique clock with several independently moving hands. Thin articulated mechanical arms emerge from a circular clockwork body. A massive pendulum extends beneath its central structure.\n\nSeveral translucent afterimages of the entity appear in slightly different positions, suggesting that multiple moments coexist around it. Small floating clock fragments and illuminated temporal pathways surround its body.\n\nThe entity should feel elegant, obsessive, tragic and incomprehensibly old, as if it has spent centuries attempting to restore a forgotten moment.\n\nSurreal time distortion, existential science fiction, analog cyberpunk, industrial clockwork mythology, nostalgic melancholy.\n\nWeathered brass, copper, muted gold, dark teal and restrained violet lighting.\n\nHandcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, strong circular silhouette, precise pixel clusters and subtle dithering.\n\n160x160 or 192x192 boss sprite. Include normal, rewinding and fragmented temporal states. Neutral background, no text, no UI, no isometric perspective.",
+    "size": {
+      "width": 48,
+      "height": 48
+    },
+    "directions": 8,
+    "view": "low top-down"
+  },
+  "spritesheet": {
+    "path": "High-angle_top-down_pixe-Idle.png",
+    "cell_size": {
+      "width": 64,
+      "height": 64
+    },
+    "sheet_size": {
+      "width": 512,
+      "height": 128
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      },
+      {
+        "row": 1,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Idle",
+        "animation_group_id": "234ecba4-d61b-45c7-b69a-bbe9ffdb9f93",
+        "direction": "south"
+      }
+    ]
+  },
+  "export_version": "1.0",
+  "export_date": "2026-12-08T19:18:27.805151+00:00"
+}

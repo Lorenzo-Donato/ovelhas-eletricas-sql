@@ -1,0 +1,53 @@
+{
+  "character": {
+    "id": "28bb2deb-8392-4b30-aa42-f696bcac11fe",
+    "name": "Idle",
+    "prompt": "High-angle top-down pixel art character design of an undercover biomechanical wolf from \"Do Electric Sheep Dream of SQL?\"\n\nA small cybernetic wolf disguised as an adorable electric sheep. In its disguised form, it has exactly the same rounded ivory wool, mechanical legs, digital eyes and identification tag as an ordinary electric sheep, with no visible clues revealing its true identity.\n\nIn its revealed form, the false wool covering opens and falls away, exposing a dark graphite mechanical wolf with pointed ears, angular muzzle, thin articulated legs, glowing amber or crimson eyes and subtle corrupted circuitry.\n\nThe wolf should feel intelligent, deceptive, mysterious and slightly sinister, while retaining the compact proportions of a small game character.\n\nPastoral cyberpunk, retrofuturistic espionage, existential science fiction and technological camouflage.\n\nHandcrafted detailed 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, clean readable silhouette, precise pixel clusters and subtle dithering.\n\n48x48 or 64x64 sprite. Include identical disguised sheep form, transformation frames and revealed wolf form. Eight-direction movement. Neutral background, no text, no UI, no isometric perspective.",
+    "size": {
+      "width": 48,
+      "height": 48
+    },
+    "directions": 8,
+    "view": "low top-down"
+  },
+  "spritesheet": {
+    "path": "High-angle_top-down_pixe-Idle.png",
+    "cell_size": {
+      "width": 56,
+      "height": 56
+    },
+    "sheet_size": {
+      "width": 448,
+      "height": 112
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      },
+      {
+        "row": 1,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Idle",
+        "animation_group_id": "bedd3b5d-adda-4201-82a5-a0eb8077bba6",
+        "direction": "south"
+      }
+    ]
+  },
+  "export_version": "1.0",
+  "export_date": "2026-12-08T19:22:57.791396+00:00"
+}

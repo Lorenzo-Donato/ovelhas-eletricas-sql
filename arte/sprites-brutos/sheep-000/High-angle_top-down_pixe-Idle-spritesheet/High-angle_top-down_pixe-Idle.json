@@ -1,0 +1,109 @@
+{
+  "character": {
+    "id": "6344de9b-9c13-4304-99f9-413c7d306aac",
+    "name": "Idle",
+    "prompt": "High-angle top-down pixel art character design for an existential cyberpunk educational video game called \"Do Electric Sheep Dream of SQL?\" A flock of small, adorable biomechanical electric sheep, combining organic fluffy wool with mysterious retro-futuristic electronic components. Rounded compact bodies, thick ivory and pale gray wool, tiny mechanical legs, dark metallic joints, expressive glowing digital eyes, subtle cyan circuitry embedded beneath their wool, small identification tags and numbered collars. Each sheep should feel like an innocent living creature rather than a conventional robot. Their appearance should convey curiosity, vulnerability, artificial consciousness and quiet existential confusion. Some sheep have different wool patterns, electrical charge levels, colored identification tags, damaged circuitry, subtle violet glitches or amber warning lights. Visual direction: retro-futurism, dystopian pastoral cyberpunk, analog technology, decaying industrial infrastructure, surreal science fiction, melancholic yet cozy atmosphere, absurdist existentialism. High-quality handcrafted 16-bit and 32-bit pixel art, high-angle top-down perspective approximately 75 degrees, predominantly visible backs and heads, consistent orthographic projection, strong readable silhouettes, precise pixel clusters, selective outlining, subtle dithering, controlled color palette, carefully placed emissive pixels. Inspired by classic SNES RPG sprites, detailed indie pixel art games and retro science fiction aesthetics. Designed as functional video game assets, readable at 32x32 and 48x48 pixels, consistent proportions, clean silhouettes, no overlapping characters, no perspective distortion. Show multiple individual electric sheep variants on a neutral background, including front-facing, rear-facing, side-facing and diagonal orientations. No photorealism, no vector art, no smooth digital painting, no excessive bloom, no anti-aliasing, make it consistent through all the frames",
+    "size": {
+      "width": 48,
+      "height": 48
+    },
+    "directions": 8,
+    "view": "low top-down"
+  },
+  "spritesheet": {
+    "path": "High-angle_top-down_pixe-Idle.png",
+    "cell_size": {
+      "width": 56,
+      "height": 56
+    },
+    "sheet_size": {
+      "width": 448,
+      "height": 504
+    },
+    "columns": 8,
+    "pivot": "cell-center",
+    "rows": [
+      {
+        "row": 0,
+        "type": "rotations",
+        "frame_count": 8,
+        "directions": [
+          "south",
+          "south-east",
+          "east",
+          "north-east",
+          "north",
+          "north-west",
+          "west",
+          "south-west"
+        ]
+      },
+      {
+        "row": 1,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Walking",
+        "animation_group_id": "52a5df7e-28ea-4948-b4fc-996bec64b4c9",
+        "direction": "south"
+      },
+      {
+        "row": 2,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Walking",
+        "animation_group_id": "52a5df7e-28ea-4948-b4fc-996bec64b4c9",
+        "direction": "south-east"
+      },
+      {
+        "row": 3,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Walking",
+        "animation_group_id": "52a5df7e-28ea-4948-b4fc-996bec64b4c9",
+        "direction": "east"
+      },
+      {
+        "row": 4,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Walking",
+        "animation_group_id": "52a5df7e-28ea-4948-b4fc-996bec64b4c9",
+        "direction": "north-east"
+      },
+      {
+        "row": 5,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Walking",
+        "animation_group_id": "52a5df7e-28ea-4948-b4fc-996bec64b4c9",
+        "direction": "north"
+      },
+      {
+        "row": 6,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Walking",
+        "animation_group_id": "52a5df7e-28ea-4948-b4fc-996bec64b4c9",
+        "direction": "north-west"
+      },
+      {
+        "row": 7,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Walking",
+        "animation_group_id": "52a5df7e-28ea-4948-b4fc-996bec64b4c9",
+        "direction": "west"
+      },
+      {
+        "row": 8,
+        "type": "animation",
+        "frame_count": 8,
+        "animation": "Walking",
+        "animation_group_id": "52a5df7e-28ea-4948-b4fc-996bec64b4c9",
+        "direction": "south-west"
+      }
+    ]
+  },
+  "export_version": "1.0",
+  "export_date": "2026-12-08T19:05:45.007913+00:00"
+}

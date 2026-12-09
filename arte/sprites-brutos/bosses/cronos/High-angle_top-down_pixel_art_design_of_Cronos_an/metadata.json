@@ -1,0 +1,49 @@
+{
+  "group_id": "c221d207-fb2a-4098-b9e3-b6b00aa6fe7e",
+  "states": [
+    {
+      "character": {
+        "id": "3dd9af48-87d4-4739-9a1d-2a8371f2bcea",
+        "name": "Idle",
+        "prompt": "High-angle top-down pixel art design of Cronos, an ancient cosmic guardian of parallel transactional realities.\n\nA towering biomechanical humanoid composed of several overlapping translucent versions of the same body. Each version possesses slightly different armor, posture and illuminated circuitry.\n\nFloating temporal rings, layered mechanical masks, fragmented timelines and luminous pathways connect the overlapping realities.\n\nMajestic, silent and incomprehensible. Dark midnight blue, silver, translucent cyan, violet and muted gold.\n\nExistential science fiction, surreal database mythology, analog cyberpunk. Detailed handcrafted 32-bit pixel art, steep 75-degree high-angle top-down orthographic perspective, 192x192 or 256x256 entity sprite, neutral background, no text, no UI, no isometric perspective.",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "custom",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-08T18:58:25.533510+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Idle": {
+            "south": [
+              "Idle/animations/Idle/south/frame_000.png",
+              "Idle/animations/Idle/south/frame_001.png",
+              "Idle/animations/Idle/south/frame_002.png",
+              "Idle/animations/Idle/south/frame_003.png",
+              "Idle/animations/Idle/south/frame_004.png",
+              "Idle/animations/Idle/south/frame_005.png",
+              "Idle/animations/Idle/south/frame_006.png",
+              "Idle/animations/Idle/south/frame_007.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-08T19:24:37.517612"
+}
