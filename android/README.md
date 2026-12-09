@@ -14,6 +14,7 @@ Aplicativo Android autocontido com **PostgreSQL 17 embutido** e o motor completo
 ## Jogar só com toques
 
 - **Bancada SQL:** a fileira do próximo passo sugere a peça seguinte da consulta (tabelas, apelidos, colunas, funções, literais da cena, `⇥ )`). Parênteses e aspas se fecham sozinhos e o envio completa o que ficou aberto.
+- **Painel da consulta:** embaixo da cena, a SQL em montagem aparece formatada e colorida, com o cursor, o par de parênteses atual e o que falta fechar.
 - **Telas de escolha:** opções `[1] [2] [3]`, `s/N`, confirmações e Enter viram botões; campos de texto livre têm ⌨ Escrever.
 - **Ajustes (⚙):** tamanho dos alvos de toque (até 56 dp), teclado numérico automático, nível de assistência (completa, só palavras, desligada) e fechamento automático.
 - **Eventos do motor:** com `OVE_EVENTOS=1` o motor avisa o app do prompt, da cena e do chefe em luta por sequências OSC 7770 invisíveis ([ADR 0021](../docs/adr/0021-eventos-do-motor-para-o-app.md)).

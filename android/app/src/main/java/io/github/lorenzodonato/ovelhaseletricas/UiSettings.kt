@@ -42,12 +42,14 @@ internal data class UiSettings(
     val autoNumPad: Boolean = true,
     val assist: AssistLevel = AssistLevel.FULL,
     val autoPair: Boolean = true,
+    val queryPanel: Boolean = true,
 ) {
     fun toPrefs(): Map<String, String> = mapOf(
         KEY_TOUCH to touch.name,
         KEY_NUMPAD to autoNumPad.toString(),
         KEY_ASSIST to assist.name,
         KEY_PAIR to autoPair.toString(),
+        KEY_PANEL to queryPanel.toString(),
     )
 
     companion object {
@@ -55,12 +57,14 @@ internal data class UiSettings(
         const val KEY_NUMPAD = "auto_numpad"
         const val KEY_ASSIST = "assist_level"
         const val KEY_PAIR = "auto_pair"
+        const val KEY_PANEL = "query_panel"
 
         fun fromPrefs(get: (String) -> String?): UiSettings = UiSettings(
             touch = TouchSize.entries.firstOrNull { it.name == get(KEY_TOUCH) } ?: TouchSize.NORMAL,
             autoNumPad = get(KEY_NUMPAD)?.toBooleanStrictOrNull() ?: true,
             assist = AssistLevel.entries.firstOrNull { it.name == get(KEY_ASSIST) } ?: AssistLevel.FULL,
             autoPair = get(KEY_PAIR)?.toBooleanStrictOrNull() ?: true,
+            queryPanel = get(KEY_PANEL)?.toBooleanStrictOrNull() ?: true,
         )
     }
 }

@@ -40,8 +40,13 @@ internal class SettingsDialog(
             if (english) "Close ( and ' automatically" else "Fechar ( e ' automaticamente",
             current.autoPair,
         )
+        val panel = check(
+            if (english) "Show the formatted query under the scene" else "Mostrar a consulta formatada embaixo da cena",
+            current.queryPanel,
+        )
         body.addView(numPad)
         body.addView(pair)
+        body.addView(panel)
 
         AlertDialog.Builder(activity)
             .setTitle(if (english) "Settings" else "Ajustes")
@@ -53,6 +58,7 @@ internal class SettingsDialog(
                         autoNumPad = numPad.isChecked,
                         assist = AssistLevel.entries[selected(assistGroup)],
                         autoPair = pair.isChecked,
+                        queryPanel = panel.isChecked,
                     ),
                 )
             }

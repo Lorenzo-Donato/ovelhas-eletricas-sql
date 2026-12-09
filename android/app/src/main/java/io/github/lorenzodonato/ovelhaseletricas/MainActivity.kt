@@ -88,6 +88,7 @@ class MainActivity : Activity() {
     private lateinit var chipRows: ChipRows
     private lateinit var builderToggleButton: Button
     private lateinit var inputField: EditText
+    private lateinit var queryPanel: QueryPanel
     private lateinit var sendButton: Button
 
     private val ptyLock = Any()
@@ -411,6 +412,9 @@ class MainActivity : Activity() {
             addView(continueButton)
         }
         terminalBezel.addView(screenFrame)
+        // Painel da consulta: a SQL em montagem, formatada e colorida, logo abaixo da cena.
+        queryPanel = QueryPanel(this, monoRegular to monoBold, ::dp)
+        terminalBezel.addView(queryPanel.view)
         terminalPane.addView(terminalBezel)
         contentHost.addView(terminalPane)
 
@@ -470,7 +474,8 @@ class MainActivity : Activity() {
         inputBar.addView(makeSmallActionButton("↑", COLOR_TEXT) { navigateHistory(-1) })
         inputBar.addView(makeSmallActionButton("↓", COLOR_TEXT) { navigateHistory(+1) })
 
-        inputField = EditText(this).apply {
+        inputField = CursorEditText(this).apply {
+            onCursor = { updateQueryPanel() }
             hint = getString(R.string.input_hint)
             setHintTextColor(COLOR_MUTED)
             setTextColor(COLOR_TEXT_BRIGHT)
@@ -729,7 +734,13 @@ class MainActivity : Activity() {
      * - Mapa com D-Pad cruzado real + botões de ação A/B e seletor de grau 1/2/3;
      * - SQL / Cronos / Devorador com autocomplete ao vivo ou grade compacta de atalhos + tabelas.
      */
+    private fun updateQueryPanel() {
+        if (!::queryPanel.isInitialized) return
+        queryPanel.update(settings.queryPanel && isSqlMode, currentContext.fragmentPrefix, inputField.text?.toString().orEmpty(), inputField.selectionStart, currentContext)
+    }
+
     private fun refreshContextDeck(force: Boolean = false) {
+        updateQueryPanel()
         val input = inputField.text?.toString().orEmpty()
         val cursor = inputField.selectionStart.coerceIn(0, input.length)
         val before = input.substring(0, cursor)
@@ -1197,44 +1208,33 @@ class MainActivity : Activity() {
         statusDot.background = circleDrawable(dotColor)
     }
 
-    private fun makeBarButton(label: String, textColor: Int, onClick: () -> Unit): Button = Button(this).apply {
-        text = label
-        setTextColor(textColor)
-        typeface = monoBold
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-        isAllCaps = false
-        minWidth = dp(Touch.h(32))
-        minimumWidth = dp(Touch.h(32))
-        minHeight = dp(Touch.h(29))
-        minimumHeight = dp(Touch.h(29))
-        setPadding(dp(6), 0, dp(6), 0)
-        background = roundedDrawable(COLOR_CHIP_BG, COLOR_BORDER, dp(7))
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            dp(Touch.h(29)),
-        ).apply {
-            marginStart = dp(4)
+    private fun makeBarButton(label: String, textColor: Int, onClick: () -> Unit): Button =
+        chromeButton(label, textColor, bar = true, onClick).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(Touch.h(29))).apply { marginStart = dp(4) }
         }
-        setOnClickListener { onClick() }
-    }
 
-    private fun makeSmallActionButton(label: String, textColor: Int, onClick: () -> Unit): Button = Button(this).apply {
-        text = label
-        setTextColor(textColor)
-        typeface = monoBold
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        isAllCaps = false
-        minWidth = dp(Touch.h(32))
-        minimumWidth = dp(Touch.h(32))
-        minHeight = dp(Touch.h(40))
-        minimumHeight = dp(Touch.h(40))
-        setPadding(dp(4), 0, dp(4), 0)
-        background = roundedDrawable(COLOR_CHIP_BG, COLOR_BORDER, dp(8))
-        layoutParams = LinearLayout.LayoutParams(dp(Touch.h(32)), dp(Touch.h(40))).apply {
-            marginEnd = dp(4)
+    private fun makeSmallActionButton(label: String, textColor: Int, onClick: () -> Unit): Button =
+        chromeButton(label, textColor, bar = false, onClick).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(Touch.h(32)), dp(Touch.h(40))).apply { marginEnd = dp(4) }
         }
-        setOnClickListener { onClick() }
-    }
+
+    private fun chromeButton(label: String, color: Int, bar: Boolean, onClick: () -> Unit) =
+        Button(this).apply {
+            val sp = if (bar) 11.5f else 13f
+            val heightDp = Touch.h(if (bar) 29 else 40)
+            val padDp = if (bar) 6 else 4
+            val radiusDp = if (bar) 7 else 8
+            text = label
+            setTextColor(color)
+            typeface = monoBold
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+            isAllCaps = false
+            minWidth = dp(Touch.h(32)).also { minimumWidth = it }
+            minHeight = dp(heightDp).also { minimumHeight = it }
+            setPadding(dp(padDp), 0, dp(padDp), 0)
+            background = roundedDrawable(COLOR_CHIP_BG, COLOR_BORDER, dp(radiusDp))
+            setOnClickListener { onClick() }
+        }
 
     private fun makeDivider(color: Int = COLOR_BORDER): View = View(this).apply {
         setBackgroundColor(color)
