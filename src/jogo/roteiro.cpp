@@ -36,8 +36,14 @@ void imprimirPaginas(Terminal& t, std::span<const std::string_view> paginas) {
     }
 }
 
+// "●●○  página 2 de 3": bolinhas de progresso, como nos jogos de bolso, e o número por extenso.
 std::string marcaDaPagina(std::size_t atual, std::size_t total) {
-    return "‹ " + std::to_string(atual + 1) + '/' + std::to_string(total) + " › ";
+    std::string pontos;
+    for (std::size_t i = 0; i < total; ++i) {
+        pontos += i <= atual ? "●" : "○";
+    }
+    return pontos + "  " + std::string(texto("página ", "page ")) + std::to_string(atual + 1) +
+           std::string(texto(" de ", " of ")) + std::to_string(total);
 }
 
 }  // namespace
@@ -53,12 +59,11 @@ void paginar(Terminal& t, std::span<const std::string_view> paginas) {
             std::cout << '\n';
             t.paragrafo(paginas[atual]);
         }
-        const auto marca = marcaDaPagina(atual, paginas.size());
         const auto dica = atual + 1 < paginas.size()
-            ? texto("Enter ou > segue · < volta · pular", "Enter or > next · < back · skip")
+            ? texto("Enter segue · < volta · pular", "Enter next · < back · skip")
             : texto("Enter fecha · < volta", "Enter closes · < back");
-        std::cout << t.cor("  " + marca + std::string(dica), "2") << '\n';
-        const auto virada = lerVirada(t.ler("  " + marca, Canal::campo));
+        std::cout << "  " << t.cor(marcaDaPagina(atual, paginas.size()), "96") << t.cor("  ·  " + std::string(dica), "2") << '\n';
+        const auto virada = lerVirada(t.ler("  › ", Canal::campo));
         mostrar = true;
         if (virada == Virada::volta) {
             mostrar = atual > 0;

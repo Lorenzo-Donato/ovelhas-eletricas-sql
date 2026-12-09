@@ -97,4 +97,12 @@ class ScreenAndInputTest {
         assertNull(TerminalContextParser.detectPortrait(sql, "select nome from ovelhas;"))
         assertEquals(6, SpriteBank.districtBosses.size)
     }
+    @Test
+    fun scenePagerIsRecognizedOnlyAtItsPrompt() {
+        val page = listOf("Oito limpa a tela.", "  ●○○  página 1 de 3  ·  Enter segue · < volta · pular", "  › ")
+        assertTrue(TerminalContextParser.isPagerPrompt(page))
+        assertTrue(TerminalContextParser.isPagerPrompt(listOf("  ●●  page 2 of 2  ·  Enter closes · < back", "› ")))
+        assertFalse(TerminalContextParser.isPagerPrompt(listOf("  ●○○  página 1 de 3", "pasto> ")))
+        assertFalse(TerminalContextParser.isPagerPrompt(listOf("›")))
+    }
 }

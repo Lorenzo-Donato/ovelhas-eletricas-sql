@@ -1,6 +1,12 @@
 package io.github.lorenzodonato.ovelhaseletricas
 
 // Regras puras da tela do terminal, separadas da Activity para rodar nos testes da JVM.
+// Por quanto tempo depois de um toque a rolagem ainda é "do jogador" (inclui o embalo do fling).
+internal const val USER_SCROLL_WINDOW_MS = 1_500L
+
+// Se o jogador subiu para ler, a saída nova só puxa a tela para o fim depois desta pausa sem tocar.
+internal const val READING_GRACE_MS = 6_000L
+
 internal object TerminalFollow {
     // A tela está "no presente" quando o fim do texto aparece, com uma folga para o dedo.
     fun isNearBottom(scrollY: Int, viewportHeight: Int, contentHeight: Int, slackPx: Int): Boolean =

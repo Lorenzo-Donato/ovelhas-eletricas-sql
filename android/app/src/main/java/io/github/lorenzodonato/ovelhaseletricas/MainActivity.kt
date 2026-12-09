@@ -81,6 +81,7 @@ class MainActivity : Activity() {
     // A tela acompanha o que acabou de acontecer. Se o jogador sobe para ler o histórico,
     // ela para de puxar e mostra o botão ▼ agora até ele voltar ao fim.
     private var followTail = true
+    private var lastUserScrollAt = 0L
     private lateinit var terminalView: TextView
     private lateinit var contextDeckContainer: LinearLayout
     private lateinit var builderDrawer: LinearLayout
@@ -330,10 +331,18 @@ class MainActivity : Activity() {
                     return true
                 }
             })
-            setOnTouchListener { _, event -> swipe.onTouchEvent(event) && currentContext.pager }
+            setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> lastUserScrollAt = android.os.SystemClock.uptimeMillis()
+                }
+                swipe.onTouchEvent(event) && currentContext.pager
+            }
             setOnScrollChangeListener { _, _, _, _, _ ->
-                followTail = TerminalFollow.isNearBottom(scrollY, height, terminalView.height, dp(24))
-                nowButton.visibility = if (followTail) View.GONE else View.VISIBLE
+                // Só o dedo do jogador (ou o embalo logo depois dele) decide se a tela sai do fim.
+                if (android.os.SystemClock.uptimeMillis() - lastUserScrollAt < USER_SCROLL_WINDOW_MS) {
+                    followTail = TerminalFollow.isNearBottom(scrollY, height, terminalView.height, dp(24))
+                    nowButton.visibility = if (followTail) View.GONE else View.VISIBLE
+                }
             }
         }
         nowButton = Button(this).apply {
@@ -803,12 +812,16 @@ class MainActivity : Activity() {
         // 2. Cena em páginas: botões grandes de virar página, como num livro de bolso.
         if (currentContext.pager) {
             val en = currentContext.isEnglish
-            buildWrappedActionDeck(
-                listOf(
-                    ChipSpec(if (en) "‹ back" else "‹ volta", "<", COLOR_CMD_CHIP, immediate = true),
-                    ChipSpec(if (en) "next ›" else "segue ›", ">", COLOR_PHOSPHOR, immediate = true),
-                    ChipSpec(if (en) "skip »" else "pular »", if (en) "skip" else "pular", COLOR_MUTED, immediate = true),
-                ),
+            contextDeckContainer.addView(
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(dp(6), dp(6), dp(2), dp(6))
+                    addView(makePrimaryPadButton(if (en) "◀ back" else "◀ voltar", COLOR_CMD_CHIP, 1f) { sendLineToPty("<") })
+                    addView(makePrimaryPadButton(if (en) "next ▶" else "seguir ▶", COLOR_PHOSPHOR, 1.6f) { sendLineToPty("") })
+                    addView(makePrimaryPadButton(if (en) "skip ▶▶" else "pular ▶▶", COLOR_MUTED, 1f) {
+                        sendLineToPty(if (en) "skip" else "pular")
+                    })
+                },
             )
             return
         }
@@ -1345,6 +1358,9 @@ class MainActivity : Activity() {
 
     private fun sendLineToPty(line: String) {
         if (destroyed.get()) return
+        // Todo comando enviado traz a tela de volta ao presente.
+        followTail = true
+        lastUserScrollAt = 0L
         val normalized = JourneyBackup.normalizeTerminalSql(line)
         val session = synchronized(ptyLock) { activeSession } ?: return
         val bytes = (normalized + "\n").toByteArray(StandardCharsets.UTF_8)
@@ -1486,7 +1502,14 @@ class MainActivity : Activity() {
             override fun onPreDraw(): Boolean {
                 scrollView.viewTreeObserver.removeOnPreDrawListener(this)
                 val bottom = (terminalView.height - scrollView.height).coerceAtLeast(0)
+                val reading = android.os.SystemClock.uptimeMillis() - lastUserScrollAt < READING_GRACE_MS
+                if (!followTail && !reading) {
+                    followTail = true
+                    nowButton.visibility = View.GONE
+                }
                 scrollView.scrollTo(0, if (followTail) bottom else previousScroll.coerceAtMost(bottom))
+                // O TextView às vezes termina de medir depois: confirma o fim no quadro seguinte.
+                if (followTail) scrollView.post { scrollView.scrollTo(0, (terminalView.height - scrollView.height).coerceAtLeast(0)) }
                 return true
             }
         })

@@ -284,9 +284,13 @@ object TerminalContextParser {
 
     private val englishMarkers = listOf("New game", "Vigil map", "Your goal", "Your objective", "Query under attack")
 
-    private val pagerRegex = Regex("""^‹ \d+/\d+ ›""")
+    // Cena em páginas: a linha "●●○  página 2 de 3 · ..." seguida do prompt "›".
+    private val pagerRegex = Regex("""^[●○]+\s+(página|page) \d+ (de|of) \d+""")
 
-    internal fun isPagerPrompt(lastLine: String): Boolean = pagerRegex.containsMatchIn(lastLine.trim())
+    internal fun isPagerPrompt(lines: List<String>): Boolean {
+        if (lines.size < 2 || lines.last().trim() != "›") return false
+        return pagerRegex.containsMatchIn(lines[lines.size - 2].trim())
+    }
 
     private val mapCellRegex = Regex("""\[([@+>#])([A-R])]""")
 
@@ -340,7 +344,7 @@ object TerminalContextParser {
             mood = moodOf(recentTail, mode, hasLobo),
             portrait = detectPortrait(mode, recentTail),
             map = if (mode == ScreenMode.MAP) parseMapBoard(nonEmpty) else null,
-            pager = isPagerPrompt(nonEmpty.lastOrNull().orEmpty()),
+            pager = isPagerPrompt(nonEmpty),
         )
     }
 
