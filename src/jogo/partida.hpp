@@ -65,7 +65,10 @@ bool pontesLiberadas(const Jornada& jornada);
 bool abrirRevisao(Partida& partida);
 void guiaSql(Partida& partida, std::string_view inicial = {});
 void logo(const Terminal& terminal);
-void prefacio(const Terminal& terminal);
+void prefacio(Terminal& terminal);
+// Cenas longas em páginas: ‹ 1/3 › com Enter ou > para seguir, < para voltar e pular para o fim.
+// Sem terminal interativo ou com --sem-animacao, imprime tudo de uma vez, como antes.
+void paginar(Terminal& terminal, std::span<const std::string_view> paginas);
 void conversarComPersonagem(const Partida& partida);
 void epilogo(Partida& partida);
 // Cena de fim de distrito (a cada três salas da Vigília) e a lista para revê-las.

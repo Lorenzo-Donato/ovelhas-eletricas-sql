@@ -18,10 +18,13 @@ import android.text.Layout
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.util.TypedValue
+import android.view.GestureDetector
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -72,6 +75,12 @@ class MainActivity : Activity() {
     private lateinit var splitDivider: View
     private lateinit var controlsPane: LinearLayout
     private lateinit var scrollView: ScrollView
+    private lateinit var nowButton: Button
+    private lateinit var sprites: SpriteBank
+
+    // A tela acompanha o que acabou de acontecer. Se o jogador sobe para ler o histórico,
+    // ela para de puxar e mostra o botão ▼ agora até ele voltar ao fim.
+    private var followTail = true
     private lateinit var terminalView: TextView
     private lateinit var contextDeckContainer: LinearLayout
     private lateinit var builderDrawer: LinearLayout
@@ -114,6 +123,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         loadBundledFonts()
+        sprites = SpriteBank(this)
         terminalBuffer = AnsiTerminalBuffer(maxLines = 1200, boldTypeface = monoBold)
         fontSizeSp = computeInitialFontSp()
         runtime = PostgresRuntime(applicationContext)
@@ -221,7 +231,7 @@ class MainActivity : Activity() {
         topBar.addView(bannerToggleButton)
         expandButton = makeBarButton("⊞", COLOR_CMD_CHIP) { toggleExpandedTableView() }
         topBar.addView(expandButton)
-        topBar.addView(makeBarButton("☰", COLOR_TEXT_BRIGHT) { showCommandSheet() })
+        topBar.addView(makeBarButton("☰", COLOR_TEXT_BRIGHT) { commandSheet.showCommands(currentContext.mode) })
         topBar.addView(makeBarButton("A-", COLOR_TEXT) { adjustFontSize(-0.8f) })
         topBar.addView(makeBarButton("A+", COLOR_TEXT) { adjustFontSize(+0.8f) })
         topBar.addView(makeBarButton("↻", COLOR_AMBER) { confirmRestart() })
@@ -259,10 +269,10 @@ class MainActivity : Activity() {
         }
 
         // Visor Tamagotchi vivo integrado no topo da tela LCD
-        bannerView = ElectricSheepBannerView(this).apply {
+        bannerView = ElectricSheepBannerView(this, sprites).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(46),
+                dp(58),
             )
             setOnClickListener {
                 triggerPetBounce()
@@ -300,14 +310,60 @@ class MainActivity : Activity() {
             isFillViewport = true
             isVerticalScrollBarEnabled = true
             setBackgroundColor(COLOR_LCD_BG)
+            // O ScrollView fica com o foco: o TextView selecionável não puxa a tela para o topo.
+            isFocusableInTouchMode = true
+            descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            addView(terminalView)
+            val swipe = GestureDetector(this@MainActivity, object : GestureDetector.SimpleOnGestureListener() {
+                override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+                    val start = e1 ?: return false
+                    val dx = e2.x - start.x
+                    val dy = e2.y - start.y
+                    if (!currentContext.pager || kotlin.math.abs(dx) < dp(56) || kotlin.math.abs(dx) < kotlin.math.abs(dy) * 1.5f) {
+                        return false
+                    }
+                    sendLineToPty(if (dx < 0) ">" else "<")
+                    return true
+                }
+            })
+            setOnTouchListener { _, event -> swipe.onTouchEvent(event) && currentContext.pager }
+            setOnScrollChangeListener { _, _, _, _, _ ->
+                followTail = TerminalFollow.isNearBottom(scrollY, height, terminalView.height, dp(24))
+                nowButton.visibility = if (followTail) View.GONE else View.VISIBLE
+            }
+        }
+        nowButton = Button(this).apply {
+            text = "▼ agora"
+            setTextColor(COLOR_LCD_BG)
+            typeface = monoBold
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            isAllCaps = false
+            minHeight = dp(30)
+            minimumHeight = dp(30)
+            setPadding(dp(12), 0, dp(12), 0)
+            background = roundedDrawable(COLOR_PHOSPHOR, COLOR_PHOSPHOR, dp(15))
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(30),
+                Gravity.BOTTOM or Gravity.END,
+            ).apply { setMargins(0, 0, dp(10), dp(10)) }
+            setOnClickListener { jumpToNow() }
+        }
+        val screenFrame = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 0,
                 1f,
             )
-            addView(terminalView)
+            addView(scrollView)
+            addView(nowButton)
         }
-        terminalBezel.addView(scrollView)
+        terminalBezel.addView(screenFrame)
         terminalPane.addView(terminalBezel)
         contentHost.addView(terminalPane)
 
@@ -461,7 +517,7 @@ class MainActivity : Activity() {
             terminalPane.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             splitDivider.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1).coerceAtLeast(1))
             controlsPane.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            bannerView.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))
+            bannerView.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58))
         }
         applyBuilderHeight()
         contentHost.requestLayout()
@@ -582,7 +638,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         footer.addView(makeFooterButton("⌫ Palavra", COLOR_AMBER) { deleteLastToken() })
-        footer.addView(makeFooterButton("⤢ Editor", COLOR_FUNC_CHIP) { showMultilineEditor() })
+        footer.addView(makeFooterButton("⤢ Editor", COLOR_FUNC_CHIP) { commandSheet.showEditor() })
         footer.addView(makeFooterButton("Limpar", COLOR_DANGER_CHIP) { inputField.setText("") })
         footer.addView(makeFooterButton("⌨ Teclado", COLOR_CMD_CHIP) {
             toggleBuilderDrawer(show = false)
@@ -712,7 +768,8 @@ class MainActivity : Activity() {
 
         val key = "${currentContext.mode}|$prefix|${currentContext.menuOptions.joinToString(",")}|" +
             "${currentContext.tables.joinToString(",")}|${currentContext.columns.joinToString(",")}|" +
-            "${currentContext.hasDevorador}|${currentContext.hasChefe}|${currentContext.hasLobo}|${isLandscape()}"
+            "${currentContext.hasDevorador}|${currentContext.hasChefe}|${currentContext.hasLobo}|${isLandscape()}|" +
+            "${currentContext.map}|${currentContext.pager}"
         if (!force && key == lastContextKey) return
         lastContextKey = key
 
@@ -743,7 +800,20 @@ class MainActivity : Activity() {
             }
         }
 
-        // 2. Deck tátil dedicado por tela (estilo DS / 3DS / PSP, ZERO scroll horizontal!)
+        // 2. Cena em páginas: botões grandes de virar página, como num livro de bolso.
+        if (currentContext.pager) {
+            val en = currentContext.isEnglish
+            buildWrappedActionDeck(
+                listOf(
+                    ChipSpec(if (en) "‹ back" else "‹ volta", "<", COLOR_CMD_CHIP, immediate = true),
+                    ChipSpec(if (en) "next ›" else "segue ›", ">", COLOR_PHOSPHOR, immediate = true),
+                    ChipSpec(if (en) "skip »" else "pular »", if (en) "skip" else "pular", COLOR_MUTED, immediate = true),
+                ),
+            )
+            return
+        }
+
+        // 3. Deck tátil dedicado por tela (estilo DS / 3DS / PSP, ZERO scroll horizontal!)
         when (currentContext.mode) {
             TerminalContextParser.ScreenMode.MENU -> buildHandheldMenuDeck()
             TerminalContextParser.ScreenMode.MAP -> buildHandheldMapDeck()
@@ -880,6 +950,18 @@ class MainActivity : Activity() {
      * Console portátil real para o Mapa da Vigília (D-Pad cruzado PSP/DS à esquerda + Ações à direita).
      */
     private fun buildHandheldMapDeck() {
+        // Tela de baixo do console: o tabuleiro do mapa com a Oito e os chefes em pixel art.
+        currentContext.map?.let { board ->
+            contextDeckContainer.addView(
+                MapBoardView(this, sprites, monoBold) { cmd -> sendLineToPty(cmd) }.apply {
+                    this.board = board
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        dp(if (isLandscape()) 132 else 186),
+                    ).apply { setMargins(dp(6), dp(4), dp(6), dp(4)) }
+                },
+            )
+        }
         val deckRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -889,64 +971,7 @@ class MainActivity : Activity() {
             )
         }
 
-        // Lado esquerdo: D-Pad cruzado 3x3 estilo Nintendo DS / PSP
-        val dpadSize = dp(36)
-        val dpadBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(2), dp(8), dp(2))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        }
-
-        fun makeDpadCell(label: String?, accent: Int, fill: Int, cmd: String?): View {
-            if (label == null || cmd == null) {
-                return View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(dpadSize, dpadSize).apply {
-                        setMargins(dp(1), dp(1), dp(1), dp(1))
-                    }
-                }
-            }
-            return Button(this).apply {
-                text = label
-                setTextColor(accent)
-                typeface = monoBold
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                isAllCaps = false
-                minWidth = 0
-                minimumWidth = 0
-                minHeight = 0
-                minimumHeight = 0
-                setPadding(0, 0, 0, 0)
-                background = roundedDrawable(fill, accent, dp(8))
-                layoutParams = LinearLayout.LayoutParams(dpadSize, dpadSize).apply {
-                    setMargins(dp(1), dp(1), dp(1), dp(1))
-                }
-                setOnClickListener { sendLineToPty(cmd) }
-            }
-        }
-
-        val r1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        r1.addView(makeDpadCell(null, 0, 0, null))
-        r1.addView(makeDpadCell("▲", COLOR_CMD_CHIP, COLOR_CHIP_BG, "w"))
-        r1.addView(makeDpadCell(null, 0, 0, null))
-        dpadBox.addView(r1)
-
-        val r2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        r2.addView(makeDpadCell("◀", COLOR_CMD_CHIP, COLOR_CHIP_BG, "a"))
-        r2.addView(makeDpadCell("●", COLOR_LCD_BG, COLOR_PHOSPHOR, "e"))
-        r2.addView(makeDpadCell("▶", COLOR_CMD_CHIP, COLOR_CHIP_BG, "d"))
-        dpadBox.addView(r2)
-
-        val r3 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        r3.addView(makeDpadCell(null, 0, 0, null))
-        r3.addView(makeDpadCell("▼", COLOR_CMD_CHIP, COLOR_CHIP_BG, "s"))
-        r3.addView(makeDpadCell(null, 0, 0, null))
-        dpadBox.addView(r3)
-
-        deckRow.addView(dpadBox)
+        deckRow.addView(Dpad.build(this, monoBold, ::dp, { fill, accent, radius -> roundedDrawable(fill, accent, radius) }) { sendLineToPty(it) })
 
         // Lado direito: Botão A (Próxima), seletor de grau 1/2/3 e atalhos contextuais
         val actionsCol = LinearLayout(this).apply {
@@ -1078,83 +1103,28 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    private fun showCommandSheet() {
-        val entries = CommandCatalog.entries(currentContext.mode)
-
-        val allEntries = entries + listOf(
-            ACTION_MULTILINE_EDITOR to "Abrir editor SQL expandido (multilinha)",
-            ACTION_EXPORT_SAVE to "Exportar backup completo das jornadas (.zip)",
-            ACTION_IMPORT_SAVE to "Importar backup (.zip ou .ovelhas-save)",
-        )
-
-        val labels = allEntries.map { (cmd, desc) ->
-            when (cmd) {
-                ACTION_MULTILINE_EDITOR -> "⤢ Editor SQL  —  $desc"
-                ACTION_EXPORT_SAVE -> "💾 Exportar backup  —  $desc"
-                ACTION_IMPORT_SAVE -> "📂 Importar backup  —  $desc"
-                else -> "$cmd  —  $desc"
-            }
-        }.toTypedArray()
-
-        AlertDialog.Builder(this)
-            .setTitle("Comandos da tela atual")
-            .setItems(labels) { _, which ->
-                when (val cmd = allEntries[which].first) {
-                    ACTION_MULTILINE_EDITOR -> showMultilineEditor()
-                    ACTION_EXPORT_SAVE -> saveTransfer.launchExport()
-                    ACTION_IMPORT_SAVE -> saveTransfer.launchImport()
-                    else -> sendLineToPty(cmd)
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun showMultilineEditor() {
-        val editor = EditText(this).apply {
-            setText(inputField.text?.toString().orEmpty())
-            setSelection(text.length)
-            typeface = monoRegular
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(COLOR_TEXT_BRIGHT)
-            setHintTextColor(COLOR_MUTED)
-            hint = "Escreva SQL multilinha (termine com ; para enviar no modo auto)..."
-            setBackgroundColor(COLOR_LCD_BG)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            gravity = Gravity.TOP or Gravity.START
-            minLines = 7
-            maxLines = 14
-            isVerticalScrollBarEnabled = true
-            inputType = InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Editor SQL multilinha")
-            .setView(editor)
-            .setPositiveButton("Enviar") { _, _ ->
-                val rawSql = JourneyBackup.normalizeTerminalSql(editor.text?.toString().orEmpty())
-                inputField.setText("")
-                if (rawSql.trim().isNotEmpty()) {
-                    commandHistory.add(rawSql)
-                    if (commandHistory.size > 160) commandHistory.removeAt(0)
-                    historyIndex = commandHistory.size
-                }
-                sendLineToPty(rawSql)
-            }
-            .setNeutralButton("Aplicar no campo") { _, _ ->
-                val sql = JourneyBackup.normalizeTerminalSql(editor.text?.toString().orEmpty())
-                inputField.setText(sql)
-                inputField.setSelection(sql.length)
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         saveTransfer.onActivityResult(requestCode, resultCode, data)
+    }
+
+    private val commandSheet: CommandSheet by lazy {
+        CommandSheet(this, monoRegular, object : CommandSheet.Host {
+            override fun send(line: String) = sendLineToPty(line)
+            override fun currentInput() = inputField.text?.toString().orEmpty()
+            override fun setInput(text: String) {
+                inputField.setText(text)
+                inputField.setSelection(text.length)
+            }
+            override fun remember(sql: String) {
+                commandHistory.add(sql)
+                if (commandHistory.size > 160) commandHistory.removeAt(0)
+                historyIndex = commandHistory.size
+            }
+            override fun exportSave() = saveTransfer.launchExport()
+            override fun importSave() = saveTransfer.launchImport()
+        })
     }
 
     private val saveTransfer: SaveTransfer by lazy {
@@ -1369,6 +1339,7 @@ class MainActivity : Activity() {
             }
         }
         historyIndex = commandHistory.size
+        jumpToNow()
         sendLineToPty(text)
     }
 
@@ -1405,8 +1376,9 @@ class MainActivity : Activity() {
             editable.replace(prefixStart, hi, snippet)
             inputField.setSelection((prefixStart + snippet.length).coerceAtMost(editable.length))
         } else {
-            editable.replace(lo, hi, snippet)
-            inputField.setSelection((lo + snippet.length).coerceAtMost(editable.length))
+            val insertion = SqlSnippet.insertion(editable.substring(0, lo), snippet)
+            editable.replace(insertion.start, hi, insertion.text)
+            inputField.setSelection((insertion.start + insertion.text.length).coerceAtMost(editable.length))
         }
         inputField.requestFocus()
     }
@@ -1483,6 +1455,7 @@ class MainActivity : Activity() {
         if (!renderPending.compareAndSet(false, true)) return
         uiHandler.postDelayed({
             renderPending.set(false)
+            val previousScroll = scrollView.scrollY
             val cols = estimateColumns()
             lastMeasuredCols = cols
             val rendered = terminalBuffer.render(maxCols = cols)
@@ -1495,13 +1468,34 @@ class MainActivity : Activity() {
             bannerView.mood = newCtx.mood
             bannerView.roomBadge = newCtx.roomBadge
             bannerView.progressBadge = newCtx.progressBadge
+            bannerView.portrait = newCtx.portrait
             refreshContextDeck(force = false)
             if (builderVisible && schemaChanged) {
                 rebuildBuilderTabs()
                 rebuildBuilderGrid()
             }
-            scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
+            keepScrollAfterLayout(previousScroll)
         }, 28L)
+    }
+
+    // Depois do novo texto, a próxima passada de desenho decide a posição: no fim, se a tela
+    // acompanhava o presente; onde o jogador estava, se ele lia o histórico.
+    private fun keepScrollAfterLayout(previousScroll: Int) {
+        val observer = scrollView.viewTreeObserver
+        observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                scrollView.viewTreeObserver.removeOnPreDrawListener(this)
+                val bottom = (terminalView.height - scrollView.height).coerceAtLeast(0)
+                scrollView.scrollTo(0, if (followTail) bottom else previousScroll.coerceAtMost(bottom))
+                return true
+            }
+        })
+    }
+
+    private fun jumpToNow() {
+        followTail = true
+        nowButton.visibility = View.GONE
+        scrollView.scrollTo(0, (terminalView.height - scrollView.height).coerceAtLeast(0))
     }
 
     private fun setStatus(text: String, dotColor: Int) {
@@ -1618,8 +1612,5 @@ class MainActivity : Activity() {
 
     companion object {
         private const val PTY_READ_TIMEOUT = -2
-        private const val ACTION_MULTILINE_EDITOR = "__action_multiline_editor__"
-        private const val ACTION_EXPORT_SAVE = "__action_export_save__"
-        private const val ACTION_IMPORT_SAVE = "__action_import_save__"
     }
 }

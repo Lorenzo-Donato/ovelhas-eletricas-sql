@@ -4,12 +4,24 @@ Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam re
 
 ## [Não lançado]
 
+### Android
+- Corrida no ciclo de vida do PostgreSQL embarcado corrigida: um `stop()` atrasado da Activity anterior não derruba mais o cluster da nova (causa do smoke do emulador falhando).
+- Importação de backup interrompida pelo sistema é desfeita na abertura seguinte, devolvendo a jornada anterior.
+- Sprites em pixel art da Oito e dos chefes no visor, tabuleiro tátil do mapa e páginas de cena com deslizar.
+- A tela segue o fim só enquanto o jogador está lá; chips novos (ASC, OFFSET, DML, DDL, funções e janelas) e vírgula colada à palavra.
+- O workflow Android roda em qualquer mudança do motor compartilhado (`src/**`, `db/**`, `bootstrap.sql`).
+
 ### Arquitetura
 - Painéis HTML de arquitetura e de progresso (`docs/painel/`), gerados por `ferramentas/painel/gerar.py`, e fitness tests de arquitetura no ctest (teste `arquitetura`, ADR 0019).
 - Camada `src/nucleo` para os cabeçalhos de vocabulário, eliminando 16 inclusões no sentido errado e dois ciclos entre módulos.
 - As quatro maiores god functions foram desmontadas: `analisarPrefixo`, `aplicarSegredo`, `abrirBancadaLivreCronos` e `abrirDevorador`.
 
 ### Jogo
+- Cenas longas em páginas (`‹ 1/3 ›`): o prefácio e as memórias dos distritos avançam com Enter ou `>`, voltam com `<` e aceitam `pular`. Sem terminal interativo, tudo sai de uma vez.
+- Ficha prática 26 do Caderno SQL: `<>` e `!=`, com a armadilha do `NULL` e `IS DISTINCT FROM`.
+- Pasto Livre como laboratório: `/conjunto` carrega os seis cenários do Caderno (também na versão alternativa), `/explicar` mostra o plano real e `/tempo` cronometra cada comando.
+- Conquistas das trilhas do pós-jogo (Gênesis, Cronos, Leviatã e Horizonte), acrescentadas no fim da lista.
+- `--version` mostra a versão do jogo.
 - Hub do pós-jogo (`trilhas`) no lugar do rodapé de oito linhas do mapa.
 - Ecos do Pasto: A pede `DISTINCT`, B pede `LIKE` com `BETWEEN` na view `bilhetes_trem` e C combina `DATE`, `NULL` e `IS NULL`.
 - O coliseu e o caderno de estatísticas mostram o melhor grau em estrelas.

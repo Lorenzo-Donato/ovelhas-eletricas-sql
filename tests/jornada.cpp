@@ -868,8 +868,8 @@ void matrizDependenciasPedagogicas() {
 
         const auto fichas = fichasSql();
         const auto praticas = fichasDePraticaSql();
-        conferir(fichas.size() == 9 && praticas.size() == 16 && fichas.size() + praticas.size() == 25,
-                 "O Caderno SQL deve oferecer 25 fichas (9 de referência + 16 práticas) nos dois idiomas.");
+        conferir(fichas.size() == 9 && praticas.size() == 17 && fichas.size() + praticas.size() == 26,
+                 "O Caderno SQL deve oferecer 26 fichas (9 de referência + 17 práticas) nos dois idiomas.");
         const auto conferirFicha = [](const FichaSql& f) {
             conferir(!f.titulo.empty() && !f.ideia.empty() && !f.exemplo.empty(),
                      "Toda ficha do Caderno SQL deve ter título, conceito e exemplo.");
@@ -939,6 +939,12 @@ void desbloquearDevoradorESave() {
     reaberto.etapasDaApoteoseVencidas = etapasDaApoteose;
     conferir(obteveApoteose(conquistas(reaberto)),
              "Concluir as 3 etapas de Apoteose (incluindo a defesa) deve conceder Pastor da Eternidade.");
+
+    // As conquistas das trilhas entram no fim: as posições antigas (e os bits salvos) não mudam.
+    const auto nomes = conquistas(reaberto);
+    conferir(nomes.size() == 25 && nomes[20].nome == "Otimização sem força bruta" && nomes[24].nome == "Além do horizonte",
+             "As conquistas novas devem ser acrescentadas depois das 21 antigas.");
+    conferir(nomes[24].obtida(), "Concluir as etapas fundamentais do Horizonte deve conceder Além do horizonte.");
 }
 
 void conferirPastoLivreEComandos() {

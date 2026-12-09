@@ -8,8 +8,11 @@ on:
     paths:
       - 'android/**'
       - 'empacotar/android*'
-      - 'src/terminal/entrada_android.cpp'
-      - 'src/terminal/editor_externo.cpp'
+      # O APK embute o motor inteiro: qualquer mudança no C++ compartilhado, nos papéis
+      # do banco ou no bootstrap precisa passar pelo build e pelo smoke do emulador.
+      - 'src/**'
+      - 'db/**'
+      - 'bootstrap.sql'
       - 'CMakeLists.txt'
       - '.github/workflows/android.yml'
   workflow_dispatch:

@@ -187,12 +187,14 @@ void cenaDoDistrito(Partida& p, int distrito) {
     std::cout << '\n';
     t.animar(cena.quadros(), 140, cena.estilo);
     std::cout << '\n';
+    std::vector<std::string_view> paginas;
     for (const auto trecho : cena.paragrafos[lingua()]) {
         if (!trecho.empty()) {
-            t.paragrafo(trecho);
-            std::cout << '\n';
+            paginas.push_back(trecho);
         }
     }
+    paginar(t, paginas);
+    std::cout << '\n';
     t.pulso(em(cena.pulso));
 }
 
