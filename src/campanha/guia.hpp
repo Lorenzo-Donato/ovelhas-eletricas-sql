@@ -29,5 +29,13 @@ struct FichaSql {
     Missao prepararMissao(bool exercicio = false) const;
 };
 
+// Conjuntos de dados das fichas práticas, reaproveitados como cenários na bancada do Pasto Livre.
+struct ConjuntoSql {
+    std::string_view nome;
+    std::string_view descricao;
+    const DadosPraticaSql& dados;
+};
+std::span<const ConjuntoSql> conjuntosSql();
+
 std::span<const FichaSql> fichasSql();
 std::span<const FichaSql> fichasDePraticaSql();

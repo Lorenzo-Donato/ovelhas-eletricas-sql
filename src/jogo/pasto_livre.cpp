@@ -1,11 +1,14 @@
 #include "jogo/partida.hpp"
+#include "campanha/guia.hpp"
 #include "jogo/sala_console.hpp"
 #include "motor/pasto_livre.hpp"
 #include "sql/laboratorio.hpp"
 #include "terminal/completar.hpp"
 #include "terminal/resultado.hpp"
 
+#include <algorithm>
 #include <charconv>
+#include <chrono>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -91,13 +94,35 @@ void executarBancadaLivre(Partida& p) {
         p.terminal.titulo(texto("Pasto Livre · Bancada SQL (Não oficial)", "Free Pasture · SQL Workbench (Unofficial)"));
         p.terminal.paragrafo(texto(
             "Laboratório PostgreSQL isolado (cota de 64 MiB e 64 objetos). Crie suas tabelas, índices, views e consultas livremente. "
-            "Comandos: /modelo (cria exemplo), /dados, /esquema, /limpar, /reset, /voltar.",
+            "Comandos: /modelo (cria exemplo), /conjunto (cenários do Caderno, com versão alternativa), "
+            "/explicar <consulta> (plano real com EXPLAIN ANALYZE), /tempo (cronômetro), /dados, /esquema, /limpar, /reset, /voltar.",
             "Isolated PostgreSQL workbench (64 MiB and 64-object quota). Create tables, indexes, views, and queries freely. "
-            "Commands: /template (load sample), /data, /schema, /clear, /reset, /back."));
+            "Commands: /template (load sample), /dataset (Notebook scenarios, with an alternate version), "
+            "/explain <query> (real plan with EXPLAIN ANALYZE), /timing (stopwatch), /data, /schema, /clear, /reset, /back."));
     };
     desenharCabecalho();
 
     EscopoCatalogo escopo(p.terminal, [&] { return lab->catalogo(); }, [&] { return lab->stringsConformes(); });
+    bool cronometro = false;
+    const auto rodar = [&](const std::string& sql) {
+        const auto inicio = std::chrono::steady_clock::now();
+        const auto tentativa = lab->executar(sql);
+        const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - inicio).count();
+        for (const auto& r : tentativa.resultados) {
+            OpcoesGrade op;
+            op.explicar = true;
+            op.expandido = p.modoExpandido;
+            tabela(p.terminal, r, op);
+        }
+        for (const auto& alerta : tentativa.alertas) {
+            std::cout << "  " << p.terminal.cor(limpo(alerta), "1;93") << '\n';
+        }
+        if (cronometro) {
+            std::cout << "  " << p.terminal.cor(std::string(texto("Tempo: ", "Time: ")) + std::to_string(static_cast<long long>(ms * 10) / 10) +
+                                                    '.' + std::to_string(static_cast<long long>(ms * 10) % 10) + " ms", "2")
+                      << '\n';
+        }
+    };
     while (const auto entrada = lerInstrucaoSql(p.terminal, p.envioSql, true, lab->statusTransacao(), lab->stringsConformes())) {
         const auto linha = aparar(*entrada);
         if (linha.empty()) {
@@ -131,6 +156,54 @@ void executarBancadaLivre(Partida& p) {
                                "  Sample tables setores(id, nome) and ovelhas(id, nome, setor_id, carga) created.\n");
             continue;
         }
+        if (cmd == "/tempo" || cmd == "/timing") {
+            cronometro = !cronometro;
+            std::cout << (cronometro ? texto("  Cronômetro ligado: cada comando mostra quanto levou.\n", "  Timing on: each statement shows how long it took.\n")
+                                     : texto("  Cronômetro desligado.\n", "  Timing off.\n"));
+            continue;
+        }
+        if (cmd == "/conjunto" || cmd == "/dataset") {
+            const auto conjuntos = conjuntosSql();
+            const auto nome = minusculas(arg.substr(0, arg.find(' ')));
+            const bool alternativo = arg.find(" alt") != std::string::npos || arg.find(" 2") != std::string::npos;
+            const auto achado = std::ranges::find(conjuntos, nome, &ConjuntoSql::nome);
+            if (achado == conjuntos.end()) {
+                std::cout << texto("  Cenários do Caderno SQL (digite /conjunto <nome>, ou /conjunto <nome> alt para a versão alternativa):\n",
+                                   "  SQL Notebook scenarios (type /dataset <name>, or /dataset <name> alt for the alternate version):\n");
+                for (const auto& c : conjuntos) {
+                    std::cout << "    " << p.terminal.cor(std::string(c.nome), "1;96") << "  " << c.descricao << '\n';
+                }
+                continue;
+            }
+            // Recomeça do zero: dois cenários com a mesma tabela (stations) não se misturam.
+            lab = criarLab();
+            try {
+                rodar(std::string(achado->dados.esquema) + std::string(alternativo ? achado->dados.alternativo : achado->dados.original));
+                std::cout << texto("  Cenário carregado em uma bancada limpa", "  Scenario loaded into a clean workbench")
+                          << " (" << achado->nome << (alternativo ? texto(", versão alternativa", ", alternate version") : "")
+                          << texto("). Use /esquema para ver as tabelas.\n", "). Use /schema to see the tables.\n");
+            } catch (const std::exception& e) {
+                std::cerr << "  " << limpo(e.what()) << '\n';
+            }
+            continue;
+        }
+        if (cmd == "/explicar" || cmd == "/explain") {
+            if (arg.empty()) {
+                std::cout << texto("  Uso: /explicar SELECT ... (mostra o plano real que o PostgreSQL escolheu, com tempos).\n",
+                                   "  Usage: /explain SELECT ... (shows the real plan PostgreSQL picked, with timings).\n");
+                continue;
+            }
+            try {
+                // ANALYZE executa de verdade: só consultas de leitura ganham tempos reais; um comando
+                // que altera dados mostra apenas o plano estimado, sem rodar.
+                const auto primeira = minusculas(arg.substr(0, arg.find_first_of(" \t\n(")));
+                const bool leitura = primeira == "select" || primeira == "values" || primeira == "table";
+                rodar(std::string(leitura ? "EXPLAIN (ANALYZE, BUFFERS) " : "EXPLAIN ") + arg);
+            } catch (const std::exception& e) {
+                std::cerr << "  " << limpo(e.what()) << '\n';
+            }
+            continue;
+        }
         if (cmd == "/dados" || cmd == "/data") {
             mostrarRelacoesLivres(p, *lab, arg, true);
             continue;
@@ -144,16 +217,7 @@ void executarBancadaLivre(Partida& p) {
             continue;
         }
         try {
-            const auto tentativa = lab->executar(linha);
-            for (const auto& r : tentativa.resultados) {
-                OpcoesGrade op;
-                op.explicar = true;
-                op.expandido = p.modoExpandido;
-                tabela(p.terminal, r, op);
-            }
-            for (const auto& alerta : tentativa.alertas) {
-                std::cout << "  " << p.terminal.cor(limpo(alerta), "1;93") << '\n';
-            }
+            rodar(linha);
         } catch (const std::exception& e) {
             std::cerr << "  " << limpo(e.what()) << '\n';
             if (!lab->conectado()) {

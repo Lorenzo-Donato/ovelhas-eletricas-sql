@@ -85,6 +85,7 @@ add_executable(ovelhas src/main.cpp
     src/jogo/leviata.cpp src/jogo/horizonte.cpp src/jogo/apoteose.cpp src/jogo/devorador.cpp
     src/jogo/pasto_livre.cpp src/jogo/cenas.cpp src/jogo/segredos.cpp src/jogo/trilhas.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
+target_compile_definitions(ovelhas PRIVATE OVE_VERSAO="${PROJECT_VERSION}")
 if(WIN32)
     # O pacote do Windows sobe o PostgreSQL de runtime\postgresql para a sessão.
     target_sources(ovelhas PRIVATE src/servidor_embutido.cpp)

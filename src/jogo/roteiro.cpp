@@ -1,6 +1,7 @@
 #include "jogo/partida.hpp"
 #include "campanha/arte.hpp"
 
+#include <array>
 #include <iostream>
 
 void logo(const Terminal& t) {
@@ -11,22 +12,62 @@ void logo(const Terminal& t) {
               << "          =================================\n";
 }
 
-void prefacio(const Terminal& t) {
+void paginar(Terminal& t, std::span<const std::string_view> paginas) {
+    if (!t.interativo() || !t.animado() || paginas.size() < 2) {
+        for (std::size_t i = 0; i < paginas.size(); ++i) {
+            t.paragrafo(paginas[i]);
+            if (i + 1 < paginas.size()) {
+                std::cout << '\n';
+            }
+        }
+        return;
+    }
+    std::size_t atual = 0;
+    bool mostrar = true;
+    while (true) {
+        if (mostrar) {
+            std::cout << '\n';
+            t.paragrafo(paginas[atual]);
+        }
+        mostrar = true;
+        const auto marca = "‹ " + std::to_string(atual + 1) + '/' + std::to_string(paginas.size()) + " › ";
+        const auto dica = atual + 1 < paginas.size()
+            ? texto("Enter ou > segue · < volta · pular", "Enter or > next · < back · skip")
+            : texto("Enter fecha · < volta", "Enter closes · < back");
+        std::cout << t.cor("  " + marca + std::string(dica), "2") << '\n';
+        const auto linha = t.ler("  " + marca, Canal::campo);
+        const auto cmd = linha ? minusculas(aparar(*linha)) : std::string("pular");
+        if (cmd == "<" || cmd == "a" || cmd == "voltar" || cmd == "back") {
+            mostrar = atual > 0;
+            atual -= atual > 0 ? 1 : 0;
+        } else if (cmd == "pular" || cmd == "skip" || cmd == "q") {
+            for (++atual; atual < paginas.size(); ++atual) {
+                t.paragrafo(paginas[atual]);
+            }
+            return;
+        } else if (++atual == paginas.size()) {
+            return;
+        }
+    }
+}
+
+void prefacio(Terminal& t) {
     t.titulo(texto("Prefácio · um minuto antes das cinco", "Prologue · one minute to five"));
-    t.paragrafo(texto("O turno sempre começava com dois ruídos. Primeiro, um estalo no Farol. Depois, "
+    const std::array<std::string_view, 3> paginas{texto("O turno sempre começava com dois ruídos. Primeiro, um estalo no Farol. Depois, "
                      "o sino avisando que quem quisesse podia acordar. Naquela manhã, o estalo aconteceu "
                      "e o sino congelou no meio da primeira batida.",
                      "The shift always started with two sounds. First, a click from the Lighthouse. Then the bell, "
-                     "letting anyone who wanted to wake up know that it was time. That morning, the click came and the bell froze mid-strike."));
-    t.paragrafo(texto("Quando você pisa no pasto, Oito está acordada. A lã dela estala na chuva. "
+                     "letting anyone who wanted to wake up know that it was time. That morning, the click came and the bell froze mid-strike."),
+        texto("Quando você pisa no pasto, Oito está acordada. A lã dela estala na chuva. "
                      "Em volta, as outras ovelhas repetem o mesmo movimento, como se estivessem "
                      "tentando pular uma cerca que só existe no sonho.",
                      "Oito is awake when you step into the pasture. Her wool crackles in the rain. Around her, "
-                     "the other sheep repeat the same motion, as if jumping a fence that only exists in their dreams."));
-    t.paragrafo(texto("«A máquina se lembra de tudo. O ruim é que se lembra por partes.» Oito limpa "
+                     "the other sheep repeat the same motion, as if jumping a fence that only exists in their dreams."),
+        texto("«A máquina se lembra de tudo. O ruim é que se lembra por partes.» Oito limpa "
                      "a tela do primeiro terminal com a ponta da orelha. «Vamos buscar um crachá de cada vez?»",
                      "“The machine remembers everything. It just remembers in pieces.” Oito wipes the first "
-                     "terminal's screen with the tip of her ear. “Shall we look up one tag at a time?”"));
+                     "terminal's screen with the tip of her ear. “Shall we look up one tag at a time?”")};
+    paginar(t, paginas);
     std::cout << '\n';
     t.pulso(texto("Terminal A voltou a ouvir.", "Terminal A is listening again."));
 }

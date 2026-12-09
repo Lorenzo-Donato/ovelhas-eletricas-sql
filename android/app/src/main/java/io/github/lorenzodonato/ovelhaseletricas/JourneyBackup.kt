@@ -36,6 +36,34 @@ object JourneyBackup {
         val isFullArchive: Boolean,
     )
 
+    /**
+     * Fecha uma importação que o sistema matou no meio da troca de pastas. Se os saves antigos
+     * já tinham sido movidos para o lado e o novo ainda não tinha entrado, eles voltam para o lugar;
+     * sobras de staging são apagadas. Roda antes de o motor abrir o save. Devolve true se restaurou.
+     */
+    fun recoverInterruptedImport(saveDir: File): Boolean {
+        var restored = false
+        val parent = saveDir.parentFile
+        if (parent != null) {
+            val staging = File(parent, "${saveDir.name}.import.staging")
+            val backupPrev = File(parent, "${saveDir.name}.import.prev")
+            if (!saveDir.exists() && backupPrev.exists()) {
+                restored = backupPrev.renameTo(saveDir)
+            }
+            if (saveDir.exists()) backupPrev.deleteRecursively()
+            staging.deleteRecursively()
+            File(parent, "${saveDir.name}.import.payload.tmp").delete()
+        }
+        val target = File(saveDir, ".ovelhas-save")
+        val backupOld = File(saveDir, ".ovelhas-save.rollback.tmp")
+        if (!target.exists() && backupOld.exists()) {
+            restored = backupOld.renameTo(target) || restored
+        }
+        if (target.exists()) backupOld.delete()
+        File(saveDir, ".ovelhas-save.staged.tmp").delete()
+        return restored
+    }
+
     fun hasBackupableData(saveDir: File): Boolean = collectBackupFiles(saveDir).isNotEmpty()
 
     fun collectBackupFiles(saveDir: File): List<Pair<String, File>> {

@@ -1,6 +1,10 @@
 #include "motor/conquistas.hpp"
 #include "campanha/apoteose.hpp"
+#include "campanha/genesis.hpp"
+#include "campanha/leviata.hpp"
 #include "i18n/idioma.hpp"
+#include "motor/horizonte.hpp"
+#include "sql/cronos.hpp"
 #include "sql/desempenho.hpp"
 
 #include <algorithm>
@@ -105,6 +109,21 @@ std::vector<Conquista> conquistas(const Jornada& j) {
          texto("Derrote O Devorador de Milissegundos sem índices desnecessários, sem alterar dados e sem forçar o planejador.",
                "Defeat The Millisecond Devourer without redundant indexes, data edits, or planner overrides."),
          j.devoradorSemForcaBruta ? 1 : 0, 1},
+        // As trilhas do pós-jogo: novas conquistas entram sempre no fim, para não mudar os bits antigos.
+        {texto("Jardineiro do Gênesis", "Genesis gardener"),
+         texto("Conclua as etapas fundamentais de Gênesis (modelagem e DDL).",
+               "Finish the core stages of Genesis (modeling and DDL)."),
+         std::min(j.etapasDeGenesisVencidas, etapasFundamentaisGenesis), etapasFundamentaisGenesis},
+        {texto("Senhor do tempo", "Master of time"),
+         texto("Conclua os experimentos fundamentais de Cronos (transações e travas).",
+               "Finish the core Cronos experiments (transactions and locks)."),
+         std::min(j.etapasDeCronosVencidas, etapasFundamentaisCronos), etapasFundamentaisCronos},
+        {texto("Domador do Leviatã", "Leviathan tamer"),
+         texto("Conclua as etapas fundamentais do Leviatã.", "Finish the core Leviathan stages."),
+         std::min(j.etapasDeLeviataVencidas, etapasFundamentaisLeviata), etapasFundamentaisLeviata},
+        {texto("Além do horizonte", "Beyond the horizon"),
+         texto("Conclua as etapas fundamentais do Horizonte.", "Finish the core Horizon stages."),
+         std::min(j.etapasDeHorizonteVencidas, etapasFundamentaisHorizonte), etapasFundamentaisHorizonte},
     };
 }
 

@@ -245,4 +245,27 @@ class JourneyBackupTest {
         assertTrue(normalized.contains("\$\$\nSELECT 'linha 1\nlinha 2';\n\$\$;\nCOMMIT;"))
         assertFalse(normalized.contains("\r"))
     }
+    @Test
+    fun interruptedImportPutsThePreviousJourneyBack() {
+        val root = Files.createTempDirectory("ovelhas-interrupted-test").toFile()
+        try {
+            val saveDir = File(root, "save")
+            // O sistema matou o app depois de mover a pasta antiga e antes de a nova entrar.
+            val prev = File(root, "save.import.prev").apply { mkdirs() }
+            File(prev, ".ovelhas-save").writeText("jornada antiga")
+            File(root, "save.import.staging").mkdirs()
+            assertTrue(JourneyBackup.recoverInterruptedImport(saveDir))
+            assertEquals("jornada antiga", File(saveDir, ".ovelhas-save").readText())
+            assertFalse(File(root, "save.import.prev").exists())
+            assertFalse(File(root, "save.import.staging").exists())
+
+            // Mesmo caso no save único: o arquivo antigo ficou só como rollback.
+            File(saveDir, ".ovelhas-save").renameTo(File(saveDir, ".ovelhas-save.rollback.tmp"))
+            assertTrue(JourneyBackup.recoverInterruptedImport(saveDir))
+            assertEquals("jornada antiga", File(saveDir, ".ovelhas-save").readText())
+            assertFalse(JourneyBackup.recoverInterruptedImport(saveDir))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

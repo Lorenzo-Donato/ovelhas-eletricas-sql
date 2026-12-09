@@ -147,6 +147,11 @@ constexpr PraticaSql padroes{
     "SELECT code FROM radio_a WHERE code LIKE 'A-%' ORDER BY code;",
     "SELECT code FROM radio_b WHERE code ILIKE 'RX-__' ORDER BY code;",
     "ILIKE"};
+constexpr PraticaSql diferente{
+    radios,
+    "SELECT code, sector FROM radio_b WHERE sector != 'E' ORDER BY code, sector;",
+    "SELECT code, sector FROM radio_a WHERE sector <> 'N' OR sector IS NULL\nORDER BY code, sector NULLS LAST;",
+    "<>"};
 constexpr PraticaSql escalar{
     estacoes,
     "SELECT label, charge FROM signals\nWHERE charge < (SELECT AVG(charge) FROM signals)\nORDER BY label;",
@@ -282,6 +287,18 @@ constexpr FichaSql ficha(const PraticaSql& pratica, std::string_view titulo, std
 }
 }
 
+std::span<const ConjuntoSql> conjuntosSql() {
+    static constexpr std::array conjuntos{
+        ConjuntoSql{"radios", "radio_a, radio_b, closed_signals · conjuntos, LIKE, <>", radios},
+        ConjuntoSql{"estacoes", "stations, signals · JOINs, subconsultas, EXISTS", estacoes},
+        ConjuntoSql{"relogios", "time_logs · datas, fusos e intervalos", relogios},
+        ConjuntoSql{"usinas", "stations, turbines, alerts · CTEs e fan-out", usinas},
+        ConjuntoSql{"escalas", "racks, assignments · chaves compostas", escalas},
+        ConjuntoSql{"equipes", "bridges, crews, bridge_crews · muitos para muitos", equipes},
+    };
+    return conjuntos;
+}
+
 std::span<const FichaSql> fichasDePraticaSql() {
     static constexpr std::array pt{
         ficha(uniao, "UNION · um catálogo sem duplicatas",
@@ -382,7 +399,15 @@ std::span<const FichaSql> fichasDePraticaSql() {
               "O exemplo (r) atravessa bridge_crews com dois JOINs para exibir os pares ponte e equipe. "
               "No exercício, comece por bridges com LEFT JOIN para manter pontes sem equipe (como Pier = 0) e conte pelo ID (não pelo nome, pois duas equipes distintas podem ter o mesmo nome!).",
               "Mostre o nome de cada ponte e a quantidade de equipes alocadas a ela, inclusive com zero. Use JOIN para percorrer os vínculos em bridge_crews e ordene pelo nome da ponte.",
-              "Comece em bridges, preserve suas linhas com LEFT JOIN e use COUNT numa coluna do vínculo que fica NULL quando a ponte não tem equipe.")
+              "Comece em bridges, preserve suas linhas com LEFT JOIN e use COUNT numa coluna do vínculo que fica NULL quando a ponte não tem equipe."),
+        ficha(diferente, "<> e != · diferente, e o NULL que some",
+              "As tabelas radio_a(code, sector) e radio_b(code, sector) têm leituras sem setor (sector NULL). "
+              "No SQL, <> é o operador padrão de 'diferente de'; != é um apelido aceito pelo PostgreSQL e pela maioria dos bancos, com o mesmo resultado. "
+              "A pegadinha é o NULL: NULL <> 'N' não é verdadeiro nem falso, é desconhecido, e o WHERE só deixa passar o que é verdadeiro. "
+              "Por isso o exemplo (r) com sector != 'E' esconde a leitura de B-01, que não tem setor. "
+              "Para incluir quem não tem valor, junte OR sector IS NULL, ou use sector IS DISTINCT FROM 'N', que trata NULL como um valor comum.",
+              "Mostre code e sector das leituras de radio_a cujo setor não é 'N', incluindo as leituras sem setor. Use <> e ordene por code e depois por sector, com NULL no fim.",
+              "sector <> 'N' sozinho descarta os NULL. Acrescente OR sector IS NULL (ou troque por IS DISTINCT FROM) e termine com ORDER BY code, sector NULLS LAST.")
     };
     static constexpr std::array en{
         ficha(uniao, "UNION · one catalog without duplicates",
@@ -483,7 +508,15 @@ std::span<const FichaSql> fichasDePraticaSql() {
               "The example (r) traverses bridge_crews with two JOINs to list bridge and crew names. "
               "In the exercise, start from bridges with LEFT JOIN to keep unassigned bridges (Pier = 0) and count by ID rather than name, because two distinct crews can share the same name!",
               "Show each bridge's name and number of assigned crews, including bridges with zero. Use JOIN to follow the links in bridge_crews and sort by bridge name.",
-              "Start from bridges, keep its rows with LEFT JOIN, and use COUNT on a link column that is NULL for a bridge with no crews.")
+              "Start from bridges, keep its rows with LEFT JOIN, and use COUNT on a link column that is NULL for a bridge with no crews."),
+        ficha(diferente, "<> and != · not equal, and the vanishing NULL",
+              "The tables radio_a(code, sector) and radio_b(code, sector) contain readings without a sector (sector NULL). "
+              "In SQL, <> is the standard 'not equal' operator; != is an alias accepted by PostgreSQL and most databases, with the same result. "
+              "The trap is NULL: NULL <> 'N' is neither true nor false but unknown, and WHERE only keeps rows that are true. "
+              "That is why the example (r) with sector != 'E' hides the B-01 reading, which has no sector. "
+              "To include rows without a value, add OR sector IS NULL, or use sector IS DISTINCT FROM 'N', which treats NULL as an ordinary value.",
+              "Show code and sector for the radio_a readings whose sector is not 'N', including readings without a sector. Use <> and sort by code, then by sector with NULLs last.",
+              "sector <> 'N' alone drops the NULLs. Add OR sector IS NULL (or switch to IS DISTINCT FROM) and finish with ORDER BY code, sector NULLS LAST.")
     };
     return idiomaAtual() == Idioma::portugues ? std::span<const FichaSql>(pt) : std::span<const FichaSql>(en);
 }

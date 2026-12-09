@@ -22,7 +22,17 @@ import kotlin.math.sin
  * - Toque no visor faz Oito dar um pulo comemorativo com faíscas elétricas!
  * - Exibe um mini HUD portátil (sala/modo atual, progresso e sinal do PostgreSQL 17 offline).
  */
-class ElectricSheepBannerView(context: Context) : View(context) {
+class ElectricSheepBannerView(context: Context, private val sprites: SpriteBank? = null) : View(context) {
+    // Chefe ou entidade em cena (assets/sprites). Quando há um, ele ocupa o lugar do Farol.
+    var portrait: String? = null
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+    private val spriteBox = RectF()
+
     private val frameHandler = Handler(Looper.getMainLooper())
     private var running = false
     private var tick = 0
@@ -210,27 +220,35 @@ class ElectricSheepBannerView(context: Context) : View(context) {
         }
         pixelPaint.alpha = 255
 
-        // 2. Farol dos Sonhos pixelado à direita com feixe de luz giratório
-        val lhX = w - px * 7.5f
-        val lhTopY = groundY - px * 7.5f
-        val beamSweep = sin(tick * 0.08).toFloat()
-        beamPath.reset()
-        beamPath.moveTo(lhX + px * 1.5f, lhTopY + px * 1.2f)
-        beamPath.lineTo(lhX - px * 18f, lhTopY - px * 1.5f + beamSweep * px * 4.5f)
-        beamPath.lineTo(lhX - px * 18f, lhTopY + px * 3.8f + beamSweep * px * 4.5f)
-        beamPath.close()
-        beamPaint.color = secondary
-        beamPaint.alpha = 34
-        canvas.drawPath(beamPath, beamPaint)
+        // 2. Retrato do chefe em cena (pixel art) ou o Farol dos Sonhos com feixe giratório
+        val boss = portrait
+        if (boss != null && sprites != null) {
+            val size = h * 0.98f
+            val bob = (sin(tick * 0.12) * px * 0.6).toFloat()
+            spriteBox.set(w - size - px * 1.5f, h - size + bob, w - px * 1.5f, h + bob)
+            sprites.draw(canvas, boss, tick / 3, spriteBox)
+        } else {
+            val lhX = w - px * 7.5f
+            val lhTopY = groundY - px * 7.5f
+            val beamSweep = sin(tick * 0.08).toFloat()
+            beamPath.reset()
+            beamPath.moveTo(lhX + px * 1.5f, lhTopY + px * 1.2f)
+            beamPath.lineTo(lhX - px * 18f, lhTopY - px * 1.5f + beamSweep * px * 4.5f)
+            beamPath.lineTo(lhX - px * 18f, lhTopY + px * 3.8f + beamSweep * px * 4.5f)
+            beamPath.close()
+            beamPaint.color = secondary
+            beamPaint.alpha = 34
+            canvas.drawPath(beamPath, beamPaint)
 
-        // Torre do farol
-        pixelPaint.color = Color.parseColor("#334155")
-        canvas.drawRect(lhX, lhTopY + px * 2f, lhX + px * 3f, groundY, pixelPaint)
-        pixelPaint.color = Color.parseColor("#64748B")
-        canvas.drawRect(lhX + px * 0.5f, lhTopY + px * 3.5f, lhX + px * 2.5f, lhTopY + px * 5f, pixelPaint)
-        // Lanterna do farol
-        pixelPaint.color = if ((tick / 6) % 2 == 0) Color.parseColor("#FDE047") else secondary
-        canvas.drawRect(lhX + px * 0.5f, lhTopY + px * 0.5f, lhX + px * 2.5f, lhTopY + px * 2f, pixelPaint)
+            // Torre do farol
+            pixelPaint.color = Color.parseColor("#334155")
+            canvas.drawRect(lhX, lhTopY + px * 2f, lhX + px * 3f, groundY, pixelPaint)
+            pixelPaint.color = Color.parseColor("#64748B")
+            canvas.drawRect(lhX + px * 0.5f, lhTopY + px * 3.5f, lhX + px * 2.5f, lhTopY + px * 5f, pixelPaint)
+            // Lanterna do farol
+            pixelPaint.color = if ((tick / 6) % 2 == 0) Color.parseColor("#FDE047") else secondary
+            canvas.drawRect(lhX + px * 0.5f, lhTopY + px * 0.5f, lhX + px * 2.5f, lhTopY + px * 2f, pixelPaint)
+        }
 
         // 3. Onda elétrica vetorial (pulso de sinal do Pasto)
         wavePath.reset()
@@ -307,8 +325,11 @@ class ElectricSheepBannerView(context: Context) : View(context) {
         val jumpLift = maxOf(fenceJump, petJump) + trotBob
         val sheepY = groundY - px * 7f - jumpLift
         val sprite = if (jumpLift > px * 1.2f || (tick / 4) % 2 == 0) sheepFrameB else sheepFrameA
+        val sheepSize = h * 0.62f
+        spriteBox.set(sheepX, groundY - sheepSize - jumpLift + px, sheepX + sheepSize, groundY - jumpLift + px)
+        val drewSprite = sprites?.draw(canvas, "sheep-east", tick / 2, spriteBox) == true
 
-        for (r in sprite.indices) {
+        for (r in if (drewSprite) IntRange.EMPTY else sprite.indices) {
             val rowStr = sprite[r]
             for (c in rowStr.indices) {
                 val ch = rowStr[c]

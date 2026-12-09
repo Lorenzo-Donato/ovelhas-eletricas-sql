@@ -33,7 +33,22 @@ object TerminalContextParser {
         val roomBadge: String = "",
         val progressBadge: String = "",
         val mood: SheepMood = SheepMood.IDLE,
+        // Sprite do chefe ou entidade em cena (pasta em assets/sprites), ou null.
+        val portrait: String? = null,
+        // Último mapa da Vigília desenhado na tela, para o tabuleiro tátil.
+        val map: MapBoard? = null,
+        // Cena em páginas esperando o jogador (prompt ‹ 1/3 ›): deslizar troca de página.
+        val pager: Boolean = false,
     )
+
+    enum class BossState { NONE, OPEN, BLOCKED, DEFEATED }
+
+    // Uma linha por distrito: três salas (letra e marca @ + > #) e o estado do chefe.
+    data class MapRow(val rooms: List<Pair<Char, Char>>, val district: String, val boss: BossState)
+
+    data class MapBoard(val rows: List<MapRow>) {
+        val selected: Char? get() = rows.flatMap { it.rooms }.firstOrNull { it.second == '@' }?.first
+    }
 
     private val schemaRegex = Regex("""\b([a-z][a-z0-9_]{1,36})\s*\(([a-z0-9_,\s]+)\)""")
     private val menuItemRegex = Regex("""^\s*\[(\d+)]\s+(.+)$""")
@@ -108,41 +123,70 @@ object TerminalContextParser {
         return line.trim().trim('|').split('|').map { it.trim() }
     }
 
-    fun parse(recentLines: List<String>): Context {
-        val nonEmpty = recentLines.map { it.trimEnd() }.filter { it.isNotBlank() }
-        val lastLine = nonEmpty.lastOrNull()?.trim().orEmpty()
-        val lastLower = lastLine.lowercase()
+    // Prompts que encerram a tela atual, na ordem em que são testados.
+    private val promptModes: List<Pair<List<String>, ScreenMode>> = listOf(
+        listOf("devorador>", "devourer>") to ScreenMode.DEVOURER,
+        listOf("cronos [") to ScreenMode.CRONOS,
+        listOf("criativo>", "creative>") to ScreenMode.CREATIVE,
+        listOf("estação>", "station>") to ScreenMode.MENU,
+        listOf("pasto>", "pasture>", "queries>", "ctf>", "trilhas>", "tracks>", "coliseu>", "colosseum>") to ScreenMode.MAP,
+    )
 
-        val mode = when {
-            lastLower.startsWith("devorador>") || lastLower.startsWith("devourer>") -> ScreenMode.DEVOURER
-            lastLower.startsWith("cronos [") -> ScreenMode.CRONOS
-            lastLower.startsWith("criativo>") || lastLower.startsWith("creative>") -> ScreenMode.CREATIVE
-            lastLower.startsWith("sql") && lastLower.endsWith(">") -> ScreenMode.SQL
-            lastLower.startsWith("editor") && lastLower.endsWith(">") -> ScreenMode.SQL
-            lastLower.startsWith("estação>") || lastLower.startsWith("station>") -> ScreenMode.MENU
-            lastLower.startsWith("pasto>") || lastLower.startsWith("pasture>") ||
-                lastLower.startsWith("queries>") || lastLower.startsWith("ctf>") -> ScreenMode.MAP
-            else -> {
-                val joined = nonEmpty.takeLast(8).joinToString("\n").lowercase()
-                when {
-                    "devorador>" in joined || "devourer>" in joined -> ScreenMode.DEVOURER
-                    "cronos [" in joined -> ScreenMode.CRONOS
-                    "criativo>" in joined || "creative>" in joined -> ScreenMode.CREATIVE
-                    "sql>" in joined || "sql*>" in joined || "sql->" in joined -> ScreenMode.SQL
-                    "mapa da vigília" in joined || "vigil map" in joined -> ScreenMode.MAP
-                    "a estação de vigília" in joined || "the vigil station" in joined -> ScreenMode.MENU
-                    else -> ScreenMode.GENERIC
-                }
-            }
+    // Quando o prompt não decide, as últimas linhas dão a pista.
+    private val tailModes: List<Pair<List<String>, ScreenMode>> = listOf(
+        listOf("devorador>", "devourer>") to ScreenMode.DEVOURER,
+        listOf("cronos [") to ScreenMode.CRONOS,
+        listOf("criativo>", "creative>") to ScreenMode.CREATIVE,
+        listOf("sql>", "sql*>", "sql->") to ScreenMode.SQL,
+        listOf("mapa da vigília", "vigil map", "trilhas>", "tracks>") to ScreenMode.MAP,
+        listOf("a estação de vigília", "the vigil station") to ScreenMode.MENU,
+    )
+
+    // Retratos em pixel art: o primeiro nome que aparece no fim da tela escolhe o sprite.
+    private val portraitHints: List<Pair<List<String>, String>> = listOf(
+        listOf("lobo desmascarado", "wolf unmasked") to "wolf-after",
+        listOf("lobo infiltrado", "wolf in the flock", "digite lobo", "type wolf") to "wolf-before",
+        listOf("ovelha anômala", "anomalous sheep") to "anomalous-sheep",
+        listOf("pastor de três cabeças", "three-headed shepherd") to "three-headed-shepherd",
+        listOf("tesoura de íris", "íris's shears") to "the-iris-shears",
+        listOf("o arquivista", "the archivist") to "the-archivist",
+        listOf("relojoeiro", "clockmaker") to "the-clockmaker",
+        listOf("deus astronauta", "astronaut god") to "the-astronaut-god",
+        listOf("hidra cartesiana", "cartesian hydra") to "cartesian-hydra",
+        listOf("deus da redundância", "god of redundancy") to "god-of-redundancy",
+        listOf("arquivo de íris", "iris's archive") to "the-iris-archive",
+        listOf("devorador de milissegundos", "millisecond devourer") to "the-millisecond-devourer",
+        listOf("leviatã ·", "leviathan ·") to "leviathan",
+        listOf("horizonte ·", "horizon ·") to "horizon",
+        listOf("apoteose ·", "apotheosis ·", "cidade dos sonhos", "city of dreams") to "the-eternal-shepherd",
+    )
+
+    private fun firstMatch(text: String, table: List<Pair<List<String>, ScreenMode>>, atStart: Boolean): ScreenMode? =
+        table.firstOrNull { (needles, _) ->
+            needles.any { if (atStart) text.startsWith(it) else it in text }
+        }?.second
+
+    internal fun detectMode(nonEmpty: List<String>): ScreenMode {
+        val lastLower = nonEmpty.lastOrNull()?.trim().orEmpty().lowercase()
+        firstMatch(lastLower, promptModes, atStart = true)?.let { return it }
+        if ((lastLower.startsWith("sql") || lastLower.startsWith("editor")) && lastLower.endsWith(">")) {
+            return ScreenMode.SQL
         }
+        val joined = nonEmpty.takeLast(8).joinToString("\n").lowercase()
+        return firstMatch(joined, tailModes, atStart = false) ?: ScreenMode.GENERIC
+    }
 
-        val sceneLines = sliceCurrentScene(nonEmpty)
-        val joinedTail = sceneLines.takeLast(35).joinToString("\n")
-        val isEnglish = joinedTail.contains("New game") || joinedTail.contains("Vigil map") ||
-            joinedTail.contains("Your goal") || joinedTail.contains("Your objective") ||
-            joinedTail.contains("Query under attack")
+    internal fun detectPortrait(mode: ScreenMode, recentTail: String): String? {
+        portraitHints.firstOrNull { (needles, _) -> needles.any { it in recentTail } }?.let { return it.second }
+        return when (mode) {
+            ScreenMode.DEVOURER -> "the-millisecond-devourer"
+            ScreenMode.CRONOS -> "cronos"
+            else -> null
+        }
+    }
 
-        // Captura opções numeradas [1] ... visíveis no bloco da cena atual.
+    // Opções numeradas [1] ... visíveis no bloco da cena atual.
+    private fun menuOptionsOf(sceneLines: List<String>): List<Pair<String, String>> {
         val menuOptions = ArrayList<Pair<String, String>>()
         for (line in sceneLines.takeLast(24)) {
             val m = menuItemRegex.find(line) ?: continue
@@ -157,114 +201,146 @@ object TerminalContextParser {
             menuOptions.removeAll { it.first == num }
             menuOptions.add(num to shortLabel)
         }
+        return menuOptions
+    }
 
-        // Captura tabelas e colunas APENAS da cena atual (evita vazar esquema de salas anteriores).
+    private fun addIdentifier(columns: MutableSet<String>, raw: String) {
+        val clean = raw.lowercase()
+        if (identifierRegex.matches(clean) && clean !in ignoredWords) columns.add(clean)
+    }
+
+    // Assinaturas `tabela(col1, col2, ...)`.
+    private fun collectSignatures(line: String, tables: MutableSet<String>, columns: MutableSet<String>) {
+        for (match in schemaRegex.findAll(line)) {
+            val tbl = match.groupValues[1]
+            if (tbl in ignoredWords) continue
+            val rawCols = match.groupValues[2].split(',')
+                .map { it.trim().substringBefore(' ') }
+                .filter { identifierRegex.matches(it) && it !in ignoredWords }
+            if (rawCols.isNotEmpty()) {
+                tables.add(tbl)
+                columns.addAll(rawCols)
+            }
+        }
+    }
+
+    // Tabelas e colunas APENAS da cena atual (evita vazar esquema de salas anteriores).
+    private fun schemaOf(sceneLines: List<String>): Pair<Set<String>, Set<String>> {
         val tables = LinkedHashSet<String>()
         val columns = LinkedHashSet<String>()
-        if (mode == ScreenMode.SQL || mode == ScreenMode.CRONOS || mode == ScreenMode.DEVOURER) {
-            var inSchemaTable = false
-            for (idx in sceneLines.indices) {
-                val line = sceneLines[idx]
-                // 1) Assinaturas `tabela(col1, col2, ...)`
-                for (match in schemaRegex.findAll(line)) {
-                    val tbl = match.groupValues[1]
-                    if (tbl in ignoredWords) continue
-                    val rawCols = match.groupValues[2].split(',')
-                        .map { it.trim().substringBefore(' ') }
-                        .filter { identifierRegex.matches(it) && it !in ignoredWords }
-                    if (rawCols.isNotEmpty()) {
-                        tables.add(tbl)
-                        columns.addAll(rawCols)
-                    }
-                }
-
-                // 2) Cabeçalhos de tabela seguidos imediatamente por separador `---+---` / `+---+`
-                val cells = splitPipeCells(line)
-                val nextLine = sceneLines.getOrNull(idx + 1).orEmpty()
-                val followedBySep = separatorLineRegex.matches(nextLine) && ('-' in nextLine)
-
-                if (cells.size >= 2 && followedBySep) {
+        var inSchemaTable = false
+        for (idx in sceneLines.indices) {
+            val line = sceneLines[idx]
+            collectSignatures(line, tables, columns)
+            // Cabeçalhos de tabela seguidos imediatamente por separador `---+---` / `+---+`.
+            val cells = splitPipeCells(line)
+            val nextLine = sceneLines.getOrNull(idx + 1).orEmpty()
+            val followedBySep = separatorLineRegex.matches(nextLine) && ('-' in nextLine)
+            when {
+                cells.size >= 2 && followedBySep -> {
                     val c0 = cells[0].lowercase()
                     val c1 = cells[1].lowercase()
-                    if ((c0 == "coluna" || c0 == "column") && (c1 == "tipo" || c1 == "type")) {
-                        inSchemaTable = true
-                    } else {
-                        inSchemaTable = false
-                        for (cell in cells) {
-                            val clean = cell.lowercase()
-                            if (identifierRegex.matches(clean) && clean !in ignoredWords) {
-                                columns.add(clean)
-                            }
-                        }
-                    }
-                } else if (inSchemaTable) {
-                    if (separatorLineRegex.matches(line)) {
-                        continue
-                    }
-                    if (cells.size >= 2) {
-                        val colName = cells[0].lowercase()
-                        if (identifierRegex.matches(colName) && colName !in ignoredWords) {
-                            columns.add(colName)
-                        }
-                    } else {
-                        inSchemaTable = false
-                    }
+                    inSchemaTable = (c0 == "coluna" || c0 == "column") && (c1 == "tipo" || c1 == "type")
+                    if (!inSchemaTable) cells.forEach { addIdentifier(columns, it) }
                 }
+                !inSchemaTable || separatorLineRegex.matches(line) -> Unit
+                cells.size >= 2 -> addIdentifier(columns, cells[0])
+                else -> inSchemaTable = false
             }
         }
+        return tables to columns
+    }
 
-        val tailLower = joinedTail.lowercase()
-        val hasDevorador = "devorador" in tailLower || "devourer" in tailLower
-        val hasChefe = "chefe para entrar" in tailLower || "type boss to enter" in tailLower
-        val hasLobo = "digite lobo" in tailLower || "type wolf" in tailLower
-
-        var roomBadge = ""
+    private fun roomBadgeOf(sceneLines: List<String>, mode: ScreenMode, isEnglish: Boolean): String {
         for (line in sceneLines.asReversed()) {
             val trimmed = line.trim()
-            val rm = roomHeaderRegex.find(trimmed)
-            if (rm != null) {
-                roomBadge = trimmed.substringBefore("·").trim().take(20)
-                break
+            if (roomHeaderRegex.find(trimmed) != null) {
+                return trimmed.substringBefore("·").trim().take(20)
             }
         }
-        if (roomBadge.isEmpty()) {
-            roomBadge = when (mode) {
-                ScreenMode.MENU -> if (isEnglish) "STATION" else "ESTAÇÃO"
-                ScreenMode.MAP -> if (isEnglish) "VIGIL MAP" else "MAPA"
-                ScreenMode.CRONOS -> "CRONOS A|B"
-                ScreenMode.DEVOURER -> if (isEnglish) "DEVOURER" else "DEVORADOR"
-                ScreenMode.CREATIVE -> if (isEnglish) "SANDBOX" else "PASTO LIVRE"
-                ScreenMode.SQL -> "SQL"
-                ScreenMode.GENERIC -> "PG 17"
-            }
+        return when (mode) {
+            ScreenMode.MENU -> if (isEnglish) "STATION" else "ESTAÇÃO"
+            ScreenMode.MAP -> if (isEnglish) "VIGIL MAP" else "MAPA"
+            ScreenMode.CRONOS -> "CRONOS A|B"
+            ScreenMode.DEVOURER -> if (isEnglish) "DEVOURER" else "DEVORADOR"
+            ScreenMode.CREATIVE -> if (isEnglish) "SANDBOX" else "PASTO LIVRE"
+            ScreenMode.SQL -> "SQL"
+            ScreenMode.GENERIC -> "PG 17"
         }
+    }
 
-        val progressBadge = progressRegex.findAll(joinedTail).lastOrNull()?.groupValues?.get(1).orEmpty()
+    private val happyWords = listOf(
+        "sinal restaurado", "signal restored", "conquista", "achievement", "vitória", "victory",
+        "desafio concluído", "challenge complete",
+    )
+    private val thinkingWords = listOf("error:", "erro:", "faltam", "missing")
 
+    private fun moodOf(recentTail: String, mode: ScreenMode, hasLobo: Boolean): SheepMood = when {
+        happyWords.any { it in recentTail } -> SheepMood.HAPPY
+        mode == ScreenMode.DEVOURER || hasLobo -> SheepMood.ALERT
+        thinkingWords.any { it in recentTail } || mode == ScreenMode.SQL || mode == ScreenMode.CRONOS -> SheepMood.THINKING
+        else -> SheepMood.IDLE
+    }
+
+    private val englishMarkers = listOf("New game", "Vigil map", "Your goal", "Your objective", "Query under attack")
+
+    private val pagerRegex = Regex("""^‹ \d+/\d+ ›""")
+
+    internal fun isPagerPrompt(lastLine: String): Boolean = pagerRegex.containsMatchIn(lastLine.trim())
+
+    private val mapCellRegex = Regex("""\[([@+>#])([A-R])]""")
+
+    // Lê o mapa mais recente: linhas com três salas [xA]--[xB]--[xC], o nome do distrito e o chefe.
+    internal fun parseMapBoard(lines: List<String>): MapBoard? {
+        val rows = ArrayList<MapRow>()
+        for (line in lines.takeLast(40).asReversed()) {
+            val cells = mapCellRegex.findAll(line).map { it.groupValues[2][0] to it.groupValues[1][0] }.toList()
+            if (cells.size != 3) {
+                if (rows.isNotEmpty() && line.contains("||").not()) break
+                continue
+            }
+            val after = line.substringAfterLast(']').trim()
+            val district = after.substringBefore(" · ").trim()
+            val low = after.lowercase()
+            val boss = when {
+                "chefe vencido" in low || "boss defeated" in low -> BossState.DEFEATED
+                "lobo" in low || "wolf" in low -> BossState.BLOCKED
+                "chefe" in low || "boss" in low -> BossState.OPEN
+                else -> BossState.NONE
+            }
+            rows.add(0, MapRow(cells, district, boss))
+            if (rows.size == 6) break
+        }
+        return if (rows.size == 6) MapBoard(rows) else null
+    }
+
+    fun parse(recentLines: List<String>): Context {
+        val nonEmpty = recentLines.map { it.trimEnd() }.filter { it.isNotBlank() }
+        val mode = detectMode(nonEmpty)
+        val sceneLines = sliceCurrentScene(nonEmpty)
+        val joinedTail = sceneLines.takeLast(35).joinToString("\n")
+        val isEnglish = englishMarkers.any { it in joinedTail }
+        val schemaMode = mode == ScreenMode.SQL || mode == ScreenMode.CRONOS || mode == ScreenMode.DEVOURER
+        val (tables, columns) = if (schemaMode) schemaOf(sceneLines) else emptySet<String>() to emptySet()
+
+        val tailLower = joinedTail.lowercase()
+        val hasLobo = "digite lobo" in tailLower || "type wolf" in tailLower
         val recentTail = sceneLines.takeLast(12).joinToString("\n").lowercase()
-        val mood = when {
-            "sinal restaurado" in recentTail || "signal restored" in recentTail ||
-                "conquista" in recentTail || "achievement" in recentTail ||
-                "vitória" in recentTail || "victory" in recentTail ||
-                "desafio concluído" in recentTail || "challenge complete" in recentTail -> SheepMood.HAPPY
-            mode == ScreenMode.DEVOURER || hasLobo -> SheepMood.ALERT
-            "error:" in recentTail || "erro:" in recentTail || "faltam" in recentTail ||
-                "missing" in recentTail || mode == ScreenMode.SQL || mode == ScreenMode.CRONOS -> SheepMood.THINKING
-            else -> SheepMood.IDLE
-        }
-
         return Context(
             mode = mode,
-            menuOptions = menuOptions,
+            menuOptions = menuOptionsOf(sceneLines),
             tables = tables.toList().take(8),
             columns = columns.toList().take(20),
-            hasDevorador = hasDevorador,
-            hasChefe = hasChefe,
+            hasDevorador = "devorador" in tailLower || "devourer" in tailLower,
+            hasChefe = "chefe para entrar" in tailLower || "type boss to enter" in tailLower,
             hasLobo = hasLobo,
             isEnglish = isEnglish,
-            roomBadge = roomBadge,
-            progressBadge = progressBadge,
-            mood = mood,
+            roomBadge = roomBadgeOf(sceneLines, mode, isEnglish),
+            progressBadge = progressRegex.findAll(joinedTail).lastOrNull()?.groupValues?.get(1).orEmpty(),
+            mood = moodOf(recentTail, mode, hasLobo),
+            portrait = detectPortrait(mode, recentTail),
+            map = if (mode == ScreenMode.MAP) parseMapBoard(nonEmpty) else null,
+            pager = isPagerPrompt(nonEmpty.lastOrNull().orEmpty()),
         )
     }
 

@@ -27,6 +27,9 @@ class PostgresRuntime(private val context: Context) {
     @Volatile
     private var pgProcess: Process? = null
 
+    // Geração do cluster que esta instância subiu. Só quem é o dono atual pode desligá-lo.
+    private var geracao = 0L
+
     private val recentLogs = ArrayDeque<String>(80)
 
     val savePath: String
@@ -105,16 +108,22 @@ class PostgresRuntime(private val context: Context) {
         recreatePrivateDir(dataDir)
     }
 
-    @Synchronized
     fun start(
         onProgress: (String) -> Unit,
         isCancelled: () -> Boolean = { false },
-    ) {
+    ): Unit = synchronized(LOCK) {
         stop()
+        // A partir daqui o cluster é desta instância: um stop() atrasado de uma Activity
+        // anterior não pode mais apagar estas pastas nem derrubar este servidor.
+        geracao = ++ultimaGeracao
+        dono = geracao
 
         try {
             checkNotCancelled(isCancelled)
             onProgress("Preparando diretórios privados (0700)…")
+            if (JourneyBackup.recoverInterruptedImport(saveDir)) {
+                onProgress("Importação interrompida desfeita: a jornada anterior voltou ao lugar.")
+            }
             preparePrivateDirs()
 
             val requiredBins = listOf("libinitdb.so", "libpostgres.so", "libpsql.so", "libovelhas.so")
@@ -238,10 +247,16 @@ class PostgresRuntime(private val context: Context) {
         }
     }
 
-    @Synchronized
-    fun stop() {
+    fun stop(): Unit = synchronized(LOCK) {
         val proc = pgProcess
         pgProcess = null
+        if (geracao == 0L || geracao != dono) {
+            // Outra instância já assumiu o cluster (Activity recriada durante a partida).
+            // O postmaster.pid e as pastas são dela; aqui só sobra o próprio processo, se houver.
+            if (proc != null && proc.isAlive) proc.destroy()
+            return@synchronized
+        }
+        dono = 0L
 
         val pidFile = File(dataDir, "postmaster.pid")
         val rawPid = if (pidFile.isFile) {
@@ -436,6 +451,14 @@ class PostgresRuntime(private val context: Context) {
         dir.deleteRecursively()
         dir.mkdirs()
         PtyBridge.nativeChmod(dir.absolutePath, 0b111_000_000) // 0700
+    }
+
+    private companion object {
+        // Uma Activity recriada ganha um PostgresRuntime novo enquanto o onDestroy da anterior
+        // ainda chama stop() em outra thread. O travamento e o dono valem para o processo todo.
+        val LOCK = Any()
+        var ultimaGeracao = 0L
+        var dono = 0L
     }
 
     private fun tailLogs(): String = synchronized(recentLogs) {
