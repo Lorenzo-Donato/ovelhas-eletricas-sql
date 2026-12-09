@@ -104,6 +104,28 @@ class SqlHighlightTest {
     }
 
     @Test
+    fun downArrowOnlyWhenThereIsTextBelow() {
+        // Rolou até o fim: o aviso some.
+        val atEnd = TerminalFollow.isNearBottom(scrollY = 1200, viewportHeight = 600, contentHeight = 1800, slackPx = 24)
+        assertFalse(TerminalFollow.showsMoreBelow(atEnd, revealing = false))
+        // Lá em cima no histórico: o aviso aparece.
+        val up = TerminalFollow.isNearBottom(scrollY = 200, viewportHeight = 600, contentHeight = 1800, slackPx = 24)
+        assertTrue(TerminalFollow.showsMoreBelow(up, revealing = false))
+        // A tela cresceu e o texto passou a caber: some sem precisar rolar.
+        assertFalse(TerminalFollow.showsMoreBelow(TerminalFollow.isNearBottom(0, 900, 800, 24), revealing = false))
+        // Durante a revelação, só o ▼ dela.
+        assertFalse(TerminalFollow.showsMoreBelow(up, revealing = true))
+    }
+
+    @Test
+    fun revealDoesNotPauseForTheLastLines() {
+        val line = 20
+        assertFalse(RevealPlan.shouldPause(limit = 1000, content = 1030, line = line))
+        assertFalse(RevealPlan.shouldPause(limit = 1000, content = 1040, line = line))
+        assertTrue(RevealPlan.shouldPause(limit = 1000, content = 1100, line = line))
+    }
+
+    @Test
     fun panelSettingRoundTrips() {
         val off = UiSettings(queryPanel = false)
         assertEquals(off, UiSettings.fromPrefs { off.toPrefs()[it] })

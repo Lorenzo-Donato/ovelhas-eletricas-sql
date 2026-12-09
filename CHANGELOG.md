@@ -20,6 +20,7 @@ Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam re
 - O `/preencher` abre a bancada SQL em cada campo, com o começo da consulta já considerado pelo assistente.
 - Sprites nas lutas: chefes, lobos, Devorador, Cronos, Leviatã, Horizonte e o Pastor Eterno ficam no visor durante todo o confronto, que cresce enquanto a luta dura.
 - Ajustes (⚙): alvos de toque Normal, Grande (48 dp) ou Enorme (56 dp); teclado numérico automático liga e desliga; assistência completa, só palavras ou desligada; fechar parênteses e aspas sozinho liga e desliga. A escolha fica salva.
+- As setas ▼ da tela de cima só aparecem com texto de fato abaixo: "▼ agora" some ao chegar no fim, inclusive quando a tela cresce e o texto passa a caber, e a revelação não para mais com ▼ quando faltam só uma ou duas linhas. Arrastar a cena durante a revelação mostra tudo, mesmo já no pé da tela.
 - Botão ⌫ para apagar um caractere, ao lado do ⌫ Palavra.
 - Testes de fluxo completo da bancada: consultas de sala (COALESCE, LEFT JOIN, CTE, subconsulta, `/preencher`) montadas só com toques nas peças sugeridas.
 - As fileiras de contexto (`ContextDeck`), a leitura do campo (`InputModel`), os ajustes (`UiSettings`, `SettingsDialog`) e as escolhas (`Choices`) saíram da `MainActivity`, que caiu para 1251 linhas.

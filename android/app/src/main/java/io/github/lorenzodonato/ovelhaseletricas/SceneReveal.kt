@@ -52,6 +52,9 @@ internal object RevealPlan {
 
     // Uma "página" acaba quando o texto revelado desde a última parada enche a tela.
     fun pageLimit(pageTop: Int, viewport: Int, line: Int): Int = pageTop + (viewport - 2 * line).coerceAtLeast(line)
+
+    // Só vale parar com ▼ se ainda faltar mais que duas linhas: o resto aparece direto.
+    fun shouldPause(limit: Int, content: Int, line: Int): Boolean = content - limit > 2 * line
 }
 
 // TextView que só desenha até a linha revelada: o layout fica parado (nada pula) e o
@@ -136,7 +139,7 @@ internal class SceneReveal(
         val limit = if (speed.pauses) RevealPlan.pageLimit(pageTop, scroll.height, lineHeight) else Int.MAX_VALUE
         when {
             revealed >= target -> finish()
-            revealed >= limit -> pause(limit)
+            revealed >= limit && RevealPlan.shouldPause(limit, target, lineHeight) -> pause(limit)
             else -> show(revealed.toInt())
         }
         if (active && !paused) text.postOnAnimation(frame)
@@ -151,6 +154,12 @@ internal class SceneReveal(
         paused = true
         show(at)
         continueButton.visibility = View.VISIBLE
+    }
+
+    // Arrastar a cena para baixo durante a revelação mostra tudo, mesmo já no pé da tela
+    // (onde o arrasto não gera rolagem e o ▼ ficaria parado).
+    fun onDrag() {
+        if (active) finish(toEnd = false)
     }
 
     // Toque na cena: se parada, segue para a próxima página; se andando, completa a página.

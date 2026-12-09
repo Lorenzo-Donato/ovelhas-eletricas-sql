@@ -73,7 +73,7 @@
     "src/sql/estrategias.cpp::adicionarSe": 8
   },
   "arquivo": {
-    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/MainActivity.kt": 1258,
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/MainActivity.kt": 1235,
     "src/sql/laboratorio.cpp": 863
   }
 }

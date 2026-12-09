@@ -345,8 +345,11 @@ class MainActivity : Activity() {
                     return true
                 }
             })
+            var downY = 0f
             setOnTouchListener { _, event ->
                 userScrollAt = android.os.SystemClock.uptimeMillis()
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) downY = event.y
+                if (event.actionMasked == MotionEvent.ACTION_MOVE && kotlin.math.abs(event.y - downY) > dp(16)) reveal.onDrag()
                 swipe.onTouchEvent(event) && currentContext.pager
             }
             setOnScrollChangeListener { _, _, _, _, _ ->
@@ -357,46 +360,13 @@ class MainActivity : Activity() {
                 }
                 val near = TerminalFollow.isNearBottom(scrollY, height, terminalView.height, dp(24))
                 followTail = TerminalFollow.keepsFollowing(near, followTail, android.os.SystemClock.uptimeMillis() - userScrollAt)
-                nowButton.visibility = if (followTail) View.GONE else View.VISIBLE
+                updateMoreBelow()
             }
+            // A tela muda de altura sem rolar (painel da consulta, teclado, bancada): reavalia o aviso.
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateMoreBelow() }
         }
-        nowButton = Button(this).apply {
-            text = "▼ agora"
-            setTextColor(COLOR_LCD_BG)
-            typeface = monoBold
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            isAllCaps = false
-            minHeight = dp(30)
-            minimumHeight = dp(30)
-            setPadding(dp(12), 0, dp(12), 0)
-            background = roundedDrawable(COLOR_PHOSPHOR, COLOR_PHOSPHOR, dp(15))
-            visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(30),
-                Gravity.BOTTOM or Gravity.END,
-            ).apply { setMargins(0, 0, dp(10), dp(10)) }
-            setOnClickListener { jumpToNow() }
-        }
-        val continueButton = Button(this).apply {
-            text = "▼"
-            setTextColor(COLOR_PHOSPHOR)
-            typeface = monoBold
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            minHeight = 0
-            minimumHeight = 0
-            setPadding(dp(14), 0, dp(14), 0)
-            background = roundedRect(COLOR_LCD_BG, COLOR_PHOSPHOR, dp(15))
-            visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams(dp(56), dp(32), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-                .apply { bottomMargin = dp(8) }
-            setOnClickListener { reveal.onTap() }
-            startAnimation(android.view.animation.AlphaAnimation(1f, 0.25f).apply {
-                duration = 520
-                repeatMode = android.view.animation.Animation.REVERSE
-                repeatCount = android.view.animation.Animation.INFINITE
-            })
-        }
+        nowButton = ScreenArrows.now(this, monoBold, ::dp) { jumpToNow() }
+        val continueButton = ScreenArrows.next(this, monoBold, ::dp) { reveal.onTap() }
         reveal = SceneReveal(terminalView, scrollView, continueButton).apply {
             speed = RevealSpeed.of(prefs.getString("reveal", null))
         }
@@ -1195,6 +1165,13 @@ class MainActivity : Activity() {
                 return true
             }
         })
+    }
+
+    private fun updateMoreBelow() {
+        if (!::nowButton.isInitialized || !::reveal.isInitialized) return
+        val near = TerminalFollow.isNearBottom(scrollView.scrollY, scrollView.height, terminalView.height, dp(24))
+        if (near) followTail = true
+        nowButton.visibility = if (TerminalFollow.showsMoreBelow(near, reveal.active)) View.VISIBLE else View.GONE
     }
 
     private fun jumpToNow() {
