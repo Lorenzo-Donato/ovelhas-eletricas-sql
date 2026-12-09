@@ -4,6 +4,8 @@ Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam re
 
 ## [Não lançado]
 
+## [3.2.0] — 2026-12-09 (Operação Bancada Tátil)
+
 ### Android
 - Tela dupla no estilo 3DS: a cena fica em cima e a bancada tátil embaixo, com o campo da consulta acima das peças, como num teclado de celular. O teclado do sistema não abre mais a cada toque no campo, só pelo botão ⌨ ABC. Com ele aberto, a bancada recolhe e o visor some para a cena continuar à vista.
 - Texto revelado aos poucos: uma cena ou resposta maior que 40% da tela aparece a partir do começo dela, de cima para baixo, e para com ▼ a cada tela cheia. Um toque na cena completa a página ou segue para a próxima. Um comando novo ou arrastar o dedo mostra tudo. O botão ▶ / ▶▶ / ⏭ no topo troca a velocidade, e a escolha fica salva.
