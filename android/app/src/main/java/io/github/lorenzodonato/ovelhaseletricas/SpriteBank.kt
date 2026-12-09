@@ -14,7 +14,7 @@ import android.graphics.RectF
  * Os quadros são lidos uma vez e desenhados sem suavização, para o pixel continuar nítido em
  * qualquer escala de tela.
  */
-internal class SpriteBank(private val context: Context) {
+class SpriteBank(private val context: Context) {
     private val cache = HashMap<String, List<Bitmap>>()
     private val src = Rect()
     private val paint = Paint().apply {

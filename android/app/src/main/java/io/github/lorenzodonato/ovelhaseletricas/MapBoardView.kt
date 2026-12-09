@@ -80,63 +80,76 @@ internal class MapBoardView(
     override fun onDraw(canvas: Canvas) {
         val b = board ?: return
         val (cellW, cellH, _) = geometry()
-        val pad = density * 3f
         label.textSize = (cellH * 0.34f).coerceIn(density * 9f, density * 14f)
         for ((r, row) in b.rows.withIndex()) {
-            val cy = r * cellH + cellH / 2f
-            // Trilha de terra entre as salas e entre os distritos.
-            canvas.drawLine(cellW * 0.5f, cy, cellW * 2.5f, cy, path)
-            if (r < b.rows.size - 1) {
-                for (c in 0 until 3) {
-                    val cx = c * cellW + cellW / 2f
-                    canvas.drawLine(cx, cy, cx, cy + cellH, path)
-                }
-            }
+            drawTrails(canvas, r, r < b.rows.size - 1, cellW, cellH)
             for ((c, room) in row.rooms.withIndex()) {
-                val (letter, mark) = room
                 tile.set(c * cellW + pad, r * cellH + pad, (c + 1) * cellW - pad, (r + 1) * cellH - pad)
-                val (bg, border) = when (mark) {
-                    '@' -> Color.parseColor("#0E3B4A") to Color.parseColor("#38BDF8")
-                    '+' -> Color.parseColor("#0F2E22") to Color.parseColor("#2EF2A5")
-                    '>' -> Color.parseColor("#3A2E0A") to Color.parseColor("#FBBF24")
-                    else -> Color.parseColor("#111827") to Color.parseColor("#334155")
-                }
-                fill.color = bg
-                canvas.drawRoundRect(tile, density * 6f, density * 6f, fill)
-                stroke.color = border
-                stroke.alpha = if (mark == '@') 120 + (tick % 8) * 16 else 255
-                canvas.drawRoundRect(tile, density * 6f, density * 6f, stroke)
-                label.color = border
-                val text = when (mark) {
-                    '+' -> "$letter ✓"
-                    '#' -> "$letter 🔒"
-                    else -> "$letter"
-                }
-                if (mark == '@') {
-                    // A Oito anda no lugar dentro da sala selecionada.
-                    val sheep = RectF(tile.left, tile.top + pad, tile.left + tile.height() * 1.15f, tile.bottom - pad)
-                    sprites.draw(canvas, if ((tick / 16) % 2 == 0) "sheep-east" else "sheep-west", tick, sheep)
-                    label.textAlign = Paint.Align.RIGHT
-                    canvas.drawText(text, tile.right - pad * 2, tile.centerY() + label.textSize / 3f, label)
-                    label.textAlign = Paint.Align.CENTER
-                } else {
-                    canvas.drawText(text, tile.centerX(), tile.centerY() + label.textSize / 3f, label)
-                }
+                drawRoom(canvas, room.first, room.second)
             }
-            // Chefe do distrito no fim da linha: apagado até ser vencido, piscando quando liberado.
-            val boss = SpriteBank.districtBosses.getOrNull(r) ?: continue
-            val box = RectF(3 * cellW + pad, r * cellH + pad / 2, width - pad, (r + 1) * cellH - pad / 2)
-            val alpha = when (row.boss) {
-                TerminalContextParser.BossState.DEFEATED -> 110
-                TerminalContextParser.BossState.OPEN -> if ((tick / 4) % 2 == 0) 255 else 200
-                TerminalContextParser.BossState.BLOCKED -> 170
-                TerminalContextParser.BossState.NONE -> 150
-            }
-            sprites.draw(canvas, boss, tick, box, alpha)
-            if (row.boss == TerminalContextParser.BossState.DEFEATED) {
-                label.color = Color.parseColor("#2EF2A5")
-                canvas.drawText("✓", box.right - label.textSize / 2, box.top + label.textSize, label)
-            }
+            drawBoss(canvas, r, row.boss, cellW, cellH)
+        }
+    }
+
+    private val pad get() = density * 3f
+
+    // Trilha de terra entre as salas e entre os distritos.
+    private fun drawTrails(canvas: Canvas, r: Int, hasNext: Boolean, cellW: Float, cellH: Float) {
+        val cy = r * cellH + cellH / 2f
+        canvas.drawLine(cellW * 0.5f, cy, cellW * 2.5f, cy, path)
+        if (!hasNext) return
+        for (c in 0 until 3) {
+            val cx = c * cellW + cellW / 2f
+            canvas.drawLine(cx, cy, cx, cy + cellH, path)
+        }
+    }
+
+    private fun roomColors(mark: Char): Pair<Int, Int> = when (mark) {
+        '@' -> Color.parseColor("#0E3B4A") to Color.parseColor("#38BDF8")
+        '+' -> Color.parseColor("#0F2E22") to Color.parseColor("#2EF2A5")
+        '>' -> Color.parseColor("#3A2E0A") to Color.parseColor("#FBBF24")
+        else -> Color.parseColor("#111827") to Color.parseColor("#334155")
+    }
+
+    private fun drawRoom(canvas: Canvas, letter: Char, mark: Char) {
+        val (bg, border) = roomColors(mark)
+        fill.color = bg
+        canvas.drawRoundRect(tile, density * 6f, density * 6f, fill)
+        stroke.color = border
+        stroke.alpha = if (mark == '@') 120 + (tick % 8) * 16 else 255
+        canvas.drawRoundRect(tile, density * 6f, density * 6f, stroke)
+        label.color = border
+        val text = when (mark) {
+            '+' -> "$letter ✓"
+            '#' -> "$letter 🔒"
+            else -> "$letter"
+        }
+        if (mark != '@') {
+            canvas.drawText(text, tile.centerX(), tile.centerY() + label.textSize / 3f, label)
+            return
+        }
+        // A Oito anda no lugar dentro da sala selecionada.
+        val sheep = RectF(tile.left, tile.top + pad, tile.left + tile.height() * 1.15f, tile.bottom - pad)
+        sprites.draw(canvas, if ((tick / 16) % 2 == 0) "sheep-east" else "sheep-west", tick, sheep)
+        label.textAlign = Paint.Align.RIGHT
+        canvas.drawText(text, tile.right - pad * 2, tile.centerY() + label.textSize / 3f, label)
+        label.textAlign = Paint.Align.CENTER
+    }
+
+    // Chefe do distrito no fim da linha: apagado até ser vencido, piscando quando liberado.
+    private fun drawBoss(canvas: Canvas, r: Int, state: TerminalContextParser.BossState, cellW: Float, cellH: Float) {
+        val boss = SpriteBank.districtBosses.getOrNull(r) ?: return
+        val box = RectF(3 * cellW + pad, r * cellH + pad / 2, width - pad, (r + 1) * cellH - pad / 2)
+        val alpha = when (state) {
+            TerminalContextParser.BossState.DEFEATED -> 110
+            TerminalContextParser.BossState.OPEN -> if ((tick / 4) % 2 == 0) 255 else 200
+            TerminalContextParser.BossState.BLOCKED -> 170
+            TerminalContextParser.BossState.NONE -> 150
+        }
+        sprites.draw(canvas, boss, tick, box, alpha)
+        if (state == TerminalContextParser.BossState.DEFEATED) {
+            label.color = Color.parseColor("#2EF2A5")
+            canvas.drawText("✓", box.right - label.textSize / 2, box.top + label.textSize, label)
         }
     }
 

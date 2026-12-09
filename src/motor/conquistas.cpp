@@ -45,10 +45,31 @@ int melhorDistrito(const Jornada& j) {
 }
 }
 
+namespace {
+std::vector<Conquista> conquistasDasTrilhas(const Jornada& j) {
+    return {
+        {texto("Jardineiro do Gênesis", "Genesis gardener"),
+         texto("Conclua as etapas fundamentais de Gênesis (modelagem e DDL).",
+               "Finish the core stages of Genesis (modeling and DDL)."),
+         std::min(j.etapasDeGenesisVencidas, etapasFundamentaisGenesis), etapasFundamentaisGenesis},
+        {texto("Senhor do tempo", "Master of time"),
+         texto("Conclua os experimentos fundamentais de Cronos (transações e travas).",
+               "Finish the core Cronos experiments (transactions and locks)."),
+         std::min(j.etapasDeCronosVencidas, etapasFundamentaisCronos), etapasFundamentaisCronos},
+        {texto("Domador do Leviatã", "Leviathan tamer"),
+         texto("Conclua as etapas fundamentais do Leviatã.", "Finish the core Leviathan stages."),
+         std::min(j.etapasDeLeviataVencidas, etapasFundamentaisLeviata), etapasFundamentaisLeviata},
+        {texto("Além do horizonte", "Beyond the horizon"),
+         texto("Conclua as etapas fundamentais do Horizonte.", "Finish the core Horizon stages."),
+         std::min(j.etapasDeHorizonteVencidas, etapasFundamentaisHorizonte), etapasFundamentaisHorizonte},
+    };
+}
+}  // namespace
+
 std::vector<Conquista> conquistas(const Jornada& j) {
     const int historia = j.historia();
     const int vigiliaComFarol = historia + j.concluiuVigilia();
-    return {
+    std::vector<Conquista> lista{
         {texto("Primeiro sinal", "First signal"),
          texto("Conclua a primeira sala da Vigília.", "Clear the first Vigil room."), std::min(historia, 1), 1},
         {texto("Vigília inteira", "The whole Vigil"),
@@ -109,22 +130,11 @@ std::vector<Conquista> conquistas(const Jornada& j) {
          texto("Derrote O Devorador de Milissegundos sem índices desnecessários, sem alterar dados e sem forçar o planejador.",
                "Defeat The Millisecond Devourer without redundant indexes, data edits, or planner overrides."),
          j.devoradorSemForcaBruta ? 1 : 0, 1},
-        // As trilhas do pós-jogo: novas conquistas entram sempre no fim, para não mudar os bits antigos.
-        {texto("Jardineiro do Gênesis", "Genesis gardener"),
-         texto("Conclua as etapas fundamentais de Gênesis (modelagem e DDL).",
-               "Finish the core stages of Genesis (modeling and DDL)."),
-         std::min(j.etapasDeGenesisVencidas, etapasFundamentaisGenesis), etapasFundamentaisGenesis},
-        {texto("Senhor do tempo", "Master of time"),
-         texto("Conclua os experimentos fundamentais de Cronos (transações e travas).",
-               "Finish the core Cronos experiments (transactions and locks)."),
-         std::min(j.etapasDeCronosVencidas, etapasFundamentaisCronos), etapasFundamentaisCronos},
-        {texto("Domador do Leviatã", "Leviathan tamer"),
-         texto("Conclua as etapas fundamentais do Leviatã.", "Finish the core Leviathan stages."),
-         std::min(j.etapasDeLeviataVencidas, etapasFundamentaisLeviata), etapasFundamentaisLeviata},
-        {texto("Além do horizonte", "Beyond the horizon"),
-         texto("Conclua as etapas fundamentais do Horizonte.", "Finish the core Horizon stages."),
-         std::min(j.etapasDeHorizonteVencidas, etapasFundamentaisHorizonte), etapasFundamentaisHorizonte},
     };
+    // As trilhas do pós-jogo: novas conquistas entram sempre no fim, para não mudar os bits antigos.
+    auto trilhas = conquistasDasTrilhas(j);
+    lista.insert(lista.end(), trilhas.begin(), trilhas.end());
+    return lista;
 }
 
 std::uint64_t conquistasObtidas(const Jornada& j) {

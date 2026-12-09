@@ -86,6 +86,16 @@
       "data": "2026-12-08",
       "titulo": "O smoke test do Android falhava porque o cluster ficava em cacheDir",
       "detalhe": "O erro 'Cannot run program libinitdb.so (in directory cache/pgdata): error=2' vinha da pasta de trabalho apagada, não do binário. O Android pode limpar cacheDir a qualquer momento; o cluster foi para noBackupFilesDir."
+    },
+    {
+      "data": "2026-12-09",
+      "titulo": "A causa real do smoke vermelho era uma corrida entre duas Activities",
+      "detalhe": "O diagnóstico novo mostrou shmget com ENOENT: o stop() atrasado da Activity anterior apagava tmp e pgdata enquanto a nova subia o cluster. start e stop agora são serializados no processo e só o dono da geração atual derruba o servidor; quatro execuções seguidas do smoke passaram."
+    },
+    {
+      "data": "2026-12-09",
+      "titulo": "A revisão Sonho Lúcido não compilava no Android",
+      "detalhe": "ElectricSheepBannerView pública recebia SpriteBank internal. Corrigido junto com o teste de arquitetura: Pasto Livre virou uma classe com rotas, paginar, main, conquistas, visor, mapa e PostgresRuntime foram divididos, e D-Pad e folha de comandos saíram da MainActivity (1616 linhas)."
     }
   ],
   "direcoes": [
@@ -106,8 +116,13 @@
     },
     {
       "titulo": "Android dentro da main",
-      "estado": "em PR",
+      "estado": "feito",
       "detalhe": "Branch mobile mesclada na main (ADR 0020); android.yml roda em PRs, main, mobile e tags mobile-v*."
+    },
+    {
+      "titulo": "Sprites do PixelLab no app",
+      "estado": "em PR",
+      "detalhe": "Oito e os chefes em assets/sprites, desenhados sem filtro; o chefe em cena toma o lugar do Farol e o mapa virou tabuleiro tátil. No terminal do desktop a decisão é não usar sprites."
     }
   ],
   "politicas": [
@@ -152,7 +167,7 @@
       "Lobos disfarçados": "6",
       "Consultas de pós-jogo (QUERIES)": "15",
       "Desafios de CTF": "9",
-      "Fichas do Caderno SQL": "25",
+      "Fichas do Caderno SQL": "26",
       "Passos do Gênesis": "12",
       "Experimentos do Cronos": "8",
       "Chefe secreto": "Devorador de Milissegundos",

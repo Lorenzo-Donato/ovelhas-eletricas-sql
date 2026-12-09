@@ -126,13 +126,7 @@ class PostgresRuntime(private val context: Context) {
             }
             preparePrivateDirs()
 
-            val requiredBins = listOf("libinitdb.so", "libpostgres.so", "libpsql.so", "libovelhas.so")
-            for (bin in requiredBins) {
-                val f = File(nativeLibDir, bin)
-                if (!f.exists() || !f.canExecute()) {
-                    throw IllegalStateException("Binário nativo ausente ou sem permissão de execução: ${f.absolutePath}")
-                }
-            }
+            checkRequiredBinaries()
 
             checkNotCancelled(isCancelled)
             ensurePgShareExtracted(onProgress)
@@ -158,25 +152,7 @@ class PostgresRuntime(private val context: Context) {
                 throw IllegalStateException("Falha no initdb (código ${initResult.exitCode}):\n${initResult.output}")
             }
 
-            val confFile = File(dataDir, "postgresql.conf")
-            val sockEscaped = sockDir.absolutePath.replace("'", "''")
-            val libEscaped = nativeLibDir.absolutePath.replace("'", "''")
-            confFile.appendText(
-                buildString {
-                    appendLine()
-                    appendLine("# Configuração offline e segura do APK Ovelhas Elétricas")
-                    appendLine("listen_addresses = ''")
-                    appendLine("unix_socket_directories = '$sockEscaped'")
-                    appendLine("unix_socket_permissions = 0700")
-                    appendLine("dynamic_library_path = '$libEscaped'")
-                    appendLine("shared_memory_type = mmap")
-                    appendLine("dynamic_shared_memory_type = mmap")
-                    appendLine("shared_buffers = '16MB'")
-                    appendLine("max_connections = 32")
-                    appendLine("log_min_messages = warning")
-                },
-                StandardCharsets.UTF_8,
-            )
+            writeOfflineConf()
 
             checkNotCancelled(isCancelled)
             onProgress("Subindo servidor PostgreSQL 17 em socket Unix privado…")
@@ -191,23 +167,7 @@ class PostgresRuntime(private val context: Context) {
             val proc = pb.start()
             pgProcess = proc
 
-            Thread({
-                try {
-                    BufferedReader(InputStreamReader(proc.inputStream, StandardCharsets.UTF_8)).use { reader ->
-                        var line: String?
-                        while (reader.readLine().also { line = it } != null) {
-                            synchronized(recentLogs) {
-                                if (recentLogs.size >= 80) recentLogs.removeFirst()
-                                recentLogs.addLast(line!!)
-                            }
-                        }
-                    }
-                } catch (_: Throwable) {
-                }
-            }, "pg-log-reader").apply {
-                isDaemon = true
-                start()
-            }
+            startLogReader(proc)
 
             waitUntilSocketReady(proc, isCancelled)
             waitUntilAcceptingConnections(proc, isCancelled)
@@ -241,6 +201,110 @@ class PostgresRuntime(private val context: Context) {
         }
     }
 
+    private fun checkRequiredBinaries() {
+        val requiredBins = listOf("libinitdb.so", "libpostgres.so", "libpsql.so", "libovelhas.so")
+        for (bin in requiredBins) {
+            val f = File(nativeLibDir, bin)
+            if (!f.exists() || !f.canExecute()) {
+                throw IllegalStateException("Binário nativo ausente ou sem permissão de execução: ${f.absolutePath}")
+            }
+        }
+    }
+
+    private fun writeOfflineConf() {
+        val confFile = File(dataDir, "postgresql.conf")
+        val sockEscaped = sockDir.absolutePath.replace("'", "''")
+        val libEscaped = nativeLibDir.absolutePath.replace("'", "''")
+        confFile.appendText(
+            buildString {
+                appendLine()
+                appendLine("# Configuração offline e segura do APK Ovelhas Elétricas")
+                appendLine("listen_addresses = ''")
+                appendLine("unix_socket_directories = '$sockEscaped'")
+                appendLine("unix_socket_permissions = 0700")
+                appendLine("dynamic_library_path = '$libEscaped'")
+                appendLine("shared_memory_type = mmap")
+                appendLine("dynamic_shared_memory_type = mmap")
+                appendLine("shared_buffers = '16MB'")
+                appendLine("max_connections = 32")
+                appendLine("log_min_messages = warning")
+            },
+            StandardCharsets.UTF_8,
+        )
+    }
+
+    private fun startLogReader(proc: Process) {
+        Thread({
+            try {
+                BufferedReader(InputStreamReader(proc.inputStream, StandardCharsets.UTF_8)).use { reader ->
+                    var line: String?
+                    while (reader.readLine().also { line = it } != null) {
+                        synchronized(recentLogs) {
+                            if (recentLogs.size >= 80) recentLogs.removeFirst()
+                            recentLogs.addLast(line!!)
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+            }
+        }, "pg-log-reader").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun readVerifiedPid(): Int? {
+        val pidFile = File(dataDir, "postmaster.pid")
+        val rawPid = if (pidFile.isFile) {
+            runCatching { pidFile.readLines().firstOrNull()?.trim()?.toInt() }.getOrNull()
+        } else {
+            null
+        }
+        return rawPid?.takeIf { it > 0 && isOwnedPostgresProcess(it) }
+    }
+
+    private fun awaitProcessExit(proc: Process, verifiedPgPid: Int?) {
+        try {
+            if (!proc.waitFor(4, TimeUnit.SECONDS)) {
+                if (verifiedPgPid != null && isOwnedPostgresProcess(verifiedPgPid)) {
+                    PtyBridge.nativeSignalPid(verifiedPgPid, PtyBridge.SIGKILL)
+                }
+                proc.destroyForcibly()
+                proc.waitFor(1, TimeUnit.SECONDS)
+            }
+        } catch (_: InterruptedException) {
+            if (verifiedPgPid != null && isOwnedPostgresProcess(verifiedPgPid)) {
+                PtyBridge.nativeSignalPid(verifiedPgPid, PtyBridge.SIGKILL)
+            }
+            proc.destroyForcibly()
+            Thread.currentThread().interrupt()
+        }
+    }
+
+    private fun awaitPidExit(verifiedPgPid: Int) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4)
+        while (System.nanoTime() < deadline && isOwnedPostgresProcess(verifiedPgPid)) {
+            try {
+                Thread.sleep(50)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                break
+            }
+        }
+        if (isOwnedPostgresProcess(verifiedPgPid)) {
+            PtyBridge.nativeSignalPid(verifiedPgPid, PtyBridge.SIGKILL)
+            val killDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1)
+            while (System.nanoTime() < killDeadline && isOwnedPostgresProcess(verifiedPgPid)) {
+                try {
+                    Thread.sleep(50)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+            }
+        }
+    }
+
     private fun checkNotCancelled(isCancelled: () -> Boolean) {
         if (isCancelled()) {
             throw SubprocessRunner.SubprocessCancelledException("Inicialização do PostgreSQL cancelada.")
@@ -258,13 +322,7 @@ class PostgresRuntime(private val context: Context) {
         }
         dono = 0L
 
-        val pidFile = File(dataDir, "postmaster.pid")
-        val rawPid = if (pidFile.isFile) {
-            runCatching { pidFile.readLines().firstOrNull()?.trim()?.toInt() }.getOrNull()
-        } else {
-            null
-        }
-        val verifiedPgPid = rawPid?.takeIf { it > 0 && isOwnedPostgresProcess(it) }
+        val verifiedPgPid = readVerifiedPid()
 
         if (verifiedPgPid != null) {
             // SIGINT realiza o fast shutdown limpo do PostgreSQL (equivalente a pg_ctl -m fast stop).
@@ -274,43 +332,9 @@ class PostgresRuntime(private val context: Context) {
         }
 
         if (proc != null) {
-            try {
-                if (!proc.waitFor(4, TimeUnit.SECONDS)) {
-                    if (verifiedPgPid != null && isOwnedPostgresProcess(verifiedPgPid)) {
-                        PtyBridge.nativeSignalPid(verifiedPgPid, PtyBridge.SIGKILL)
-                    }
-                    proc.destroyForcibly()
-                    proc.waitFor(1, TimeUnit.SECONDS)
-                }
-            } catch (_: InterruptedException) {
-                if (verifiedPgPid != null && isOwnedPostgresProcess(verifiedPgPid)) {
-                    PtyBridge.nativeSignalPid(verifiedPgPid, PtyBridge.SIGKILL)
-                }
-                proc.destroyForcibly()
-                Thread.currentThread().interrupt()
-            }
+            awaitProcessExit(proc, verifiedPgPid)
         } else if (verifiedPgPid != null) {
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4)
-            while (System.nanoTime() < deadline && isOwnedPostgresProcess(verifiedPgPid)) {
-                try {
-                    Thread.sleep(50)
-                } catch (_: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    break
-                }
-            }
-            if (isOwnedPostgresProcess(verifiedPgPid)) {
-                PtyBridge.nativeSignalPid(verifiedPgPid, PtyBridge.SIGKILL)
-                val killDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1)
-                while (System.nanoTime() < killDeadline && isOwnedPostgresProcess(verifiedPgPid)) {
-                    try {
-                        Thread.sleep(50)
-                    } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        break
-                    }
-                }
-            }
+            awaitPidExit(verifiedPgPid)
         }
 
         dataDir.deleteRecursively()

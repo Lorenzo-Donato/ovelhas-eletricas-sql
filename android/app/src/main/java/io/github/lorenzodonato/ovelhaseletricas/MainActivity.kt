@@ -231,7 +231,7 @@ class MainActivity : Activity() {
         topBar.addView(bannerToggleButton)
         expandButton = makeBarButton("⊞", COLOR_CMD_CHIP) { toggleExpandedTableView() }
         topBar.addView(expandButton)
-        topBar.addView(makeBarButton("☰", COLOR_TEXT_BRIGHT) { showCommandSheet() })
+        topBar.addView(makeBarButton("☰", COLOR_TEXT_BRIGHT) { commandSheet.showCommands(currentContext.mode) })
         topBar.addView(makeBarButton("A-", COLOR_TEXT) { adjustFontSize(-0.8f) })
         topBar.addView(makeBarButton("A+", COLOR_TEXT) { adjustFontSize(+0.8f) })
         topBar.addView(makeBarButton("↻", COLOR_AMBER) { confirmRestart() })
@@ -638,7 +638,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         footer.addView(makeFooterButton("⌫ Palavra", COLOR_AMBER) { deleteLastToken() })
-        footer.addView(makeFooterButton("⤢ Editor", COLOR_FUNC_CHIP) { showMultilineEditor() })
+        footer.addView(makeFooterButton("⤢ Editor", COLOR_FUNC_CHIP) { commandSheet.showEditor() })
         footer.addView(makeFooterButton("Limpar", COLOR_DANGER_CHIP) { inputField.setText("") })
         footer.addView(makeFooterButton("⌨ Teclado", COLOR_CMD_CHIP) {
             toggleBuilderDrawer(show = false)
@@ -971,64 +971,7 @@ class MainActivity : Activity() {
             )
         }
 
-        // Lado esquerdo: D-Pad cruzado 3x3 estilo Nintendo DS / PSP
-        val dpadSize = dp(36)
-        val dpadBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(2), dp(8), dp(2))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        }
-
-        fun makeDpadCell(label: String?, accent: Int, fill: Int, cmd: String?): View {
-            if (label == null || cmd == null) {
-                return View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(dpadSize, dpadSize).apply {
-                        setMargins(dp(1), dp(1), dp(1), dp(1))
-                    }
-                }
-            }
-            return Button(this).apply {
-                text = label
-                setTextColor(accent)
-                typeface = monoBold
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                isAllCaps = false
-                minWidth = 0
-                minimumWidth = 0
-                minHeight = 0
-                minimumHeight = 0
-                setPadding(0, 0, 0, 0)
-                background = roundedDrawable(fill, accent, dp(8))
-                layoutParams = LinearLayout.LayoutParams(dpadSize, dpadSize).apply {
-                    setMargins(dp(1), dp(1), dp(1), dp(1))
-                }
-                setOnClickListener { sendLineToPty(cmd) }
-            }
-        }
-
-        val r1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        r1.addView(makeDpadCell(null, 0, 0, null))
-        r1.addView(makeDpadCell("▲", COLOR_CMD_CHIP, COLOR_CHIP_BG, "w"))
-        r1.addView(makeDpadCell(null, 0, 0, null))
-        dpadBox.addView(r1)
-
-        val r2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        r2.addView(makeDpadCell("◀", COLOR_CMD_CHIP, COLOR_CHIP_BG, "a"))
-        r2.addView(makeDpadCell("●", COLOR_LCD_BG, COLOR_PHOSPHOR, "e"))
-        r2.addView(makeDpadCell("▶", COLOR_CMD_CHIP, COLOR_CHIP_BG, "d"))
-        dpadBox.addView(r2)
-
-        val r3 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        r3.addView(makeDpadCell(null, 0, 0, null))
-        r3.addView(makeDpadCell("▼", COLOR_CMD_CHIP, COLOR_CHIP_BG, "s"))
-        r3.addView(makeDpadCell(null, 0, 0, null))
-        dpadBox.addView(r3)
-
-        deckRow.addView(dpadBox)
+        deckRow.addView(Dpad.build(this, monoBold, ::dp, { fill, accent, radius -> roundedDrawable(fill, accent, radius) }) { sendLineToPty(it) })
 
         // Lado direito: Botão A (Próxima), seletor de grau 1/2/3 e atalhos contextuais
         val actionsCol = LinearLayout(this).apply {
@@ -1160,83 +1103,28 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    private fun showCommandSheet() {
-        val entries = CommandCatalog.entries(currentContext.mode)
-
-        val allEntries = entries + listOf(
-            ACTION_MULTILINE_EDITOR to "Abrir editor SQL expandido (multilinha)",
-            ACTION_EXPORT_SAVE to "Exportar backup completo das jornadas (.zip)",
-            ACTION_IMPORT_SAVE to "Importar backup (.zip ou .ovelhas-save)",
-        )
-
-        val labels = allEntries.map { (cmd, desc) ->
-            when (cmd) {
-                ACTION_MULTILINE_EDITOR -> "⤢ Editor SQL  —  $desc"
-                ACTION_EXPORT_SAVE -> "💾 Exportar backup  —  $desc"
-                ACTION_IMPORT_SAVE -> "📂 Importar backup  —  $desc"
-                else -> "$cmd  —  $desc"
-            }
-        }.toTypedArray()
-
-        AlertDialog.Builder(this)
-            .setTitle("Comandos da tela atual")
-            .setItems(labels) { _, which ->
-                when (val cmd = allEntries[which].first) {
-                    ACTION_MULTILINE_EDITOR -> showMultilineEditor()
-                    ACTION_EXPORT_SAVE -> saveTransfer.launchExport()
-                    ACTION_IMPORT_SAVE -> saveTransfer.launchImport()
-                    else -> sendLineToPty(cmd)
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun showMultilineEditor() {
-        val editor = EditText(this).apply {
-            setText(inputField.text?.toString().orEmpty())
-            setSelection(text.length)
-            typeface = monoRegular
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(COLOR_TEXT_BRIGHT)
-            setHintTextColor(COLOR_MUTED)
-            hint = "Escreva SQL multilinha (termine com ; para enviar no modo auto)..."
-            setBackgroundColor(COLOR_LCD_BG)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            gravity = Gravity.TOP or Gravity.START
-            minLines = 7
-            maxLines = 14
-            isVerticalScrollBarEnabled = true
-            inputType = InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Editor SQL multilinha")
-            .setView(editor)
-            .setPositiveButton("Enviar") { _, _ ->
-                val rawSql = JourneyBackup.normalizeTerminalSql(editor.text?.toString().orEmpty())
-                inputField.setText("")
-                if (rawSql.trim().isNotEmpty()) {
-                    commandHistory.add(rawSql)
-                    if (commandHistory.size > 160) commandHistory.removeAt(0)
-                    historyIndex = commandHistory.size
-                }
-                sendLineToPty(rawSql)
-            }
-            .setNeutralButton("Aplicar no campo") { _, _ ->
-                val sql = JourneyBackup.normalizeTerminalSql(editor.text?.toString().orEmpty())
-                inputField.setText(sql)
-                inputField.setSelection(sql.length)
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         saveTransfer.onActivityResult(requestCode, resultCode, data)
+    }
+
+    private val commandSheet: CommandSheet by lazy {
+        CommandSheet(this, monoRegular, object : CommandSheet.Host {
+            override fun send(line: String) = sendLineToPty(line)
+            override fun currentInput() = inputField.text?.toString().orEmpty()
+            override fun setInput(text: String) {
+                inputField.setText(text)
+                inputField.setSelection(text.length)
+            }
+            override fun remember(sql: String) {
+                commandHistory.add(sql)
+                if (commandHistory.size > 160) commandHistory.removeAt(0)
+                historyIndex = commandHistory.size
+            }
+            override fun exportSave() = saveTransfer.launchExport()
+            override fun importSave() = saveTransfer.launchImport()
+        })
     }
 
     private val saveTransfer: SaveTransfer by lazy {
@@ -1724,8 +1612,5 @@ class MainActivity : Activity() {
 
     companion object {
         private const val PTY_READ_TIMEOUT = -2
-        private const val ACTION_MULTILINE_EDITOR = "__action_multiline_editor__"
-        private const val ACTION_EXPORT_SAVE = "__action_export_save__"
-        private const val ACTION_IMPORT_SAVE = "__action_import_save__"
     }
 }

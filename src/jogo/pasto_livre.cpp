@@ -7,6 +7,7 @@
 #include "terminal/resultado.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <chrono>
 #include <iostream>
@@ -81,151 +82,207 @@ void mostrarRelacoesLivres(Partida& p, Laboratorio& lab, std::string_view argume
     }
 }
 
-void executarBancadaLivre(Partida& p) {
-    Missao base;
-    base.titulo = texto("Pasto Livre · Bancada SQL", "Free Pasture · SQL Workbench");
-    base.consulta = false;
-    base.perfil = PerfilLaboratorio::modelagem;
+// A bancada guarda o laboratório e o estado da sessão; cada comando de barra vira um método
+// curto, e a tabela de rotas liga os nomes (pt e en) a eles.
+class BancadaLivre {
+public:
+    explicit BancadaLivre(Partida& p) : p_(p) {
+        base_.titulo = texto("Pasto Livre · Bancada SQL", "Free Pasture · SQL Workbench");
+        base_.consulta = false;
+        base_.perfil = PerfilLaboratorio::modelagem;
+        lab_ = criarLab();
+    }
 
-    auto criarLab = [&] { return std::make_unique<Laboratorio>(p.conexao, base); };
-    auto lab = criarLab();
+    void rodarSessao() {
+        desenharCabecalho();
+        EscopoCatalogo escopo(p_.terminal, [&] { return lab_->catalogo(); }, [&] { return lab_->stringsConformes(); });
+        while (const auto entrada = lerInstrucaoSql(p_.terminal, p_.envioSql, true, lab_->statusTransacao(), lab_->stringsConformes())) {
+            const auto linha = aparar(*entrada);
+            if (linha.empty()) {
+                continue;
+            }
+            const auto corte = linha.find_first_of(" \t");
+            const auto cmd = minusculas(linha.substr(0, corte));
+            const auto arg = corte == linha.npos ? std::string{} : aparar(linha.substr(corte + 1));
+            if (cmd == "/voltar" || cmd == "/back" || cmd == "/sair" || cmd == "/quit") {
+                return;
+            }
+            if (!despachar(cmd, arg)) {
+                executarLivre(linha);
+            }
+        }
+    }
 
-    const auto desenharCabecalho = [&] {
-        p.terminal.titulo(texto("Pasto Livre · Bancada SQL (Não oficial)", "Free Pasture · SQL Workbench (Unofficial)"));
-        p.terminal.paragrafo(texto(
+private:
+    using Acao = void (BancadaLivre::*)(const std::string&);
+    struct Rota {
+        std::string_view nome;
+        Acao acao;
+    };
+
+    std::unique_ptr<Laboratorio> criarLab() { return std::make_unique<Laboratorio>(p_.conexao, base_); }
+
+    bool despachar(const std::string& cmd, const std::string& arg) {
+        static constexpr std::array rotas{
+            Rota{"/limpar", &BancadaLivre::limpar},      Rota{"/clear", &BancadaLivre::limpar},
+            Rota{"/reset", &BancadaLivre::reiniciar},    Rota{"/reiniciar", &BancadaLivre::reiniciar},
+            Rota{"/modelo", &BancadaLivre::modelo},      Rota{"/template", &BancadaLivre::modelo},
+            Rota{"/tempo", &BancadaLivre::tempo},        Rota{"/timing", &BancadaLivre::tempo},
+            Rota{"/conjunto", &BancadaLivre::conjunto},  Rota{"/dataset", &BancadaLivre::conjunto},
+            Rota{"/explicar", &BancadaLivre::explicar},  Rota{"/explain", &BancadaLivre::explicar},
+            Rota{"/dados", &BancadaLivre::dados},        Rota{"/data", &BancadaLivre::dados},
+            Rota{"/esquema", &BancadaLivre::esquema},    Rota{"/schema", &BancadaLivre::esquema},
+            Rota{"/relacoes", &BancadaLivre::esquema},   Rota{"/relations", &BancadaLivre::esquema},
+            Rota{"/ajuda", &BancadaLivre::ajuda},        Rota{"/comandos", &BancadaLivre::ajuda},
+            Rota{"/help", &BancadaLivre::ajuda},
+        };
+        const auto rota = std::ranges::find(rotas, std::string_view(cmd), &Rota::nome);
+        if (rota == rotas.end()) {
+            return false;
+        }
+        (this->*(rota->acao))(arg);
+        return true;
+    }
+
+    void desenharCabecalho() {
+        p_.terminal.titulo(texto("Pasto Livre · Bancada SQL (Não oficial)", "Free Pasture · SQL Workbench (Unofficial)"));
+        p_.terminal.paragrafo(texto(
             "Laboratório PostgreSQL isolado (cota de 64 MiB e 64 objetos). Crie suas tabelas, índices, views e consultas livremente. "
             "Comandos: /modelo (cria exemplo), /conjunto (cenários do Caderno, com versão alternativa), "
             "/explicar <consulta> (plano real com EXPLAIN ANALYZE), /tempo (cronômetro), /dados, /esquema, /limpar, /reset, /voltar.",
             "Isolated PostgreSQL workbench (64 MiB and 64-object quota). Create tables, indexes, views, and queries freely. "
             "Commands: /template (load sample), /dataset (Notebook scenarios, with an alternate version), "
             "/explain <query> (real plan with EXPLAIN ANALYZE), /timing (stopwatch), /data, /schema, /clear, /reset, /back."));
-    };
-    desenharCabecalho();
+    }
 
-    EscopoCatalogo escopo(p.terminal, [&] { return lab->catalogo(); }, [&] { return lab->stringsConformes(); });
-    bool cronometro = false;
-    const auto rodar = [&](const std::string& sql) {
+    void mostrarTempo(double ms) {
+        const auto decimos = static_cast<long long>(ms * 10);
+        std::cout << "  " << p_.terminal.cor(std::string(texto("Tempo: ", "Time: ")) + std::to_string(decimos / 10) + '.'
+                                                 + std::to_string(decimos % 10) + " ms", "2")
+                  << '\n';
+    }
+
+    void rodar(const std::string& sql) {
         const auto inicio = std::chrono::steady_clock::now();
-        const auto tentativa = lab->executar(sql);
+        const auto tentativa = lab_->executar(sql);
         const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - inicio).count();
         for (const auto& r : tentativa.resultados) {
             OpcoesGrade op;
             op.explicar = true;
-            op.expandido = p.modoExpandido;
-            tabela(p.terminal, r, op);
+            op.expandido = p_.modoExpandido;
+            tabela(p_.terminal, r, op);
         }
         for (const auto& alerta : tentativa.alertas) {
-            std::cout << "  " << p.terminal.cor(limpo(alerta), "1;93") << '\n';
+            std::cout << "  " << p_.terminal.cor(limpo(alerta), "1;93") << '\n';
         }
-        if (cronometro) {
-            std::cout << "  " << p.terminal.cor(std::string(texto("Tempo: ", "Time: ")) + std::to_string(static_cast<long long>(ms * 10) / 10) +
-                                                    '.' + std::to_string(static_cast<long long>(ms * 10) % 10) + " ms", "2")
-                      << '\n';
+        if (cronometro_) {
+            mostrarTempo(ms);
         }
-    };
-    while (const auto entrada = lerInstrucaoSql(p.terminal, p.envioSql, true, lab->statusTransacao(), lab->stringsConformes())) {
-        const auto linha = aparar(*entrada);
-        if (linha.empty()) {
-            continue;
-        }
-        const auto corte = linha.find_first_of(" \t");
-        const auto cmd = minusculas(linha.substr(0, corte));
-        const auto arg = corte == linha.npos ? std::string{} : aparar(linha.substr(corte + 1));
+    }
 
-        if (cmd == "/voltar" || cmd == "/back" || cmd == "/sair" || cmd == "/quit") {
-            return;
+    void rodarComAviso(const std::string& sql) {
+        try {
+            rodar(sql);
+        } catch (const std::exception& e) {
+            std::cerr << "  " << limpo(e.what()) << '\n';
         }
-        if (cmd == "/limpar" || cmd == "/clear") {
-            p.terminal.limpar();
-            desenharCabecalho();
-            continue;
-        }
-        if (cmd == "/reset" || cmd == "/reiniciar") {
-            lab = criarLab();
-            std::cout << texto("  Bancada reiniciada (esquema limpo).\n", "  Workbench reset (clean schema).\n");
-            continue;
-        }
-        if (cmd == "/modelo" || cmd == "/template") {
-            const auto res = lab->executar(seedExemplo);
-            for (const auto& r : res.resultados) {
-                if (!r.erro.empty()) {
-                    tabela(p.terminal, r, true);
-                }
-            }
-            std::cout << texto("  Tabelas de exemplo setores(id, nome) e ovelhas(id, nome, setor_id, carga) criadas.\n",
-                               "  Sample tables setores(id, nome) and ovelhas(id, nome, setor_id, carga) created.\n");
-            continue;
-        }
-        if (cmd == "/tempo" || cmd == "/timing") {
-            cronometro = !cronometro;
-            std::cout << (cronometro ? texto("  Cronômetro ligado: cada comando mostra quanto levou.\n", "  Timing on: each statement shows how long it took.\n")
-                                     : texto("  Cronômetro desligado.\n", "  Timing off.\n"));
-            continue;
-        }
-        if (cmd == "/conjunto" || cmd == "/dataset") {
-            const auto conjuntos = conjuntosSql();
-            const auto nome = minusculas(arg.substr(0, arg.find(' ')));
-            const bool alternativo = arg.find(" alt") != std::string::npos || arg.find(" 2") != std::string::npos;
-            const auto achado = std::ranges::find(conjuntos, nome, &ConjuntoSql::nome);
-            if (achado == conjuntos.end()) {
-                std::cout << texto("  Cenários do Caderno SQL (digite /conjunto <nome>, ou /conjunto <nome> alt para a versão alternativa):\n",
-                                   "  SQL Notebook scenarios (type /dataset <name>, or /dataset <name> alt for the alternate version):\n");
-                for (const auto& c : conjuntos) {
-                    std::cout << "    " << p.terminal.cor(std::string(c.nome), "1;96") << "  " << c.descricao << '\n';
-                }
-                continue;
-            }
-            // Recomeça do zero: dois cenários com a mesma tabela (stations) não se misturam.
-            lab = criarLab();
-            try {
-                rodar(std::string(achado->dados.esquema) + std::string(alternativo ? achado->dados.alternativo : achado->dados.original));
-                std::cout << texto("  Cenário carregado em uma bancada limpa", "  Scenario loaded into a clean workbench")
-                          << " (" << achado->nome << (alternativo ? texto(", versão alternativa", ", alternate version") : "")
-                          << texto("). Use /esquema para ver as tabelas.\n", "). Use /schema to see the tables.\n");
-            } catch (const std::exception& e) {
-                std::cerr << "  " << limpo(e.what()) << '\n';
-            }
-            continue;
-        }
-        if (cmd == "/explicar" || cmd == "/explain") {
-            if (arg.empty()) {
-                std::cout << texto("  Uso: /explicar SELECT ... (mostra o plano real que o PostgreSQL escolheu, com tempos).\n",
-                                   "  Usage: /explain SELECT ... (shows the real plan PostgreSQL picked, with timings).\n");
-                continue;
-            }
-            try {
-                // ANALYZE executa de verdade: só consultas de leitura ganham tempos reais; um comando
-                // que altera dados mostra apenas o plano estimado, sem rodar.
-                const auto primeira = minusculas(arg.substr(0, arg.find_first_of(" \t\n(")));
-                const bool leitura = primeira == "select" || primeira == "values" || primeira == "table";
-                rodar(std::string(leitura ? "EXPLAIN (ANALYZE, BUFFERS) " : "EXPLAIN ") + arg);
-            } catch (const std::exception& e) {
-                std::cerr << "  " << limpo(e.what()) << '\n';
-            }
-            continue;
-        }
-        if (cmd == "/dados" || cmd == "/data") {
-            mostrarRelacoesLivres(p, *lab, arg, true);
-            continue;
-        }
-        if (cmd == "/esquema" || cmd == "/schema" || cmd == "/relacoes" || cmd == "/relations") {
-            mostrarRelacoesLivres(p, *lab, arg, false);
-            continue;
-        }
-        if (cmd == "/ajuda" || cmd == "/comandos" || cmd == "/help") {
-            desenharCabecalho();
-            continue;
-        }
+    }
+
+    void executarLivre(const std::string& linha) {
         try {
             rodar(linha);
         } catch (const std::exception& e) {
             std::cerr << "  " << limpo(e.what()) << '\n';
-            if (!lab->conectado()) {
-                lab = criarLab();
+            if (!lab_->conectado()) {
+                lab_ = criarLab();
                 std::cout << texto("  Bancada recriada após interrupção.\n", "  Workbench recreated after interruption.\n");
             }
         }
     }
+
+    void limpar(const std::string&) {
+        p_.terminal.limpar();
+        desenharCabecalho();
+    }
+
+    void ajuda(const std::string&) { desenharCabecalho(); }
+
+    void reiniciar(const std::string&) {
+        lab_ = criarLab();
+        std::cout << texto("  Bancada reiniciada (esquema limpo).\n", "  Workbench reset (clean schema).\n");
+    }
+
+    void modelo(const std::string&) {
+        const auto res = lab_->executar(seedExemplo);
+        for (const auto& r : res.resultados) {
+            if (!r.erro.empty()) {
+                tabela(p_.terminal, r, true);
+            }
+        }
+        std::cout << texto("  Tabelas de exemplo setores(id, nome) e ovelhas(id, nome, setor_id, carga) criadas.\n",
+                           "  Sample tables setores(id, nome) and ovelhas(id, nome, setor_id, carga) created.\n");
+    }
+
+    void tempo(const std::string&) {
+        cronometro_ = !cronometro_;
+        std::cout << (cronometro_ ? texto("  Cronômetro ligado: cada comando mostra quanto levou.\n", "  Timing on: each statement shows how long it took.\n")
+                                  : texto("  Cronômetro desligado.\n", "  Timing off.\n"));
+    }
+
+    void listarConjuntos() {
+        std::cout << texto("  Cenários do Caderno SQL (digite /conjunto <nome>, ou /conjunto <nome> alt para a versão alternativa):\n",
+                           "  SQL Notebook scenarios (type /dataset <name>, or /dataset <name> alt for the alternate version):\n");
+        for (const auto& c : conjuntosSql()) {
+            std::cout << "    " << p_.terminal.cor(std::string(c.nome), "1;96") << "  " << c.descricao << '\n';
+        }
+    }
+
+    void conjunto(const std::string& arg) {
+        const auto conjuntos = conjuntosSql();
+        const auto nome = minusculas(arg.substr(0, arg.find(' ')));
+        const bool alternativo = arg.find(" alt") != std::string::npos || arg.find(" 2") != std::string::npos;
+        const auto achado = std::ranges::find(conjuntos, nome, &ConjuntoSql::nome);
+        if (achado == conjuntos.end()) {
+            listarConjuntos();
+            return;
+        }
+        // Recomeça do zero: dois cenários com a mesma tabela (stations) não se misturam.
+        lab_ = criarLab();
+        try {
+            rodar(std::string(achado->dados.esquema) + std::string(alternativo ? achado->dados.alternativo : achado->dados.original));
+            std::cout << texto("  Cenário carregado em uma bancada limpa", "  Scenario loaded into a clean workbench")
+                      << " (" << achado->nome << (alternativo ? texto(", versão alternativa", ", alternate version") : "")
+                      << texto("). Use /esquema para ver as tabelas.\n", "). Use /schema to see the tables.\n");
+        } catch (const std::exception& e) {
+            std::cerr << "  " << limpo(e.what()) << '\n';
+        }
+    }
+
+    void explicar(const std::string& arg) {
+        if (arg.empty()) {
+            std::cout << texto("  Uso: /explicar SELECT ... (mostra o plano real que o PostgreSQL escolheu, com tempos).\n",
+                               "  Usage: /explain SELECT ... (shows the real plan PostgreSQL picked, with timings).\n");
+            return;
+        }
+        // ANALYZE executa de verdade: só consultas de leitura ganham tempos reais; um comando
+        // que altera dados mostra apenas o plano estimado, sem rodar.
+        const auto primeira = minusculas(arg.substr(0, arg.find_first_of(" \t\n(")));
+        const bool leitura = primeira == "select" || primeira == "values" || primeira == "table";
+        rodarComAviso(std::string(leitura ? "EXPLAIN (ANALYZE, BUFFERS) " : "EXPLAIN ") + arg);
+    }
+
+    void dados(const std::string& arg) { mostrarRelacoesLivres(p_, *lab_, arg, true); }
+    void esquema(const std::string& arg) { mostrarRelacoesLivres(p_, *lab_, arg, false); }
+
+    Partida& p_;
+    Missao base_;
+    std::unique_ptr<Laboratorio> lab_;
+    bool cronometro_ = false;
+};
+
+void executarBancadaLivre(Partida& p) {
+    BancadaLivre bancada(p);
+    bancada.rodarSessao();
 }
 
 void criarDesafioAssistente(Partida& p) {

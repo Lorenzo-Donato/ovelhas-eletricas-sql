@@ -1,6 +1,7 @@
 #include "jogo/partida.hpp"
 #include "campanha/arte.hpp"
 
+#include <algorithm>
 #include <array>
 #include <iostream>
 
@@ -12,38 +13,58 @@ void logo(const Terminal& t) {
               << "          =================================\n";
 }
 
+namespace {
+
+enum class Virada { segue, volta, pula };
+
+Virada lerVirada(const std::optional<std::string>& linha) {
+    static constexpr std::array<std::string_view, 4> volta{"<", "a", "voltar", "back"};
+    static constexpr std::array<std::string_view, 3> pula{"pular", "skip", "q"};
+    const auto cmd = linha ? minusculas(aparar(*linha)) : std::string("pular");
+    if (std::ranges::find(volta, cmd) != volta.end()) {
+        return Virada::volta;
+    }
+    return std::ranges::find(pula, cmd) != pula.end() ? Virada::pula : Virada::segue;
+}
+
+void imprimirPaginas(Terminal& t, std::span<const std::string_view> paginas) {
+    for (std::size_t i = 0; i < paginas.size(); ++i) {
+        t.paragrafo(paginas[i]);
+        if (i + 1 < paginas.size()) {
+            std::cout << '\n';
+        }
+    }
+}
+
+std::string marcaDaPagina(std::size_t atual, std::size_t total) {
+    return "‹ " + std::to_string(atual + 1) + '/' + std::to_string(total) + " › ";
+}
+
+}  // namespace
+
 void paginar(Terminal& t, std::span<const std::string_view> paginas) {
     if (!t.interativo() || !t.animado() || paginas.size() < 2) {
-        for (std::size_t i = 0; i < paginas.size(); ++i) {
-            t.paragrafo(paginas[i]);
-            if (i + 1 < paginas.size()) {
-                std::cout << '\n';
-            }
-        }
+        imprimirPaginas(t, paginas);
         return;
     }
     std::size_t atual = 0;
-    bool mostrar = true;
-    while (true) {
+    for (bool mostrar = true;;) {
         if (mostrar) {
             std::cout << '\n';
             t.paragrafo(paginas[atual]);
         }
-        mostrar = true;
-        const auto marca = "‹ " + std::to_string(atual + 1) + '/' + std::to_string(paginas.size()) + " › ";
+        const auto marca = marcaDaPagina(atual, paginas.size());
         const auto dica = atual + 1 < paginas.size()
             ? texto("Enter ou > segue · < volta · pular", "Enter or > next · < back · skip")
             : texto("Enter fecha · < volta", "Enter closes · < back");
         std::cout << t.cor("  " + marca + std::string(dica), "2") << '\n';
-        const auto linha = t.ler("  " + marca, Canal::campo);
-        const auto cmd = linha ? minusculas(aparar(*linha)) : std::string("pular");
-        if (cmd == "<" || cmd == "a" || cmd == "voltar" || cmd == "back") {
+        const auto virada = lerVirada(t.ler("  " + marca, Canal::campo));
+        mostrar = true;
+        if (virada == Virada::volta) {
             mostrar = atual > 0;
             atual -= atual > 0 ? 1 : 0;
-        } else if (cmd == "pular" || cmd == "skip" || cmd == "q") {
-            for (++atual; atual < paginas.size(); ++atual) {
-                t.paragrafo(paginas[atual]);
-            }
+        } else if (virada == Virada::pula) {
+            imprimirPaginas(t, paginas.subspan(atual + 1));
             return;
         } else if (++atual == paginas.size()) {
             return;

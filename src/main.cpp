@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string_view>
 #include <utility>
@@ -97,26 +98,9 @@ int validarArquivoDesafioCli(const std::filesystem::path& caminho) {
 }
 }
 
-int main(int argc, char* argv[]) {
-    std::setlocale(LC_CTYPE, "");
-    if (MB_CUR_MAX == 1) {
-        std::setlocale(LC_CTYPE, "C.UTF-8");
-    }
-    std::string savePadrao = ".ovelhas-save";
-#ifdef _WIN32
-    SetConsoleOutputCP(CP_UTF8);
-    SetConsoleCP(CP_UTF8);
-    // No pacote, o progresso fica na pasta do usuário e sobrevive à troca de versão.
-    if (executavelEmPacote()) {
-        std::error_code erro;
-        std::filesystem::create_directories(pastaDoUsuario(), erro);
-        savePadrao = (pastaDoUsuario() / ".ovelhas-save").string();
-    }
-#endif
-    const auto caminhoSave = ambiente("OVE_SAVE", savePadrao);
-    const PreferenciaIdioma preferencia(caminhoSave);
-    mudarIdioma(interpretarIdioma(ambiente("OVE_LANG", "")).value_or(preferencia.carregar()));
-    bool animar = ambiente("OVE_ANIMACAO", "1") != "0";
+// Lê as opções da linha de comando. Devolve um código de saída quando a opção encerra o
+// programa (--help, --version, validações ou opção desconhecida); nullopt segue para o jogo.
+static std::optional<int> lerOpcoes(int argc, char* argv[], bool& animar) {
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
         if (arg == "--help" || arg == "-h") {
@@ -137,6 +121,32 @@ int main(int argc, char* argv[]) {
             std::cerr << texto("Opção desconhecida. Use --help.\n", "Unknown option. Use --help.\n");
             return 2;
         }
+    }
+    return std::nullopt;
+}
+
+int main(int argc, char* argv[]) {
+    std::setlocale(LC_CTYPE, "");
+    if (MB_CUR_MAX == 1) {
+        std::setlocale(LC_CTYPE, "C.UTF-8");
+    }
+    std::string savePadrao = ".ovelhas-save";
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+    // No pacote, o progresso fica na pasta do usuário e sobrevive à troca de versão.
+    if (executavelEmPacote()) {
+        std::error_code erro;
+        std::filesystem::create_directories(pastaDoUsuario(), erro);
+        savePadrao = (pastaDoUsuario() / ".ovelhas-save").string();
+    }
+#endif
+    const auto caminhoSave = ambiente("OVE_SAVE", savePadrao);
+    const PreferenciaIdioma preferencia(caminhoSave);
+    mudarIdioma(interpretarIdioma(ambiente("OVE_LANG", "")).value_or(preferencia.carregar()));
+    bool animar = ambiente("OVE_ANIMACAO", "1") != "0";
+    if (const auto saida = lerOpcoes(argc, argv, animar)) {
+        return *saida;
     }
 
     auto conexao = ambiente("OVE_DB", "");
