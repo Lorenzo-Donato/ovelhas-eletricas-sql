@@ -29,6 +29,8 @@ void encerrarConfronto(Partida& p, int indice, bool abriuFinal) {
     }
     p.terminal.pulso(texto("Chefe vencido", "Boss defeated"));
     p.terminal.paragrafo(chefeDoDistrito(indice).vitoria);
+    // A memória do distrito acontece depois da luta: o chefe sai do visor.
+    p.terminal.evento("retrato");
     cenaDoDistrito(p, indice);
     if (abriuFinal) {
         std::cout << '\n';
@@ -95,6 +97,7 @@ Cena confronto(Partida& p) {
     auto& etapa = j.etapasVencidas.at(indice);
     const auto& chefe = chefeDoDistrito(indice);
     const bool jaTinhaFinal = j.concluiuVigilia();
+    p.terminal.evento("retrato", spriteDoChefe(indice));
     if (p.terminal.colunas() >= 45) {
         std::cout << '\n';
         p.terminal.animar(revelar(retrato(indice)), 45, "1;35");

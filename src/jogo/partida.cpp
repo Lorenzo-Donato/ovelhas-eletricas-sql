@@ -24,6 +24,19 @@ void avisarSemAjuda(const Partida& p) {
 }
 
 namespace {
+std::string_view nomeDaCena(Cena cena) {
+    switch (cena) {
+        case Cena::menu: return "menu";
+        case Cena::mapa: return "mapa";
+        case Cena::sala: return "sala";
+        case Cena::chefe: return "chefe";
+        case Cena::lobo: return "lobo";
+        case Cena::coliseu: return "coliseu";
+        case Cena::sair: return "sair";
+    }
+    return {};
+}
+
 void anunciarConquistas(const Partida& p) {
     const auto obtidas = conquistasObtidas(p.jornada);
     const auto novas = obtidas & ~p.conquistasAnunciadas;
@@ -67,6 +80,11 @@ void jogar(Partida& partida) {
     logo(partida.terminal);
     auto cena = Cena::menu;
     while (cena != Cena::sair) {
+        partida.terminal.evento("cena", nomeDaCena(cena));
+        // Fora dos encontros, o visor volta à Oito e ao Farol.
+        if (cena != Cena::chefe && cena != Cena::lobo && cena != Cena::coliseu) {
+            partida.terminal.evento("retrato");
+        }
         switch (cena) {
             case Cena::menu: cena = menu(partida); break;
             case Cena::mapa: cena = mapa(partida); break;

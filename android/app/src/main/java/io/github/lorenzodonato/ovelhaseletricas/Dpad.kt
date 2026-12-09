@@ -35,7 +35,7 @@ internal object Dpad {
         frame: Frame,
         send: (String) -> Unit,
     ): LinearLayout {
-        val size = dp(36)
+        val size = dp(Touch.h(36))
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER

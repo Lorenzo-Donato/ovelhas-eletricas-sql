@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cctype>
 #include <cstdint>
+#include <cstdlib>
 #include <iostream>
 #include <thread>
 
@@ -262,4 +263,30 @@ void Terminal::animar(std::span<const std::string> quadros, int intervaloMs, std
         std::cout << std::flush;
         std::this_thread::sleep_for(std::chrono::milliseconds(intervaloMs));
     }
+}
+
+namespace {
+bool eventosLigados() {
+    static const bool ligados = [] {
+        const char* valor = std::getenv("OVE_EVENTOS");
+        return valor && std::string_view(valor) == "1";
+    }();
+    return ligados;
+}
+}
+
+void Terminal::evento(std::string_view chave, std::string_view valor) const {
+    if (!interativo_ || !eventosLigados()) {
+        return;
+    }
+    std::string seguro;
+    seguro.reserve(valor.size());
+    for (const char c : valor) {
+        if (c == '\n' || c == '\r' || c == '\t') {
+            seguro += ' ';
+        } else if (c != '\a' && c != '\033') {
+            seguro += c;
+        }
+    }
+    std::cout << "\033]7770;" << chave << '=' << seguro << '\a' << std::flush;
 }

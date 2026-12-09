@@ -581,6 +581,31 @@ def conferir_cancelamento_sql(programa, pasta, conexao):
         console.fechar()
 
 
+def conferir_eventos_do_app(programa, pasta, conexao):
+    """Os eventos OSC 7770 do app Android só saem com OVE_EVENTOS=1; no desktop, nunca."""
+    save = Path(pasta) / "jornada"
+    save.write_text("ovelhas-1\n11\n-\n")
+    base = dict(os.environ, OVE_DB=conexao, OVE_SAVE=str(save), TERM="xterm", NO_COLOR="1", OVE_LANG="en")
+    base.pop("OVE_EVENTOS", None)
+    for ligado in (False, True):
+        console = Console(programa, dict(base, OVE_EVENTOS="1") if ligado else base)
+        try:
+            console.esperar("station> ")
+            console.enviar("continue")
+            console.esperar("pasture> ")
+            console.enviar("/quit" if not ligado else "menu")
+            if ligado:
+                console.esperar("station> ")
+        finally:
+            console.fechar()
+        saida = bytes(console.saida)
+        if ligado:
+            assert b"\x1b]7770;cena=mapa\x07" in saida, saida[-800:]
+            assert b"\x1b]7770;retrato=\x07" in saida, saida[-800:]
+        else:
+            assert b"\x1b]7770" not in saida, "evento do app vazou no terminal do desktop"
+
+
 if __name__ == "__main__":
     banco = os.environ.get("OVE_TEST_DB")
     if not banco:
@@ -591,6 +616,9 @@ if __name__ == "__main__":
 
     with tempfile.TemporaryDirectory(prefix="ovelhas-transacao-") as temporario:
         jogar_transacao(sys.argv[1], temporario, banco)
+
+    with tempfile.TemporaryDirectory(prefix="ovelhas-eventos-") as temporario:
+        conferir_eventos_do_app(sys.argv[1], temporario, banco)
 
     with tempfile.TemporaryDirectory(prefix="ovelhas-eco-a-") as temporario:
         jogar_ecos_do_pasto(sys.argv[1], temporario, banco)

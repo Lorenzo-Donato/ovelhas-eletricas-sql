@@ -7,6 +7,10 @@ internal object TerminalFollow {
     fun keepsFollowing(nearBottom: Boolean, wasFollowing: Boolean, msSinceTouch: Long): Boolean =
         nearBottom || (wasFollowing && msSinceTouch >= 1200)
 
+    // O aviso "▼ agora" só aparece com texto de fato abaixo da tela, e nunca durante a
+    // revelação (que tem o próprio ▼). Chegou ao fim, por rolagem ou porque a tela cresceu: some.
+    fun showsMoreBelow(nearBottom: Boolean, revealing: Boolean): Boolean = !nearBottom && !revealing
+
     // A tela está "no presente" quando o fim do texto aparece, com uma folga para o dedo.
     fun isNearBottom(scrollY: Int, viewportHeight: Int, contentHeight: Int, slackPx: Int): Boolean =
         contentHeight <= viewportHeight || scrollY + viewportHeight >= contentHeight - slackPx

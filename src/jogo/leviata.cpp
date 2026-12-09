@@ -12,6 +12,7 @@ std::optional<Cena> abrirLeviata(Partida& p) {
         p.terminal.paragrafo(texto("O arquivo do Leviatã já foi restaurado.", "Leviathan's archive has been restored."));
         return std::nullopt;
     }
+    p.terminal.evento("retrato", "leviathan");
     p.terminal.titulo(texto("Leviatã", "Leviathan"));
     const int limite = etapas < etapasFundamentaisLeviata ? etapasFundamentaisLeviata : etapasDeLeviata;
     int dentro = 0;

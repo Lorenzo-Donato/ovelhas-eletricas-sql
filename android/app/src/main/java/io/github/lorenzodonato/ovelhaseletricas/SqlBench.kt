@@ -20,7 +20,7 @@ internal class SqlBench(
     private val dp: (Int) -> Int,
     private val host: Host,
 ) {
-    enum class Footer { WORD_BACK, EDITOR, CLEAR, KEYBOARD, SEND }
+    enum class Footer { BACKSPACE, WORD_BACK, EDITOR, CLEAR, KEYBOARD, SEND }
 
     interface Host {
         val context: TerminalContextParser.Context
@@ -69,7 +69,7 @@ internal class SqlBench(
             addView(tabRow)
         }
         addView(tabScroll)
-        sizeButton.layoutParams = LinearLayout.LayoutParams(dp(38), dp(29)).apply { marginStart = dp(4) }
+        sizeButton.layoutParams = LinearLayout.LayoutParams(dp(Touch.h(38)), dp(Touch.h(29))).apply { marginStart = dp(4) }
         addView(sizeButton)
     }
 
@@ -77,6 +77,7 @@ internal class SqlBench(
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         val pt = !host.context.isEnglish
+        addView(button("⌫", COLOR_AMBER, weight = 0.6f) { host.onFooter(Footer.BACKSPACE) })
         addView(button(if (pt) "⌫ Palavra" else "⌫ Word", COLOR_AMBER) { host.onFooter(Footer.WORD_BACK) })
         addView(button("⌨ ABC", COLOR_CMD_CHIP) { host.onFooter(Footer.KEYBOARD) })
         addView(button("⤢ Editor", COLOR_FUNC_CHIP) { host.onFooter(Footer.EDITOR) })
@@ -117,14 +118,14 @@ internal class SqlBench(
             tabRow.addView(Button(ctx).apply {
                 text = title
                 typeface = font
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, Touch.sp(11f))
                 isAllCaps = false
                 setTextColor(if (selected) COLOR_LCD_BG else COLOR_TEXT)
                 minHeight = 0
                 minimumHeight = 0
                 setPadding(dp(10), 0, dp(10), 0)
                 background = roundedRect(if (selected) COLOR_PHOSPHOR else COLOR_CHIP_BG, if (selected) COLOR_PHOSPHOR else COLOR_BORDER, dp(14))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(29)).apply { marginEnd = dp(6) }
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(Touch.h(29))).apply { marginEnd = dp(6) }
                 setOnClickListener {
                     activeTab = idx
                     rebuildTabs()
@@ -180,14 +181,14 @@ internal class SqlBench(
             text = label
             setTextColor(if (filled) COLOR_LCD_BG else accent)
             typeface = font
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, Touch.sp(11f))
             isAllCaps = false
             maxLines = 1
             minHeight = 0
             minimumHeight = 0
             setPadding(dp(4), 0, dp(4), 0)
             background = roundedRect(if (filled) accent else COLOR_CHIP_BG, accent, dp(8))
-            layoutParams = LinearLayout.LayoutParams(0, dp(36), weight).apply { marginEnd = dp(4) }
+            layoutParams = LinearLayout.LayoutParams(0, dp(Touch.h(36)), weight).apply { marginEnd = dp(4) }
             setOnClickListener { onClick() }
         }
 

@@ -7,6 +7,8 @@ internal data class ChipSpec(
     val immediate: Boolean = false,
     val isInterrupt: Boolean = false,
     val replacePrefix: Boolean = false,
+    // Entra exatamente como está, sem espaço automático (continuação de um literal aberto).
+    val raw: Boolean = false,
 )
 
 // Catálogo dos chips do construtor de SQL e das barras de ação, separado da Activity.
@@ -133,6 +135,10 @@ internal object ChipCatalog {
         for (col in context.columns) {
             out.add(ChipSpec(col, "$col ", COLOR_AMBER))
         }
+        // Textos citados na cena ('sem setor', 'pendente'): tocar em vez de digitar.
+        for (lit in context.sceneLiterals) {
+            out.add(ChipSpec(SqlAssist.quote(lit), SqlAssist.quote(lit) + " ", COLOR_FUNC_CHIP))
+        }
         if (out.isEmpty()) {
             out.add(ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true))
             out.add(ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true))
@@ -216,12 +222,16 @@ internal object ChipCatalog {
         SqlAssist.Kind.TABLE, SqlAssist.Kind.ALIAS -> COLOR_TABLE_CHIP
         SqlAssist.Kind.COLUMN -> COLOR_AMBER
         SqlAssist.Kind.KEYWORD -> COLOR_SQL_CHIP
-        SqlAssist.Kind.NAME -> COLOR_FUNC_CHIP
+        SqlAssist.Kind.NAME, SqlAssist.Kind.LITERAL -> COLOR_FUNC_CHIP
         SqlAssist.Kind.COMMAND -> COLOR_CMD_CHIP
+        SqlAssist.Kind.CLOSE -> COLOR_PHOSPHOR
     }
 
     fun fromSteps(steps: List<SqlAssist.Step>, replacePrefix: Boolean = false): List<ChipSpec> =
-        steps.map { ChipSpec(it.label, it.insert, colorOf(it.kind), replacePrefix = replacePrefix) }
+        steps.map {
+            val raw = it.kind == SqlAssist.Kind.LITERAL && !it.insert.startsWith("'")
+            ChipSpec(it.label, it.insert, colorOf(it.kind), replacePrefix = replacePrefix, raw = raw)
+        }
 
     // Fileira do "próximo passo". Com a linha vazia, os comandos da sala vêm primeiro.
     fun nextSteps(advice: SqlAssist.Advice, inputEmpty: Boolean, context: TerminalContextParser.Context): List<ChipSpec> {

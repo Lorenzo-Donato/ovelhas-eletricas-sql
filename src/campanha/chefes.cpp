@@ -349,8 +349,8 @@ CREATE TRIGGER audit_order AFTER UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION 
 
 Chefe subsolo(Idioma idioma) {
     const Roteiro r{idioma, {"O Relojoeiro", "The Clockmaker"},
-        {"No fundo da escada, um pêndulo colossal corta o escuro e o Relojoeiro aparece atrás do mostrador, segurando a alavanca da ponte. Sempre que o ponteiro zera, ele desfaz a travessia e empurra o rebanho de volta à margem. Faísca marca o primeiro degrau com giz: «Vamos passar um grupo de cada vez, guardando pontos de retorno para que nenhum erro jogue tudo fora.»",
-         "At the bottom of the stair, a colossal pendulum slices the dark and the Clockmaker steps from behind the dial, hand on the bridge lever. Whenever the hand hits zero, he rewinds the crossing and shoves the flock back to the bank. Faísca marks the first step in chalk: “We cross one group at a time, setting savepoints so no single mistake throws everything away.”"}};
+        {"No fundo da escada, um pêndulo colossal corta o escuro e o Relojoeiro aparece atrás do mostrador, segurando a alavanca da ponte. Sempre que o ponteiro zera, ele desfaz a travessia e empurra o rebanho de volta à margem. Faísca encontra as marcas de giz que Oito deixou na escada: «Vamos passar um grupo de cada vez, guardando pontos de retorno para que nenhum erro jogue tudo fora.»",
+         "At the bottom of the stair, a colossal pendulum slices the dark and the Clockmaker steps from behind the dial, hand on the bridge lever. Whenever the hand hits zero, he rewinds the crossing and shoves the flock back to the bank. Faísca finds the chalk marks Oito left on the stair: “We cross one group at a time, setting savepoints so no single mistake throws everything away.”"}};
     return r.confronto({"O Relojoeiro ouve as últimas patas na ponte e finalmente deixa o relógio parar.",
                         "The Clockmaker hears the last hooves cross the bridge and finally lets the clock stop."}, R"SQL(
 CREATE TABLE arrivals(id integer PRIMARY KEY, lane text NOT NULL, urgency integer NOT NULL);

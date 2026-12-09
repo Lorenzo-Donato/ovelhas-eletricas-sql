@@ -65,6 +65,8 @@ std::optional<std::string> preencher(Terminal& terminal, const Preencher& modelo
     }
     std::cout << modelo.partes.back() << "\n\n";
     for (std::size_t i = 0; i < modelo.campos.size(); ++i) {
+        // No celular, o campo é um pedaço de SQL: o app abre a bancada com o começo da consulta.
+        terminal.evento("fragmento", sql + std::string(modelo.partes[i]));
         const auto resposta = terminal.ler(std::string(modelo.campos[i]) + " > ", Canal::campo);
         if (!resposta || minusculas(aparar(*resposta)) == "/cancelar" || minusculas(aparar(*resposta)) == "/cancel") {
             return std::nullopt;

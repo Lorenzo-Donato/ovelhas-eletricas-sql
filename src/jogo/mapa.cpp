@@ -73,6 +73,7 @@ void desenharChefe(const Partida& p, int d) {
 void desenhar(const Partida& p) {
     const auto& j = p.jornada;
     const auto posicao = j.selecao.sala;
+    p.terminal.evento("retrato");
     p.terminal.titulo(texto("Mapa da vigília", "Vigil map"));
     if (j.dificil()) {
         std::cout << "  " << nomeDaDificuldade(j.dificuldade) << '\n';

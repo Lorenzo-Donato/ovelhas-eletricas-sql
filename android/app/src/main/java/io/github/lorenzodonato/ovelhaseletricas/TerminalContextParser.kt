@@ -8,7 +8,8 @@ package io.github.lorenzodonato.ovelhaseletricas
  * - sugestões inteligentes de autocomplete, incluindo colunas qualificadas (`o.carga`).
  */
 object TerminalContextParser {
-    enum class ScreenMode { MENU, MAP, SQL, CRONOS, DEVOURER, CREATIVE, GENERIC }
+    // CHOICE: o motor espera uma escolha ou um campo (prompt=campo), não uma consulta.
+    enum class ScreenMode { MENU, MAP, SQL, CRONOS, DEVOURER, CREATIVE, CHOICE, GENERIC }
 
     enum class SheepMood { IDLE, HAPPY, THINKING, ALERT }
 
@@ -46,6 +47,18 @@ object TerminalContextParser {
         val tableColumns: Map<String, List<String>> = emptyMap(),
         // Nomes em snake_case citados na cena (ex.: setor_nome no objetivo), candidatos a apelido.
         val sceneNames: List<String> = emptyList(),
+        // Literais entre aspas simples citados na cena (ex.: 'sem setor'), para tocar em vez de digitar.
+        val sceneLiterals: List<String> = emptyList(),
+        // Botões da tela de escolha: opções [n], sim/não, Enter, voltar.
+        val choices: List<Choices.Choice> = emptyList(),
+        // O que o motor espera, quando ele avisa (sql, campo, mapa, editor, fragmento).
+        val prompt: String? = null,
+        // Começo da consulta quando o campo é um pedaço de SQL do /preencher.
+        val fragmentPrefix: String = "",
+        // O motor anunciou um chefe, lobo ou entidade em cena.
+        val encounter: Boolean = false,
+        // Última linha da tela (onde está o cursor).
+        val promptLine: String = "",
     )
 
     private class Schema {
@@ -112,20 +125,21 @@ object TerminalContextParser {
         "DATE_TRUNC('hour', ", "GENERATE_SERIES(", "REGEXP_MATCHES(", "UNNEST(",
     )
 
+    // Títulos que abrem uma tela nova: o contexto (tabelas, opções) recomeça neles.
+    private val boundaryTitles = setOf(
+        "a estação de vigília", "the vigil station", "mapa da vigília", "vigil map",
+        "coliseu dos sonhos", "dream colosseum", "memórias da vigília", "vigil memories",
+        "dificuldade da jornada", "journey difficulty",
+    )
+    private val boundaryPrefixes = listOf(
+        "o devorador de milissegundos", "the millisecond devourer", "cronos · bancada livre",
+        "cronos · free console", "pasto livre", "free pasture",
+    )
+
     private fun isSceneBoundary(line: String): Boolean {
         val t = line.trim()
         val low = t.lowercase()
-        return low == "a estação de vigília" ||
-            low == "the vigil station" ||
-            low == "mapa da vigília" ||
-            low == "vigil map" ||
-            low.startsWith("o devorador de milissegundos") ||
-            low.startsWith("the millisecond devourer") ||
-            low.startsWith("cronos · bancada livre") ||
-            low.startsWith("cronos · free console") ||
-            low.startsWith("pasto livre") ||
-            low.startsWith("free pasture") ||
-            roomHeaderRegex.containsMatchIn(t)
+        return low in boundaryTitles || boundaryPrefixes.any { low.startsWith(it) } || roomHeaderRegex.containsMatchIn(t)
     }
 
     private fun sliceCurrentScene(lines: List<String>): List<String> {
@@ -305,6 +319,7 @@ object TerminalContextParser {
             ScreenMode.DEVOURER -> if (isEnglish) "DEVOURER" else "DEVORADOR"
             ScreenMode.CREATIVE -> if (isEnglish) "SANDBOX" else "PASTO LIVRE"
             ScreenMode.SQL -> "SQL"
+            ScreenMode.CHOICE -> if (isEnglish) "CHOOSE" else "ESCOLHA"
             ScreenMode.GENERIC -> "PG 17"
         }
     }
@@ -315,9 +330,9 @@ object TerminalContextParser {
     )
     private val thinkingWords = listOf("error:", "erro:", "faltam", "missing")
 
-    private fun moodOf(recentTail: String, mode: ScreenMode, hasLobo: Boolean): SheepMood = when {
+    private fun moodOf(recentTail: String, mode: ScreenMode, hasLobo: Boolean, encounter: Boolean = false): SheepMood = when {
         happyWords.any { it in recentTail } -> SheepMood.HAPPY
-        mode == ScreenMode.DEVOURER || hasLobo -> SheepMood.ALERT
+        mode == ScreenMode.DEVOURER || hasLobo || encounter -> SheepMood.ALERT
         thinkingWords.any { it in recentTail } || mode == ScreenMode.SQL || mode == ScreenMode.CRONOS -> SheepMood.THINKING
         else -> SheepMood.IDLE
     }
@@ -357,9 +372,45 @@ object TerminalContextParser {
         return if (rows.size == 6) MapBoard(rows) else null
     }
 
-    fun parse(recentLines: List<String>): Context {
+    private val literalRegex = Regex("""'([^'\n]{1,40})'""")
+
+    private fun sceneLiteralsOf(sceneLines: List<String>): List<String> {
+        val out = LinkedHashSet<String>()
+        for (line in sceneLines.dropLast(1)) {
+            if ('|' in line) continue
+            for (m in literalRegex.findAll(line)) {
+                val value = m.groupValues[1]
+                if (value.isNotBlank() && !value.contains("--")) {
+                    out.remove(value)
+                    out.add(value)
+                }
+            }
+        }
+        return out.toList().takeLast(8)
+    }
+
+    // O motor diz o tipo de entrada; o texto continua decidindo as telas especiais.
+    internal fun resolveMode(textMode: ScreenMode, engine: EngineEvents.Snapshot, lastLine: String): ScreenMode {
+        val special = textMode == ScreenMode.DEVOURER || textMode == ScreenMode.CRONOS
+        val low = lastLine.trim().lowercase()
+        return when (engine.prompt) {
+            "sql", "editor", EngineEvents.PROMPT_FRAGMENT -> if (special) textMode else ScreenMode.SQL
+            "campo" -> if (low.startsWith("criativo>") || low.startsWith("creative>")) ScreenMode.CREATIVE else ScreenMode.CHOICE
+            "mapa" -> if (textMode == ScreenMode.SQL) ScreenMode.GENERIC else textMode
+            else -> textMode
+        }
+    }
+
+    // Telas de escolha: campo do motor, tela genérica, ou lista no mapa sem tabuleiro (coliseu).
+    private fun choicesOf(mode: ScreenMode, map: MapBoard?, pager: Boolean, sceneLines: List<String>, english: Boolean): List<Choices.Choice> {
+        val wanted = !pager && (mode == ScreenMode.CHOICE || mode == ScreenMode.GENERIC || (mode == ScreenMode.MAP && map == null))
+        return if (wanted) Choices.detect(sceneLines, sceneLines.lastOrNull().orEmpty(), english) else emptyList()
+    }
+
+    fun parse(recentLines: List<String>, engine: EngineEvents.Snapshot = EngineEvents.Snapshot()): Context {
         val nonEmpty = recentLines.map { it.trimEnd() }.filter { it.isNotBlank() }
-        val mode = detectMode(nonEmpty)
+        val lastLine = nonEmpty.lastOrNull().orEmpty()
+        val mode = resolveMode(detectMode(nonEmpty), engine, lastLine)
         val sceneLines = sliceCurrentScene(nonEmpty)
         val joinedTail = sceneLines.takeLast(35).joinToString("\n")
         val isEnglish = englishMarkers.any { it in joinedTail }
@@ -369,6 +420,10 @@ object TerminalContextParser {
         val tailLower = joinedTail.lowercase()
         val hasLobo = "digite lobo" in tailLower || "type wolf" in tailLower
         val recentTail = sceneLines.takeLast(12).joinToString("\n").lowercase()
+        val portrait = if (engine.portraitKnown) engine.portrait else detectPortrait(mode, recentTail)
+        val encounter = engine.portraitKnown && engine.portrait != null
+        val map = if (mode == ScreenMode.MAP) parseMapBoard(sceneLines) else null
+        val pager = isPagerPrompt(lastLine)
         return Context(
             mode = mode,
             menuOptions = menuOptionsOf(sceneLines),
@@ -380,14 +435,20 @@ object TerminalContextParser {
             isEnglish = isEnglish,
             roomBadge = roomBadgeOf(sceneLines, mode, isEnglish),
             progressBadge = progressRegex.findAll(joinedTail).lastOrNull()?.groupValues?.get(1).orEmpty(),
-            mood = moodOf(recentTail, mode, hasLobo),
-            portrait = detectPortrait(mode, recentTail),
-            map = if (mode == ScreenMode.MAP) parseMapBoard(nonEmpty) else null,
-            pager = isPagerPrompt(nonEmpty.lastOrNull().orEmpty()),
-            pagerPage = pagerPosition(nonEmpty.lastOrNull().orEmpty()).first,
-            pagerTotal = pagerPosition(nonEmpty.lastOrNull().orEmpty()).second,
+            mood = moodOf(recentTail, mode, hasLobo, encounter),
+            portrait = portrait,
+            map = map,
+            pager = pager,
+            pagerPage = pagerPosition(lastLine).first,
+            pagerTotal = pagerPosition(lastLine).second,
             tableColumns = schema.byTable.mapValues { it.value.toList() },
             sceneNames = if (schemaMode) sceneNamesOf(sceneLines, schema) else emptyList(),
+            sceneLiterals = if (schemaMode) sceneLiteralsOf(sceneLines) else emptyList(),
+            choices = choicesOf(mode, map, pager, sceneLines, isEnglish),
+            prompt = engine.prompt,
+            fragmentPrefix = engine.fragmentPrefix.takeIf { engine.prompt == EngineEvents.PROMPT_FRAGMENT }.orEmpty(),
+            encounter = encounter,
+            promptLine = lastLine.trim(),
         )
     }
 

@@ -55,7 +55,19 @@ bool Terminal::entradaPendente() const {
     return poll(&teclado, 1, 0) > 0 && (teclado.revents & POLLIN) != 0;
 }
 
-std::optional<std::string> Terminal::ler(std::string_view prompt, Canal, bool* cancelado, bool) {
+namespace {
+std::string_view nomeDoCanal(Canal canal) {
+    switch (canal) {
+        case Canal::mapa: return "mapa";
+        case Canal::sql: return "sql";
+        case Canal::campo: return "campo";
+        case Canal::editor: return "editor";
+    }
+    return "mapa";
+}
+}
+
+std::optional<std::string> Terminal::ler(std::string_view prompt, Canal canal, bool* cancelado, bool) {
     pg::consumirInterrupcao();
     if (cancelado) {
         *cancelado = false;
@@ -72,6 +84,8 @@ std::optional<std::string> Terminal::ler(std::string_view prompt, Canal, bool* c
     }
 
     auto& buf = edicao_->pendente;
+    // O app troca a bancada tátil conforme o tipo de entrada: SQL, escolha ou comando do mapa.
+    evento("prompt", nomeDoCanal(canal));
     std::cout << prompt << std::flush;
     while (true) {
         if (const auto quebra = buf.find('\n'); quebra != buf.npos) {

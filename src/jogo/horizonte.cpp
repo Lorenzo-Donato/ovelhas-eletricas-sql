@@ -102,6 +102,7 @@ std::optional<Cena> abrirHorizonte(Partida& p) {
         p.terminal.paragrafo(texto("Horizonte já foi concluído nesta jornada.", "Horizon has been completed in this journey."));
         return std::nullopt;
     }
+    p.terminal.evento("retrato", "horizon");
     if (etapas >= etapasDeSimulacaoHorizonte) {
         p.terminal.titulo(texto("Horizonte · Modelos de dados", "Horizon · Data models"));
         int dentro = 0;

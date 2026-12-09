@@ -283,6 +283,7 @@ void avisarDevoradorTrancado(const Partida& p) {
 }
 
 void apresentarDevorador(const Partida& p, bool revanche) {
+    p.terminal.evento("retrato", "the-millisecond-devourer");
     p.terminal.titulo(texto("CHEFE SECRETO · O DEVORADOR DE MILISSEGUNDOS",
                             "SECRET BOSS · THE MILLISECOND DEVOURER"));
     p.terminal.animar(revelar(arteDoDevorador()), 45, "1;95");
