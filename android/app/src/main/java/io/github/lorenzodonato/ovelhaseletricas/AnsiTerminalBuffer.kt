@@ -90,7 +90,7 @@ class AnsiTerminalBuffer(
         fun toSpans(): List<StyledSpan> = sliceSpans(0, chars.length)
     }
 
-    private enum class ParseState { TEXT, ESC, CSI }
+    private enum class ParseState { TEXT, ESC, CSI, OSC, OSC_ESC }
 
     private val lines = ArrayList<TerminalLine>().apply { add(TerminalLine()) }
     private var row = 0
@@ -98,6 +98,13 @@ class AnsiTerminalBuffer(
     private var currentStyle = Style()
     private var parseState = ParseState.TEXT
     private val csiBuf = StringBuilder()
+    private val oscBuf = StringBuilder()
+
+    // Eventos estruturados do motor (OSC 7770): tipo de entrada, cena e retrato do chefe.
+    private val events = EngineEvents()
+
+    val engine: EngineEvents.Snapshot
+        @Synchronized get() = events.snapshot
 
     // Quantas vezes a tela foi limpa (ESC[2J ou reinício): a revelação sabe que a cena é nova.
     @Volatile
@@ -114,6 +121,8 @@ class AnsiTerminalBuffer(
         currentStyle = Style()
         parseState = ParseState.TEXT
         csiBuf.setLength(0)
+        oscBuf.setLength(0)
+        events.reset()
     }
 
     @Synchronized
@@ -156,13 +165,7 @@ class AnsiTerminalBuffer(
                         }
                     }
                 }
-                ParseState.ESC -> when (ch) {
-                    '[' -> {
-                        csiBuf.setLength(0)
-                        parseState = ParseState.CSI
-                    }
-                    else -> parseState = ParseState.TEXT
-                }
+                ParseState.ESC, ParseState.OSC, ParseState.OSC_ESC -> escape(ch)
                 ParseState.CSI -> {
                     if (ch in '@'..'~') {
                         handleCsi(csiBuf.toString(), ch)
@@ -175,6 +178,29 @@ class AnsiTerminalBuffer(
                 }
             }
         }
+    }
+
+    // ESC [ abre CSI; ESC ] abre OSC, que termina em BEL ou em ESC \ e nunca vai para a tela.
+    private fun escape(ch: Char) {
+        when (parseState) {
+            ParseState.ESC -> parseState = when (ch) {
+                '[' -> ParseState.CSI.also { csiBuf.setLength(0) }
+                ']' -> ParseState.OSC.also { oscBuf.setLength(0) }
+                else -> ParseState.TEXT
+            }
+            ParseState.OSC -> when {
+                ch == '\u0007' -> finishOsc()
+                ch == '\u001B' -> parseState = ParseState.OSC_ESC
+                oscBuf.length < MAX_OSC -> oscBuf.append(ch)
+            }
+            else -> if (ch == '\\') finishOsc() else parseState = ParseState.TEXT
+        }
+    }
+
+    private fun finishOsc() {
+        events.onOsc(oscBuf.toString())
+        oscBuf.setLength(0)
+        parseState = ParseState.TEXT
     }
 
     @Synchronized
@@ -301,6 +327,7 @@ class AnsiTerminalBuffer(
 
     companion object {
         private const val DEFAULT_FG = 0xFFD9E6F2.toInt()
+        private const val MAX_OSC = 4096
         private val STANDARD_COLORS = intArrayOf(
             0xFF475569.toInt(), // 30 preto
             0xFFF87171.toInt(), // 31 vermelho

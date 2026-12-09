@@ -115,6 +115,14 @@ std::string_view arteDoChefe(int distrito) {
     return retratos.at(static_cast<std::size_t>(distrito));
 }
 
+std::string_view spriteDoChefe(int distrito) {
+    static constexpr std::array<std::string_view, 6> sprites{
+        "anomalous-sheep", "three-headed-shepherd", "the-iris-shears",
+        "the-archivist", "the-clockmaker", "the-astronaut-god",
+    };
+    return sprites.at(static_cast<std::size_t>(distrito));
+}
+
 std::string_view arteDoLobo() {
     return R"ART(
         /\___/\

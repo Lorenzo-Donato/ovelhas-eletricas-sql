@@ -13,6 +13,8 @@ std::vector<std::string> saltoDaOvelha();
 
 // O retrato de cada chefe, mostrado ao abrir o confronto.
 std::string_view arteDoChefe(int distrito);
+// Pasta do sprite em pixel art do chefe no app Android (assets/sprites/<nome>).
+std::string_view spriteDoChefe(int distrito);
 
 // O retrato do chefe secreto de desempenho (O Devorador de Milissegundos).
 std::string_view arteDoDevorador();

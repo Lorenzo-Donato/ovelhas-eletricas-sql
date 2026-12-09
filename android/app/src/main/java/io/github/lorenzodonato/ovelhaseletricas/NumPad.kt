@@ -76,7 +76,7 @@ internal object NumPad {
             setStroke(style.dp(1), if (key.first().isDigit()) COLOR_BORDER else accent)
             cornerRadius = style.dp(9).toFloat()
         }
-        layoutParams = LinearLayout.LayoutParams(0, style.dp(40), 1f).apply { marginEnd = style.dp(4) }
+        layoutParams = LinearLayout.LayoutParams(0, style.dp(Touch.h(40)), 1f).apply { marginEnd = style.dp(4) }
         setOnClickListener { onKey(key) }
     }
 }

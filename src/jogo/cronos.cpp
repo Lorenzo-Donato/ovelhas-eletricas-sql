@@ -201,6 +201,7 @@ private:
     }
 
     void apresentar() const {
+        p_.terminal.evento("retrato", "cronos");
         titulo();
         p_.terminal.paragrafo(texto(
             "Duas sessões reais e assíncronas do PostgreSQL compartilham reserves(station, charge) inicializada com (1, 20) e (2, 40). "

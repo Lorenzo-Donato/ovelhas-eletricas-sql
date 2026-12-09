@@ -53,6 +53,8 @@ class PostgresRuntime(private val context: Context) {
         "TERM" to "xterm-256color",
         "LANG" to "C.UTF-8",
         "LC_ALL" to "C.UTF-8",
+        // Eventos estruturados (OSC 7770): tipo de entrada, cena e retrato do chefe.
+        "OVE_EVENTOS" to "1",
     )
 
     private fun pgEnvironment(): Map<String, String> = linkedMapOf(

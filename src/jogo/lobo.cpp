@@ -14,6 +14,7 @@ void desmascarado(Partida& p, int lobo) {
         p.terminal.animar(desmascarar(idDoLobo(lobo)), 220, "1;33");
         std::cout << '\n';
     }
+    p.terminal.evento("retrato", "wolf-after");
     p.terminal.pulso(texto("Lobo desmascarado", "Wolf unmasked"));
     p.terminal.paragrafo(loboDoRebanho(lobo).vitoria);
     std::cout << "  " << p.jornada.lobosPegos() << '/' << totalLobos
@@ -49,6 +50,7 @@ Cena cacada(Partida& p) {
     auto& j = p.jornada;
     const int lobo = j.dentroDeLobo;
     const auto& encontro = loboDoRebanho(lobo);
+    p.terminal.evento("retrato", "wolf-before");
     if (p.terminal.colunas() >= 45) {
         std::cout << '\n';
         p.terminal.animar(revelar(semMargens(arteDoLobo())), 45, "1;33");

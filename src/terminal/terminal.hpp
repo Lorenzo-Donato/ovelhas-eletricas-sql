@@ -38,6 +38,9 @@ public:
     // Desenha os quadros no mesmo lugar, um depois do outro. Sem animação (--sem-animacao,
     // OVE_ANIMACAO=0 ou saída que não é um terminal), mostra só o último quadro.
     void animar(std::span<const std::string> quadros, int intervaloMs, std::string_view estilo = {}) const;
+    // Evento estruturado para a interface do celular (OSC 7770, invisível no terminal).
+    // Só sai com OVE_EVENTOS=1, que o app Android define; no desktop não escreve nada.
+    void evento(std::string_view chave, std::string_view valor = {}) const;
     bool interativo() const { return interativo_; }
     bool animado() const { return animar_; }
     int colunas() const;

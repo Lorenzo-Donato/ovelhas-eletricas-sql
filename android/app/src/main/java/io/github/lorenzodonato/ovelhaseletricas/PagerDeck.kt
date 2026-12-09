@@ -51,7 +51,7 @@ internal object PagerDeck {
         typeface = style.font
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         gravity = Gravity.CENTER
-        layoutParams = LinearLayout.LayoutParams(0, style.dp(44), 0.7f)
+        layoutParams = LinearLayout.LayoutParams(0, style.dp(Touch.h(44)), 0.7f)
     }
 
     private fun button(ctx: Context, style: Style, label: String, accent: Int, weight: Float, filled: Boolean) = Button(ctx).apply {
@@ -69,6 +69,6 @@ internal object PagerDeck {
             setStroke(style.dp(1), accent)
             cornerRadius = style.dp(10).toFloat()
         }
-        layoutParams = LinearLayout.LayoutParams(0, style.dp(44), weight).apply { marginEnd = style.dp(4) }
+        layoutParams = LinearLayout.LayoutParams(0, style.dp(Touch.h(44)), weight).apply { marginEnd = style.dp(4) }
     }
 }

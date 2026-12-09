@@ -11,6 +11,22 @@ Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam re
 - Teclado numérico próprio (aba 123), que abre sozinho depois de `=`, `>`, `<`, `LIMIT`, `OFFSET` e `BETWEEN`.
 - O leitor de contexto liga cada coluna à sua tabela (assinaturas `tabela(a, b)` e fichas `[TABELA]` do `/dados`) e guarda os nomes em snake_case citados na cena como candidatos a apelido.
 - A bancada (`SqlBench`), os chips (`ChipRows`), o teclado numérico, o assistente (`SqlAssist`) e a revelação (`SceneReveal`) saíram da `MainActivity`, que caiu de 1616 para 1482 linhas.
+- Jogável sem digitar: telas com `[1] [2] [3]`, perguntas `s/N`, confirmações como `Digite APAGAR`, a escolha de dificuldade, as memórias, o coliseu e o idioma viram botões. Opções trancadas aparecem apagadas, e o Enter ganha o nome do que faz (↵ Normal, ↵ Pular, ↵ Voltar). Campos de texto livre ficam com ⌨ Escrever.
+- Parênteses e aspas se fecham sozinhos: `COALESCE(` entra como `COALESCE()` com o cursor no meio, e tocar `⇥ )` ou digitar `)` passa por cima do fechamento. Apagar um par vazio leva os dois. No envio, aspas e parênteses esquecidos são completados.
+- Assistente mais esperto: entende CTEs (sugere nomes para a etapa e depois lê as colunas dela), subconsultas com o escopo da consulta de fora, argumentos de funções (COALESCE pede o rótulo depois da vírgula, COUNT oferece `*`), `OVER (...)`, `CAST ... AS` e literais. Os textos entre aspas da cena viram peças (`'sem registro'`), e um literal começado é completado. Antes do FROM, colunas com o apelido que virá depois (`o.nome`, `s.nome`). Depois de uma condição completa vêm `AND`, `GROUP BY` e `;`.
+- O `/preencher` abre a bancada SQL em cada campo, com o começo da consulta já considerado pelo assistente.
+- Sprites nas lutas: chefes, lobos, Devorador, Cronos, Leviatã, Horizonte e o Pastor Eterno ficam no visor durante todo o confronto, que cresce enquanto a luta dura.
+- Ajustes (⚙): alvos de toque Normal, Grande (48 dp) ou Enorme (56 dp); teclado numérico automático liga e desliga; assistência completa, só palavras ou desligada; fechar parênteses e aspas sozinho liga e desliga. A escolha fica salva.
+- Botão ⌫ para apagar um caractere, ao lado do ⌫ Palavra.
+- Testes de fluxo completo da bancada: consultas de sala (COALESCE, LEFT JOIN, CTE, subconsulta, `/preencher`) montadas só com toques nas peças sugeridas.
+- As fileiras de contexto (`ContextDeck`), a leitura do campo (`InputModel`), os ajustes (`UiSettings`, `SettingsDialog`) e as escolhas (`Choices`) saíram da `MainActivity`, que caiu para 1251 linhas.
+
+### Arquitetura
+- O motor avisa o app pelo terminal com eventos OSC 7770 (prompt, cena, fragmento do `/preencher` e retrato), só quando `OVE_EVENTOS=1` (ADR 0021). O desktop não recebe nada.
+
+### Jogo
+- A Memória V acontece depois da derrota do Relojoeiro: o pêndulo para, o sino toca uma vez e Faísca apaga as marcas de giz. Antes ela narrava a subida como se a luta ainda viesse.
+- O Relojoeiro abre com Faísca encontrando as marcas de giz que Oito deixou na escada, que ela de fato riscou no começo do Subsolo. Uma sala do Subsolo troca «o primeiro lugar na Oficina» por «o primeiro lugar na fila de recarga».
 
 ## [3.1.0] — 2026-12-09 (Operação Sonho Lúcido)
 

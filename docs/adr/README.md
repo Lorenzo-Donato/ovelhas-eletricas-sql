@@ -24,6 +24,7 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido, as alternati
 | [0018](0018-separacao-de-papeis-e-isolamento-de-bancadas.md) | Separação de identidades entre preparador, executor e validador | aceito |
 | [0019](0019-nucleo-e-fitness-tests.md) | Separar o vocabulário comum em `src/nucleo` e vigiar a arquitetura com fitness tests | proposto |
 | [0020](0020-android-na-main.md) | Manter o app Android na main | proposto |
+| [0021](0021-eventos-do-motor-para-o-app.md) | Avisar o app Android pelo motor, não pelo texto da tela | proposto |
 
 ## Como propor um novo
 

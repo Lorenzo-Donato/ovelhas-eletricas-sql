@@ -32,7 +32,7 @@ const DistritoIngles& subsoloEmIngles() {
          "Window functions return a value for every row. PARTITION BY divides the rows into separate queues, and ORDER BY within OVER orders each queue.",
          "For each sheep with a sector, show sector, sheep name and its ROW_NUMBER. Use decreasing charge in each sector, breaking ties by name ascending. The outer row order is free.",
          "Use sh for sheep and sec for sectors. Then use ROW_NUMBER() OVER (PARTITION BY sec.id ORDER BY sh.charge DESC, sh.name).",
-         "Nuvem gets first place in the Workshop. She trades with Lua and corrects both tags by hand.", {}, "Window functions / ROW_NUMBER / OVER"},
+         "Nuvem gets first place in the recharge line. She trades with Lua and corrects both tags by hand.", {}, "Window functions / ROW_NUMBER / OVER"},
         {"A shared place in line", "Nuvem has the same charge as another sheep. “We should share the same place when they call the roll.”",
          "DENSE_RANK gives tied rows the same rank and leaves no gaps. ORDER BY inside OVER determines the ties.",
          "Show sector, sheep name and rank by descending charge within that sector. Equal charges share rank. Exclude sheep without a sector.",

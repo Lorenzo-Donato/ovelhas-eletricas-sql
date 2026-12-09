@@ -68,6 +68,7 @@ std::optional<Cena> abrirApoteose(Partida& p) {
         p.terminal.paragrafo(texto("A Cidade dos Sonhos já foi restaurada.", "The City of Dreams has been restored."));
         return std::nullopt;
     }
+    p.terminal.evento("retrato", "the-eternal-shepherd");
     p.terminal.titulo(texto("Apoteose", "Apotheosis"));
     int dentro = 0;
     const Encontro encontro{etapas, etapasSqlApoteose, dentro, prepararEtapaApoteose, [](int) { return std::string{}; }};

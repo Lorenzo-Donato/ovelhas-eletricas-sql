@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-// Seis cenas, uma ao fim de cada distrito. Elas contam,
+// Seis cenas, uma depois da derrota do chefe de cada distrito. Elas contam,
 // em quadros de ASCII e conversa, como o fio do sino atravessa todo o mundo das ovelhas.
 // Nenhuma cena pede entrada: o jogo segue e elas podem ser revistas com "memorias".
 namespace {
@@ -144,15 +144,15 @@ const Memoria cenas[totalDistritos] = {
 
     {pendulo, "1;94",
      {"Memória V · a hora que se divide", "Memory V · the hour that splits"},
-     {{"O Subsolo da Hora cheira a óleo e a lembrança. O pêndulo balança sobre um sino que toca uma vez só, certo, pela primeira vez em muitas vigílias.",
+     {{"O pêndulo do Relojoeiro para no meio do arco. No silêncio do Subsolo da Hora, com a última pata do outro lado da ponte, o sino lá em cima toca uma vez só, certo, pela primeira vez em muitas vigílias.",
        "«Ele tocou», diz Oito, quase sem voz. «Mas a rede não respondeu daqui. Respondeu de baixo do Farol.» Nuvem aponta: o fio atravessa o chão e mergulha sob a torre.",
-       "O Relojoeiro some atrás do mostrador. Ele deixa uma frase: «Uma hora que se desfaz pode ser desfeita até o último risco. Mas só até o último risco.»",
-       "Faísca desce a escada de giz. «Transação, savepoint, tudo isso é só memória com porta de volta.» Duna ri baixinho. «E o Farol? Ele lembra de tudo em ordem?»",
+       "Do mostrador parado, o Relojoeiro deixa uma última frase antes de sumir entre as engrenagens: «Uma hora que se desfaz pode ser desfeita até o último risco. Mas só até o último risco.»",
+       "Faísca apaga as marcas de giz da escada, uma por uma. «Transação, savepoint, tudo isso é só memória com porta de volta.» Duna ri baixinho. «E o Farol? Ele lembra de tudo em ordem?»",
        "Do outro lado do Subsolo, vozes que Oito conhece começam a responder em coro. Uma delas parece de longe, e muito grande."},
-      {"The Clock Basement smells of oil and memory. The pendulum swings over a bell that rings once, correctly, for the first time in many vigils.",
+      {"The Clockmaker's pendulum stops mid-swing. In the silence of the Clock Basement, with the last hoof across the bridge, the bell far above rings once, correctly, for the first time in many vigils.",
        "“It rang,” says Oito, nearly voiceless. “But the network didn't answer from here. It answered from under the Lighthouse.” Nuvem points: the wire crosses the floor and dives beneath the tower.",
-       "The Clockmaker vanishes behind the dial. He leaves a sentence behind: “An hour that falls apart can be undone to the last mark. But only to the last mark.”",
-       "Faísca climbs down the chalk stair. “Transactions, savepoints, all of it is just memory with a door back.” Duna laughs softly. “And the Lighthouse? Does it remember everything in order?”",
+       "From the stilled dial, the Clockmaker leaves one last sentence before vanishing among the gears: “An hour that falls apart can be undone to the last mark. But only to the last mark.”",
+       "Faísca rubs the chalk marks off the stair, one by one. “Transactions, savepoints, all of it is just memory with a door back.” Duna laughs softly. “And the Lighthouse? Does it remember everything in order?”",
        "On the other side of the Basement, voices Oito knows begin to answer in chorus. One of them sounds far away, and very large."}},
      {"Memória V guardada · digite memorias para rever", "Memory V stored · type memories to replay"}},
 

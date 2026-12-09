@@ -43,7 +43,7 @@ SELECT EXISTS (SELECT FROM painel WHERE circuito='sino' AND carga=35) AS "Manten
         "Use ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY o.carga DESC, o.nome), depois de ligar ovelhas a setores.",
         "SELECT s.nome, o.nome,\n       ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY o.carga DESC, o.nome)\nFROM ovelhas o JOIN setores s ON s.id = o.setor_id;",
         rebanho, outroRebanho, "",
-        "Nuvem ganha o primeiro lugar na Oficina. Ela troca sua vez com Lua e rasura as duas plaquinhas à mão.",
+        "Nuvem ganha o primeiro lugar na fila de recarga. Ela troca sua vez com Lua e rasura as duas plaquinhas à mão.",
         true, false, {"ROW_NUMBER", "OVER", "PARTITION BY"}
     }
     };

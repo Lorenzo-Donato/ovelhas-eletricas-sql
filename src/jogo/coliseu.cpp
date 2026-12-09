@@ -112,6 +112,7 @@ Dificuldade dificuldadeDoGrau(Dificuldade daJornada, int grau) {
 // Joga uma luta inteira. nullopt quando o chefe cai; senão, a cena a seguir.
 std::optional<Cena> lutar(Partida& p, int d, int grau) {
     const auto& chefe = chefeDoDistrito(d);
+    p.terminal.evento("retrato", spriteDoChefe(d));
     if (p.terminal.colunas() >= 45) {
         std::cout << '\n';
         p.terminal.animar(revelar(semMargens(arteDoChefe(d))), 45, "1;35");

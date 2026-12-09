@@ -30,7 +30,7 @@ internal class ChipRows(private val ctx: Context, private val font: Typeface, pr
             val btn = chip(spec, heightDp, onChip)
             btn.measure(
                 View.MeasureSpec.makeMeasureSpec(maxRowWidthPx, View.MeasureSpec.AT_MOST),
-                View.MeasureSpec.makeMeasureSpec(dp(heightDp), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(dp(Touch.h(heightDp)), View.MeasureSpec.EXACTLY),
             )
             val needed = btn.measuredWidth + dp(5)
             if (usedWidth > 0 && usedWidth + needed > maxRowWidthPx) {
@@ -57,15 +57,15 @@ internal class ChipRows(private val ctx: Context, private val font: Typeface, pr
         text = spec.label
         setTextColor(spec.accentColor)
         typeface = font
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, Touch.sp(11f))
         isAllCaps = false
         minWidth = dp(32)
         minimumWidth = dp(32)
-        minHeight = dp(heightDp)
-        minimumHeight = dp(heightDp)
+        minHeight = dp(Touch.h(heightDp))
+        minimumHeight = dp(Touch.h(heightDp))
         setPadding(dp(8), 0, dp(8), 0)
         background = roundedRect(COLOR_CHIP_BG, spec.accentColor, dp(7))
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(heightDp)).apply {
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(Touch.h(heightDp))).apply {
             marginEnd = dp(5)
         }
         setOnClickListener { onChip(spec) }
