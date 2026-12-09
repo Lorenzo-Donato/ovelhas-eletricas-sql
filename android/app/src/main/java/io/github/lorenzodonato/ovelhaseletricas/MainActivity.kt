@@ -445,7 +445,6 @@ class MainActivity : Activity() {
         inputBar.addView(makeSmallActionButton("↓", COLOR_TEXT) { navigateHistory(+1) })
 
         inputField = CursorEditText(this).apply {
-            onCursor = { updateQueryPanel() }
             hint = getString(R.string.input_hint)
             setHintTextColor(COLOR_MUTED)
             setTextColor(COLOR_TEXT_BRIGHT)
@@ -484,6 +483,7 @@ class MainActivity : Activity() {
             }
         }
         inputBar.addView(inputField)
+        (inputField as CursorEditText).onCursor = { updateQueryPanel() } // só depois de inputField existir
 
         sendButton = Button(this).apply {
             text = "↵"
@@ -705,7 +705,7 @@ class MainActivity : Activity() {
      * - SQL / Cronos / Devorador com autocomplete ao vivo ou grade compacta de atalhos + tabelas.
      */
     private fun updateQueryPanel() {
-        if (!::queryPanel.isInitialized) return
+        if (!::queryPanel.isInitialized || !::inputField.isInitialized) return
         queryPanel.update(settings.queryPanel && isSqlMode, currentContext.fragmentPrefix, inputField.text?.toString().orEmpty(), inputField.selectionStart, currentContext)
     }
 
