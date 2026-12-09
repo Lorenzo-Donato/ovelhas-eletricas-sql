@@ -97,4 +97,24 @@ class ScreenAndInputTest {
         assertNull(TerminalContextParser.detectPortrait(sql, "select nome from ovelhas;"))
         assertEquals(6, SpriteBank.districtBosses.size)
     }
+
+    @Test
+    fun soODedoDoJogadorSoltaATelaDoFim() {
+        // Rolagem causada por texto novo ou layout, sem toque recente: continua no fim.
+        assertTrue(TerminalFollow.keepsFollowing(nearBottom = false, wasFollowing = true, msSinceTouch = 60_000))
+        // O jogador arrastou para cima agora há pouco: para de acompanhar.
+        assertFalse(TerminalFollow.keepsFollowing(nearBottom = false, wasFollowing = true, msSinceTouch = 200))
+        // Voltou ao fim: acompanha de novo.
+        assertTrue(TerminalFollow.keepsFollowing(nearBottom = true, wasFollowing = false, msSinceTouch = 100))
+    }
+
+    @Test
+    fun barraDaCenaSabeAPaginaAtual() {
+        assertEquals(2 to 3, TerminalContextParser.pagerPosition("  ‹ 2/3 › "))
+        assertEquals(0 to 0, TerminalContextParser.pagerPosition("sql> "))
+        val ctx = TerminalContextParser.parse(listOf("Prefácio", "  ‹ 1/3 › Enter ou > segue · < volta · pular", "  ‹ 1/3 › "))
+        assertTrue(ctx.pager)
+        assertEquals(1, ctx.pagerPage)
+        assertEquals(3, ctx.pagerTotal)
+    }
 }

@@ -81,6 +81,7 @@ class MainActivity : Activity() {
     // A tela acompanha o que acabou de acontecer. Se o jogador sobe para ler o histórico,
     // ela para de puxar e mostra o botão ▼ agora até ele voltar ao fim.
     private var followTail = true
+    private var userScrollAt = 0L
     private lateinit var terminalView: TextView
     private lateinit var contextDeckContainer: LinearLayout
     private lateinit var builderDrawer: LinearLayout
@@ -306,7 +307,7 @@ class MainActivity : Activity() {
             }
         }
 
-        scrollView = ScrollView(this).apply {
+        scrollView = StickyScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = true
             setBackgroundColor(COLOR_LCD_BG)
@@ -330,9 +331,13 @@ class MainActivity : Activity() {
                     return true
                 }
             })
-            setOnTouchListener { _, event -> swipe.onTouchEvent(event) && currentContext.pager }
+            setOnTouchListener { _, event ->
+                userScrollAt = android.os.SystemClock.uptimeMillis()
+                swipe.onTouchEvent(event) && currentContext.pager
+            }
             setOnScrollChangeListener { _, _, _, _, _ ->
-                followTail = TerminalFollow.isNearBottom(scrollY, height, terminalView.height, dp(24))
+                val near = TerminalFollow.isNearBottom(scrollY, height, terminalView.height, dp(24))
+                followTail = TerminalFollow.keepsFollowing(near, followTail, android.os.SystemClock.uptimeMillis() - userScrollAt)
                 nowButton.visibility = if (followTail) View.GONE else View.VISIBLE
             }
         }
@@ -800,16 +805,10 @@ class MainActivity : Activity() {
             }
         }
 
-        // 2. Cena em páginas: botões grandes de virar página, como num livro de bolso.
+        // 2. Cena em páginas: barra de virar página, como num livro de bolso.
         if (currentContext.pager) {
-            val en = currentContext.isEnglish
-            buildWrappedActionDeck(
-                listOf(
-                    ChipSpec(if (en) "‹ back" else "‹ volta", "<", COLOR_CMD_CHIP, immediate = true),
-                    ChipSpec(if (en) "next ›" else "segue ›", ">", COLOR_PHOSPHOR, immediate = true),
-                    ChipSpec(if (en) "skip »" else "pular »", if (en) "skip" else "pular", COLOR_MUTED, immediate = true),
-                ),
-            )
+            val c = currentContext
+            contextDeckContainer.addView(PagerDeck.build(this, PagerDeck.Style(monoBold, ::dp), c.pagerPage, c.pagerTotal, c.isEnglish) { sendLineToPty(it) })
             return
         }
 
@@ -1345,6 +1344,7 @@ class MainActivity : Activity() {
 
     private fun sendLineToPty(line: String) {
         if (destroyed.get()) return
+        if (!followTail) uiHandler.post { jumpToNow() }
         val normalized = JourneyBackup.normalizeTerminalSql(line)
         val session = synchronized(ptyLock) { activeSession } ?: return
         val bytes = (normalized + "\n").toByteArray(StandardCharsets.UTF_8)
