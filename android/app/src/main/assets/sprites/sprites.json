@@ -1,0 +1,97 @@
+{
+ "arquivista": {
+  "altura": 41,
+  "largura": 47,
+  "quadros": 8
+ },
+ "arquivo_iris": {
+  "altura": 46,
+  "largura": 36,
+  "quadros": 8
+ },
+ "cronos": {
+  "altura": 44,
+  "largura": 45,
+  "quadros": 8
+ },
+ "deus_astronauta": {
+  "altura": 47,
+  "largura": 41,
+  "quadros": 8
+ },
+ "deus_redundancia": {
+  "altura": 43,
+  "largura": 44,
+  "quadros": 8
+ },
+ "devorador": {
+  "altura": 37,
+  "largura": 25,
+  "quadros": 8
+ },
+ "hidra": {
+  "altura": 41,
+  "largura": 46,
+  "quadros": 8
+ },
+ "horizonte": {
+  "altura": 43,
+  "largura": 44,
+  "quadros": 8
+ },
+ "leviata": {
+  "altura": 43,
+  "largura": 50,
+  "quadros": 8
+ },
+ "lobo": {
+  "altura": 37,
+  "largura": 17,
+  "quadros": 8
+ },
+ "lobo_disfarce": {
+  "altura": 35,
+  "largura": 24,
+  "quadros": 8
+ },
+ "ovelha_anomala": {
+  "altura": 35,
+  "largura": 26,
+  "quadros": 1
+ },
+ "ovelha_leste": {
+  "altura": 33,
+  "largura": 38,
+  "quadros": 8
+ },
+ "ovelha_oeste": {
+  "altura": 33,
+  "largura": 38,
+  "quadros": 8
+ },
+ "ovelha_sul": {
+  "altura": 35,
+  "largura": 28,
+  "quadros": 8
+ },
+ "pastor_corrompido": {
+  "altura": 45,
+  "largura": 46,
+  "quadros": 8
+ },
+ "pastor_tres_cabecas": {
+  "altura": 41,
+  "largura": 42,
+  "quadros": 1
+ },
+ "relojoeiro": {
+  "altura": 44,
+  "largura": 44,
+  "quadros": 8
+ },
+ "tesoura_iris": {
+  "altura": 46,
+  "largura": 46,
+  "quadros": 1
+ }
+}
