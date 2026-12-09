@@ -42,7 +42,22 @@ object TerminalContextParser {
         // Página atual e total da cena (0 quando não há cena paginada).
         val pagerPage: Int = 0,
         val pagerTotal: Int = 0,
+        // Colunas de cada tabela da cena (assinaturas `tabela(a, b)` e fichas de /dados).
+        val tableColumns: Map<String, List<String>> = emptyMap(),
+        // Nomes em snake_case citados na cena (ex.: setor_nome no objetivo), candidatos a apelido.
+        val sceneNames: List<String> = emptyList(),
     )
+
+    private class Schema {
+        val tables = LinkedHashSet<String>()
+        val columns = LinkedHashSet<String>()
+        val byTable = LinkedHashMap<String, LinkedHashSet<String>>()
+
+        fun addColumn(table: String?, column: String) {
+            columns.add(column)
+            if (table != null) byTable.getOrPut(table) { LinkedHashSet() }.add(column)
+        }
+    }
 
     enum class BossState { NONE, OPEN, BLOCKED, DEFEATED }
 
@@ -54,6 +69,8 @@ object TerminalContextParser {
     }
 
     private val schemaRegex = Regex("""\b([a-z][a-z0-9_]{1,36})\s*\(([a-z0-9_,\s]+)\)""")
+    private val relationLabelRegex = Regex("""^\s*\[(TABELA|TABLE|VIEW|VIEW MATERIALIZADA|MATERIALIZED VIEW|TABELA PARTICIONADA|PARTITIONED TABLE)]\s+([a-z][a-z0-9_]{0,36})\s*$""")
+    private val snakeNameRegex = Regex("""\b[a-z][a-z0-9]*_[a-z0-9_]*[a-z0-9]\b""")
     private val menuItemRegex = Regex("""^\s*\[(\d+)]\s+(.+)$""")
     private val progressRegex = Regex("""(\d+/\d+)\s*(sinais|desafios|signals|challenges|história|story)""", RegexOption.IGNORE_CASE)
     private val separatorLineRegex = Regex("""^\s*[+\-|=\s]{5,}\s*$""")
@@ -207,13 +224,13 @@ object TerminalContextParser {
         return menuOptions
     }
 
-    private fun addIdentifier(columns: MutableSet<String>, raw: String) {
+    private fun identifierOrNull(raw: String): String? {
         val clean = raw.lowercase()
-        if (identifierRegex.matches(clean) && clean !in ignoredWords) columns.add(clean)
+        return clean.takeIf { identifierRegex.matches(it) && it !in ignoredWords }
     }
 
     // Assinaturas `tabela(col1, col2, ...)`.
-    private fun collectSignatures(line: String, tables: MutableSet<String>, columns: MutableSet<String>) {
+    private fun collectSignatures(line: String, schema: Schema) {
         for (match in schemaRegex.findAll(line)) {
             val tbl = match.groupValues[1]
             if (tbl in ignoredWords) continue
@@ -221,37 +238,57 @@ object TerminalContextParser {
                 .map { it.trim().substringBefore(' ') }
                 .filter { identifierRegex.matches(it) && it !in ignoredWords }
             if (rawCols.isNotEmpty()) {
-                tables.add(tbl)
-                columns.addAll(rawCols)
+                schema.tables.add(tbl)
+                rawCols.forEach { schema.addColumn(tbl, it) }
             }
         }
     }
 
+    private fun isSchemaHeader(cells: List<String>): Boolean {
+        val c0 = cells[0].lowercase()
+        val c1 = cells[1].lowercase()
+        return (c0 == "coluna" || c0 == "column") && (c1 == "tipo" || c1 == "type")
+    }
+
     // Tabelas e colunas APENAS da cena atual (evita vazar esquema de salas anteriores).
-    private fun schemaOf(sceneLines: List<String>): Pair<Set<String>, Set<String>> {
-        val tables = LinkedHashSet<String>()
-        val columns = LinkedHashSet<String>()
+    // A ficha de /dados (`[TABELA] nome` seguida de `coluna | tipo`) liga cada coluna à sua tabela.
+    private fun schemaOf(sceneLines: List<String>): Schema {
+        val schema = Schema()
         var inSchemaTable = false
+        var relation: String? = null
         for (idx in sceneLines.indices) {
             val line = sceneLines[idx]
-            collectSignatures(line, tables, columns)
-            // Cabeçalhos de tabela seguidos imediatamente por separador `---+---` / `+---+`.
+            collectSignatures(line, schema)
+            val label = relationLabelRegex.find(line)
+            if (label != null) {
+                relation = label.groupValues[2]
+                schema.tables.add(label.groupValues[2])
+            }
             val cells = splitPipeCells(line)
             val nextLine = sceneLines.getOrNull(idx + 1).orEmpty()
             val followedBySep = separatorLineRegex.matches(nextLine) && ('-' in nextLine)
             when {
                 cells.size >= 2 && followedBySep -> {
-                    val c0 = cells[0].lowercase()
-                    val c1 = cells[1].lowercase()
-                    inSchemaTable = (c0 == "coluna" || c0 == "column") && (c1 == "tipo" || c1 == "type")
-                    if (!inSchemaTable) cells.forEach { addIdentifier(columns, it) }
+                    inSchemaTable = isSchemaHeader(cells)
+                    if (!inSchemaTable) cells.mapNotNull { identifierOrNull(it) }.forEach { schema.addColumn(null, it) }
                 }
                 !inSchemaTable || separatorLineRegex.matches(line) -> Unit
-                cells.size >= 2 -> addIdentifier(columns, cells[0])
+                cells.size >= 2 -> identifierOrNull(cells[0])?.let { schema.addColumn(relation, it) }
                 else -> inSchemaTable = false
             }
         }
-        return tables to columns
+        return schema
+    }
+
+    private fun sceneNamesOf(sceneLines: List<String>, schema: Schema): List<String> {
+        val out = LinkedHashSet<String>()
+        for (line in sceneLines) {
+            for (m in snakeNameRegex.findAll(line)) {
+                val name = m.value
+                if (name !in schema.columns && name !in schema.tables && name.length <= 30) out.add(name)
+            }
+        }
+        return out.toList().takeLast(6)
     }
 
     private fun roomBadgeOf(sceneLines: List<String>, mode: ScreenMode, isEnglish: Boolean): String {
@@ -327,7 +364,7 @@ object TerminalContextParser {
         val joinedTail = sceneLines.takeLast(35).joinToString("\n")
         val isEnglish = englishMarkers.any { it in joinedTail }
         val schemaMode = mode == ScreenMode.SQL || mode == ScreenMode.CRONOS || mode == ScreenMode.DEVOURER
-        val (tables, columns) = if (schemaMode) schemaOf(sceneLines) else emptySet<String>() to emptySet()
+        val schema = if (schemaMode) schemaOf(sceneLines) else Schema()
 
         val tailLower = joinedTail.lowercase()
         val hasLobo = "digite lobo" in tailLower || "type wolf" in tailLower
@@ -335,8 +372,8 @@ object TerminalContextParser {
         return Context(
             mode = mode,
             menuOptions = menuOptionsOf(sceneLines),
-            tables = tables.toList().take(8),
-            columns = columns.toList().take(20),
+            tables = schema.tables.toList().take(8),
+            columns = schema.columns.toList().take(20),
             hasDevorador = "devorador" in tailLower || "devourer" in tailLower,
             hasChefe = "chefe para entrar" in tailLower || "type boss to enter" in tailLower,
             hasLobo = hasLobo,
@@ -349,6 +386,8 @@ object TerminalContextParser {
             pager = isPagerPrompt(nonEmpty.lastOrNull().orEmpty()),
             pagerPage = pagerPosition(nonEmpty.lastOrNull().orEmpty()).first,
             pagerTotal = pagerPosition(nonEmpty.lastOrNull().orEmpty()).second,
+            tableColumns = schema.byTable.mapValues { it.value.toList() },
+            sceneNames = if (schemaMode) sceneNamesOf(sceneLines, schema) else emptyList(),
         )
     }
 
