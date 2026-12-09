@@ -4,7 +4,11 @@ Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam re
 
 ## [Não lançado]
 
+## [3.0.3] — 2026-12-09 (Operação Sonho Lúcido) · Android mobile-v3.0.4
+
 ### Android
+- A tela do terminal fica sempre no último ocorrido: a área de rolagem não pula mais para o topo quando o texto selecionável ganha foco, só o dedo do jogador a tira do fim e enviar um comando volta ao presente.
+- Barra de páginas das cenas com voltar, página atual e seguir (fechar na última).
 - Corrida no ciclo de vida do PostgreSQL embarcado corrigida: um `stop()` atrasado da Activity anterior não derruba mais o cluster da nova (causa do smoke do emulador falhando).
 - Importação de backup interrompida pelo sistema é desfeita na abertura seguinte, devolvendo a jornada anterior.
 - Sprites em pixel art da Oito e dos chefes no visor, tabuleiro tátil do mapa e páginas de cena com deslizar.

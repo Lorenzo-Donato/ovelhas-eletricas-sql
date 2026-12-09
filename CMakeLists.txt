@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(ovelhas_eletricas VERSION 3.0 LANGUAGES CXX)
+project(ovelhas_eletricas VERSION 3.0.3 LANGUAGES CXX)
 
 if(ANDROID AND DEFINED OVE_PG_INCLUDE_DIR AND DEFINED OVE_PG_LIBRARY)
     add_library(PostgreSQL::PostgreSQL UNKNOWN IMPORTED)
