@@ -126,10 +126,16 @@ static std::optional<int> lerOpcoes(int argc, char* argv[], bool& animar) {
 }
 
 int main(int argc, char* argv[]) {
+#ifdef _WIN32
+    // A UCRT recodifica std::cout no console usando LC_CTYPE como origem.
+    // Os textos do jogo já estão em UTF-8, inclusive antes de criar o Terminal.
+    std::setlocale(LC_CTYPE, ".UTF-8");
+#else
     std::setlocale(LC_CTYPE, "");
     if (MB_CUR_MAX == 1) {
         std::setlocale(LC_CTYPE, "C.UTF-8");
     }
+#endif
     std::string savePadrao = ".ovelhas-save";
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);

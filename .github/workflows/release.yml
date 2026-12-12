@@ -12,7 +12,9 @@ on:
       - 'jogar.cmd'
       - 'jogar.sh'
       - 'CMakeLists.txt'
+      - 'src/main.cpp'
       - 'src/terminal/**'
+      - 'tests/terminal_windows.py'
       - 'src/motor/trava_arquivo.cpp'
       - 'src/servidor_embutido.*'
       - 'src/sql/conexao.cpp'
@@ -95,6 +97,16 @@ jobs:
           findstr /c:"1/54 sinais" saida2.txt >nul || (type "%LOCALAPPDATA%\OvelhasEletricas\servidor.log" & exit /b 1)
           if exist "%LOCALAPPDATA%\OvelhasEletricas\servidor" (echo Diretorio temporario do PostgreSQL nao foi removido na retomada. & exit /b 1)
           del saida1.txt saida2.txt
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Confere arte e acentos no console interativo do Windows
+        shell: pwsh
+        run: |
+          python -m pip install pywinpty==3.1.2
+          python -X utf8 tests/terminal_windows.py ovelhas-eletricas-windows
 
       - uses: actions/upload-artifact@v5
         with:
