@@ -2,9 +2,11 @@
 
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import time
+from uuid import uuid4
 
 from winpty import Backend, PTY
 
@@ -78,7 +80,13 @@ def verificar(pacote, pasta_dados):
 
 
 if __name__ == "__main__":
-    # O runner pode definir TEMP com o nome curto do perfil (por exemplo, RUNNER~1).
-    # Use o mesmo diretório de trabalho do smoke test do pacote para o PostgreSQL.
-    with tempfile.TemporaryDirectory(prefix="ovelhas-console-", dir=os.environ.get("RUNNER_TEMP")) as pasta:
-        verificar(Path(sys.argv[1]).resolve(), Path(pasta))
+    # O initdb usa um token restrito no runner Windows. O diretório precisa
+    # herdar as permissões da pasta temporária do runner.
+    base = Path(os.environ.get("RUNNER_TEMP") or tempfile.gettempdir()).resolve()
+    pasta = base / f"ovelhas-console-{uuid4().hex}"
+    pasta.mkdir()
+    try:
+        verificar(Path(sys.argv[1]).resolve(), pasta)
+    finally:
+        if pasta.resolve() == pasta:
+            shutil.rmtree(pasta)
