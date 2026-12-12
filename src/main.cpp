@@ -31,6 +31,21 @@ std::string ambiente(const char* nome, std::string_view padrao) {
     return std::string(padrao);
 }
 
+void configurarTerminal() {
+#ifdef _WIN32
+    // A UCRT recodifica std::cout no console usando LC_CTYPE como origem.
+    // Os textos do jogo já estão em UTF-8, inclusive antes de criar o Terminal.
+    std::setlocale(LC_CTYPE, ".UTF-8");
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+#else
+    std::setlocale(LC_CTYPE, "");
+    if (MB_CUR_MAX == 1) {
+        std::setlocale(LC_CTYPE, "C.UTF-8");
+    }
+#endif
+}
+
 #ifdef _WIN32
 // Com dois cliques, a janela fecharia antes de o jogador ler o erro.
 void esperarAntesDeFechar() {
@@ -126,20 +141,9 @@ static std::optional<int> lerOpcoes(int argc, char* argv[], bool& animar) {
 }
 
 int main(int argc, char* argv[]) {
-#ifdef _WIN32
-    // A UCRT recodifica std::cout no console usando LC_CTYPE como origem.
-    // Os textos do jogo já estão em UTF-8, inclusive antes de criar o Terminal.
-    std::setlocale(LC_CTYPE, ".UTF-8");
-#else
-    std::setlocale(LC_CTYPE, "");
-    if (MB_CUR_MAX == 1) {
-        std::setlocale(LC_CTYPE, "C.UTF-8");
-    }
-#endif
+    configurarTerminal();
     std::string savePadrao = ".ovelhas-save";
 #ifdef _WIN32
-    SetConsoleOutputCP(CP_UTF8);
-    SetConsoleCP(CP_UTF8);
     // No pacote, o progresso fica na pasta do usuário e sobrevive à troca de versão.
     if (executavelEmPacote()) {
         std::error_code erro;

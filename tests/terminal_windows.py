@@ -19,11 +19,13 @@ def esperar(terminal, marcador):
             break
         if marcador in saida:
             return saida
+        if "Pressione Enter para fechar." in saida:
+            break
         time.sleep(0.05)
     raise AssertionError(f"{marcador!r} não apareceu no console:\n{saida}")
 
 
-def sair(terminal):
+def aguardar_saida(terminal):
     limite = time.monotonic() + 15
     while terminal.isalive() and time.monotonic() < limite:
         try:
@@ -31,7 +33,6 @@ def sair(terminal):
         except EOFError:
             break
         time.sleep(0.05)
-    assert terminal.get_exitstatus() == 0, "O pacote não encerrou normalmente."
 
 
 def verificar(pacote, pasta_dados):
@@ -47,8 +48,8 @@ def verificar(pacote, pasta_dados):
     terminal.spawn(str(sistema / "cmd.exe"), cmdline=' /d /c "chcp 850 >nul & jogar.cmd"',
                    cwd=str(pacote), env=bloco)
 
-    menu = esperar(terminal, "guia abre o Caderno SQL.")
     try:
+        menu = esperar(terminal, "guia abre o Caderno SQL.")
         for trecho in (
             "Preparando o banco da vigília...",
             "'-m-m-'",
@@ -61,14 +62,23 @@ def verificar(pacote, pasta_dados):
         esperar(terminal, "Enter para Normal ou voltar >")
         terminal.write("voltar\r")
         esperar(terminal, "estação>")
+    except AssertionError as erro:
+        log = pasta_dados / "OvelhasEletricas" / "servidor.log"
+        if log.is_file():
+            erro.add_note(log.read_text(encoding="utf-8", errors="replace"))
+        raise
     finally:
-        terminal.write("sair\r")
-        sair(terminal)
+        if terminal.isalive():
+            terminal.write("sair\r")
+            aguardar_saida(terminal)
 
+    assert terminal.get_exitstatus() == 0, "O pacote não encerrou normalmente."
     assert not (pasta_dados / "OvelhasEletricas" / "servidor").exists()
     print("Console do pacote OK (CP850 inicial, arte, acentos, entrada Unicode e limpeza).")
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="ovelhas-console-") as pasta:
+    # O runner pode definir TEMP com o nome curto do perfil (por exemplo, RUNNER~1).
+    # Use o mesmo diretório de trabalho do smoke test do pacote para o PostgreSQL.
+    with tempfile.TemporaryDirectory(prefix="ovelhas-console-", dir=os.environ.get("RUNNER_TEMP")) as pasta:
         verificar(Path(sys.argv[1]).resolve(), Path(pasta))
