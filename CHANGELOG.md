@@ -4,6 +4,12 @@ Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam re
 
 ## [Não lançado]
 
+## [3.2.1] — 2026-12-12
+
+### Windows
+- Corrige os acentos no console aberto pelo `jogar.cmd` e pelo executável do pacote.
+- O empacotamento agora testa a arte, os acentos e a digitação em um console interativo com a página de código inicial 850.
+
 ## [3.2.0] — 2026-12-09 (Operação Bancada Tátil)
 
 ### Android
