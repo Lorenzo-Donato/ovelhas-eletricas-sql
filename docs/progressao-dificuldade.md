@@ -161,7 +161,7 @@ Em **Setores expostos**, o objetivo devolve `sector_id` e `head_id` dos setores 
 
 Em **Dois testes para um sino** e **Marca na escada**, o painel apresenta os valores reais, separando alterações pendentes de estado confirmado. Nenhuma leitura automática ocupa o intervalo entre `BEGIN` e `SET TRANSACTION`. Para ver por que a ordem importa, consulte [SET TRANSACTION no PostgreSQL](https://www.postgresql.org/docs/17/sql-set-transaction.html).
 
-O Pasto já tem exercícios próprios: o Eco de A pede `DISTINCT`, o Eco de B pede `LIKE` com `BETWEEN` numa view e o Eco de C combina contas com `DATE`, `NULL` e `IS NULL`. As próximas revisões pedagógicas incluem prática obrigatória de semijunção na Estação, explicações adicionais em outros chefes, e a auditoria manual de dificuldade e narrativa das 54 missões.
+O Pasto já tem exercícios próprios: o Eco de A pede `DISTINCT`, o Eco de B pede `LIKE` com `BETWEEN` numa view e o Eco de C combina contas com `DATE`, `NULL` e `IS NULL`. As próximas revisões pedagógicas incluem prática obrigatória de semijunção na Estação, explicações adicionais em outros chefes, e a auditoria manual de dificuldade e narrativa das 90 missões.
 
 ## 10. Da patrulha à recursão
 

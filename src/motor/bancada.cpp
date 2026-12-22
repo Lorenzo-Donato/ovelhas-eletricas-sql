@@ -78,16 +78,10 @@ std::string montarRoteiroAprovado(const Rascunho& r) {
     if (r.comandos.empty()) {
         return r.ultimoEnvio;
     }
-    std::string roteiro;
-    for (const auto& cmd : r.comandos) {
-        const std::size_t extra = cmd.size() + (roteiro.empty() ? 0 : 1);
-        if (roteiro.size() + extra > limiteSql) {
-            break;
-        }
-        if (!roteiro.empty()) {
-            roteiro += '\n';
-        }
-        roteiro += cmd;
+    std::string roteiro = r.comandos.front();
+    for (std::size_t i = 1; i < r.comandos.size(); ++i) {
+        roteiro += '\n';
+        roteiro += r.comandos[i];
     }
     return roteiro;
 }

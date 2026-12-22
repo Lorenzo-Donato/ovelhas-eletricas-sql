@@ -76,6 +76,21 @@ void recusarSaveCorrompido() {
     std::stringstream acimaDoLimite;
     escreverJornada(acimaDoLimite, j);
     conferir(recusado(acimaDoLimite.str()), "O campo SQL acima do limite deve ser recusado na leitura.");
+
+    std::istringstream legado("ovelhas-1\n9\n-\n");
+    auto concluida = lerJornada(legado);
+    const LicaoId reparos{'I' - 'A', Grau::vigilia};
+    auto& roteiro = concluida.bancada(reparos).solucaoAprovada;
+    roteiro.assign(limiteHistorico, 'x');
+    roteiro.append(limiteComandos - 1, '\n');
+    std::stringstream maximo;
+    escreverJornada(maximo, concluida);
+    conferir(lerJornada(maximo).bancada(reparos).solucaoAprovada == roteiro,
+             "A solução deve comportar o histórico e todos os separadores.");
+    roteiro += 'x';
+    std::stringstream excessivo;
+    escreverJornada(excessivo, concluida);
+    conferir(recusado(excessivo.str()), "O save deve recusar uma solução maior que o roteiro máximo.");
 }
 
 void migrarVersaoDois() {

@@ -390,7 +390,7 @@ std::string oficinaAlternativa() {
     // pertencem a RX. Inclui fornecedor e categoria sem peças, fronteiras 79/80/81 em saida_w, divisão não exata e 6 chars.
     return std::string(estruturaOficina)
         + "INSERT INTO fornecedores VALUES (1,'Brisa'),(17,'Cobre'),(43,'Lume'),(59,'Norte');"
-          "INSERT INTO categorias VALUES (1,'TX',5),(2,'AUX',4),(31,'RX',3),(44,'VAZIA',7);"
+          "INSERT INTO categorias VALUES (1,'TX',6),(2,'AUX',3),(31,'RX',6),(44,'VAZIA',7);"
           "INSERT INTO pecas VALUES "
           "('KP208X',43,31,3,130,80),"
           "('MD412',43,31,2,115,92),"
@@ -430,12 +430,16 @@ std::string oficinaProcedural(std::uint32_t semente) {
     const int n3 = 100 + static_cast<int>(rng() % 300);
     const int n4 = 400 + static_cast<int>(rng() % 300);
     const int n5 = 700 + static_cast<int>(rng() % 200);
+    // Lume fornece tanto RX quanto TX. A tarifa compartilhada não identifica a categoria.
+    const auto tarifaRxTx = std::to_string(4 + rng() % 6);
+    const auto tarifaAux = std::to_string(1 + rng() % 3);
     std::string sql = std::string(estruturaOficina)
         + "INSERT INTO fornecedores VALUES (" + std::to_string(fBrisa) + ",'Brisa'),("
         + std::to_string(fLume) + ",'Lume'),(" + std::to_string(fCobre) + ",'Cobre'),("
         + std::to_string(fNorte) + ",'Norte');"
-        + "INSERT INTO categorias VALUES (" + std::to_string(cTx) + ",'TX',5),("
-        + std::to_string(cRx) + ",'RX',3),(" + std::to_string(cAux) + ",'AUX',4),("
+        + "INSERT INTO categorias VALUES (" + std::to_string(cTx) + ",'TX'," + tarifaRxTx + "),("
+        + std::to_string(cRx) + ",'RX'," + tarifaRxTx + "),("
+        + std::to_string(cAux) + ",'AUX'," + tarifaAux + "),("
         + std::to_string(cVazia) + ",'VAZIA',7);"
         + "INSERT INTO pecas VALUES "
         + "('KP" + std::to_string(n1) + "X'," + std::to_string(fLume) + "," + std::to_string(cRx) + "," + std::to_string(q1) + "," + std::to_string(ent1) + ",80),"

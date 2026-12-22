@@ -4,6 +4,13 @@ Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam re
 
 ## [Não lançado]
 
+## [4.1.2] — 2026-12-22 (Estabilização no desktop e Android)
+
+- A bancada preserva o roteiro aprovado completo, com até 384 KiB de comandos mais os separadores. O formato de save continua sendo `ovelhas-17` e mantém a leitura dos saves anteriores.
+- A Oficina varia e compartilha tarifas entre categorias nos conjuntos alternativo e procedural. D Pulso e E Faísca agora rejeitam o uso de `tarifa = 3` para identificar a categoria RX.
+- A matriz de testes das 90 missões exige o motivo exato de cada rejeição, inclusive com o terceiro conjunto de dados ativo.
+- A documentação de progressão e os exemplos de médias da curadoria foram corrigidos.
+
 ## [4.1.1] — 2026-12-22 (Estabilização de Validação, `/explicacao` e Persistência)
 
 ### `/explicacao` e Persistência (`ovelhas-17`)
