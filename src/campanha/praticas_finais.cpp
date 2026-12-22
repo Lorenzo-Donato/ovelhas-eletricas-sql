@@ -143,8 +143,8 @@ const std::array<Pratica, 18>& praticasFinais() {
           "From sheep, select name with WHERE charge > (SELECT AVG(charge) FROM sheep)."},
          {"A subconsulta (SELECT AVG(carga) FROM ovelhas) adapta-se automaticamente a qualquer conjunto de dados sem fixar um número médio na consulta.",
           "The subquery (SELECT AVG(charge) FROM sheep) adapts automatically to any dataset without hardcoding a numeric average."},
-         {"As baterias acima da média alimentam o relógio de reserva.",
-          "Above-average batteries power the spare clock."},
+         {"As baterias acima da média alimentam o relógio de reserva. Com as leituras calibradas, na Vigília você volta ao painel de transações da sala L para desfazer só parte de um bloco com SAVEPOINT e ROLLBACK TO.",
+          "Above-average batteries power the spare clock. With the readings calibrated, in Vigil you return to room L's transaction panel to undo only part of a block with SAVEPOINT and ROLLBACK TO."},
          "SELECT nome FROM ovelhas WHERE carga > (SELECT AVG(carga) FROM ovelhas);"},
 
         // N Faísca (CTE / WITH com filtro)
@@ -305,8 +305,8 @@ const std::array<Pratica, 18>& praticasFinais() {
           "Join parts p, categories c, and suppliers f, group by f.id, f.name, and project f.name, SUM(p.quantity * (c.rate + CASE WHEN p.output_w >= 80 THEN 2 ELSE 0 END))."},
          {"O INNER JOIN omite fornecedores sem peças, o CASE aplica o bônus inclusive na fronteira exata 80 W, e multiplicar pela quantidade soma o pagamento total do lote.",
           "INNER JOIN omits suppliers with no parts, CASE awards the bonus at the exact 80 W boundary, and multiplying by quantity totals each batch's pay."},
-         {"Os créditos da ronda chegam com o bônus de cada lote.",
-          "Patrol credits arrive with every batch bonus accounted for."},
+         {"Os créditos da ronda chegam com o bônus de cada lote. Agora seguimos para os enlaces direcionados do Farol — primeiro em dois saltos fixos no Pulso e depois em qualquer profundidade na Vigília.",
+          "Patrol credits arrive with every batch bonus accounted for. Next we move to the Lighthouse's directed links—first two fixed hops in Pulse, then arbitrary depth in Vigil."},
          "SELECT f.nome, SUM(p.quantidade * (c.tarifa + CASE WHEN p.saida_w >= 80 THEN 2 ELSE 0 END)) FROM pecas p JOIN categorias c ON c.id=p.categoria_id JOIN fornecedores f ON f.id=p.fornecedor_id GROUP BY f.id,f.nome;"},
 
         // R Pulso (Autojunção em enlaces — exatamente dois saltos + DISTINCT)
@@ -323,8 +323,8 @@ const std::array<Pratica, 18>& praticasFinais() {
           "Join links a JOIN links b ON b.origin = a.destination WHERE a.origin = 'lighthouse' and project DISTINCT b.destination."},
          {"A autojunção caminha exatamente dois enlaces (farol -> a.destino -> b.destino) e DISTINCT elimina duplicatas quando dois caminhos distintos chegam ao mesmo destino.",
           "The self-join walks exactly two hops (lighthouse -> a.destination -> b.destination) and DISTINCT removes duplicates when two paths converge on the same node."},
-         {"A segunda torre devolve o sinal antes do amanhecer.",
-          "The second tower returns the signal before dawn."},
+         {"A segunda torre devolve o sinal antes do amanhecer. Uma autojunção fixa percorre exatamente dois enlaces; na Vigília, WITH RECURSIVE repete esse mesmo JOIN quantos saltos forem necessários sem travar em ciclos.",
+          "The second tower returns the signal before dawn. A fixed self-join walks exactly two links; in Vigil, WITH RECURSIVE repeats that same JOIN for as many hops as needed without looping forever."},
          "SELECT DISTINCT b.destino FROM enlaces a JOIN enlaces b ON b.origem=a.destino WHERE a.origem='farol';"},
     }};
     return lista;

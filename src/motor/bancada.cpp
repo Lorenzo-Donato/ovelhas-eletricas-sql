@@ -73,6 +73,59 @@ AnaliseRoteiro analisarResultados(const std::vector<Resultado>& resultados) {
     }
     return analise;
 }
+
+std::string montarRoteiroAprovado(const Rascunho& r) {
+    if (r.comandos.empty()) {
+        return r.ultimoEnvio;
+    }
+    std::string roteiro;
+    for (const auto& cmd : r.comandos) {
+        const std::size_t extra = cmd.size() + (roteiro.empty() ? 0 : 1);
+        if (roteiro.size() + extra > limiteSql) {
+            break;
+        }
+        if (!roteiro.empty()) {
+            roteiro += '\n';
+        }
+        roteiro += cmd;
+    }
+    return roteiro;
+}
+
+void registrarEnvioDml(Rascunho& rascunho, Tentativa& t, const std::string& sql,
+                       PGTransactionStatusType estadoAntes, PGTransactionStatusType estadoDepois,
+                       bool conformesAntes) {
+    const auto analise = analisarResultados(t.resultados);
+    // No protocolo simples do PostgreSQL, várias instruções sem COMMIT explícito rodam numa
+    // transação implícita: um erro desfaz tudo o que veio antes, sem deixar efeito parcial.
+    const bool desfeitoSemEfeito =
+        estadoAntes == PQTRANS_IDLE && estadoDepois == PQTRANS_IDLE
+        && analise.houveErro && !analise.houveCommitAntesDoErro;
+    if (desfeitoSemEfeito) {
+        if (analise.houveSucesso) {
+            t.alertas.push_back(mensagem(
+                "O erro desfez a transação implícita deste envio: nenhuma alteração anterior foi gravada.",
+                "The error rolled back this submission's implicit transaction: none of its earlier changes were kept."));
+        }
+        return;
+    }
+    if (rascunho.comandos.empty()) {
+        rascunho.idioma = idiomaAtual() == Idioma::ingles ? IdiomaBancada::ingles : IdiomaBancada::portugues;
+    }
+    rascunho.comandos.push_back(sql);
+    if (analise.houveErro && (analise.houveCommitAntesDoErro || analise.houveSucesso)) {
+        t.alertas.push_back(estadoDepois == PQTRANS_INERROR
+            ? mensagem("Efeito parcial: parte do roteiro executou antes do erro e a transação ficou abortada. Use ROLLBACK ou ROLLBACK TO para recuperar.",
+                       "Partial effect: part of the script ran before the error and the transaction is now aborted. Use ROLLBACK or ROLLBACK TO to recover.")
+            : mensagem("Efeito parcial: instruções já confirmadas com COMMIT neste envio alteraram a bancada antes do erro. Use /reiniciar se quiser voltar ao estado inicial.",
+                       "Partial effect: statements already committed in this submission changed the workbench before the error. Use /reset to restore the initial state."));
+    }
+    if (contemFuncoesVolateis(sql, conformesAntes)) {
+        t.alertas.push_back(mensagem(
+            "Este envio usa funções que variam entre execuções (como random() ou relógio). Se a bancada for retomada depois, os valores gerados podem diferir.",
+            "This submission uses functions that vary across runs (such as random() or clock values). If the console is resumed later, generated values may differ."));
+    }
+}
 }
 
 BancadaSql::BancadaSql(std::string_view conexao, Jornada& jornada, LicaoId id)
@@ -141,37 +194,11 @@ Tentativa BancadaSql::enviar(std::string sql) {
     }
     if (missao_.consulta) {
         estatistica_.conferir(t.venceu);
-    } else {
-        const auto analise = analisarResultados(t.resultados);
-        // No protocolo simples do PostgreSQL, várias instruções sem COMMIT explícito rodam numa
-        // transação implícita: um erro desfaz tudo o que veio antes, sem deixar efeito parcial.
-        const bool desfeitoSemEfeito =
-            estadoAntes == PQTRANS_IDLE && estadoDepois == PQTRANS_IDLE
-            && analise.houveErro && !analise.houveCommitAntesDoErro;
-        if (desfeitoSemEfeito) {
-            if (analise.houveSucesso) {
-                t.alertas.push_back(mensagem(
-                    "O erro desfez a transação implícita deste envio: nenhuma alteração anterior foi gravada.",
-                    "The error rolled back this submission's implicit transaction: none of its earlier changes were kept."));
-            }
-        } else {
-            if (rascunho_.comandos.empty()) {
-                rascunho_.idioma = idiomaAtual() == Idioma::ingles ? IdiomaBancada::ingles : IdiomaBancada::portugues;
-            }
-            rascunho_.comandos.push_back(sql);
-            if (analise.houveErro && (analise.houveCommitAntesDoErro || analise.houveSucesso)) {
-                t.alertas.push_back(estadoDepois == PQTRANS_INERROR
-                    ? mensagem("Efeito parcial: parte do roteiro executou antes do erro e a transação ficou abortada. Use ROLLBACK ou ROLLBACK TO para recuperar.",
-                               "Partial effect: part of the script ran before the error and the transaction is now aborted. Use ROLLBACK or ROLLBACK TO to recover.")
-                    : mensagem("Efeito parcial: instruções já confirmadas com COMMIT neste envio alteraram a bancada antes do erro. Use /reiniciar se quiser voltar ao estado inicial.",
-                               "Partial effect: statements already committed in this submission changed the workbench before the error. Use /reset to restore the initial state."));
-            }
-            if (contemFuncoesVolateis(sql, conformesAntes)) {
-                t.alertas.push_back(mensagem(
-                    "Este envio usa funções que variam entre execuções (como random() ou relógio). Se a bancada for retomada depois, os valores gerados podem diferir.",
-                    "This submission uses functions that vary across runs (such as random() or clock values). If the console is resumed later, generated values may differ."));
-            }
+        if (t.venceu) {
+            rascunho_.solucaoAprovada = sql;
         }
+    } else {
+        registrarEnvioDml(rascunho_, t, sql, estadoAntes, estadoDepois, conformesAntes);
     }
     rascunho_.ultimoEnvio = std::move(sql);
     return t;
@@ -192,6 +219,9 @@ Tentativa BancadaSql::checar() {
     exigirConexao();
     if (!missao_.consulta) {
         estatistica_.conferir(t.venceu);
+        if (t.venceu) {
+            rascunho_.solucaoAprovada = montarRoteiroAprovado(rascunho_);
+        }
     }
     return t;
 }

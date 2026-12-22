@@ -232,12 +232,13 @@ FluxoSala mostrarExplicacaoVitoria(Partida& p, BancadaSql& b, std::string_view, 
     }
     const auto& m = b.missao();
     const bool conformes = b.laboratorio().stringsConformes();
+    const auto& solucao = b.rascunho().solucaoAprovada;
     p.terminal.titulo(texto("Revisão do objetivo", "Objective review"));
     p.terminal.paragrafo(m.objetivo);
-    if (!b.rascunho().ultimoEnvio.empty()) {
+    if (!solucao.empty()) {
         p.terminal.titulo(texto("Como sua solução funcionou", "How your solution worked"));
-        std::cout << '\n' << limpo(b.rascunho().ultimoEnvio, true) << '\n';
-        const auto analise = explicarSolucaoJogador(b.rascunho().ultimoEnvio, m.exemplo, m.consulta, conformes);
+        std::cout << '\n' << limpo(solucao, true) << '\n';
+        const auto analise = explicarSolucaoJogador(solucao, m.exemplo, m.consulta, conformes);
         p.terminal.paragrafo(analise.resumo);
         for (const auto& op : analise.operacoes) {
             p.terminal.paragrafo("• " + op, 2);
@@ -245,10 +246,14 @@ FluxoSala mostrarExplicacaoVitoria(Partida& p, BancadaSql& b, std::string_view, 
         for (const auto& dest : analise.destaques) {
             p.terminal.paragrafo("★ " + dest, 2);
         }
+    } else {
+        p.terminal.paragrafo(texto(
+            "Esta missão foi concluída antes de o save registrar a solução aprovada. Resolva novamente para analisar o seu SQL aprovado.",
+            "This mission was cleared before the save stored approved solutions. Solve it again to analyze your approved SQL."), 2);
     }
     p.terminal.titulo(texto("Modelo de referência", "Reference model"));
     mostrarModelo(p, m);
-    const auto alternativas = analisarAlternativasSql(b.rascunho().ultimoEnvio, m.exemplo, m.consulta, conformes);
+    const auto alternativas = analisarAlternativasSql(solucao, m.exemplo, m.consulta, conformes);
     if (!alternativas.empty()) {
         p.terminal.titulo(texto("Outras formas de resolver e trade-offs (heurístico)", "Alternative approaches & trade-offs (heuristic)"));
         p.terminal.paragrafo(texto(

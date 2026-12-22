@@ -119,7 +119,7 @@ void migrarVersaoTres() {
     std::stringstream regravado;
     escreverJornada(regravado, j);
     const auto reaberto = lerJornada(regravado);
-    conferir(regravado.str().starts_with("ovelhas-16\n") && reaberto.selecao == primeiraNova
+    conferir(regravado.str().starts_with("ovelhas-17\n") && reaberto.selecao == primeiraNova
                  && reaberto.consultasResolvidas() == 9,
              "O save atualizado deve manter sessões da Bancada de Bolso.");
 }
@@ -1142,14 +1142,22 @@ void conferirCodeFreeze() {
 
         std::stringstream ss;
         escreverJornada(ss, j);
-        conferir(ss.str().starts_with("ovelhas-16\n"), "O formato atual de save deve ser ovelhas-16.");
+        conferir(ss.str().starts_with("ovelhas-17\n"), "O formato atual de save deve ser ovelhas-17.");
         const auto reaberta = lerJornada(ss);
         conferir(reaberta.bancada(reparos).idioma == IdiomaBancada::ingles
                      && reaberta.bancada(painel).idioma == IdiomaBancada::portugues
                      && reaberta.bancada({0, Grau::vigilia}).idioma == IdiomaBancada::legado,
-                 "ovelhas-16 deve preservar o idioma de cada bancada individualmente.");
+                 "ovelhas-17 deve preservar o idioma de cada bancada individualmente.");
 
-        auto v15 = ss.str().substr(0, ss.str().rfind("exploracao "));
+        auto v16 = ss.str().substr(0, ss.str().rfind("solucoes "));
+        v16.replace(0, std::string_view("ovelhas-17").size(), "ovelhas-16");
+        std::istringstream entradaV16(v16);
+        const auto migradaV16 = lerJornada(entradaV16);
+        conferir(migradaV16.bancada(reparos).idioma == IdiomaBancada::ingles
+                     && migradaV16.bancada({0, Grau::vigilia}).solucaoAprovada.empty(),
+                 "Saves ovelhas-16 devem abrir normalmente com solucaoAprovada vazia.");
+
+        auto v15 = v16.substr(0, v16.rfind("exploracao "));
         v15.replace(0, std::string_view("ovelhas-16").size(), "ovelhas-15");
         std::istringstream entradaV15(v15);
         const auto migradaV15 = lerJornada(entradaV15);
@@ -1286,18 +1294,23 @@ void conferirSaveV16EExploracao() {
              "Repetir um contrato já concluído não deve duplicar recompensa.");
     conferir(j.registrarContrato(3) && j.segredosDescobertos() == 2 && j.concluiuContrato(0) && j.concluiuContrato(3),
              "Jornada deve registrar contratos individualmente e contar segredos.");
+    j.stats({0, Grau::vigilia}).conferir(true);
+    j.bancada({0, Grau::vigilia}).ultimoEnvio = "SELECT nome FROM ovelhas;";
+    j.bancada({0, Grau::vigilia}).solucaoAprovada = "SELECT o.nome, o.carga FROM ovelhas o;";
     std::stringstream ss;
     escreverJornada(ss, j);
     const auto reaberta = lerJornada(ss);
     conferir(reaberta.perfilInicial == 2 && reaberta.concluiuPrologo
                  && reaberta.segredosDescobertos() == 2
-                 && reaberta.concluiuContrato(0) && reaberta.concluiuContrato(3) && !reaberta.concluiuContrato(1),
-             "Save ovelhas-16 deve persistir perfil inicial, prólogo e contratos de exploração.");
+                 && reaberta.concluiuContrato(0) && reaberta.concluiuContrato(3) && !reaberta.concluiuContrato(1)
+                 && reaberta.bancada({0, Grau::vigilia}).ultimoEnvio == "SELECT nome FROM ovelhas;"
+                 && reaberta.bancada({0, Grau::vigilia}).solucaoAprovada == "SELECT o.nome, o.carga FROM ovelhas o;",
+             "Save ovelhas-17 deve persistir exploração e manter solucaoAprovada separada de ultimoEnvio.");
     // Corrupção no bloco exploracao deve ser rejeitada.
     auto corrompido = ss.str();
     const auto pos = corrompido.rfind("exploracao ");
-    conferir(pos != std::string::npos, "ovelhas-16 deve gravar o bloco exploracao.");
-    corrompido.replace(pos, std::string::npos, "exploracao 9 1 0 0 0 0 0 0\n");
+    conferir(pos != std::string::npos, "ovelhas-17 deve gravar o bloco exploracao.");
+    corrompido.replace(pos, std::string::npos, "exploracao 9 1 0 0 0 0 0 0\nsolucoes 0\n");
     std::istringstream ruim(corrompido);
     bool falhou = false;
     try {
@@ -1305,7 +1318,20 @@ void conferirSaveV16EExploracao() {
     } catch (const std::runtime_error&) {
         falhou = true;
     }
-    conferir(falhou, "Save ovelhas-16 com perfilInicial fora de 0..3 deve ser rejeitado.");
+    conferir(falhou, "Save ovelhas-17 com perfilInicial fora de 0..3 deve ser rejeitado.");
+    // Corrupção no bloco solucoes (solucaoAprovada em sala não resolvida) deve ser rejeitada.
+    auto solCorrompida = ss.str();
+    const auto posSol = solCorrompida.rfind("solucoes ");
+    conferir(posSol != std::string::npos, "ovelhas-17 deve gravar o bloco solucoes.");
+    solCorrompida.replace(posSol, std::string::npos, "solucoes 1\n1 0 \"SELECT 1;\"\n");
+    std::istringstream ruimSol(solCorrompida);
+    bool falhouSol = false;
+    try {
+        (void)lerJornada(ruimSol);
+    } catch (const std::runtime_error&) {
+        falhouSol = true;
+    }
+    conferir(falhouSol, "Save ovelhas-17 não pode aceitar solucaoAprovada para missão ainda não vencida.");
 }
 
 int main() {

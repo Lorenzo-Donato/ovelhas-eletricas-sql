@@ -257,8 +257,8 @@ const std::array<Pratica, 18>& praticasInicio() {
           "From parts, select code and ROUND(100.0 * (input_w - output_w) / input_w, 1)."},
          {"O literal 100.0 promove a expressão para numeric antes da divisão por entrada_w, evitando o truncamento inteiro e gerando a porcentagem exata.",
           "The literal 100.0 promotes the expression to numeric before dividing by input_w, avoiding integer truncation and yielding the exact percentage."},
-         {"A peça de maior perda ganha uma fita para revisão.",
-          "The part with the greatest loss gets a service ribbon."},
+         {"A peça de maior perda ganha uma fita para revisão. Agora que você já leu e mediu a tabela pecas (que protege entrada_w com CHECK > 0), na Vigília você vai criar a estrutura de baias com CREATE TABLE e validar com /checar.",
+          "The part with the greatest loss gets a service ribbon. Now that you have read and measured parts (which guards input_w with CHECK > 0), in Vigil you will create the pens table with CREATE TABLE and verify with /check."},
          "SELECT codigo, ROUND(100.0 * (entrada_w-saida_w)/entrada_w,1) FROM pecas;"},
 
         // H Faísca (Beecrowd 2609 — SUM + GROUP BY por categoria)
@@ -293,8 +293,8 @@ const std::array<Pratica, 18>& praticasInicio() {
           "From parts, compute ROUND(SUM(output_w * quantity)::numeric / SUM(quantity), 2)."},
          {"A conversão ::numeric impede que SUM(...)/SUM(...) faça divisão inteira, e ROUND(..., 2) formata a média ponderada com duas casas decimais.",
           "Casting with ::numeric prevents SUM(...)/SUM(...) from doing integer division, and ROUND(..., 2) formats the weighted mean to two decimals."},
-         {"O ponteiro para de oscilar quando os lotes maiores entram na conta.",
-          "The needle settles when the larger batches are counted."},
+         {"O ponteiro para de oscilar quando os lotes maiores entram na conta. Nas duas etapas anteriores você consultou relações por categoria_id; na Vigília você passa a impor essa integridade com ALTER TABLE, UNIQUE e FOREIGN KEY.",
+          "The needle settles when the larger batches are counted. In the last two steps you queried links via category_id; in Vigil you enforce that integrity with ALTER TABLE, UNIQUE and FOREIGN KEY."},
          "SELECT ROUND(SUM(saida_w * quantidade)::numeric / SUM(quantidade), 2) FROM pecas;"},
 
         // I Faísca (DML / INSERT — preparação direta para I Vigília)
@@ -386,16 +386,18 @@ std::string oficinaPrincipal() {
 
 std::string oficinaAlternativa() {
     // IDs embaralhados e não sequenciais: fornecedor_id=1 é Brisa (não Lume!), categoria_id=1 é TX (não RX!).
-    // Inclui fornecedor e categoria sem peças, fronteiras 79/80/81 em saida_w, divisão não exata e código de 6 chars.
+    // Quebra a correlação entre prefixo do código e categoria: RX909/RX404 pertencem a TX, enquanto KP208X/MD412/LT305
+    // pertencem a RX. Inclui fornecedor e categoria sem peças, fronteiras 79/80/81 em saida_w, divisão não exata e 6 chars.
     return std::string(estruturaOficina)
         + "INSERT INTO fornecedores VALUES (1,'Brisa'),(17,'Cobre'),(43,'Lume'),(59,'Norte');"
           "INSERT INTO categorias VALUES (1,'TX',5),(2,'AUX',4),(31,'RX',3),(44,'VAZIA',7);"
           "INSERT INTO pecas VALUES "
-          "('RX001',43,31,3,130,80),"
-          "('TX014',43,1,2,110,79),"
-          "('RX025',17,31,5,150,111),"
-          "('AX077B',1,2,4,90,81),"
-          "('TX099',17,1,1,120,60);";
+          "('KP208X',43,31,3,130,80),"
+          "('MD412',43,31,2,115,92),"
+          "('RX909',43,1,2,110,79),"
+          "('LT305',17,31,5,150,111),"
+          "('AX077',1,2,4,90,81),"
+          "('RX404',17,1,1,120,60);";
 }
 
 std::string oficinaProcedural(std::uint32_t semente) {
@@ -420,8 +422,14 @@ std::string oficinaProcedural(std::uint32_t semente) {
     const int q2 = 1 + static_cast<int>(rng() % 4);
     const int q3 = 3 + static_cast<int>(rng() % 6);
     const int q4 = 2 + static_cast<int>(rng() % 5);
+    const int q5 = 2 + static_cast<int>(rng() % 3);
     const int ent1 = 125 + static_cast<int>(rng() % 17);
     const int ent2 = 107 + static_cast<int>(rng() % 19);
+    const int n1 = 200 + static_cast<int>(rng() % 300);
+    const int n2 = 500 + static_cast<int>(rng() % 300);
+    const int n3 = 100 + static_cast<int>(rng() % 300);
+    const int n4 = 400 + static_cast<int>(rng() % 300);
+    const int n5 = 700 + static_cast<int>(rng() % 200);
     std::string sql = std::string(estruturaOficina)
         + "INSERT INTO fornecedores VALUES (" + std::to_string(fBrisa) + ",'Brisa'),("
         + std::to_string(fLume) + ",'Lume'),(" + std::to_string(fCobre) + ",'Cobre'),("
@@ -430,11 +438,12 @@ std::string oficinaProcedural(std::uint32_t semente) {
         + std::to_string(cRx) + ",'RX',3),(" + std::to_string(cAux) + ",'AUX',4),("
         + std::to_string(cVazia) + ",'VAZIA',7);"
         + "INSERT INTO pecas VALUES "
-        + "('RX001'," + std::to_string(fLume) + "," + std::to_string(cRx) + "," + std::to_string(q1) + "," + std::to_string(ent1) + ",80),"
-        + "('TX014'," + std::to_string(fLume) + "," + std::to_string(cTx) + "," + std::to_string(q2) + "," + std::to_string(ent2) + ",79),"
-        + "('RX025'," + std::to_string(fCobre) + "," + std::to_string(cRx) + "," + std::to_string(q3) + ",150,111),"
-        + "('AX077B'," + std::to_string(fBrisa) + "," + std::to_string(cAux) + "," + std::to_string(q4) + ",95,81),"
-        + "('TX099'," + std::to_string(fCobre) + "," + std::to_string(cTx) + ",1,120,60);";
+        + "('KP" + std::to_string(n1) + "X'," + std::to_string(fLume) + "," + std::to_string(cRx) + "," + std::to_string(q1) + "," + std::to_string(ent1) + ",80),"
+        + "('MD" + std::to_string(n2) + "'," + std::to_string(fLume) + "," + std::to_string(cRx) + "," + std::to_string(q5) + ",115,92),"
+        + "('RX" + std::to_string(n3) + "'," + std::to_string(fLume) + "," + std::to_string(cTx) + "," + std::to_string(q2) + "," + std::to_string(ent2) + ",79),"
+        + "('LT" + std::to_string(n4) + "'," + std::to_string(fCobre) + "," + std::to_string(cRx) + "," + std::to_string(q3) + ",150,111),"
+        + "('AX" + std::to_string(n5) + "'," + std::to_string(fBrisa) + "," + std::to_string(cAux) + "," + std::to_string(q4) + ",95,81),"
+        + "('RX" + std::to_string(n5 + 17) + "'," + std::to_string(fCobre) + "," + std::to_string(cTx) + ",1,120,60);";
     return idiomaAtual() == Idioma::ingles ? sqlEmIngles(sql) : sql;
 }
 
@@ -586,6 +595,11 @@ Missao praticaDaSala(int sala, Grau grau, Idioma idioma) {
     m.exemplo = pratica.exemplo;
     m.ordemImporta = pratica.ordenada;
     prepararDados(m, pratica.banco);
+    if (sala == 12 && grau == Grau::pulso) {
+        // Garante média exata 73.0 igual à carga de Pingo (id=13), barrando >= AVG e carga > 69.
+        m.seedAlternativo += "UPDATE ovelhas SET carga = 73 WHERE id = 13;"
+                             "INSERT INTO ovelhas VALUES (14,'Lino',29,76,'nevoa',true);";
+    }
     if (sala == 13) {
         m.termos = {"WITH"};
     }

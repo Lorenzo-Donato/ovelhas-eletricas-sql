@@ -7,7 +7,7 @@
 
 Às cinco da manhã, o sino congela no meio da primeira batida. Oito acorda com o som preso na lã e encontra o rebanho inteiro sonhando junto. Você assume o turno e segue com ela até o Farol. Nas tabelas estão os caminhos que ainda funcionam e as mensagens de quem quer acordar.
 
-Um RPG de terminal open source em português e inglês, escrito em C++20, com PostgreSQL 17 embutido, **18 salas, 5 graus por sala (90 desafios de campanha), seis chefes de distrito, seis lobos disfarçados**, **prólogo interativo para iniciantes (*Antes do Primeiro Sonho*)**, **15 consultas de pós-jogo**, **9 desafios de CTF**, **trilha científica 3.0** (Gênesis, Cronos, Leviatã, Horizonte e Apoteose), o chefe secreto de performance **O Devorador de Milissegundos** e o laboratório criativo **Pasto Livre**. Cada sala traz progressão suave em **Faísca** e **Pulso**, avança a história na **Vigília**, aprofunda a técnica no **Eco** e testa o domínio na **Aurora**. Os modos Difícil e Pesadelo liberam `/dados`, `/esquema` e `/tabelas` para investigar o banco mantendo o rigor sem dicas nem modelo.
+Um RPG de terminal open source em português e inglês, escrito em C++20, com PostgreSQL 17 embutido, **18 salas, 5 graus por sala (90 desafios de campanha), seis chefes de distrito, seis lobos disfarçados**, **prólogo interativo para iniciantes (*Antes do Primeiro Sonho*)**, **15 consultas de pós-jogo**, **9 desafios de CTF**, **trilha científica 3.0** (Gênesis, Cronos, Leviatã, Horizonte e Apoteose), o chefe secreto de performance **O Devorador de Milissegundos** e o laboratório criativo **Pasto Livre**. Cada sala traz progressão suave em **Faísca** e **Pulso**, avança a história na **Vigília**, aprofunda a técnica no **Eco** e testa o domínio na **Aurora**. Em todas as dificuldades (`/Normal`, `Difícil` e `Pesadelo`), `/dados`, `/esquema`, `/tabelas`, `/relacoes` e `/guia` permanecem disponíveis para investigar o banco com autonomia.
 
 > O jogo valida resultados de forma rígida no PostgreSQL real, mas incentiva **expressividade**: não existe uma única consulta certa. Ao vencer um exercício, use `/explicacao` para ver uma análise personalizada da sua solução e comparar abordagens alternativas, explore contratos opcionais e o **Diário de Segredos** (`explorar` / `diario`), e consulte o guia de [Boas Práticas SQL](docs/boas-praticas-sql.md) (ou `[B]` dentro do `guia`) e a [rastreabilidade da curadoria pedagógica](docs/curadoria-beecrowd.md).
 
@@ -39,21 +39,28 @@ Para compilar sem Docker, instale Bash, CMake 3.18+, um compilador C++20, os hea
 
 Use **Idioma / Language** no menu para escolher português ou inglês. A escolha fica salva para a próxima sessão. Também é possível iniciar diretamente com `OVE_LANG=en ./jogar.sh` ou `OVE_LANG=pt ./jogar.sh`. No modo inglês, o esquema e os valores de exemplo também são traduzidos. `baias(codigo, capacidade)` vira `pens(code, capacity)`, e `'pendente'` vira `'pending'`. Nos exercícios de permissões, use `guard`. Rascunhos guardados preservam o texto escrito pelo jogador.
 
-## Modo difícil
+## Modos de dificuldade (Normal, Difícil e Pesadelo)
 
-Em **Novo jogo**, escolha **2. Difícil**. A dificuldade é gravada por jornada. Saves anteriores à escolha de dificuldade abrem no modo **Normal**. A progressão da campanha e de QUERIES é a mesma em todas as dificuldades.
+Em **Novo jogo**, escolha **1. Normal**, **2. Difícil** ou **3. Pesadelo**. A dificuldade é gravada por jornada, e a progressão das 18 salas (90 desafios de campanha), chefes, lobos, QUERIES e CTF é a mesma em todas elas.
 
-No Difícil, cada sala apresenta a fala do personagem e o objetivo da missão. Use `conversar` no mapa ou `/conversar` na sala para ouvir a fala de novo. Você escreve SQL diretamente e vê as linhas retornadas, os erros do PostgreSQL e se cumpriu o objetivo. Dicas, lições, modelos, Caderno SQL, prévias de tabelas, preenchimento guiado, comparação automática de planos, rascunhos e autocompletar ficam desativados, assim como a barra e os detalhes da validação. O histórico de linha, **Ctrl-C**, o mapa e os saves continuam disponíveis.
+| Recurso | Normal | Difícil | Pesadelo |
+| --- | :---: | :---: | :---: |
+| `/dados`, `/esquema`, `/tabelas`, `/relacoes` e `/guia` | ✅ | ✅ | ✅ |
+| Mensagens do PostgreSQL, histórico de linha e **Ctrl-C** | ✅ | ✅ | ✅ |
+| Dicas progressivas (`/dica`) | 5 níveis | 1 dica conceitual por exercício | ❌ |
+| Feedback por critérios e contraexemplos | Completo (com linha concreta) | Parcial por critérios (sem vazar linha oculta) | Reduzido |
+| `/modelo`, `/explicacao`, `/etapas`, `/preencher`, `/editor`, `/plano` e autocompletar | ✅ | ❌ | ❌ |
+| Dados procedurais determinísticos por semente | Opcional (pós-jogo) | ❌ | ✅ |
 
-Consulte o esquema pelo próprio SQL quando precisar. As mudanças no banco continuam sendo validadas com `/checar`. Use `/reiniciar` para restaurar a bancada e tentar de novo.
+No **Difícil**, cada sala apresenta a fala do personagem e o objetivo da missão (use `conversar` no mapa ou `/conversar` na sala). Você investiga o banco com `/dados`, `/esquema`, `/tabelas` e `/guia`, dispõe de **1 dica conceitual por exercício** e vê o feedback parcial por critérios sem `/modelo` nem vazamento de linhas dos conjuntos ocultos. As mudanças no banco continuam sendo validadas com `/checar`, e `/reiniciar` restaura a bancada.
 
-Em todos os modos, as Auroras **E, F, N e O** são investigações. Cada caso usa a técnica da sua sala: um `LEFT JOIN` acha os crachás que passaram sem autorização (E), `COUNT(DISTINCT …)` conta testemunhas independentes (F), uma CTE reúne quem entrou durante o incidente (N) e `ROW_NUMBER` escolhe o último relato elegível (O). No Normal, cada caso traz uma lição, prévia das tabelas com `/dados`, dicas graduais e uma solução de referência com `/modelo`. No Pesadelo, um terceiro dossiê é gerado a partir da semente da jornada.
+Em todos os modos, as Auroras **E, F, N e O** são investigações. Cada caso usa a técnica da sua sala: um `LEFT JOIN` acha os crachás que passaram sem autorização (E), `COUNT(DISTINCT …)` conta testemunhas independentes (F), uma CTE reúne quem entrou durante o incidente (N) e `ROW_NUMBER` escolhe o último relato elegível (O). No Normal, cada caso traz uma lição, dicas graduais e solução de referência com `/modelo`. No Pesadelo, um terceiro dossiê é gerado a partir da semente da jornada.
 
 O **Eco C** soma dias a uma `DATE` para calcular a próxima revisão no Pasto e mostra que a conta com uma data ausente também fica `NULL`. O **Eco D** usa `NOW()` para conferir prazos na Estação, inclusive quem vence no instante da consulta. Na investigação **Aurora O**, use o fuso do registro para comparar um `TIMESTAMP` local com depoimentos em `TIMESTAMPTZ`. Depois da Vigília, **Q11** retoma as janelas de tempo em um relatório por hora.
 
-## Modo Pesadelo
+### Modo Pesadelo
 
-Em **Novo jogo**, escolha **3. Pesadelo**. As missões de consulta, incluindo chefes e QUERIES, conferem três conjuntos de dados. O mapa e o Eco usam os dados fixos, e um terceiro conjunto acrescenta casos gerados para a missão, como empates, `NULL`, duplicatas e horas sem leituras. O save guarda a semente e a versão do gerador. Reabrir ou reiniciar a sala reproduz o mesmo conjunto, inclusive em jornadas anteriores ao ajuste de balanceamento. A semente aparece nas estatísticas. O Pesadelo usa os controles do Difícil. Missões de alteração mantêm a verificação de estado com `/checar`.
+Em **Novo jogo**, escolha **3. Pesadelo**. As missões de consulta, incluindo chefes e QUERIES, conferem três conjuntos de dados. O terceiro conjunto acrescenta casos gerados deterministicamente pela semente da jornada, como empates, `NULL`, duplicatas, prefixos trocados e horas sem leituras. O save guarda a semente e a versão do gerador; reabrir ou reiniciar a sala reproduz o mesmo conjunto, e a semente aparece nas estatísticas. O Pesadelo mantém `/dados`, `/esquema`, `/tabelas`, `/relacoes` e `/guia`, desliga todas as dicas (`/dica`) e o `/modelo`, e mantém `/checar` nas missões de alteração.
 
 ## Chefes da Vigília
 
@@ -107,7 +114,7 @@ Cada desafio de CTF cria um esquema de treino descartável e reserva um papel ex
 
 ### Caderno SQL de Bolso e Boas Práticas SQL
 
-No modo Normal, digite `guia` no menu ou no mapa, ou `/guia` em uma sala. Além das 26 fichas executáveis com `r` e praticáveis com `p`, a entrada **`[B]` (`guia b` / `guide style`)** abre a folha de **Boas Práticas SQL** — também disponível em [docs/boas-praticas-sql.md](docs/boas-praticas-sql.md) — com convenções de legibilidade (`MAIÚSCULAS` em palavras-chave, `snake_case` em identificadores, quebras de linha, aliases claros e consultas amigáveis ao planejador). As 26 fichas explicam o papel de cada tabela, coluna e cláusula em exemplos executáveis com `r` (incluindo curingas `%` e `_` vs `?`, `<>` e `!=` com a pegadinha do `NULL`, `LEFT JOIN` em `ON` vs `WHERE`, expressões regulares, CTEs, fan-out e chaves compostas). Nas fichas 10–26, pressione `p` para resolver um exercício no PostgreSQL e ver o resultado da validação em dois conjuntos de dados. Use `/dados` para inspecionar as tabelas e `/dica` para uma pista. A prática fica disponível desde o menu inicial e roda separadamente das estatísticas da jornada.
+Em qualquer dificuldade, digite `guia` no menu ou no mapa, ou `/guia` em uma sala. Além das 26 fichas executáveis com `r` e praticáveis com `p`, a entrada **`[B]` (`guia b` / `guide style`)** abre a folha de **Boas Práticas SQL** — também disponível em [docs/boas-praticas-sql.md](docs/boas-praticas-sql.md) — com convenções de legibilidade (`MAIÚSCULAS` em palavras-chave, `snake_case` em identificadores, quebras de linha, aliases claros e consultas amigáveis ao planejador). As 26 fichas explicam o papel de cada tabela, coluna e cláusula em exemplos executáveis com `r` (incluindo curingas `%` e `_` vs `?`, `<>` e `!=` com a pegadinha do `NULL`, `LEFT JOIN` em `ON` vs `WHERE`, expressões regulares, CTEs, fan-out e chaves compostas). Nas fichas 10–26, pressione `p` para resolver um exercício no PostgreSQL e ver o resultado da validação em dois conjuntos de dados. Use `/dados` para inspecionar as tabelas e `/dica` para uma pista. A prática fica disponível desde o menu inicial e roda separadamente das estatísticas da jornada.
 
 | Fichas | Prática |
 | --- | --- |
@@ -157,7 +164,9 @@ Em `apoteose`, use PostgreSQL para reconstruir as leituras confirmadas da Cidade
 | Onde | Comando | O que faz |
 | --- | --- | --- |
 | Mapa | `w/a/s/d` e Enter, `e`, `proxima` | Anda, abre a sala ou vai ao próximo ponto da história. `w` e `s` mantêm a coluna |
-| Mapa | `1`, `2`, `3`, `ir A 2`, `atlas` | Escolhe Vigília, Eco ou Aurora, vai a um desafio liberado ou consulta o mapa das lições |
+| Mapa | `1`–`5`, `ir A 4`, `atlas` | Escolhe Faísca, Pulso, Vigília, Eco ou Aurora (90 desafios), vai a um grau liberado ou consulta o atlas das 18 salas |
+| Mapa | `explorar`, `diario` | Abre os 6 contratos opcionais de exploração por distrito ou o Diário de Segredos |
+| Menu | `passos` | Abre ou repete o prólogo adaptativo *Antes do Primeiro Sonho* |
 | Mapa | `memorias` | Revê cenas dos distritos já liberadas na Vigília |
 | Mapa | `chefe` | Abre ou retoma o confronto do distrito selecionado |
 | Mapa | `lobo` | Caça o lobo solto ou retoma a caçada em andamento |
@@ -173,10 +182,10 @@ Em `apoteose`, use PostgreSQL para reconstruir as leituras confirmadas da Cidade
 | SQL em execução | **Ctrl-C** | Interrompe o envio. Reabra a bancada pelo mapa para retomar o último estado registrado |
 | Sala | `/editar`, `/editar nvim`, `/editar nano` | Abre um rascunho no editor externo. Ao salvar e sair do editor, use `/rodar` para executá-lo |
 | Sala | `/editor`, `/guardar`, `/rodar`, `/limpar` | Abre o editor SQL interno. Em `rascunho>`, cole um roteiro com pontos e vírgulas. `/limpar` esvazia o conteúdo do editor antes de colar uma versão nova |
-| Sala | `/relacoes`, `/esquema nome`, `/dados nome` | Lista as relações da bancada, inspeciona suas colunas e chaves ou acrescenta uma amostra de até oito linhas |
-| Sala | `/dados`, `/dados tudo`, `/conversar`, `/dica`, `/modelo` | Mostra os dados da missão ou de todas as relações, ouve o personagem ou consulta uma pista ou solução |
+| Sala | `/tabelas`, `/relacoes`, `/esquema nome`, `/dados nome` | Lista as relações da bancada, inspeciona suas colunas e chaves ou exibe amostras paginadas (disponível em todas as dificuldades) |
+| Sala | `/dados`, `/dados tudo`, `/etapas`, `/conversar`, `/dica`, `/modelo` | Mostra os dados da missão ou de todas as relações, decompõe etapas lógicas (`/etapas` no Normal), ouve o personagem ou consulta pistas/modelo |
 | Sala | `/limpar`, `/cena` | Limpa o excesso de texto da tela mantendo o contexto da sala, ou reapresenta a cena e a arte da lição |
-| Sala vencida | `/explicacao` | Revisa como o jogo conferiu o resultado, compara soluções alternativas e trade-offs, e mostra o modelo quando a dificuldade permite |
+| Sala vencida | `/explicacao` | Analisa a última **solução aprovada** (incluindo o roteiro completo em missões de alteração), compara alternativas heurísticas e mostra o modelo no Normal |
 | Sala | `/dica` de novo | No Normal, cinco pistas avançam do conceito ao modelo explicado. Quando há material relacionado, a primeira indica as fichas do Caderno |
 | Sala | `/painel` (`/board` em inglês) | Exibe as cargas no Arquivo L e Subsolo M ou o rebanho na Tesoura de Íris, no modo Normal |
 | Sala | SQL em várias linhas | Uma instrução em aberto (`SELECT nome,`) continua no prompt `...>`. Termine com `;`, linha vazia ou `/rodar`. Ctrl-C descarta a instrução |
@@ -213,7 +222,7 @@ A jornada é salva automaticamente. Ela guarda a sala e o grau selecionados, os 
 
 **Novo jogo** escolhe a dificuldade e começa uma jornada separada a partir do prefácio. Use **Carregar jornada** para voltar a uma partida anterior. **Continuar** retoma a última selecionada. **Apagar save** remove a jornada ativa após a confirmação com `APAGAR`.
 
-A primeira jornada fica em `.ovelhas-save`, e as adicionais ficam em `.ovelhas-save.jornadas/`. Defina `OVE_SAVE` para usar outro caminho base. O formato `ovelhas-14` guarda o progresso completo da versão 3.0 (incluindo Gênesis até Apoteose, o Devorador e o idioma de cada bancada em aberto). Saves antigos (`ovelhas-1` a `ovelhas-13`) continuam abrindo normalmente. O caderno marca os primeiros acertos daquela versão como **legado**.
+A primeira jornada fica em `.ovelhas-save`, e as adicionais ficam em `.ovelhas-save.jornadas/`. Defina `OVE_SAVE` para usar outro caminho base. O formato `ovelhas-17` guarda o progresso completo dos 90 desafios da campanha (5 graus por sala), a trilha 3.0 (Gênesis até Apoteose), o Devorador, o perfil inicial, os 6 contratos de exploração/segredos, o idioma de cada bancada e a última solução aprovada de cada missão concluída. Saves antigos (`ovelhas-1` a `ovelhas-16`) continuam abrindo normalmente. O caderno marca os primeiros acertos de versões antigas como **legado**.
 
 ### Revisão espaçada
 

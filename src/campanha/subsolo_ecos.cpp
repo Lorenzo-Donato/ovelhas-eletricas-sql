@@ -23,13 +23,20 @@ SELECT (SELECT array_agg(carga ORDER BY circuito = 'sino') FROM painel)=ARRAY[45
 SELECT (SELECT array_agg(carga ORDER BY circuito = 'sino') FROM painel)=ARRAY[50,10] AS "Confirme ponte em 50 e sino de volta a 10";
 )SQL", {"BEGIN", "SAVEPOINT", "sino=35", "SAVEPOINT", "ponte=99", "RELEASE", "ROLLBACK", "ponte=50", "COMMIT"},
         {"RELEASE SAVEPOINT", "ROLLBACK TO"}),
-        consultaExtra(base[1], {
-            "Duas caixas de triagem", "Cobre separa o trabalho em duas fichas. Uma lista as ovelhas, a outra soma as cargas.",
-            "Separe CTEs por vírgulas. Uma CTE posterior pode ler as anteriores.",
-            "Use duas CTEs. A primeira separa ovelhas acordadas com setor. A segunda totaliza a carga por setor. Mostre nome e carga dos setores com total de pelo menos 100.",
-            "Faça uma CTE patrulha e outra totais, depois use WHERE no total calculado.",
-            "WITH patrulha AS (SELECT setor_id, carga FROM ovelhas WHERE acordada AND setor_id IS NOT NULL),\n totais AS (SELECT setor_id, SUM(carga) AS carga FROM patrulha GROUP BY setor_id)\nSELECT s.nome, t.carga FROM totais t JOIN setores s ON s.id=t.setor_id WHERE t.carga >= 100;"
-        }, {"WITH", "SUM", "GROUP BY"}),
+        [&] {
+            auto eco = base[1];
+            // Inclui setor com soma acordada exatamente 100 (barra > 100) e setor com 99 acordada + 20 dormindo (barra omitir WHERE acordada).
+            eco.seedAlternativo += "INSERT INTO setores VALUES (25,'Muro'),(26,'Cais');"
+                                   "INSERT INTO ovelhas VALUES (9,'Lira',25,60,'mar',true),(10,'Bruma',25,40,'nevoa',true),"
+                                   "(11,'Zoe',26,99,'vento',true),(12,'Tino',26,20,'sono',false);";
+            return consultaExtra(std::move(eco), {
+                "Duas caixas de triagem", "Cobre separa o trabalho em duas fichas. Uma lista as ovelhas, a outra soma as cargas.",
+                "Separe CTEs por vírgulas. Uma CTE posterior pode ler as anteriores.",
+                "Use duas CTEs. A primeira separa ovelhas acordadas com setor. A segunda totaliza a carga por setor. Mostre nome e carga dos setores com total de pelo menos 100.",
+                "Faça uma CTE patrulha e outra totais, depois use WHERE no total calculado.",
+                "WITH patrulha AS (SELECT setor_id, carga FROM ovelhas WHERE acordada AND setor_id IS NOT NULL),\n totais AS (SELECT setor_id, SUM(carga) AS carga FROM patrulha GROUP BY setor_id)\nSELECT s.nome, t.carga FROM totais t JOIN setores s ON s.id=t.setor_id WHERE t.carga >= 100;"
+            }, {"WITH", "SUM", "GROUP BY"});
+        }(),
         investigacaoReservada(),
         consultaExtra(base[2], {
             "Uma posição para o empate", "Nuvem pegou a mesma carga de outra ovelha. «Então a gente devia dividir o mesmo lugar na chamada.»",

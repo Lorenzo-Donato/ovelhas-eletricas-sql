@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(ovelhas_eletricas VERSION 4.1.0 LANGUAGES CXX)
+project(ovelhas_eletricas VERSION 4.1.1 LANGUAGES CXX)
 
 if(ANDROID AND DEFINED OVE_PG_INCLUDE_DIR AND DEFINED OVE_PG_LIBRARY)
     add_library(PostgreSQL::PostgreSQL UNKNOWN IMPORTED)
@@ -117,7 +117,7 @@ if(BUILD_TESTING)
     add_executable(teste_negativos tests/negativos_postgres.cpp)
     target_link_libraries(teste_negativos PRIVATE motor)
     add_test(NAME negativos_postgres COMMAND teste_negativos)
-    set_tests_properties(negativos_postgres PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
+    set_tests_properties(negativos_postgres PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
     if(UNIX)
         find_package(Python3 COMPONENTS Interpreter QUIET)

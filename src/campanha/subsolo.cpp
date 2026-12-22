@@ -20,7 +20,10 @@ SELECT EXISTS (SELECT FROM painel WHERE circuito='sino' AND carga=35) AS "Manten
 )SQL",
         "Oito risca o degrau com giz. O caminho agora fica legível até de olhos fechados.",
         false, false, {"SAVEPOINT", "ROLLBACK TO"}, {"BEGIN", "sino=35", "SAVEPOINT", "ponte=99", "ROLLBACK", "COMMIT"}, std::nullopt, true,
-        nullptr, PainelPedagogico::circuitos
+        nullptr, PainelPedagogico::circuitos, std::nullopt,
+        "Na sala L você praticou BEGIN, ROLLBACK e COMMIT sobre o painel inteiro. Aqui a ideia é a mesma, com um degrau intermediário: "
+        "faça BEGIN, ajuste o sino para 35, marque um SAVEPOINT, simule 99 na ponte, volte à marca com ROLLBACK TO e confirme o bloco com COMMIT (use /editor se preferir enviar tudo junto e depois /checar).",
+        "SAVEPOINT cria um ponto de retorno dentro da transação aberta: ROLLBACK TO desfaz somente o teste ponte=99, deixando sino=35 pronto para o COMMIT."
     },
     Missao {
         "A patrulha em duas etapas", "CTE / WITH", "Cobre",
@@ -42,7 +45,12 @@ SELECT EXISTS (SELECT FROM painel WHERE circuito='sino' AND carga=35) AS "Manten
         "ovelhas(id, nome, setor_id, carga, sonho, acordada)\nsetores(id, nome)",
         "Use ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY o.carga DESC, o.nome), depois de ligar ovelhas a setores.",
         "SELECT s.nome, o.nome,\n       ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY o.carga DESC, o.nome)\nFROM ovelhas o JOIN setores s ON s.id = o.setor_id;",
-        rebanho, outroRebanho, "",
+        rebanho,
+        // Inclui empates de carga no mesmo setor (94 em Bela/Alba com ordem de id inversa ao nome,
+        // e 81 em Iris/Zara) para testar o desempate em O Vigília e DENSE_RANK vs RANK em O Eco.
+        std::string(outroRebanho)
+            + "INSERT INTO ovelhas VALUES (9,'Alba',12,94,'brisa',true),(10,'Zara',12,81,'arco',true);",
+        "",
         "Nuvem ganha o primeiro lugar na fila de recarga. Ela troca sua vez com Lua e rasura as duas plaquinhas à mão.",
         true, false, {"ROW_NUMBER", "OVER", "PARTITION BY"}
     }

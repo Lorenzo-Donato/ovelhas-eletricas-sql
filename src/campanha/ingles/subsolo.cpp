@@ -7,7 +7,10 @@ const DistritoIngles& subsoloEmIngles() {
          "In one transaction, set bell to 35. Mark a SAVEPOINT, test 99 on bridge, and go back to the mark. Commit the bell change and keep bridge at 20. Run /check.",
          "Use BEGIN, update the bell, SAVEPOINT trial, test the bridge, ROLLBACK TO trial and COMMIT.",
          "Oito chalks a mark on the stair. She could find the way back with her eyes closed.",
-         "panel(circuit, charge). The bell starts at 10 and the bridge starts at 20."},
+         "panel(circuit, charge). The bell starts at 10 and the bridge starts at 20.", {},
+         "In room L you practiced BEGIN, ROLLBACK and COMMIT on the whole panel. Here you add a midpoint inside one transaction: "
+         "run BEGIN, set bell to 35, create a SAVEPOINT, test 99 on bridge, roll back to the savepoint with ROLLBACK TO, then COMMIT (use /editor if you prefer to submit the whole script and then /check).",
+         "SAVEPOINT creates a rollback mark inside an open transaction: ROLLBACK TO undoes only the bridge=99 rehearsal, leaving bell=35 ready for COMMIT."},
         {"Two chalk marks", "“Keep the bridge as it is after the first change, but let me back up to just before the bell test.”",
          "Multiple savepoints can coexist. Rolling back to the more recent one keeps changes made before it.",
          "In one transaction, mark first_step, set bridge to 45, mark trial and test 99 on bell. Go back to trial, set bell to 35 and commit.",

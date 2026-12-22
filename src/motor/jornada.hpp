@@ -45,6 +45,7 @@ enum class IdiomaBancada { legado = 0, portugues = 1, ingles = 2 };
 struct Rascunho {
     std::string texto;
     std::string ultimoEnvio;
+    std::string solucaoAprovada;
     std::vector<std::string> comandos;
     IdiomaBancada idioma = IdiomaBancada::legado;
 
