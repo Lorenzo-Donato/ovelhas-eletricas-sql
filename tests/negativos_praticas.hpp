@@ -53,6 +53,9 @@ inline const std::vector<CasoMatriz> matrizPraticas = {
      "AND p.fornecedor_id IN (SELECT id FROM fornecedores WHERE nome = 'Lume');",
      {{"SELECT codigo FROM pecas WHERE categoria_id = 1 AND fornecedor_id = 1;", MotivoRejeicao::generalizacaoOculta},
       {"SELECT p.codigo FROM pecas p JOIN categorias c ON c.id = p.categoria_id "
+       "JOIN fornecedores f ON f.id = p.fornecedor_id WHERE c.nome = 'RX' AND f.nome <> 'Cobre';",
+       MotivoRejeicao::generalizacaoOculta},
+      {"SELECT p.codigo FROM pecas p JOIN categorias c ON c.id = p.categoria_id "
        "JOIN fornecedores f ON f.id = p.fornecedor_id WHERE c.tarifa = 3 AND f.nome = 'Lume';",
        MotivoRejeicao::generalizacaoOculta},
       {"SELECT p.codigo FROM pecas p JOIN fornecedores f ON f.id = p.fornecedor_id WHERE f.nome = 'Lume' AND p.codigo LIKE 'RX%';", MotivoRejeicao::generalizacaoOculta},

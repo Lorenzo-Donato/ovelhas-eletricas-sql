@@ -4,6 +4,12 @@ Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam re
 
 ## [Não lançado]
 
+## [4.1.3] — 2026-12-22 (E Faísca no desktop e Android)
+
+- Em *Uma caixa para a antena*, os conjuntos alternativo e procedural agora incluem peças RX da Brisa. A missão rejeita consultas que excluem a Cobre e acabam incluindo peças de outros fornecedores além da Lume.
+- Um teste de regressão verifica o motivo da rejeição em português e inglês. O conjunto principal permanece igual.
+- A curadoria de H Pulso agora mostra as médias do conjunto alternativo com a nova peça.
+
 ## [4.1.2] — 2026-12-22 (Estabilização no desktop e Android)
 
 - A bancada preserva o roteiro aprovado completo, com até 384 KiB de comandos mais os separadores. O formato de save continua sendo `ovelhas-17` e mantém a leitura dos saves anteriores.
