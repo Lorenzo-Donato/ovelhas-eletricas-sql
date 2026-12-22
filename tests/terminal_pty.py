@@ -22,6 +22,8 @@ class Console:
         self.saida = bytearray()
 
     def enviar(self, linha):
+        if "\x1b" in linha or "\t" in linha:
+            self.esperar_edicao()
         os.write(self.fd, linha.encode() + b"\r")
 
     def esperar(self, texto):
@@ -37,11 +39,12 @@ class Console:
         del self.pendente[: self.pendente.index(alvo) + len(alvo)]
 
     def esperar_edicao(self):
-        # libedit imprime o prompt antes de entrar em tty_rawmode (-isig) no el_wgetc.
+        # libedit imprime o prompt antes de entrar em tty_rawmode (-isig -icanon -echo) no el_wgetc.
         prazo = time.monotonic() + 10
-        while termios.tcgetattr(self.fd)[3] & termios.ISIG:
+        mascara = termios.ISIG | termios.ECHO | termios.ICANON
+        while termios.tcgetattr(self.fd)[3] & mascara:
             if time.monotonic() >= prazo:
-                raise RuntimeError("libedit não entrou em modo de edição (-isig).")
+                raise RuntimeError("libedit não entrou em modo de edição (-isig -icanon -echo).")
             time.sleep(0.005)
 
     def fechar(self):
