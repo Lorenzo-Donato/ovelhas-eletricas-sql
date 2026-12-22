@@ -25,6 +25,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   android-apk:
     runs-on: ubuntu-latest
@@ -35,7 +39,7 @@ jobs:
       - name: Instalar dependências de build
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq patchelf bison flex zip unzip perl ninja-build
+          sudo apt-get install -y -qq patchelf bison flex zip unzip perl ninja-build ccache
 
       - name: Configurar JDK 17
         uses: actions/setup-java@v4
@@ -67,9 +71,27 @@ jobs:
             "$SDKMGR" --install "ndk;27.2.12479018" >/dev/null
             NDK="$SDK/ndk/27.2.12479018"
           fi
+          PG_VER="$(curl -fsSL https://ftp.postgresql.org/pub/source/ | grep -o 'v17\.[0-9]*' | sort -t. -k2 -n -u | tail -1 | tr -d v)"
           echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$NDK" >> "$GITHUB_ENV"
-          echo "Usando SDK=$SDK e NDK=$NDK"
+          echo "NDK_VERSION=$(basename "$NDK")" >> "$GITHUB_ENV"
+          echo "OVE_PG_VERSION=$PG_VER" >> "$GITHUB_ENV"
+          echo "OVE_ANDROID_PG_CACHE=$HOME/.cache/ovelhas-android-pg" >> "$GITHUB_ENV"
+          echo "Usando SDK=$SDK, NDK=$NDK e PostgreSQL=$PG_VER"
+
+      - name: Cache do PostgreSQL 17 pré-compilado (Android)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ovelhas-android-pg
+          key: android-pg-${{ inputs.abis || 'arm64-v8a' }}-${{ env.OVE_PG_VERSION }}-${{ env.NDK_VERSION }}-api26-${{ hashFiles('empacotar/android-pg/aplicar_patches.py') }}
+
+      - name: Cache do compilador C++ (ccache)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-android-${{ inputs.abis || 'arm64-v8a' }}-${{ env.NDK_VERSION }}-${{ github.sha }}
+          restore-keys: |
+            ccache-android-${{ inputs.abis || 'arm64-v8a' }}-${{ env.NDK_VERSION }}-
 
       - name: Compilar PostgreSQL 17, libandroid-shmem e motor C++ para Android
         run: |
@@ -107,14 +129,14 @@ jobs:
 
       - name: Rodar testes unitários Android (JVM)
         working-directory: android
-        run: gradle testDebugUnitTest --no-daemon -Povelhas.abis="${{ inputs.abis || 'arm64-v8a' }}"
+        run: gradle testDebugUnitTest --no-daemon --build-cache -Povelhas.abis="${{ inputs.abis || 'arm64-v8a' }}"
 
       - name: Montar e assinar APK Release com Gradle
         working-directory: android
         run: |
           VERSION_CODE=$((300 + GITHUB_RUN_NUMBER))
           echo "Montando APK com versionCode=$VERSION_CODE"
-          gradle assembleRelease --no-daemon \
+          gradle assembleRelease --no-daemon --build-cache \
             -Povelhas.abis="${{ inputs.abis || 'arm64-v8a' }}" \
             -Povelhas.versionCode="$VERSION_CODE"
 
@@ -186,7 +208,7 @@ jobs:
       - name: Instalar dependências de build
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq patchelf bison flex zip unzip perl ninja-build
+          sudo apt-get install -y -qq patchelf bison flex zip unzip perl ninja-build ccache
 
       - name: Configurar JDK 17
         uses: actions/setup-java@v4
@@ -208,15 +230,33 @@ jobs:
           yes | "$SDKMGR" --licenses >/dev/null || true
           "$SDKMGR" --install "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" >/dev/null
           NDK="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-$(ls -d "$SDK"/ndk/* 2>/dev/null | sort -V | tail -1)}}"
+          PG_VER="$(curl -fsSL https://ftp.postgresql.org/pub/source/ | grep -o 'v17\.[0-9]*' | sort -t. -k2 -n -u | tail -1 | tr -d v)"
           echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$NDK" >> "$GITHUB_ENV"
+          echo "NDK_VERSION=$(basename "$NDK")" >> "$GITHUB_ENV"
+          echo "OVE_PG_VERSION=$PG_VER" >> "$GITHUB_ENV"
+          echo "OVE_ANDROID_PG_CACHE=$HOME/.cache/ovelhas-android-pg" >> "$GITHUB_ENV"
+
+      - name: Cache do PostgreSQL 17 pré-compilado (Android x86_64)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ovelhas-android-pg
+          key: android-pg-x86_64-${{ env.OVE_PG_VERSION }}-${{ env.NDK_VERSION }}-api26-${{ hashFiles('empacotar/android-pg/aplicar_patches.py') }}
+
+      - name: Cache do compilador C++ (ccache x86_64)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-android-x86_64-${{ env.NDK_VERSION }}-${{ github.sha }}
+          restore-keys: |
+            ccache-android-x86_64-${{ env.NDK_VERSION }}-
 
       - name: Compilar artefatos x86_64 para teste real no emulador Android
         run: bash empacotar/android.sh x86_64
 
       - name: Montar APK de teste x86_64
         working-directory: android
-        run: gradle assembleDebug --no-daemon -Povelhas.abis=x86_64
+        run: gradle assembleDebug --no-daemon --build-cache -Povelhas.abis=x86_64
 
       - name: Rodar APK em emulador Android real (API 34) e verificar PostgreSQL 17 + jogo
         uses: reactivecircus/android-emulator-runner@v2
@@ -234,10 +274,17 @@ jobs:
       - name: Instalar dependências desktop
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq cmake g++ libpq-dev libedit-dev
+          sudo apt-get install -y -qq cmake g++ libpq-dev libedit-dev ccache
+      - name: Cache do compilador C++ (ccache)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-desktop-check-${{ github.sha }}
+          restore-keys: |
+            ccache-desktop-check-
       - name: Compilar e testar sem regressões no desktop
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build --parallel
           ctest --test-dir build --output-on-failure -R jornada
 
