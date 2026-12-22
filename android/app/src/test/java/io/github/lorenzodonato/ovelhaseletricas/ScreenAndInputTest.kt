@@ -177,9 +177,15 @@ class ScreenAndInputTest {
             listOf(
                 "  [@A]--[+B]--[+C]   Pasto de Espera ★ · chefe vencido",
                 "  [>D]--[#E]--[#F]   Estação das Pontes",
+                "  [#G]--[#H]--[#I]   Oficina de Lã",
+                "  [#J]--[#K]--[#L]   Arquivo do Vigia",
+                "  [#M]--[#N]--[#O]   Subsolo da Hora",
+                "  [#P]--[#Q]--[#R]   Farol dos Sonhos",
             ),
         )
         assertNotNull(mapWithStar)
         assertEquals('A', mapWithStar!!.selected)
+        assertEquals("Pasto de Espera ★", mapWithStar.rows[0].district)
+        assertEquals(TerminalContextParser.BossState.DEFEATED, mapWithStar.rows[0].boss)
     }
 }

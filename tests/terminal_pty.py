@@ -26,7 +26,7 @@ class Console:
 
     def esperar(self, texto):
         alvo = texto.encode()
-        prazo = time.monotonic() + 5
+        prazo = time.monotonic() + 10
         while alvo not in self.pendente:
             espera = prazo - time.monotonic()
             if espera <= 0 or not select.select([self.fd], [], [], espera)[0]:
@@ -35,6 +35,14 @@ class Console:
             self.pendente.extend(dados)
             self.saida.extend(dados)
         del self.pendente[: self.pendente.index(alvo) + len(alvo)]
+
+    def esperar_edicao(self):
+        # libedit imprime o prompt antes de entrar em tty_rawmode (-isig) no el_wgetc.
+        prazo = time.monotonic() + 10
+        while termios.tcgetattr(self.fd)[3] & termios.ISIG:
+            if time.monotonic() >= prazo:
+                raise RuntimeError("libedit não entrou em modo de edição (-isig).")
+            time.sleep(0.005)
 
     def fechar(self):
         os.close(self.fd)
@@ -194,9 +202,11 @@ def jogar(programa, pasta, conexao):
         console.esperar("guia> ")
         console.enviar("")
         console.esperar("sql> ")
+        console.esperar_edicao()
         os.write(console.fd, b"SELECT lixo\x03")
         console.esperar("^C")
         console.esperar("sql> ")
+        console.esperar_edicao()
         os.write(console.fd, b"\x03")
         console.esperar("Para encerrar o jogo, use sair ou /sair")
         console.esperar("sql> ")
@@ -513,6 +523,7 @@ def jogar_transacao(programa, pasta, conexao):
         console.esperar("draft> ")
         console.enviar("/clear")
         console.esperar("draft> ")
+        console.esperar_edicao()
         os.write(console.fd, b"\x03")
         console.esperar("sql> ")
         console.enviar("/draft")
