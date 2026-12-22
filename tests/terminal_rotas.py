@@ -29,7 +29,8 @@ def testar_vigilia(pasta, idioma, dificuldade, tunel):
         aurora = ("SELECT nome, carga, CASE WHEN carga>=80 THEN 'prioridade' ELSE 'rotina' END FROM ovelhas;" if pt
                   else "SELECT name, charge, CASE WHEN charge>=80 THEN 'priority' ELSE 'routine' END FROM sheep;")
         comandos += [
-            "ir A 4\ne\n/dados ovelhas\n/dica\n" if pt else "go A 4\ne\n/data sheep\n/hint\n",
+            "ir A 4\ne\n/dados ovelhas\n/dica\n/dica\n/modelo\n" if pt
+            else "go A 4\ne\n/data sheep\n/hint\n/hint\n/solution\n",
             eco + "\n",
             "ir A 5\ne\n" if pt else "go A 5\ne\n",
             aurora + "\n",
@@ -77,6 +78,10 @@ def testar_vigilia(pasta, idioma, dificuldade, tunel):
             eco_inicio = saida.index("Quem responde de cada setor" if pt else "Who answers from each sector")
             objetivo = "Seu objetivo" if pt else "Your objective"
             assert eco_inicio < saida.index(licao) < saida.index(objetivo, eco_inicio)
+        elif dificuldade == 1:
+            assert licao in saida and caso not in saida, (save.name, saida[:9000])
+            assert ("1 dica conceitual" if pt else "1 conceptual hint") in saida, (save.name, saida[:9000])
+            assert ("Indisponível no modo" if pt else "Unavailable in") in saida, (save.name, saida[:9000])
         else:
             assert licao not in saida and caso not in saida, (save.name, saida[:9000])
             assert ("Indisponível no modo" if pt else "Unavailable in") in saida, (save.name, saida[:9000])

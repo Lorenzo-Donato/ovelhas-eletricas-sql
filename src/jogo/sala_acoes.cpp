@@ -176,7 +176,8 @@ FluxoSala mostrarEtapas(Partida& p, BancadaSql& b, std::string_view argumento, s
 }
 
 bool bloquearDicaPorDificuldade(Partida& p, BancadaSql& b) {
-    if (p.dificuldade() == Dificuldade::pesadelo) {
+    if (p.dificuldade() == Dificuldade::pesadelo
+        || (p.dificuldadeDoDesafio && *p.dificuldadeDoDesafio != Dificuldade::normal)) {
         avisarSemAjuda(p);
         return true;
     }
@@ -200,54 +201,63 @@ void mostrarModelo(Partida& p, const Missao& m) {
     p.terminal.paragrafo(m.explicacaoDoModelo.empty() ? m.dica : m.explicacaoDoModelo);
 }
 
+void mostrarDicaConceitual(Partida& p, const Missao& m) {
+    const auto tokens = palavras(m.exemplo);
+    constexpr std::pair<std::string_view, int> fichas[] = {
+        {"AT TIME ZONE", 19}, {"GROUPING SETS", 8}, {"DATE_TRUNC", 6}, {"REGEXP_MATCHES", 4},
+        {"NOT EXISTS", 17}, {"EXISTS", 17}, {"ILIKE", 15}, {"LIKE", 15}, {"FULL", 18},
+        {"INTERSECT", 12}, {"EXCEPT", 13}, {"UNION ALL", 11}, {"UNION", 10}, {"USING", 22},
+        {"WITH", 20}, {"DISTINCT", 14}, {"LEFT", 3}, {"HAVING", 1}, {"LAG", 9},
+        {"ROUND", 5}, {"NULLIF", 5}, {"IS NULL", 2}
+    };
+    std::vector<int> relacionadas;
+    for (const auto& [termo, ficha] : fichas) {
+        if (temTermo(tokens, termo) && std::ranges::find(relacionadas, ficha) == relacionadas.end()) {
+            relacionadas.push_back(ficha);
+        }
+    }
+    if (!m.licao.empty()) {
+        p.terminal.paragrafo(m.licao);
+    } else if (relacionadas.empty()) {
+        p.terminal.paragrafo(m.consulta
+            ? texto("Defina o que cada linha da resposta representa. Depois decida quais linhas entram e quais colunas saem.",
+                    "Decide what each output row represents. Then choose which rows belong and which columns to return.")
+            : texto("Separe o estado inicial do estado pedido. Identifique quais registros devem mudar e use /checar para conferir.",
+                    "Compare the initial state with the goal. Identify which records should change and use /check to verify."));
+    }
+    const auto baseFichas = fichasSql();
+    const auto praticaFichas = fichasDePraticaSql();
+    for (const int ficha : relacionadas) {
+        std::string_view tituloFicha;
+        const auto idx = static_cast<std::size_t>(ficha - 1);
+        if (idx < baseFichas.size()) {
+            tituloFicha = baseFichas[idx].titulo;
+        } else if (idx - baseFichas.size() < praticaFichas.size()) {
+            tituloFicha = praticaFichas[idx - baseFichas.size()].titulo;
+        }
+        std::string recado = mensagem("No Caderno SQL, abra /guia e escolha a ficha ",
+                                      "In the SQL Notebook, open /guide and choose card ")
+                           + std::to_string(ficha);
+        if (!tituloFicha.empty()) {
+            recado += " (" + std::string(tituloFicha) + ")";
+        }
+        recado += ".";
+        p.terminal.paragrafo(recado);
+    }
+    if (p.dificuldade() == Dificuldade::dificil) {
+        std::cout << texto("  Dica conceitual única usada nesta sala (modo Difícil).\n",
+                           "  Single conceptual hint used in this room (Hard mode).\n");
+    } else {
+        std::cout << texto("  /dica de novo mostra uma estratégia.\n", "  /hint again shows a strategy.\n");
+    }
+}
+
 FluxoSala dica(Partida& p, BancadaSql& b, std::string_view, std::string_view) {
     const auto& m = b.missao();
     ++b.estatistica().dicas;
     const int nivel = b.proximaDica();
     if (nivel == 1) {
-        const auto tokens = palavras(m.exemplo);
-        constexpr std::pair<std::string_view, int> fichas[] = {
-            {"AT TIME ZONE", 19}, {"GROUPING SETS", 8}, {"DATE_TRUNC", 6}, {"REGEXP_MATCHES", 4},
-            {"NOT EXISTS", 17}, {"EXISTS", 17}, {"ILIKE", 15}, {"LIKE", 15}, {"FULL", 18},
-            {"INTERSECT", 12}, {"EXCEPT", 13}, {"UNION ALL", 11}, {"UNION", 10}, {"USING", 22},
-            {"WITH", 20}, {"DISTINCT", 14}, {"LEFT", 3}, {"HAVING", 1}, {"LAG", 9},
-            {"ROUND", 5}, {"NULLIF", 5}, {"IS NULL", 2}
-        };
-        std::vector<int> relacionadas;
-        for (const auto& [termo, ficha] : fichas) {
-            if (temTermo(tokens, termo) && std::ranges::find(relacionadas, ficha) == relacionadas.end()) {
-                relacionadas.push_back(ficha);
-            }
-        }
-        if (!m.licao.empty()) {
-            p.terminal.paragrafo(m.licao);
-        } else if (relacionadas.empty()) {
-            p.terminal.paragrafo(m.consulta
-                ? texto("Defina o que cada linha da resposta representa. Depois decida quais linhas entram e quais colunas saem.",
-                        "Decide what each output row represents. Then choose which rows belong and which columns to return.")
-                : texto("Separe o estado inicial do estado pedido. Identifique quais registros devem mudar e use /checar para conferir.",
-                        "Compare the initial state with the goal. Identify which records should change and use /check to verify."));
-        }
-        const auto baseFichas = fichasSql();
-        const auto praticaFichas = fichasDePraticaSql();
-        for (const int ficha : relacionadas) {
-            std::string_view tituloFicha;
-            const auto idx = static_cast<std::size_t>(ficha - 1);
-            if (idx < baseFichas.size()) {
-                tituloFicha = baseFichas[idx].titulo;
-            } else if (idx - baseFichas.size() < praticaFichas.size()) {
-                tituloFicha = praticaFichas[idx - baseFichas.size()].titulo;
-            }
-            std::string recado = mensagem("No Caderno SQL, abra /guia e escolha a ficha ",
-                                          "In the SQL Notebook, open /guide and choose card ")
-                               + std::to_string(ficha);
-            if (!tituloFicha.empty()) {
-                recado += " (" + std::string(tituloFicha) + ")";
-            }
-            recado += ".";
-            p.terminal.paragrafo(recado);
-        }
-        std::cout << texto("  /dica de novo mostra uma estratégia.\n", "  /hint again shows a strategy.\n");
+        mostrarDicaConceitual(p, m);
     } else if (nivel == 2) {
         p.terminal.paragrafo(m.exemploDidatico.empty() ? m.dica : m.exemploDidatico);
         std::cout << texto("  /dica de novo reúne os dados e as técnicas relevantes.\n",
