@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from itertools import product
 import os
 from pathlib import Path
@@ -167,19 +168,27 @@ def testar_hidra_localizada(save, idioma):
         assert "Cartesian Hydra defeated" in saida and saida.count("Objective cleared") == 3, saida[-6500:]
 
 
+def executar_rota(args):
+    pasta, idioma, dificuldade, tunel = args
+    save = testar_vigilia(pasta, idioma, dificuldade, tunel)
+    if not tunel:
+        testar_graus_extras(save, idioma, dificuldade)
+        testar_hidra_localizada(save, idioma)
+        testar_duas_trilhas(save, idioma, dificuldade)
+    if dificuldade == 0 and not tunel:
+        testar_coliseu(save, idioma)
+        testar_defesa_ctf(save, idioma)
+
+
 if __name__ == "__main__":
     if not os.environ.get("OVE_TEST_DB"):
         print("OVE_TEST_DB deve apontar para um banco descartável preparado por bootstrap.sql.")
         sys.exit(77)
     with tempfile.TemporaryDirectory(prefix="ovelhas-rotas-") as temporario:
         pasta = Path(temporario)
-        for idioma, dificuldade, tunel in product(("pt", "en"), range(3), (False, True)):
-            save = testar_vigilia(pasta, idioma, dificuldade, tunel)
-            if not tunel:
-                testar_graus_extras(save, idioma, dificuldade)
-                testar_hidra_localizada(save, idioma)
-                testar_duas_trilhas(save, idioma, dificuldade)
-            if dificuldade == 0 and not tunel:
-                testar_coliseu(save, idioma)
-                testar_defesa_ctf(save, idioma)
+        rotas = [(pasta, idioma, dificuldade, tunel)
+                 for idioma, dificuldade, tunel in product(("pt", "en"), range(3), (False, True))]
+        workers = max(1, min(4, os.cpu_count() or 2))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(executar_rota, rotas))
         print("12 Vigílias, seis jornadas de 90 sinais, QUERIES e Hidra, todos os chefes do Coliseu I–III e defesa CTF em PT/EN.")

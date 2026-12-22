@@ -23,6 +23,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   windows:
     runs-on: windows-latest
@@ -70,7 +74,7 @@ jobs:
           "$PG_OFICIAL/bin/psql" -X -q -h 127.0.0.1 -p 5544 -U postgres -d postgres -f bootstrap.sql
           cd build
           OVE_TEST_DB="host=127.0.0.1 port=5544 dbname=sonhos_sql user=pastor" \
-            ctest --output-on-failure --no-tests=error 2>&1 | tee ctest.log
+            ctest --parallel "$(nproc)" --output-on-failure --no-tests=error 2>&1 | tee ctest.log
           if grep -q "Not Run\|Skipped" ctest.log; then echo "::error::Algum teste foi pulado."; exit 1; fi
 
       - name: Mostra o log do PostgreSQL
