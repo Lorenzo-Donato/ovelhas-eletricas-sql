@@ -388,6 +388,7 @@ std::string oficinaAlternativa() {
     // IDs embaralhados e não sequenciais: fornecedor_id=1 é Brisa (não Lume!), categoria_id=1 é TX (não RX!).
     // Quebra a correlação entre prefixo do código e categoria: RX909/RX404 pertencem a TX, enquanto KP208X/MD412/LT305
     // pertencem a RX. Inclui fornecedor e categoria sem peças, fronteiras 79/80/81 em saida_w, divisão não exata e 6 chars.
+    // Brisa também fornece RX, portanto excluir Cobre não seleciona apenas Lume.
     return std::string(estruturaOficina)
         + "INSERT INTO fornecedores VALUES (1,'Brisa'),(17,'Cobre'),(43,'Lume'),(59,'Norte');"
           "INSERT INTO categorias VALUES (1,'TX',6),(2,'AUX',3),(31,'RX',6),(44,'VAZIA',7);"
@@ -396,6 +397,7 @@ std::string oficinaAlternativa() {
           "('MD412',43,31,2,115,92),"
           "('RX909',43,1,2,110,79),"
           "('LT305',17,31,5,150,111),"
+          "('BR618',1,31,2,125,87),"
           "('AX077',1,2,4,90,81),"
           "('RX404',17,1,1,120,60);";
 }
@@ -446,6 +448,7 @@ std::string oficinaProcedural(std::uint32_t semente) {
         + "('MD" + std::to_string(n2) + "'," + std::to_string(fLume) + "," + std::to_string(cRx) + "," + std::to_string(q5) + ",115,92),"
         + "('RX" + std::to_string(n3) + "'," + std::to_string(fLume) + "," + std::to_string(cTx) + "," + std::to_string(q2) + "," + std::to_string(ent2) + ",79),"
         + "('LT" + std::to_string(n4) + "'," + std::to_string(fCobre) + "," + std::to_string(cRx) + "," + std::to_string(q3) + ",150,111),"
+        + "('BR" + std::to_string(n2) + "'," + std::to_string(fBrisa) + "," + std::to_string(cRx) + ",2,125,87),"
         + "('AX" + std::to_string(n5) + "'," + std::to_string(fBrisa) + "," + std::to_string(cAux) + "," + std::to_string(q4) + ",95,81),"
         + "('RX" + std::to_string(n5 + 17) + "'," + std::to_string(fCobre) + "," + std::to_string(cTx) + ",1,120,60);";
     return idiomaAtual() == Idioma::ingles ? sqlEmIngles(sql) : sql;
