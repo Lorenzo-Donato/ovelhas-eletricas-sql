@@ -43,7 +43,9 @@ const DistritoIngles& farolEmIngles() {
          "Starting at 'lighthouse', follow directed edges origin → destination. Use WITH RECURSIVE to list each reachable node once in one column, including lighthouse. Exclude disconnected and incoming-only nodes.",
          "Anchor with VALUES ('lighthouse'::text). Join the recursive point to the next edge's origin and return its destination. Use UNION without ALL.",
          "The radio clicks. Different voices come from the reachable points. Oito turns the bell down to the volume of a conversation.",
-         "links(origin, destination). The graph has directed edges, cycles, and multiple paths to a node.", "WITH RECURSIVE / UNION / cycles"},
+         "links(origin, destination). The graph has directed edges, cycles, and multiple paths to a node.", "WITH RECURSIVE / UNION / cycles",
+         "In Pulse you walked exactly two hops over links with a self-join. In a recursive CTE, the anchor starts at 'lighthouse', the recursive step repeats that same JOIN from already reached nodes, and UNION deduplicates nodes so cycles terminate cleanly.",
+         "WITH RECURSIVE starts from anchor 'lighthouse' and expands directed links (e.origin = s.node) round by round; UNION discards already visited nodes and stops cycles cleanly."},
         {"The smallest number of hops", "“Let’s warn the nearby stations first. The shortest route might change the calling order.”",
          "With depth in the recursive row, UNION alone cannot eliminate revisits. Track a path as an array. "
          "On a route A → B, 'A' = ANY(ARRAY['A','B']) is true, so the step rejects going back to A. "

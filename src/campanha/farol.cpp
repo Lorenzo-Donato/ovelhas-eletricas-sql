@@ -60,7 +60,9 @@ SELECT EXISTS (
         "WITH RECURSIVE sinal(ponto) AS (\n    VALUES ('farol'::text)\n    UNION\n    SELECT e.destino FROM enlaces e JOIN sinal s ON e.origem = s.ponto\n)\nSELECT ponto FROM sinal;",
         rede, outraRede, "",
         "O rádio dá um estalo. De cada ponto alcançado vem uma voz diferente. Oito gira o botão do sino até o volume de uma conversa.",
-        true, false, {"WITH RECURSIVE"}
+        true, false, {"WITH RECURSIVE"}, {}, std::nullopt, false, nullptr, PainelPedagogico::nenhum, std::nullopt,
+        "No Pulso você percorreu exatamente dois saltos em enlaces com um self-join. Na recursão, a âncora começa em 'farol', o passo repete esse mesmo JOIN sobre os pontos já alcançados e UNION descarta pontos repetidos para interromper ciclos.",
+        "WITH RECURSIVE começa na âncora 'farol' e expande enlaces direcionados (e.origem = s.ponto) rodada a rodada; UNION deduplica cada ponto alcançado e encerra a recursão mesmo em grafos cíclicos."
     }
     };
 }

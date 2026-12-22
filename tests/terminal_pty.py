@@ -22,6 +22,8 @@ class Console:
         self.saida = bytearray()
 
     def enviar(self, linha):
+        if "\x1b" in linha or "\t" in linha:
+            self.esperar_edicao()
         os.write(self.fd, linha.encode() + b"\r")
 
     def esperar(self, texto):
@@ -37,11 +39,12 @@ class Console:
         del self.pendente[: self.pendente.index(alvo) + len(alvo)]
 
     def esperar_edicao(self):
-        # libedit imprime o prompt antes de entrar em tty_rawmode (-isig) no el_wgetc.
+        # libedit imprime o prompt antes de entrar em tty_rawmode (-isig -icanon -echo) no el_wgetc.
         prazo = time.monotonic() + 10
-        while termios.tcgetattr(self.fd)[3] & termios.ISIG:
+        mascara = termios.ISIG | termios.ECHO | termios.ICANON
+        while termios.tcgetattr(self.fd)[3] & mascara:
             if time.monotonic() >= prazo:
-                raise RuntimeError("libedit não entrou em modo de edição (-isig).")
+                raise RuntimeError("libedit não entrou em modo de edição (-isig -icanon -echo).")
             time.sleep(0.005)
 
     def fechar(self):
@@ -242,7 +245,23 @@ def jogar(programa, pasta, conexao):
         console.enviar("carga FROM ovelhas;")
         console.esperar("Sinal restaurado")
         console.esperar("Eco liberado nesta sala · ir A 4")
-        console.esperar("B / Faísca")
+        console.esperar("B / Vigília")
+        console.esperar("pasto> ")
+        # Reabre A Vigília, envia consulta incorreta e confirma que /explicacao exibe a solução aprovada.
+        console.enviar("ir A 3")
+        console.esperar("A / Vigília")
+        console.esperar("pasto> ")
+        console.enviar("e")
+        console.esperar("sql> ")
+        console.enviar("SELECT nome FROM ovelhas;")
+        console.esperar("Mostre 2 colunas")
+        console.esperar("sql> ")
+        console.enviar("/explicacao")
+        console.esperar("Como sua solução funcionou")
+        console.esperar("SELECT nome,")
+        console.esperar("carga FROM ovelhas;")
+        console.esperar("sql> ")
+        console.enviar("/voltar")
         console.esperar("pasto> ")
         console.enviar("menu")
         console.esperar("[2] Novo jogo")

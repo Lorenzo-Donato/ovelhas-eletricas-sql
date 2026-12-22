@@ -21,8 +21,9 @@ void avancarCursor(Jornada& j, LicaoId id) {
     } else if (id.grau != Grau::vigilia && proximoGrau < totalGraus) {
         j.selecao = {id.sala, ordemDosGraus[proximoGrau]};
     } else if (id.grau == Grau::vigilia && j.historia() < totalSalas) {
+        const bool seguiuPraticas = j.resolveu({id.sala, Grau::faisca}) || j.resolveu({id.sala, Grau::pulso});
         j.irParaProxima();
-        if (!j.chefeQueBloqueia() && !j.loboSolto()) {
+        if (!j.chefeQueBloqueia() && !j.loboSolto() && j.perfilInicial != 3 && seguiuPraticas) {
             j.selecao.grau = Grau::faisca;
         }
     }
@@ -31,8 +32,9 @@ void avancarCursor(Jornada& j, LicaoId id) {
 // Comparar com outra solução certa é parte do aprendizado: mostramos a referência
 // quando ela difere da do jogador (ignorando maiúsculas, espaços e o ';' final).
 void outraForma(const Partida& p, const Missao& m, const Rascunho& r) {
-    if (p.semAjudas() || !m.consulta || palavras(r.ultimoEnvio) == palavras(m.exemplo)
-        || palavras(r.ultimoEnvio + ";") == palavras(m.exemplo)) {
+    if (p.semAjudas() || !m.consulta || r.solucaoAprovada.empty()
+        || palavras(r.solucaoAprovada) == palavras(m.exemplo)
+        || palavras(r.solucaoAprovada + ";") == palavras(m.exemplo)) {
         return;
     }
     std::cout << '\n' << p.terminal.cor(texto("Outra forma de chegar lá", "Another way to get there"), "1;97") << '\n'

@@ -4,6 +4,22 @@ Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam re
 
 ## [Não lançado]
 
+## [4.1.1] — 2026-12-22 (Estabilização de Validação, `/explicacao` e Persistência)
+
+### `/explicacao` e Persistência (`ovelhas-17`)
+- **Separação entre `ultimoEnvio` e `solucaoAprovada`:** a última solução aprovada só é gravada após vitória (em consultas no `BancadaSql::enviar` e em missões de alteração no `BancadaSql::checar`, preservando o roteiro completo vencedor). Tentativas incorretas posteriores não sobrescrevem nem são apresentadas como solução válida em `/explicacao`.
+- **Formato de save `ovelhas-17` retrocompatível:** persiste `solucaoAprovada` em bloco `solucoes` validado (rejeitando soluções injetadas em salas não vencidas) mantendo leitura integral de `ovelhas-1` até `ovelhas-16`.
+
+### Auditoria dos Datasets Adversariais (56 Missões de Consulta)
+- **Desacoplamento de prefixo e categoria na Oficina (`D Pulso`, `E Faísca`, `oficinaAlternativa` e `oficinaProcedural`):** peças da categoria `TX` passaram a incluir prefixo `RX` (`RX909`, `RX404`) e peças `RX` usam prefixos distintos (`KP208X`, `MD412`, `LT305`), impedindo que `codigo LIKE 'RX%'` passe por coincidência.
+- **Limites exatos, empates e `''` adicionais:** corrigidos `B Eco` (restaurado `outroRebanho` com fronteiras `40`, `94`, `95` e empate em `94`), `C Vigília` (`sonho = ''`), `F Eco` (`SUM(carga) = 100`), `M Pulso` (`AVG(carga) = 73.0` exato), `N Eco` (setor com soma acordada exata `100` e setor com dormindo elevando total) e `O Vigília`/`O Eco` (empates intrassetoriais `94` e `81` com ordem de `id` inversa ao `nome`).
+
+### Matriz Negativa 90/90 e Progressão
+- **Cobertura completa de todas as 90 missões (`tests/negativos_postgres.cpp`):** expandida de 44 para **90/90 missões** em português e inglês (+ procedural nas 56 consultas), com classificação explícita de rejeição (`generalizacaoOculta`, `resultadoIncorreto`, `tecnicaAusente`, `estadoIncorreto` e `erroSql`) — **292 execuções alternativas aceitas** e **624 incorretas rejeitadas** (184 por generalização oculta).
+- **Preferência do jogador experiente respeitada (`src/jogo/sala.cpp`):** quem iniciou pelo perfil 3 (*Já conheço SQL*) ou avançou direto pela Vigília sem passar por Faísca/Pulso segue para a **Vigília** na sala seguinte em vez de ser redirecionado automaticamente para Faísca.
+- **Transições pedagógicas nas salas G, H, M e R:** adicionadas pontes didáticas bilíngues (PT/EN) entre Pulso e Vigília e exemplos/explicações de modelo em `G Vigília`, `H Vigília`, `M Vigília` e `R Vigília`.
+- **Documentação atualizada:** `README.md` e `docs/curadoria-beecrowd.md` atualizados com a matriz exata de dificuldades (`/dados`, `/esquema`, `/tabelas` e `/guia` em todas), controles dos 5 graus (90 desafios) e formato `ovelhas-17`.
+
 ## [4.1.0] — 2026-12-21 (Estabilização Pedagógica e Validação Adversarial)
 
 ### Validação Semântica, Datasets e Testes Negativos

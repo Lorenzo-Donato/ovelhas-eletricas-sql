@@ -1,4 +1,5 @@
 #include "campanha/conteudo.hpp"
+#include "campanha/dados.hpp"
 
 #include <utility>
 
@@ -26,7 +27,13 @@ CREATE VIEW bilhetes_trem AS
 SELECT nome, carga, 'T' || (id%3) || '-' || id AS bilhete FROM ovelhas;
 )SQL";
     base.seed += bilhetes;
-    base.seedAlternativo += bilhetes;
+    // B Vigília sobrescreveu seedAlternativo para testar Conrad; aqui restauramos outroRebanho
+    // com limites exatos (40, 94, 95) e empate em 94 na linha T1-% (id % 3 = 1).
+    base.seedAlternativo = std::string(dados::outroRebanho)
+        + "INSERT INTO ovelhas VALUES "
+          "(10,'Lira',10,40,'brisa',true),(13,'Zoe',12,94,'vento',true),"
+          "(16,'Cabo',10,95,'raio',true),(19,'Alva',12,94,'lua',true);"
+        + bilhetes;
     base.dados = "bilhetes_trem(nome, carga, bilhete)";
     return consultaExtra(std::move(base), {
         "O trem do meio", "«Hoje só sai a linha T1. As baterias quase vazias ficam no posto, e as cheias demais vão no vagão de carga.»",

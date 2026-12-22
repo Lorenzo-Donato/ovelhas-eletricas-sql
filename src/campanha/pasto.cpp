@@ -40,7 +40,7 @@ DistritoBase pastoBase() {
         "ovelhas(id, nome, setor_id, carga, sonho, acordada)",
         "COALESCE(sonho, 'sem registro') pode ser a segunda coluna do SELECT. Use a coluna sonho original na condição WHERE.",
         "SELECT nome, COALESCE(sonho, 'sem registro') AS relato\nFROM ovelhas\nWHERE sonho IS NULL;",
-        rebanho, outroRebanho, "",
+        rebanho, std::string(outroRebanho) + "UPDATE ovelhas SET sonho = '' WHERE id = 7;", "",
         "Nuvem guarda a plaquinha virada para cima. «Então ainda posso contar o que vi.»",
         true, false, {"COALESCE", "IS NULL"}, {},
         Preencher{{"SELECT nome, ", "\nFROM ovelhas\nWHERE ", ";"}, {"expressão para o relato", "condição do filtro"}}

@@ -43,13 +43,19 @@ DistritoExtras estacaoExtras(const DistritoBase& base) {
             "SELECT s.nome FROM setores s LEFT JOIN ovelhas o\nON o.setor_id = s.id AND o.acordada\nWHERE o.id IS NULL;"
         }, {"LEFT", "IS NULL"}),
         investigacaoReservada(),
-        consultaExtra(base[2], {
-            "O peso de cada silêncio", "«Contar vozes é um começo. Agora quero saber quanta carga elas conseguem dividir.»",
-            "SUM soma a carga de cada grupo. AVG devolve a média. Use HAVING para filtrar pelo total do grupo e ROUND(valor, 2) para arredondar a média na saída. Por exemplo, SELECT ROUND(7::numeric / 3, 2); devolve 2.33.",
-            "Para setores com carga total superior a 100, mostre setor, carga total e carga média arredondada a duas casas. Ignore ovelhas sem setor.",
-            "Use SUM(o.carga) tanto na saída quanto em HAVING, e ROUND(AVG(o.carga), 2) na última coluna.",
-            "SELECT s.nome, SUM(o.carga), ROUND(AVG(o.carga), 2)\nFROM setores s JOIN ovelhas o ON o.setor_id = s.id\nGROUP BY s.id, s.nome HAVING SUM(o.carga) > 100;"
-        }, {"SUM", "AVG", "HAVING"}),
+        [&] {
+            auto eco = base[2];
+            // Inclui um setor com soma exata de 100 (60 + 40) para barrar HAVING SUM(carga) >= 100.
+            eco.seedAlternativo += "INSERT INTO setores VALUES (25,'Muro');"
+                                   "INSERT INTO ovelhas VALUES (9,'Cais',25,60,'mar',true),(10,'Bruma',25,40,'nevoa',true);";
+            return consultaExtra(std::move(eco), {
+                "O peso de cada silêncio", "«Contar vozes é um começo. Agora quero saber quanta carga elas conseguem dividir.»",
+                "SUM soma a carga de cada grupo. AVG devolve a média. Use HAVING para filtrar pelo total do grupo e ROUND(valor, 2) para arredondar a média na saída. Por exemplo, SELECT ROUND(7::numeric / 3, 2); devolve 2.33.",
+                "Para setores com carga total superior a 100, mostre setor, carga total e carga média arredondada a duas casas. Ignore ovelhas sem setor.",
+                "Use SUM(o.carga) tanto na saída quanto em HAVING, e ROUND(AVG(o.carga), 2) na última coluna.",
+                "SELECT s.nome, SUM(o.carga), ROUND(AVG(o.carga), 2)\nFROM setores s JOIN ovelhas o ON o.setor_id = s.id\nGROUP BY s.id, s.nome HAVING SUM(o.carga) > 100;"
+            }, {"SUM", "AVG", "HAVING"});
+        }(),
         investigacaoReservada()
     };
 }

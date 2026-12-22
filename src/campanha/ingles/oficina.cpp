@@ -8,7 +8,10 @@ const DistritoIngles& oficinaEmIngles() {
          "Constraints are rules the database enforces on every INSERT and UPDATE. PRIMARY KEY identifies each row and rejects duplicates and NULL. NOT NULL requires a value. CHECK (condition) rejects a row when the condition is false: with CHECK (capacity > 0), an INSERT with capacity -2 fails. A NULL passes a CHECK, which is why CHECK usually comes with NOT NULL.",
          "Create pens with code text as its primary key and a required integer capacity with CHECK requiring a value above zero. Run /check.",
          "Put constraints after the types. Use code text PRIMARY KEY and capacity integer NOT NULL CHECK (...).",
-         "Íris tests both pens. For the first time, the wrong gate refuses to close.", "The workshop starts empty."},
+         "Íris tests both pens. For the first time, the wrong gate refuses to close.", "The workshop starts empty.", {},
+         "You already queried parts(input_w CHECK > 0) in Pulse; now you switch from reading (SELECT) to DDL (CREATE TABLE). "
+         "Define pens with code and capacity, add PRIMARY KEY, NOT NULL and CHECK (capacity > 0), and verify with /check.",
+         "CREATE TABLE pens declares code as a text primary key and blocks NULL or non-positive capacity via NOT NULL and CHECK (capacity > 0)."},
         {"Pencils down, gates open", "Íris wants every new pen to start open unless the card says otherwise, and wants the database itself to number each pen.",
          "DEFAULT supplies a value when INSERT omits a column. NOT NULL determines whether a row can store NULL there. "
          "For the id, use id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY. bigint holds 8-byte integers, and GENERATED ALWAYS AS IDENTITY numbers rows automatically (1, 2, 3...) while rejecting hand-written IDs. "
@@ -27,7 +30,10 @@ const DistritoIngles& oficinaEmIngles() {
          "ALTER TABLE changes a structure. A foreign key requires a match in another table. UNIQUE prevents duplicate values.",
          "In notes, make signature unique and have pen_code reference pens(code). Preserve both tables and their rows. Run /check.",
          "Use ALTER TABLE notes ADD UNIQUE (signature) and ADD FOREIGN KEY (pen_code) REFERENCES pens(code).",
-         "Oito's note has a valid sender. Íris recognizes the wire number on the back."},
+         "Oito's note has a valid sender. Íris recognizes the wire number on the back.", {}, {},
+         "In Spark and Pulse you joined parts.category_id to categories.id; now you enforce a similar relationship with ALTER TABLE. "
+         "Without removing existing rows, add UNIQUE on signature and FOREIGN KEY from pen_code to pens(code), then run /check.",
+         "Both ALTER TABLE commands preserve existing notes and pens while blocking duplicate signatures (UNIQUE) and references to missing pens (FOREIGN KEY)."},
         {"Notes tied to the pen", "Íris says that when a pen is dismantled, the notes attached to it should go too.",
          "ON DELETE CASCADE propagates a referenced row's deletion. A composite UNIQUE applies to a combination of columns.",
          "In notes, make the pair signature, pen_code unique and reference pens(code) from pen_code with ON DELETE CASCADE. Preserve the records.",

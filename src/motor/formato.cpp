@@ -113,6 +113,7 @@ struct FormatoDoSave {
     bool idiomaBancada = false;
     bool praticas = false;
     bool exploracao = false;
+    bool solucoesAprovadas = false;
 };
 
 constexpr FormatoDoSave formatos[] = {
@@ -131,6 +132,7 @@ constexpr FormatoDoSave formatos[] = {
     {"ovelhas-14", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true, true},
     {"ovelhas-15", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true, true, true},
     {"ovelhas-16", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true, true, true, true},
+    {"ovelhas-17", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true, true, true, true, true},
 };
 constexpr std::string_view versaoAtual = formatos[std::size(formatos) - 1].versao;
 
@@ -299,6 +301,21 @@ void lerExploracao(std::istream& entrada, Jornada& j) {
     }
 }
 
+void lerSolucoesAprovadas(std::istream& entrada, const FormatoDoSave& f, Jornada& j) {
+    std::string marcador;
+    std::size_t n = 0;
+    constexpr std::size_t maximo = totalSalas * totalGraus + totalQueries + totalCtf;
+    exigir(static_cast<bool>(entrada >> marcador >> n) && marcador == "solucoes" && n <= maximo);
+    for (std::size_t i = 0; i < n; ++i) {
+        int sala = 0, grau = 0;
+        exigir(static_cast<bool>(entrada >> sala >> grau) && selecaoValida(sala, grau, 0, f));
+        const LicaoId id{sala, static_cast<Grau>(grau)};
+        auto sql = lerTextoSql(entrada);
+        exigir(!sql.empty() && j.resolveu(id));
+        j.bancada(id).solucaoAprovada = std::move(sql);
+    }
+}
+
 void lerSufixos(std::istream& entrada, const FormatoDoSave& f, Jornada& j) {
     if (f.idiomaBancada) {
         lerIdiomasBancada(entrada, j);
@@ -308,6 +325,32 @@ void lerSufixos(std::istream& entrada, const FormatoDoSave& f, Jornada& j) {
     }
     if (f.exploracao) {
         lerExploracao(entrada, j);
+    }
+    if (f.solucoesAprovadas) {
+        lerSolucoesAprovadas(entrada, f, j);
+    }
+}
+
+void escreverSolucoesAprovadas(std::ostream& saida, const Jornada& jornada) {
+    std::vector<LicaoId> ids;
+    for (int sala = 0; sala < totalSalas; ++sala) {
+        for (int g = 0; g < totalGraus; ++g) {
+            const LicaoId id{sala, static_cast<Grau>(g)};
+            if (jornada.resolveu(id) && !jornada.bancada(id).solucaoAprovada.empty()) {
+                ids.push_back(id);
+            }
+        }
+    }
+    for (int sala = totalSalas; sala < inicioCtf + totalCtf; ++sala) {
+        const LicaoId id{sala, Grau::vigilia};
+        if (jornada.resolveu(id) && !jornada.bancada(id).solucaoAprovada.empty()) {
+            ids.push_back(id);
+        }
+    }
+    saida << "solucoes " << ids.size() << '\n';
+    for (const auto id : ids) {
+        saida << id.sala << ' ' << static_cast<int>(id.grau) << ' '
+              << std::quoted(jornada.bancada(id).solucaoAprovada) << '\n';
     }
 }
 
@@ -335,6 +378,7 @@ void escreverSufixos(std::ostream& saida, const Jornada& jornada) {
         saida << ' ' << (concluido ? 1 : 0);
     }
     saida << '\n';
+    escreverSolucoesAprovadas(saida, jornada);
 }
 
 void lerExpansao(std::istream& entrada, Jornada& j, int inicio, int quantas, bool revisao) {

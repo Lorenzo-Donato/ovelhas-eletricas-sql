@@ -36,7 +36,11 @@ SELECT
             ('(capacidade > 0)', '(0 < capacidade)', '(capacidade >= 1)', '(1 <= capacidade)'))
     AS "Exija capacidade > 0 com CHECK";
 )SQL",
-        "Íris testa uma baia, depois a outra. Pela primeira vez, a porta errada se recusa a fechar."
+        "Íris testa uma baia, depois a outra. Pela primeira vez, a porta errada se recusa a fechar.",
+        false, false, {}, {}, std::nullopt, false, nullptr, PainelPedagogico::nenhum, std::nullopt,
+        "Você já consultou pecas(entrada_w CHECK > 0) no Pulso; agora muda do modo consulta (SELECT) para DDL (CREATE TABLE). "
+        "Declare primeiro a tabela com duas colunas (codigo e capacidade), aplique PRIMARY KEY, NOT NULL e CHECK (capacidade > 0) e valide o resultado com /checar.",
+        "CREATE TABLE baias define codigo como chave primária textual e impede valores nulos ou menores que 1 em capacidade por meio de NOT NULL e CHECK (capacidade > 0)."
     },
     Missao {
         "Bilhete com remetente", "DDL / ALTER TABLE / FOREIGN KEY / UNIQUE", "Íris",
@@ -70,7 +74,10 @@ SELECT
     AS "Preserve os bilhetes e as baias originais";
 )SQL",
         "O bilhete de Oito tem um remetente válido. Íris reconhece o número do fio escrito no verso.",
-        false, false, {}, {"ALTER TABLE"}
+        false, false, {}, {"ALTER TABLE"}, std::nullopt, false, nullptr, PainelPedagogico::nenhum, std::nullopt,
+        "Em Faísca e Pulso você ligou pecas.categoria_id a categorias.id com JOIN; agora você protege um vínculo parecido com ALTER TABLE. "
+        "Sem apagar os registros atuais, adicione UNIQUE em assinatura e FOREIGN KEY de baia_codigo para baias(codigo), depois rode /checar.",
+        "Os dois ALTER TABLE preservam os dados existentes em bilhetes e baias, bloqueando assinaturas duplicadas (UNIQUE) e referências a baias inexistentes (FOREIGN KEY)."
     },
     Missao {
         "A lista do turno", "DML / INSERT / UPDATE / DELETE", "Íris",
