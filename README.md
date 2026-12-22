@@ -9,7 +9,7 @@
 
 Um RPG de terminal open source em português e inglês, escrito em C++20, com PostgreSQL 17 embutido, **18 salas, 5 graus por sala (90 desafios de campanha), seis chefes de distrito, seis lobos disfarçados**, **prólogo interativo para iniciantes (*Antes do Primeiro Sonho*)**, **15 consultas de pós-jogo**, **9 desafios de CTF**, **trilha científica 3.0** (Gênesis, Cronos, Leviatã, Horizonte e Apoteose), o chefe secreto de performance **O Devorador de Milissegundos** e o laboratório criativo **Pasto Livre**. Cada sala traz progressão suave em **Faísca** e **Pulso**, avança a história na **Vigília**, aprofunda a técnica no **Eco** e testa o domínio na **Aurora**. Os modos Difícil e Pesadelo liberam `/dados`, `/esquema` e `/tabelas` para investigar o banco mantendo o rigor sem dicas nem modelo.
 
-> O jogo valida resultados de forma rígida no PostgreSQL real, mas incentiva **expressividade**: não existe uma única consulta certa. Ao vencer um exercício, use `/explicacao` para comparar abordagens alternativas e seus trade-offs, e consulte o guia de [Boas Práticas SQL](docs/boas-praticas-sql.md) (ou `[B]` dentro do `guia`).
+> O jogo valida resultados de forma rígida no PostgreSQL real, mas incentiva **expressividade**: não existe uma única consulta certa. Ao vencer um exercício, use `/explicacao` para ver uma análise personalizada da sua solução e comparar abordagens alternativas, explore contratos opcionais e o **Diário de Segredos** (`explorar` / `diario`), e consulte o guia de [Boas Práticas SQL](docs/boas-praticas-sql.md) (ou `[B]` dentro do `guia`) e a [rastreabilidade da curadoria pedagógica](docs/curadoria-beecrowd.md).
 
 ## Jogar
 

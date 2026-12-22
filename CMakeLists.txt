@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(ovelhas_eletricas VERSION 4.0.0 LANGUAGES CXX)
+project(ovelhas_eletricas VERSION 4.1.0 LANGUAGES CXX)
 
 if(ANDROID AND DEFINED OVE_PG_INCLUDE_DIR AND DEFINED OVE_PG_LIBRARY)
     add_library(PostgreSQL::PostgreSQL UNKNOWN IMPORTED)
@@ -29,7 +29,7 @@ add_library(idioma STATIC src/i18n/idioma.cpp src/i18n/criterios.cpp src/i18n/id
 target_link_libraries(idioma PUBLIC ovelhas_cpp)
 
 add_library(campanha STATIC
-    src/campanha/catalogo.cpp src/campanha/praticas.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp src/campanha/guia.cpp
+    src/campanha/catalogo.cpp src/campanha/praticas.cpp src/campanha/praticas_finais.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp src/campanha/guia.cpp
     src/campanha/procedural.cpp src/campanha/guia_pratica.cpp src/campanha/pontes.cpp
     src/campanha/genesis.cpp src/campanha/genesis_capitulos.cpp src/campanha/leviata.cpp
     src/campanha/leviata_recuperacao.cpp src/campanha/horizonte_modelos.cpp src/campanha/apoteose.cpp
@@ -114,6 +114,11 @@ if(BUILD_TESTING)
     add_test(NAME chefes_postgres COMMAND teste_chefes)
     set_tests_properties(chefes_postgres PROPERTIES SKIP_RETURN_CODE 77)
 
+    add_executable(teste_negativos tests/negativos_postgres.cpp)
+    target_link_libraries(teste_negativos PRIVATE motor)
+    add_test(NAME negativos_postgres COMMAND teste_negativos)
+    set_tests_properties(negativos_postgres PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
+
     if(UNIX)
         find_package(Python3 COMPONENTS Interpreter QUIET)
         if(Python3_Interpreter_FOUND)
@@ -123,7 +128,7 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/terminal_dificil.py" "$<TARGET_FILE:ovelhas>")
             add_test(NAME terminal_rotas COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/terminal_rotas.py" "$<TARGET_FILE:ovelhas>")
-            set_tests_properties(terminal_pty terminal_dificil PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
+            set_tests_properties(terminal_pty terminal_dificil PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 90)
             set_tests_properties(terminal_rotas PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
             # Fitness tests de arquitetura (ADR 0019): camadas, ciclos, SDP e catraca de complexidade.
             add_test(NAME arquitetura COMMAND "${Python3_EXECUTABLE}"

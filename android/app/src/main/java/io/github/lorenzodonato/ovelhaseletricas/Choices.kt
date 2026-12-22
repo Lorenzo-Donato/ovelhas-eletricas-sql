@@ -27,7 +27,8 @@ object Choices {
                 val full = m.groupValues[2].trim()
                 if (full.isEmpty()) continue
                 val locked = full.contains("[fechado", ignoreCase = true) || full.contains("[locked", ignoreCase = true) ||
-                    full.contains("(ainda adormecida)") || full.contains("(still asleep)")
+                    full.contains("(ainda adormecida)") || full.contains("(still asleep)") ||
+                    full.contains("(alcance este distrito)") || full.contains("(reach this district)")
                 byKey.remove(key)
                 byKey[key] = Choice("[$key] ${shorten(full)}", key, if (locked) Tone.LOCKED else Tone.NORMAL)
             }
@@ -63,6 +64,12 @@ object Choices {
             out.add(Choice(word, word, Tone.DANGER))
             out.add(Choice(if (english) "Cancel" else "Cancelar", "", Tone.QUIET))
             return out
+        }
+        if ("diario" in hint || "journal" in hint) {
+            out.add(Choice(if (english) "📖 Journal" else "📖 Diário", if (english) "journal" else "diario", Tone.QUIET))
+        }
+        if ("pular" in hint || "skip" in hint) {
+            out.add(Choice(if (english) "Skip" else "Pular", if (english) "skip" else "pular", Tone.QUIET))
         }
         if ("enter" in promptLow || "enter" in hint) {
             out.add(Choice(enterLabel(hint, english), "", Tone.QUIET))

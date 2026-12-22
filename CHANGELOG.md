@@ -4,6 +4,26 @@ Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam re
 
 ## [Não lançado]
 
+## [4.1.0] — 2026-12-21 (Estabilização Pedagógica e Validação Adversarial)
+
+### Validação Semântica, Datasets e Testes Negativos
+- **Datasets adversariais para toda a campanha de 90 desafios:** eliminadas brechas que permitiam respostas dependentes de dados visíveis em `D Faísca` (`fornecedor_id = 1`), `D Pulso` (`categoria_id = 1`), `E Faísca` (IDs fixos), `F Pulso` (exclusão do grupo `NULL`), `M Pulso` (média fixa), `P Faísca` (exclusão do limite inferior `40`) e `A Aurora` (`carga > 80`).
+- **Gerador procedural da Oficina refeito (`oficinaProcedural`):** passa a embaralhar determinísticamente por semente IDs não sequenciais de fornecedores e categorias, mantendo fronteiras (`79`, `80`, `81`), fornecedor/categoria sem peças e divisão não exata.
+- **Nova suíte `negativos_postgres` (`tests/negativos_postgres.cpp`):** cobre todos os 36 exercícios Faísca/Pulso em PT e EN (conjuntos principal, alternativo e procedural) mais amostra de Vigília/Eco/Aurora, validando **160 execuções alternativas aceitas** e **320 execuções incorretas/incompletas rejeitadas**.
+
+### Pedagogia, `/etapas` e Diagnósticos
+- **Analisador `/etapas` reescrito (`src/sql/etapas.cpp`):** passa a reutilizar o léxico PostgreSQL completo tratando `IS [NOT] DISTINCT FROM`, `UNION` / `UNION ALL` / `INTERSECT` / `EXCEPT`, `WITH` / `WITH RECURSIVE`, `DISTINCT ON`, `OFFSET` / `LIMIT` / `FETCH`, `CASE`, funções de janela `OVER`, comentários aninhados, identificadores delimitados e dollar-quoted strings, com mensagens honestas de limitação para instruções não suportadas.
+- **Dicas progressivas em 5 níveis realmente distintos:** todos os 36 exercícios Faísca/Pulso agora possuem Nível 1 (Conceito), Nível 2 (Estratégia), Nível 3 (Estrutura), Nível 4 (Esqueleto) e Nível 5 (Modelo comentado) distintos em PT e EN. Mensagem do modo Difícil corrigida para *"1 dica conceitual por exercício"*.
+- **Curva de aprendizagem reorganizada (`Faísca → Pulso → Vigília`):** eliminada a inversão da Sala K (agora `CASE` → `GRANT SELECT` preparando `GRANT/REVOKE`), o salto da Sala I (`INSERT` → `UPDATE/DELETE` antes de `I Vigília`, e `ON CONFLICT DO NOTHING` em `J Pulso`), e os saltos das Salas E, H, L, P e Q (agora com índice B-tree parcial em `Q Pulso`).
+- **Contraexemplos concretos e diagnósticos aprimorados:** `validacao.cpp` e `linhas.cpp` agora exibem exemplos concretos enxutos no modo Normal (sem expor os conjuntos ocultos inteiros e respeitando restrições em Difícil/Pesadelo), detectam `= NULL`, mistura `AND`/`OR` sem parênteses e divergência de valores com contagem igual.
+- **Explicações personalizadas pós-vitória (`/explicacao`):** análise local e determinística da consulta realmente enviada pelo jogador, valorizando estratégias alternativas equivalentes sem afirmações infundadas de performance.
+- **Documentação de rastreabilidade:** criada [`docs/curadoria-beecrowd.md`](docs/curadoria-beecrowd.md) mapeando todas as 14 referências pedagógicas do Beecrowd.
+
+### Acessibilidade, Exploração Persistente e Paridade Mobile
+- **Prólogo adaptativo na primeira execução:** escolha explícita entre `[1] Nunca usei um terminal`, `[2] Conheço terminal, mas nunca estudei SQL` e `[3] Já conheço SQL`, com trilha completa (10 passos) ou direta ao SQL (7 passos), dataset alternativo realmente distinto e ensino explícito de prompt, comandos `/` vs SQL, `/voltar` e `/salvar`.
+- **Exploração persistente e Diário de Segredos (`ovelhas-16`):** contratos opcionais dos 6 distritos agora são persistidos no save (retrocompatível com `ovelhas-1` a `ovelhas-15`), com contador `segredos X/6`, marca `★` nos distritos do mapa, comando `diario` (`journal`), reações exclusivas dos personagens em `conversar` e replay sem duplicação de recompensas.
+- **Android (`mobile-v4.1.0`):** botões táteis para o onboarding de 3 perfis, bloqueio visual de contratos fechados, botão `★ Diário` no mapa e na tela de exploração, chips `ON CONFLICT`, `DO NOTHING`, `GRANT SELECT` e `IS DISTINCT FROM`, além de novos testes unitários JVM em `ScreenAndInputTest.kt`.
+
 ## [4.0.0] — 2026-12-21 (Sonhos Mais Profundos)
 
 ### Campanha e Pedagogia (Desktop e Mobile)

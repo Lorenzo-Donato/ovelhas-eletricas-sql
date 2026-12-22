@@ -106,7 +106,8 @@ void resumo(const Partida& p) {
     }
     std::cout << " · " << j.historia() << '/' << totalSalas << texto(" história · ", " story · ")
               << j.sinais() << '/' << totalSalas * totalGraus << texto(" desafios · ", " challenges · ")
-              << j.chefesVencidos() << '/' << totalDistritos << texto(" chefes", " bosses");
+              << j.chefesVencidos() << '/' << totalDistritos << texto(" chefes · ", " bosses · ")
+              << j.segredosDescobertos() << '/' << totalDistritos << texto(" segredos", " secrets");
     if (j.loboLiberado(0)) {
         std::cout << " · " << j.lobosPegos() << '/' << totalLobos << texto(" lobos", " wolves");
     }

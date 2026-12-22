@@ -28,7 +28,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = versaoCodigo
-        versionName = "4.0.0"
+        versionName = "4.1.0"
 
         ndk {
             abiFilters += abisConfiguradas

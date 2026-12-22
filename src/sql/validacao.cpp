@@ -170,23 +170,66 @@ void diagnosticarGranularidade(std::vector<std::string>& pendencias, const std::
             + "). Ask yourself: what should each output row represent? Overly specific columns (such as an individual row id) split one group into many."));
 }
 
-std::string diagnosticarContraexemplo(const Resultado& outro, const Resultado& esperado, std::string_view falhaBase) {
+bool comparaComNullIgualdade(const std::vector<std::string>& tokens) {
+    for (std::size_t i = 1; i < tokens.size(); ++i) {
+        if (tokens[i] == "NULL" && (tokens[i - 1] == "=" || tokens[i - 1] == "<>" || tokens[i - 1] == "!=")) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool encerraFiltro(std::string_view t) {
+    static constexpr std::string_view fins[] = {"GROUP", "ORDER", "LIMIT", "UNION", "EXCEPT", "INTERSECT"};
+    return std::ranges::find(fins, t) != std::end(fins);
+}
+
+bool misturaAndOrSemParenteses(const std::vector<std::string>& tokens) {
+    struct Estado { bool ativo = false, viuAnd = false, viuOr = false, between = false; } e;
+    int nivel = 0;
+    for (const auto& t : tokens) {
+        nivel += (t == "(") - (t == ")");
+        if (nivel != 0) continue;
+        if (t == "WHERE" || t == "HAVING") { e = {true, false, false, false}; continue; }
+        if (!e.ativo) continue;
+        if (encerraFiltro(t)) {
+            if (e.viuAnd && e.viuOr) return true;
+            e.ativo = false;
+            continue;
+        }
+        if (t == "BETWEEN") e.between = true;
+        else if (t == "AND") { e.viuAnd |= !e.between; e.between = false; }
+        else if (t == "OR") e.viuOr = true;
+    }
+    return e.ativo && e.viuAnd && e.viuOr;
+}
+
+std::string diagnosticarContraexemplo(const Resultado& outro, const Resultado& esperado,
+                                      std::string_view falhaBase, bool detalhado, bool ordenada) {
     if (!outro.erro.empty()) {
         return mensagem("Sua consulta bateu nos dados visíveis, mas retornou erro em outro conjunto de teste (",
                         "Your query matched the visible data, but errored on another test dataset (")
             + outro.erro + ").";
     }
+    std::string msg;
     if (outro.total != esperado.total) {
-        return mensagem("Sua consulta bateu nos dados visíveis, mas em outro conjunto de teste devolveu ",
-                        "Your query matched the visible data, but on another test dataset it returned ")
+        msg = mensagem("Sua consulta bateu nos dados visíveis, mas em outro conjunto de teste devolveu ",
+                       "Your query matched the visible data, but on another test dataset it returned ")
             + std::to_string(outro.total)
             + (outro.total == 1 ? mensagem(" linha quando o esperado era ", " row when ")
                                 : mensagem(" linhas quando o esperado era ", " rows when "))
             + std::to_string(esperado.total)
             + mensagem(". ", " were expected. ")
             + std::string(falhaBase);
+    } else {
+        msg = std::string(falhaBase);
     }
-    return std::string(falhaBase);
+    if (detalhado) {
+        if (const auto exemplo = resumoContraexemplo(outro, esperado, ordenada); !exemplo.empty()) {
+            msg += "\n   " + exemplo;
+        }
+    }
+    return msg;
 }
 
 struct EstadoCriteriosConsulta {
@@ -264,6 +307,16 @@ void palpitesDoResultado(std::vector<std::string>& pendencias, std::string_view 
                          const std::vector<std::string>& tokens, const Resultado& obtido, const Resultado& esperado,
                          bool stringsConformes) {
     diagnosticarGranularidade(pendencias, tokens, obtido, esperado);
+    if (comparaComNullIgualdade(tokens)) {
+        pendencias.push_back(mensagem(
+            "Diagnóstico: usar = NULL ou <> NULL produz desconhecido em SQL. Use IS NULL ou IS NOT NULL.",
+            "Diagnosis: using = NULL or <> NULL yields unknown in SQL. Use IS NULL or IS NOT NULL."));
+    }
+    if (misturaAndOrSemParenteses(tokens)) {
+        pendencias.push_back(mensagem(
+            "Hipótese: seu filtro mistura AND e OR sem parênteses. Em SQL, AND é avaliado antes de OR — agrupe as alternativas entre parênteses.",
+            "Hypothesis: your filter mixes AND and OR without parentheses. In SQL, AND binds tighter than OR — wrap the alternatives in parentheses."));
+    }
     if (obtido.linhas.empty() && !esperado.linhas.empty()) {
         if (const auto literal = textoComMaiuscula(sql, stringsConformes)) {
             pendencias.push_back(mensagem("Nenhuma linha voltou. Textos entre aspas simples diferenciam maiúsculas: ", "No rows came back. Text in single quotes is case-sensitive: ")
@@ -356,7 +409,8 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
         }
         if (!outro.erro.empty() || !comparar(outro, conjunto->esperado, missao_.ordemImporta).empty()) {
             alternativosOk = false;
-            t.pendencias.push_back(diagnosticarContraexemplo(outro, conjunto->esperado, conjunto->falha));
+            t.pendencias.push_back(diagnosticarContraexemplo(outro, conjunto->esperado, conjunto->falha,
+                                                             errosDetalhados_, missao_.ordemImporta));
         }
     }
     t.venceu = t.pendencias.empty();

@@ -22,7 +22,7 @@ aguardar_jogo() {
             continue
         fi
         if echo "$ui" | grep -qiE 'pronto|ready'; then
-            if echo "$ui" | grep -qiE 'nova jornada|new journey|sonham com sql|dream in sql|pasto|pasture|vigília|vigil'; then
+            if echo "$ui" | grep -qiE 'nova jornada|new journey|sonham com sql|dream in sql|pasto|pasture|vigília|vigil|primeiro sonho|first dream'; then
                 echo "==> $fase OK na iteração $i!"
                 return 0
             fi

@@ -20,7 +20,7 @@
     "src/jogo/sala_console.cpp::lerInstrucaoSql": 33,
     "src/motor/bancada.cpp::BancadaSql::enviar": 21,
     "src/motor/formato.cpp::lerGenesis": 27,
-    "src/motor/formato.cpp::lerJornada": 18,
+    "src/motor/formato.cpp::lerJornada": 16,
     "src/motor/formato.cpp::validarCampanha": 17,
     "src/motor/jornadas.cpp::Jornadas::Jornadas": 17,
     "src/motor/pasto_livre.cpp::desserializarDesafioCustom": 20,

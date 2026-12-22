@@ -144,6 +144,30 @@ bool colunasTrocadas(const Resultado& resultado, const Resultado& esperado) {
     return false;
 }
 
+std::string hipoteseDivergenciaValores(const Linha& veio, const Linha& alvo) {
+    const auto n = std::min(veio.size(), alvo.size());
+    for (std::size_t i = 0; i < n; ++i) {
+        if (veio[i] == alvo[i]) {
+            continue;
+        }
+        if (!veio[i] || !alvo[i]) {
+            return mensagem(
+                "\n   Hipótese: uma coluna divergiu em NULL — verifique COALESCE, IS NULL ou se o tipo de JOIN preserva linhas sem par.",
+                "\n   Hypothesis: a column diverged on NULL — check COALESCE, IS NULL, or whether the JOIN preserves unmatched rows.");
+        }
+        const auto& a = *veio[i];
+        const auto& b = *alvo[i];
+        const auto pA = a.find('.');
+        const auto pB = b.find('.');
+        if ((pA == a.npos) != (pB == b.npos) && a.substr(0, pA) == b.substr(0, pB)) {
+            return mensagem(
+                "\n   Hipótese: o valor inteiro bate, mas a parte decimal divergiu — confira divisão decimal (100.0 ou ::numeric) e ROUND.",
+                "\n   Hypothesis: the integer part matches, but decimals diverged — check decimal division (100.0 or ::numeric) and ROUND.");
+        }
+    }
+    return {};
+}
+
 // Quais linhas faltam e quais sobram, comparando como multiconjuntos, com diagnóstico de proximidade.
 std::string diferencas(const Resultado& resultado, const Resultado& esperado) {
     const auto veio = normalizar(resultado, false);
@@ -178,6 +202,11 @@ std::string diferencas(const Resultado& resultado, const Resultado& esperado) {
             + std::to_string(sobram.size())
             + mensagem(" extras — refine o WHERE, HAVING ou LIMIT.",
                        " extra rows — refine WHERE, HAVING, or LIMIT.");
+    } else if (!faltam.empty() && !sobram.empty() && veio.size() == alvo.size()) {
+        texto += mensagem("\n   Diagnóstico: a quantidade de linhas bate (", "\n   Diagnosis: the row count matches (")
+            + std::to_string(veio.size())
+            + mensagem("), mas os valores divergem.", "), but the values diverge.");
+        texto += hipoteseDivergenciaValores(sobram.front(), faltam.front());
     }
     if (!faltam.empty()) {
         texto += mensagem("\n   Faltam linhas como:", "\n   Missing rows such as:") + amostra(faltam);
@@ -187,6 +216,68 @@ std::string diferencas(const Resultado& resultado, const Resultado& esperado) {
     }
     return texto;
 }
+}
+
+std::string resumoContraexemplo(const Resultado& resultado, const Resultado& esperado, bool ordenado) {
+    if (!colunasETiposBatem(resultado, esperado)) {
+        return {};
+    }
+    const auto veio = normalizar(resultado, false);
+    const auto alvo = normalizar(esperado, false);
+    if (ordenado && veio == alvo) {
+        const auto vOrd = normalizar(resultado, true);
+        const auto aOrd = normalizar(esperado, true);
+        const auto [a, b] = std::ranges::mismatch(vOrd, aOrd);
+        if (a != vOrd.end() && b != aOrd.end()) {
+            return mensagem("Exemplo concreto: em outro conjunto a ordem divergiu na posição ",
+                            "Concrete example: on another dataset the order diverged at position ")
+                + std::to_string(static_cast<std::size_t>(a - vOrd.begin()) + 1)
+                + mensagem(" — veio ", " — got ") + mostrarLinha(*a)
+                + mensagem(" em vez de ", " instead of ") + mostrarLinha(*b)
+                + mensagem(". Revise ORDER BY e empates.", ". Review ORDER BY and tie-breakers.");
+        }
+        return {};
+    }
+    std::vector<Linha> faltam, sobram;
+    std::ranges::set_difference(alvo, veio, std::back_inserter(faltam));
+    std::ranges::set_difference(veio, alvo, std::back_inserter(sobram));
+    if (veio.size() > alvo.size()) {
+        auto vU = veio;
+        vU.erase(std::unique(vU.begin(), vU.end()), vU.end());
+        auto aU = alvo;
+        aU.erase(std::unique(aU.begin(), aU.end()), aU.end());
+        if (vU == aU) {
+            return mensagem("Exemplo concreto: em outro conjunto houve linhas duplicadas como ",
+                            "Concrete example: on another dataset duplicate rows appeared such as ")
+                + (sobram.empty() ? std::string{} : mostrarLinha(sobram.front()))
+                + mensagem(". Verifique DISTINCT, GROUP BY ou a condição do JOIN.",
+                           ". Check DISTINCT, GROUP BY, or the JOIN condition.");
+        }
+    }
+    if (!faltam.empty() && sobram.empty()) {
+        return mensagem("Exemplo concreto: em outro conjunto faltou uma linha como ",
+                        "Concrete example: on another dataset a row like ")
+            + mostrarLinha(faltam.front())
+            + mensagem(". Revise limites inclusivos (>= / <= / BETWEEN), NULL ou filtros.",
+                       " was missing. Check inclusive boundaries (>= / <= / BETWEEN), NULL, or filters.");
+    }
+    if (faltam.empty() && !sobram.empty()) {
+        return mensagem("Exemplo concreto: em outro conjunto sua consulta incluiu ",
+                        "Concrete example: on another dataset your query included ")
+            + mostrarLinha(sobram.front())
+            + mensagem(", que não deveria entrar. Revise filtros, NULL ou parênteses em AND/OR.",
+                       ", which should not match. Check filters, NULL, or AND/OR parentheses.");
+    }
+    if (!faltam.empty() && !sobram.empty()) {
+        return mensagem("Exemplo concreto: em outro conjunto veio ",
+                        "Concrete example: on another dataset your query returned ")
+            + mostrarLinha(sobram.front())
+            + mensagem(" quando o esperado era ", " when ")
+            + mostrarLinha(faltam.front())
+            + mensagem(".", " was expected.")
+            + hipoteseDivergenciaValores(sobram.front(), faltam.front());
+    }
+    return {};
 }
 
 std::string comparar(const Resultado& resultado, const Resultado& esperado, bool ordenado) {

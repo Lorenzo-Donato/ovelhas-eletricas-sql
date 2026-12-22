@@ -112,6 +112,7 @@ struct FormatoDoSave {
     bool devorador = false;
     bool idiomaBancada = false;
     bool praticas = false;
+    bool exploracao = false;
 };
 
 constexpr FormatoDoSave formatos[] = {
@@ -129,6 +130,7 @@ constexpr FormatoDoSave formatos[] = {
     {"ovelhas-13", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true},
     {"ovelhas-14", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true, true},
     {"ovelhas-15", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true, true, true},
+    {"ovelhas-16", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true, true, true, true},
 };
 constexpr std::string_view versaoAtual = formatos[std::size(formatos) - 1].versao;
 
@@ -283,6 +285,58 @@ void lerPraticas(std::istream& entrada, Jornada& j) {
     }
 }
 
+void lerExploracao(std::istream& entrada, Jornada& j) {
+    std::string marcador;
+    int perfil = 0, prologo = 0;
+    exigir(static_cast<bool>(entrada >> marcador >> perfil >> prologo)
+        && marcador == "exploracao" && perfil >= 0 && perfil <= 3 && (prologo == 0 || prologo == 1));
+    j.perfilInicial = perfil;
+    j.concluiuPrologo = prologo == 1;
+    for (auto& concluido : j.contratosConcluidos) {
+        int bit = 0;
+        exigir(static_cast<bool>(entrada >> bit) && (bit == 0 || bit == 1));
+        concluido = bit == 1;
+    }
+}
+
+void lerSufixos(std::istream& entrada, const FormatoDoSave& f, Jornada& j) {
+    if (f.idiomaBancada) {
+        lerIdiomasBancada(entrada, j);
+    }
+    if (f.praticas) {
+        lerPraticas(entrada, j);
+    }
+    if (f.exploracao) {
+        lerExploracao(entrada, j);
+    }
+}
+
+void escreverSufixos(std::ostream& saida, const Jornada& jornada) {
+    saida << "idiomas";
+    for (int i = 0; i < totalSalas; ++i) {
+        for (int j = 0; j < grausOriginais; ++j) {
+            saida << ' ' << static_cast<int>(jornada.bancada({i, static_cast<Grau>(j)}).idioma);
+        }
+    }
+    for (int i = totalSalas; i < inicioCtf + totalCtf; ++i) {
+        saida << ' ' << static_cast<int>(jornada.bancada({i, Grau::vigilia}).idioma);
+    }
+    saida << "\npraticas\n";
+    for (int sala = 0; sala < totalSalas; ++sala) {
+        for (auto grau : {Grau::faisca, Grau::pulso}) {
+            const LicaoId id{sala, grau};
+            const auto& r = jornada.bancada(id);
+            escreverDados(saida, jornada.stats(id), r);
+            saida << static_cast<int>(r.idioma) << '\n';
+        }
+    }
+    saida << "exploracao " << jornada.perfilInicial << ' ' << (jornada.concluiuPrologo ? 1 : 0);
+    for (const bool concluido : jornada.contratosConcluidos) {
+        saida << ' ' << (concluido ? 1 : 0);
+    }
+    saida << '\n';
+}
+
 void lerExpansao(std::istream& entrada, Jornada& j, int inicio, int quantas, bool revisao) {
     for (int i = inicio; i < inicio + quantas; ++i) {
         const LicaoId id{i, Grau::vigilia};
@@ -332,12 +386,7 @@ Jornada lerJornada(std::istream& entrada) {
 
     lerExpansao(entrada, jornada, totalSalas, f.consultas, f.revisao);
     lerExpansao(entrada, jornada, inicioCtf, f.ctf, f.revisao);
-    if (f.idiomaBancada) {
-        lerIdiomasBancada(entrada, jornada);
-    }
-    if (f.praticas) {
-        lerPraticas(entrada, jornada);
-    }
+    lerSufixos(entrada, f, jornada);
     validarCampanha(jornada);
     exigir((!jornada.dentroDeSala && !fazParteDeExpansao(jornada.selecao.sala)) || jornada.liberada(jornada.selecao));
     exigir(jornada.final == Final::nenhum || jornada.concluiuVigilia());
@@ -380,22 +429,5 @@ void escreverJornada(std::ostream& saida, const Jornada& jornada) {
         const LicaoId id{i, Grau::vigilia};
         escreverDados(saida, jornada.stats(id), jornada.bancada(id));
     }
-    saida << "idiomas";
-    for (int i = 0; i < totalSalas; ++i) {
-        for (int j = 0; j < grausOriginais; ++j) {
-            saida << ' ' << static_cast<int>(jornada.bancada({i, static_cast<Grau>(j)}).idioma);
-        }
-    }
-    for (int i = totalSalas; i < inicioCtf + totalCtf; ++i) {
-        saida << ' ' << static_cast<int>(jornada.bancada({i, Grau::vigilia}).idioma);
-    }
-    saida << "\npraticas\n";
-    for (int sala = 0; sala < totalSalas; ++sala) {
-        for (auto grau : {Grau::faisca, Grau::pulso}) {
-            const LicaoId id{sala, grau};
-            const auto& r = jornada.bancada(id);
-            escreverDados(saida, jornada.stats(id), r);
-            saida << static_cast<int>(r.idioma) << '\n';
-        }
-    }
+    escreverSufixos(saida, jornada);
 }

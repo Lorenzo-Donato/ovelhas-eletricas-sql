@@ -26,7 +26,7 @@ class Console:
 
     def esperar(self, texto):
         alvo = texto.encode()
-        prazo = time.monotonic() + 5
+        prazo = time.monotonic() + 10
         while alvo not in self.pendente:
             espera = prazo - time.monotonic()
             if espera <= 0 or not select.select([self.fd], [], [], espera)[0]:
@@ -35,6 +35,14 @@ class Console:
             self.pendente.extend(dados)
             self.saida.extend(dados)
         del self.pendente[: self.pendente.index(alvo) + len(alvo)]
+
+    def esperar_edicao(self):
+        # libedit imprime o prompt antes de entrar em tty_rawmode (-isig) no el_wgetc.
+        prazo = time.monotonic() + 10
+        while termios.tcgetattr(self.fd)[3] & termios.ISIG:
+            if time.monotonic() >= prazo:
+                raise RuntimeError("libedit não entrou em modo de edição (-isig).")
+            time.sleep(0.005)
 
     def fechar(self):
         os.close(self.fd)
@@ -52,6 +60,14 @@ def jogar(programa, pasta, conexao):
                     OVE_ANIMACAO="0", NO_COLOR="1", OVE_MODO="emacs", OVE_LANG="pt")
     console = Console(programa, ambiente)
     try:
+        for item in (
+            "[1] Nunca usei um terminal.",
+            "[2] Conheço terminal, mas nunca estudei SQL.",
+            "[3] Já conheço SQL.",
+        ):
+            console.esperar(item)
+        console.esperar("perfil> ")
+        console.enviar("3")
         for item in (
             "[1] Novo jogo",
             "[2] Pasto Livre · Modo Criativo",
@@ -186,9 +202,11 @@ def jogar(programa, pasta, conexao):
         console.esperar("guia> ")
         console.enviar("")
         console.esperar("sql> ")
+        console.esperar_edicao()
         os.write(console.fd, b"SELECT lixo\x03")
         console.esperar("^C")
         console.esperar("sql> ")
+        console.esperar_edicao()
         os.write(console.fd, b"\x03")
         console.esperar("Para encerrar o jogo, use sair ou /sair")
         console.esperar("sql> ")
@@ -257,7 +275,7 @@ def jogar(programa, pasta, conexao):
         console.enviar("/hint")
         console.esperar("sql> ")
         console.enviar("/hint")
-        console.esperar("No modo Difícil há apenas 1 dica conceitual por sala")
+        console.esperar("No modo Difícil há apenas 1 dica conceitual por exercício")
         console.esperar("sql> ")
         for comando in ("/modelo", "/fill", "/etapas",
                         "/plan", "/edit", "/editor", "/draft", "/run"):
@@ -315,7 +333,7 @@ def jogar(programa, pasta, conexao):
     assert "Continuar · Jornada 1" in reaberto.stdout
     assert "Jornada 2 carregada" in reaberto.stdout
     assert "Indisponível no modo difícil" in reaberto.stdout
-    assert "No modo Difícil há apenas 1 dica conceitual por sala" in reaberto.stdout
+    assert "No modo Difícil há apenas 1 dica conceitual por exercício" in reaberto.stdout
     assert "Sinal restaurado" in reaberto.stdout
     assert "Outra forma de chegar lá" not in reaberto.stdout
     assert "100%" not in reaberto.stdout
@@ -333,6 +351,8 @@ def jogar_ecos_do_pasto(programa, pasta, conexao):
                     OVE_ANIMACAO="0", NO_COLOR="1", OVE_MODO="emacs", OVE_LANG="pt", OVE_QA="1")
     console = Console(programa, ambiente)
     try:
+        console.esperar("perfil> ")
+        console.enviar("3")
         console.esperar("estação> ")
         console.enviar("novo jogo")
         console.esperar("Enter para Normal ou voltar > ")
@@ -503,6 +523,7 @@ def jogar_transacao(programa, pasta, conexao):
         console.esperar("draft> ")
         console.enviar("/clear")
         console.esperar("draft> ")
+        console.esperar_edicao()
         os.write(console.fd, b"\x03")
         console.esperar("sql> ")
         console.enviar("/draft")
@@ -777,16 +798,22 @@ if __name__ == "__main__":
         prologo = subprocess.run(
             [sys.argv[1], "--sem-animacao"], text=True, capture_output=True, check=True, timeout=15, env=env_v4,
             input=(
-                "passos\n\noi\n\n\n/dados\nSELECT * FROM ovelhas;\nSELECT nome FROM ovelhas;\n"
-                "\nSELECT nome FROM ovelhas;\nSELECT nome, carga FROM ovelhas;\nsair\n"
+                "passos\n1\n\noi\n\n/dados\nSELECT * FROM ovelhas;\nSELECT nome FROM ovelhas;\n"
+                "\nSELECT nome FROM ovelhas;\n\nSELECT nome, carga FROM ovelhas;\n"
+                "passos\n2\npular\nsair\n"
             ),
         )
         for trecho in (
+            "[1] Nunca usei um terminal.",
+            "[2] Conheço terminal, mas nunca estudei SQL.",
+            "[3] Já conheço SQL.",
             "Antes do Primeiro Sonho · Primeiros Passos",
             "1/10 · O que é um terminal",
-            "5/10 · Como usar /dados",
-            "9/10 · Como corrigir um erro",
+            "4/10 · Comandos do jogo (/dados) vs instruções SQL",
+            "8/10 · Como corrigir um erro de SQL",
+            "9/10 · Voltar ao mapa, salvar e continuar depois",
             "Antes do Primeiro Sonho concluído!",
+            "Trilha direta ao SQL (7 passos)",
         ):
             assert trecho in prologo.stdout, prologo.stdout
 
@@ -796,12 +823,19 @@ if __name__ == "__main__":
                 "novo jogo\n1\npastor sala b 3\ne\n"
                 "SELECT nome, carga FROM ovelhas ORDER BY carga DESC, nome ASC LIMIT 2;\n"
                 "SELECT nome, carga FROM ovelhas WHERE carga >= 80 ORDER BY carga DESC, nome ASC LIMIT 2;\n"
+                "ir B 3\ne\n/explicacao\n/voltar\n"
                 "pastor sala f 1\ne\n"
                 "SELECT setor_id, COUNT(*) FROM ovelhas GROUP BY setor_id, id;\n"
                 "/etapas\n"
+                "/etapas SELECT nome, sonho IS DISTINCT FROM 'chuva' FROM ovelhas WHERE carga > 40;\n"
+                "/etapas SELECT nome FROM ovelhas UNION SELECT nome FROM setores;\n"
                 "/voltar\nexplorar\n1\n"
                 "SELECT nome FROM ovelhas WHERE acordada AND carga > 70 AND sonho IS NOT NULL ORDER BY nome;\n"
-                "voltar\nmenu\ncarregar\n\nsair\n"
+                "1\n"
+                "SELECT nome FROM ovelhas WHERE acordada AND carga > 70 AND sonho IS NOT NULL ORDER BY nome;\n"
+                "diario\nvoltar\n"
+                "ir A 3\nconversar\n"
+                "menu\ncarregar\n\nsair\n"
             ),
         )
         for trecho in (
@@ -810,15 +844,29 @@ if __name__ == "__main__":
             "[ok] Colunas e tipos",
             "[ x] Generalização (outros conjuntos)",
             "devolveu 2 linhas quando o esperado era 1",
+            "Exemplo concreto:",
+            "Como sua solução funcionou",
             "Diagnóstico de granularidade: seu GROUP BY criou mais grupos",
             "Etapas lógicas da consulta",
-            "Prévia intermediária (linhas antes de agrupar/projetar",
-            "Exploração do Pasto · Contratos e Segredos",
-            "Segredo do pasto descoberto!",
+            "Prévia intermediária (linhas após FROM/WHERE, antes de agrupar/projetar",
+            "UNION (2 ramos combinados)",
+            "Exploração do Pasto · Contratos e Segredos (0/6)",
+            "Segredo do pasto descoberto! (1/6)",
+            "Contrato revisitado · segredo já registrado no Diário.",
+            "Diário de Segredos · 1/6",
+            "Nuvem acena do galpão",
+            "segredos 1/6",
             "Jornadas salvas · escolha qual retomar",
             "Jornada 1 (ativa) · Normal",
         ):
             assert trecho in v4.stdout, v4.stdout
+
+        reaberta_v4 = subprocess.run(
+            [sys.argv[1], "--sem-animacao"], text=True, capture_output=True, check=True, timeout=10, env=env_v4,
+            input="continuar\ndiario\nsair\n",
+        )
+        assert "Diário de Segredos · 1/6" in reaberta_v4.stdout, reaberta_v4.stdout
+        assert "A ovelha que conta estrelas" in reaberta_v4.stdout, reaberta_v4.stdout
 
         diag = subprocess.run(
             [sys.argv[1], "--diagnostico"], text=True, capture_output=True, check=True, timeout=10, env=env_v4,

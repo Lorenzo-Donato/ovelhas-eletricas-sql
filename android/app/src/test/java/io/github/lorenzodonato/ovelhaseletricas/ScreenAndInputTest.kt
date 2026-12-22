@@ -135,8 +135,57 @@ class ScreenAndInputTest {
         assertEquals(listOf("ovelhas", "setores"), ctx.tables)
         assertEquals(listOf("id", "nome", "setor_id", "carga"), ctx.tableColumns["ovelhas"])
         assertTrue(ChipCatalog.operators.any { it.label == "||" })
+        assertTrue(ChipCatalog.operators.any { it.label == "IS DISTINCT FROM" })
+        assertTrue(ChipCatalog.keywords.any { it.label == "ON CONFLICT" })
         assertTrue(ChipCatalog.functions.any { it.label == "SUBSTRING(" })
         assertTrue(ChipCatalog.commands(TerminalContextParser.ScreenMode.SQL).any { it.payload == "/etapas" })
         assertTrue(CommandCatalog.entries(TerminalContextParser.ScreenMode.MAP).any { it.first == "explorar" })
+        assertTrue(CommandCatalog.entries(TerminalContextParser.ScreenMode.MAP).any { it.first == "diario" })
+    }
+
+    @Test
+    fun onboardingProfilesAndExplorationJournalWorkByTouch() {
+        val onboarding = TerminalContextParser.parse(
+            listOf(
+                "Antes do Primeiro Sonho · como você prefere começar?",
+                "  [1] Nunca usei um terminal.",
+                "  [2] Conheço terminal, mas nunca estudei SQL.",
+                "  [3] Já conheço SQL.",
+                "perfil> ",
+            ),
+            EngineEvents.Snapshot(prompt = "campo"),
+        )
+        assertEquals(TerminalContextParser.ScreenMode.CHOICE, onboarding.mode)
+        assertEquals(listOf("1", "2", "3"), onboarding.choices.map { it.payload })
+
+        val explore = TerminalContextParser.parse(
+            listOf(
+                "Exploração do Pasto · Contratos e Segredos (1/6)",
+                "  [✓] [1] Pasto de Espera · A ovelha que conta estrelas",
+                "  [ ] [2] Estação das Pontes · (alcance este distrito)",
+                "  Digite o número do contrato (1–6), diario para reler segredos, ou Enter para voltar ao mapa.",
+                "explorar> ",
+            ),
+            EngineEvents.Snapshot(prompt = "campo"),
+        )
+        assertEquals(TerminalContextParser.ScreenMode.CHOICE, explore.mode)
+        assertTrue(explore.choices.any { it.payload == "1" && it.tone == Choices.Tone.PRIMARY })
+        assertTrue(explore.choices.any { it.payload == "2" && it.tone == Choices.Tone.LOCKED })
+        assertTrue(explore.choices.any { it.payload == "diario" })
+
+        val mapWithStar = TerminalContextParser.parseMapBoard(
+            listOf(
+                "  [@A]--[+B]--[+C]   Pasto de Espera ★ · chefe vencido",
+                "  [>D]--[#E]--[#F]   Estação das Pontes",
+                "  [#G]--[#H]--[#I]   Oficina de Lã",
+                "  [#J]--[#K]--[#L]   Arquivo do Vigia",
+                "  [#M]--[#N]--[#O]   Subsolo da Hora",
+                "  [#P]--[#Q]--[#R]   Farol dos Sonhos",
+            ),
+        )
+        assertNotNull(mapWithStar)
+        assertEquals('A', mapWithStar!!.selected)
+        assertEquals("Pasto de Espera ★", mapWithStar.rows[0].district)
+        assertEquals(TerminalContextParser.BossState.DEFEATED, mapWithStar.rows[0].boss)
     }
 }

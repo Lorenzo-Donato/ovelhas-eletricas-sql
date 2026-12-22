@@ -161,7 +161,9 @@ Cena novoJogo(Partida& p) {
         return Cena::menu;
     }
     Jornada inicial;
-    inicial.selecao.grau = Grau::faisca;
+    inicial.selecao.grau = p.jornada.perfilInicial == 3 ? Grau::vigilia : Grau::faisca;
+    inicial.perfilInicial = p.jornada.perfilInicial;
+    inicial.concluiuPrologo = p.jornada.concluiuPrologo;
     inicial.dificuldade = *dificuldade;
     if (*dificuldade == Dificuldade::pesadelo) {
         inicial.semente = std::random_device{}();
@@ -274,7 +276,7 @@ constexpr ComandoDeCena comandosDoMenu[] = {
         return std::nullopt;
     }},
     {"passos|primeiros passos|antes|tutorial|steps|first steps", [](Partida& p) -> std::optional<Cena> {
-        primeirosPassos(p);
+        primeirosPassos(p, 0);
         return std::nullopt;
     }},
     {"apagar|delete", [](Partida& p) { return naoSai(apagar, p); }},
@@ -298,6 +300,9 @@ Cena acaoMenu(Partida& p, std::string_view cmd) {
 }
 
 Cena menu(Partida& p) {
+    if (p.terminal.interativo() && !p.ofereceuBoasVindas && !p.saves.atual().existe() && p.saves.listar().empty()) {
+        oferecerBoasVindasIniciais(p);
+    }
     while (true) {
         const auto lista = opcoes(p);
         p.terminal.titulo(texto("A estação de vigília", "The Vigil Station"));
