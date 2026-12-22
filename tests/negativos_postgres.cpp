@@ -1,6 +1,7 @@
 #include "campanha/catalogo.hpp"
 #include "i18n/identificadores.hpp"
 #include "i18n/idioma.hpp"
+#include "motor/arquivo.hpp"
 #include "motor/bancada.hpp"
 #include "sql/laboratorio.hpp"
 
@@ -11,6 +12,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -93,15 +95,6 @@ MotivoRejeicao classificarRejeicao(const Missao& m, const Tentativa& envio, cons
     return estadoOk && (passosFalhou || tecFalhou) ? MotivoRejeicao::tecnicaAusente : MotivoRejeicao::estadoIncorreto;
 }
 
-bool motivoCompativel(MotivoRejeicao esperado, MotivoRejeicao obtido, std::uint32_t semente) {
-    if (obtido == esperado) {
-        return true;
-    }
-    // No modo procedural o conjunto visível também muda, podendo já rejeitar antes do oculto.
-    return semente != 0 && esperado == MotivoRejeicao::generalizacaoOculta
-        && obtido == MotivoRejeicao::resultadoIncorreto;
-}
-
 struct Contadores {
     int altAceitas = 0;
     int negRejeitadas = 0;
@@ -180,7 +173,7 @@ bool verificarCaso(const char* dsn, const CasoMatriz& caso, Idioma idioma, std::
             continue;
         }
         const auto obtido = classificarRejeicao(m, envio, final);
-        if (!motivoCompativel(sonda.motivo, obtido, semente)) {
+        if (obtido != sonda.motivo) {
             std::cerr << "FALHA motivo de rejeicao [" << caso.sala << '/' << nomeDoGrau(caso.grau)
                       << " idioma=" << (en ? "en" : "pt") << " proc=" << semente << "]: esperado "
                       << nomeMotivo(sonda.motivo) << ", obtido " << nomeMotivo(obtido) << " | SQL: " << sql << "\n";
@@ -257,6 +250,49 @@ bool verificarContraexemploPorDificuldade(const char* dsn) {
     return true;
 }
 
+bool verificarRoteiroLongo(const char* dsn) {
+    mudarIdioma(Idioma::portugues);
+    std::istringstream legado("ovelhas-1\n8\n-\n");
+    auto jornada = lerJornada(legado);
+    const LicaoId id{'I' - 'A', Grau::vigilia};
+    BancadaSql bancada(dsn, jornada, id);
+    // Seis envios de 64 KiB ocupam todo o histórico antes dos cinco separadores.
+    const std::array comandos{
+        "BEGIN;",
+        "INSERT INTO reparos VALUES ('reserva', 'fila');",
+        "UPDATE reparos SET status = 'pronto' WHERE item = 'sino';",
+        "DELETE FROM reparos WHERE item = 'simulado';",
+        "SELECT \"item\" FROM reparos;",
+        "COMMIT;",
+    };
+    std::string esperado;
+    for (const auto* comando : comandos) {
+        std::string sql = comando;
+        sql += " -- \\";
+        sql.resize(limiteSql, 'x');
+        if (!esperado.empty()) {
+            esperado += '\n';
+        }
+        esperado += sql;
+        if (houveErroSql(bancada.enviar(sql))) {
+            std::cerr << "Erro ao executar o roteiro longo.\n";
+            return false;
+        }
+    }
+    if (!bancada.checar().venceu || bancada.rascunho().solucaoAprovada != esperado) {
+        std::cerr << "O roteiro aprovado deve conter todos os envios e separadores.\n";
+        return false;
+    }
+    bancada.rascunho().comandos.clear();
+    std::stringstream save;
+    escreverJornada(save, jornada);
+    if (lerJornada(save).bancada(id).solucaoAprovada != esperado) {
+        std::cerr << "A solução longa mudou ao reabrir o save.\n";
+        return false;
+    }
+    return true;
+}
+
 bool verificarSolucaoAprovadaSeparada(const char* dsn) {
     mudarIdioma(Idioma::portugues);
     // 1. Consulta: tentativa incorreta posterior NÃO sobrescreve solucaoAprovada.
@@ -321,7 +357,8 @@ int main() {
     todos.insert(todos.end(), matrizPraticas.begin(), matrizPraticas.end());
     todos.insert(todos.end(), matrizCampanha.begin(), matrizCampanha.end());
     if (!verificarCoberturaCompleta(todos) || !verificarDicasProgressivas()
-        || !verificarContraexemploPorDificuldade(dsn) || !verificarSolucaoAprovadaSeparada(dsn)) {
+        || !verificarContraexemploPorDificuldade(dsn) || !verificarSolucaoAprovadaSeparada(dsn)
+        || !verificarRoteiroLongo(dsn)) {
         return 1;
     }
     Contadores cont;

@@ -43,6 +43,8 @@ inline const std::vector<CasoMatriz> matrizPraticas = {
      "SELECT p.codigo FROM pecas p WHERE EXISTS (SELECT 1 FROM categorias c WHERE c.id = p.categoria_id AND c.nome = 'RX');",
      {{"SELECT codigo FROM pecas WHERE categoria_id = 1;", MotivoRejeicao::generalizacaoOculta},
       {"SELECT codigo FROM pecas WHERE codigo LIKE 'RX%';", MotivoRejeicao::generalizacaoOculta},
+      {"SELECT p.codigo FROM pecas p JOIN categorias c ON c.id = p.categoria_id WHERE c.tarifa = 3;",
+       MotivoRejeicao::generalizacaoOculta},
       {"SELECT p.codigo FROM pecas p JOIN categorias c ON c.id = p.categoria_id WHERE c.nome = 'TX';", MotivoRejeicao::resultadoIncorreto}}},
 
     // E Faísca / Pulso
@@ -50,6 +52,9 @@ inline const std::vector<CasoMatriz> matrizPraticas = {
      "SELECT p.codigo FROM pecas p WHERE p.categoria_id IN (SELECT id FROM categorias WHERE nome = 'RX') "
      "AND p.fornecedor_id IN (SELECT id FROM fornecedores WHERE nome = 'Lume');",
      {{"SELECT codigo FROM pecas WHERE categoria_id = 1 AND fornecedor_id = 1;", MotivoRejeicao::generalizacaoOculta},
+      {"SELECT p.codigo FROM pecas p JOIN categorias c ON c.id = p.categoria_id "
+       "JOIN fornecedores f ON f.id = p.fornecedor_id WHERE c.tarifa = 3 AND f.nome = 'Lume';",
+       MotivoRejeicao::generalizacaoOculta},
       {"SELECT p.codigo FROM pecas p JOIN fornecedores f ON f.id = p.fornecedor_id WHERE f.nome = 'Lume' AND p.codigo LIKE 'RX%';", MotivoRejeicao::generalizacaoOculta},
       {"SELECT p.codigo FROM pecas p JOIN fornecedores f ON f.id = p.fornecedor_id WHERE f.nome = 'Lume';", MotivoRejeicao::resultadoIncorreto}}},
     {'E', Grau::pulso,

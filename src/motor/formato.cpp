@@ -20,13 +20,13 @@ void exigir(bool condicao) {
     }
 }
 
-std::string lerTextoSql(std::istream& entrada) {
+std::string lerTextoSql(std::istream& entrada, std::size_t limite = limiteSql) {
     entrada >> std::ws;
     std::string sql;
     // A leitura anterior também aceitava um campo simples sem aspas.
     if (entrada.peek() != '"') {
-        exigir(static_cast<bool>(entrada >> std::setw(limiteSql + 1) >> sql));
-        exigir(sql.size() <= limiteSql && sql.find('\0') == sql.npos);
+        exigir(static_cast<bool>(entrada >> std::setw(static_cast<int>(limite + 1)) >> sql));
+        exigir(sql.size() <= limite && sql.find('\0') == sql.npos);
         return sql;
     }
     entrada.get();
@@ -34,7 +34,7 @@ std::string lerTextoSql(std::istream& entrada) {
         if (caractere == '\\') {
             caractere = entrada.get();
         }
-        exigir(caractere != std::char_traits<char>::eof() && caractere != '\0' && sql.size() < limiteSql);
+        exigir(caractere != std::char_traits<char>::eof() && caractere != '\0' && sql.size() < limite);
         sql += static_cast<char>(caractere);
     }
     return sql;
@@ -302,6 +302,8 @@ void lerExploracao(std::istream& entrada, Jornada& j) {
 }
 
 void lerSolucoesAprovadas(std::istream& entrada, const FormatoDoSave& f, Jornada& j) {
+    // O histórico contabiliza os envios antes de uni-los com uma quebra de linha entre cada par.
+    constexpr std::size_t limiteRoteiro = limiteHistorico + limiteComandos - 1;
     std::string marcador;
     std::size_t n = 0;
     constexpr std::size_t maximo = totalSalas * totalGraus + totalQueries + totalCtf;
@@ -310,7 +312,7 @@ void lerSolucoesAprovadas(std::istream& entrada, const FormatoDoSave& f, Jornada
         int sala = 0, grau = 0;
         exigir(static_cast<bool>(entrada >> sala >> grau) && selecaoValida(sala, grau, 0, f));
         const LicaoId id{sala, static_cast<Grau>(grau)};
-        auto sql = lerTextoSql(entrada);
+        auto sql = lerTextoSql(entrada, limiteRoteiro);
         exigir(!sql.empty() && j.resolveu(id));
         j.bancada(id).solucaoAprovada = std::move(sql);
     }
