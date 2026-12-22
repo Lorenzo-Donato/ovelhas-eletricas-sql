@@ -108,19 +108,23 @@ Missao sonhosEmBranco(Missao base) {
         "SELECT nome, COALESCE(NULLIF(BTRIM(sonho), ''), 'sem registro') FROM ovelhas;"
     }, {"COALESCE", "NULLIF", "BTRIM"});
 }
+Missao duasFilas(Missao base) {
+    base.seedAlternativo += "UPDATE ovelhas SET carga = 80 WHERE id = 2;";
+    return consultaExtra(std::move(base), {
+        "Duas filas para o primeiro trem", "«A Duna quer colar etiquetas nos crachás. Toda carga de 80 ou mais vai na fila prioritária.»",
+        "CASE produz um valor para cada linha. WHEN testa a condição, THEN dá o valor se ela for verdadeira, ELSE cobre o restante e END fecha a expressão. WHERE elimina linhas. CASE no SELECT mantém as linhas e atribui um valor a cada uma.\n\n"
+        "Execute SELECT CASE WHEN 9 >= 10 THEN 'alto' ELSE 'baixo' END AS faixa; O resultado é 'baixo'.",
+        "Mostre nome, carga e uma etiqueta 'prioridade' para carga de pelo menos 80 ou 'rotina' nos demais casos.",
+        "Use CASE WHEN carga >= 80 THEN ... ELSE ... END depois das duas primeiras colunas.",
+        "SELECT nome, carga, CASE WHEN carga >= 80 THEN 'prioridade' ELSE 'rotina' END FROM ovelhas;"
+    }, {"CASE"});
+}
 }
 
 DistritoExtras pastoExtras(const DistritoBase& base) {
     return {
         setoresComVoz(base[0]),
-        consultaExtra(base[0], {
-            "Duas filas para o primeiro trem", "«A Duna quer colar etiquetas nos crachás. Toda carga de 80 ou mais vai na fila prioritária.»",
-            "CASE produz um valor para cada linha. WHEN testa a condição, THEN dá o valor se ela for verdadeira, ELSE cobre o restante e END fecha a expressão. WHERE elimina linhas. CASE no SELECT mantém as linhas e atribui um valor a cada uma.\n\n"
-            "Execute SELECT CASE WHEN 9 >= 10 THEN 'alto' ELSE 'baixo' END AS faixa; O resultado é 'baixo'.",
-            "Mostre nome, carga e uma etiqueta 'prioridade' para carga de pelo menos 80 ou 'rotina' nos demais casos.",
-            "Use CASE WHEN carga >= 80 THEN ... ELSE ... END depois das duas primeiras colunas.",
-            "SELECT nome, carga, CASE WHEN carga >= 80 THEN 'prioridade' ELSE 'rotina' END FROM ovelhas;"
-        }, {"CASE"}),
+        duasFilas(base[0]),
         trem(base[1]),
         assentoAMais(base[1]),
         revisaoQueNaoExiste(base[2]),

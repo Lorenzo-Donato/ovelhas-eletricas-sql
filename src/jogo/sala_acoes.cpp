@@ -132,6 +132,12 @@ void mostrarDados(Partida& p, BancadaSql& b, std::string_view argumento, bool am
     }
 }
 
+void imprimirEtapa(int& passo, std::string_view rotulo, std::string_view valor) {
+    if (!valor.empty()) {
+        std::cout << "  " << ++passo << ". " << rotulo << ": " << limpo(valor) << '\n';
+    }
+}
+
 FluxoSala mostrarEtapas(Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
     const std::string sql = argumento.empty() ? b.rascunho().ultimoEnvio : std::string(argumento);
     if (sql.empty()) {
@@ -139,38 +145,56 @@ FluxoSala mostrarEtapas(Partida& p, BancadaSql& b, std::string_view argumento, s
                                    "Run a query first (or type /steps SELECT ...) to inspect intermediate stages."));
         return FluxoSala::seguir;
     }
-    const auto etapas = analisarEtapasSql(sql);
+    const auto etapas = analisarEtapasSql(sql, b.laboratorio().stringsConformes());
     if (!etapas.valida()) {
-        p.terminal.paragrafo(texto("Use /etapas com uma consulta SELECT ... FROM ... para ver o fluxo lógico passo a passo.",
-                                   "Use /steps with a SELECT ... FROM ... query to inspect the logical evaluation pipeline."));
+        p.terminal.paragrafo(etapas.limitacao.empty()
+            ? texto("Não foi possível decompor esta consulta com segurança.",
+                    "Could not safely decompose this query.")
+            : std::string_view(etapas.limitacao));
         return FluxoSala::seguir;
     }
     p.terminal.titulo(texto("Etapas lógicas da consulta", "Logical query stages"));
-    std::cout << "  1. FROM / JOIN: " << limpo(etapas.fromTrecho) << '\n';
-    if (!etapas.whereTrecho.empty()) {
-        std::cout << "  2. WHERE: " << limpo(etapas.whereTrecho) << '\n';
+    int passo = 0;
+    if (!etapas.withPrefixo.empty()) {
+        std::cout << "  " << ++passo << ". "
+                  << (etapas.cteRecursiva ? texto("WITH RECURSIVE (CTE recursiva)", "WITH RECURSIVE (recursive CTE)")
+                                          : texto("WITH (CTEs preparatórias)", "WITH (preparatory CTEs)"))
+                  << '\n';
     }
+    imprimirEtapa(passo, "FROM / JOIN", etapas.fromTrecho);
+    imprimirEtapa(passo, "WHERE", etapas.whereTrecho);
     if (!etapas.groupByTrecho.empty()) {
-        std::cout << "  3. GROUP BY: " << limpo(etapas.groupByTrecho) << '\n';
+        imprimirEtapa(passo, "GROUP BY", etapas.groupByTrecho);
         p.terminal.paragrafo(texto("Granularidade: cada linha após o GROUP BY representa uma combinação única de (" + etapas.groupByTrecho + "). É exatamente essa a unidade pedida?",
                                    "Granularity: each row after GROUP BY represents one unique combination of (" + etapas.groupByTrecho + "). Is that the unit requested?"), 4);
     }
-    if (!etapas.havingTrecho.empty()) {
-        std::cout << "  4. HAVING: " << limpo(etapas.havingTrecho) << '\n';
+    imprimirEtapa(passo, "HAVING", etapas.havingTrecho);
+    imprimirEtapa(passo, etapas.temJanela ? "SELECT + OVER" : "SELECT", etapas.selectTrecho);
+    if (etapas.temDistinct) {
+        std::cout << "  " << ++passo << ". "
+                  << (etapas.distinctOnTrecho.empty()
+                          ? std::string("DISTINCT")
+                          : "DISTINCT ON (" + limpo(etapas.distinctOnTrecho) + ")")
+                  << '\n';
     }
-    if (!etapas.orderByTrecho.empty()) {
-        std::cout << "  5. ORDER BY: " << limpo(etapas.orderByTrecho) << '\n';
+    if (!etapas.operacaoConjunto.empty()) {
+        std::cout << "  " << ++passo << ". " << limpo(etapas.operacaoConjunto) << " ("
+                  << etapas.ramosConjunto << texto(" ramos combinados)\n", " combined branches)\n");
+        p.terminal.paragrafo(texto("Cada ramo SELECT é avaliado antes da operação de conjunto; a prévia pré-agrupamento é omitida em consultas compostas para não induzir uma leitura parcial.",
+                                   "Each SELECT branch runs before the set operation; the pre-group preview is omitted for compound set queries to avoid misleading partial previews."), 4);
     }
-    if (!etapas.limitTrecho.empty()) {
-        std::cout << "  6. LIMIT: " << limpo(etapas.limitTrecho) << '\n';
-    }
-    const auto previa = b.laboratorio().previaConsulta(etapas.sqlPreAgrupamento());
-    if (previa.erro.empty() && !previa.colunas.empty()) {
-        std::cout << '\n' << p.terminal.cor(texto("Prévia intermediária (linhas antes de agrupar/projetar, até 6):",
-                                                  "Intermediate preview (rows before grouping/projection, up to 6):"), "1;96") << '\n';
-        OpcoesGrade opcoes;
-        opcoes.expandido = p.modoExpandido;
-        tabela(p.terminal, previa, opcoes);
+    imprimirEtapa(passo, "ORDER BY", etapas.orderByTrecho);
+    imprimirEtapa(passo, "LIMIT / FETCH", etapas.limitTrecho);
+    imprimirEtapa(passo, "OFFSET", etapas.offsetTrecho);
+    if (etapas.podePrever()) {
+        const auto previa = b.laboratorio().previaConsulta(etapas.sqlPreAgrupamento());
+        if (previa.erro.empty() && !previa.colunas.empty()) {
+            std::cout << '\n' << p.terminal.cor(texto("Prévia intermediária (linhas após FROM/WHERE, antes de agrupar/projetar, até 6):",
+                                                      "Intermediate preview (rows after FROM/WHERE, before grouping/projection, up to 6):"), "1;96") << '\n';
+            OpcoesGrade opcoes;
+            opcoes.expandido = p.modoExpandido;
+            tabela(p.terminal, previa, opcoes);
+        }
     }
     return FluxoSala::seguir;
 }
@@ -182,8 +206,8 @@ bool bloquearDicaPorDificuldade(Partida& p, BancadaSql& b) {
         return true;
     }
     if (p.dificuldade() == Dificuldade::dificil && b.estatistica().dicas >= 1) {
-        p.terminal.paragrafo(texto("No modo Difícil há apenas 1 dica conceitual por sala. Use /dados, /esquema ou /guia para investigar.",
-                                   "Hard mode allows only 1 conceptual hint per room. Use /data, /schema, or /guide to investigate."));
+        p.terminal.paragrafo(texto("No modo Difícil há apenas 1 dica conceitual por exercício. Use /dados, /esquema ou /guia para investigar.",
+                                   "Hard mode allows only 1 conceptual hint per exercise. Use /data, /schema, or /guide to investigate."));
         return true;
     }
     return false;
@@ -199,6 +223,44 @@ void mostrarModelo(Partida& p, const Missao& m) {
     // Uma linha em branco separa o SQL da explicação, para que copiar o modelo não leve o texto junto.
     std::cout << '\n' << m.exemplo << "\n\n";
     p.terminal.paragrafo(m.explicacaoDoModelo.empty() ? m.dica : m.explicacaoDoModelo);
+}
+
+FluxoSala mostrarExplicacaoVitoria(Partida& p, BancadaSql& b, std::string_view, std::string_view) {
+    if (b.estatistica().acertos == 0) {
+        p.terminal.paragrafo(texto("Conclua o objetivo para liberar a explicação.", "Clear the objective to unlock its explanation."));
+        return seguir();
+    }
+    const auto& m = b.missao();
+    const bool conformes = b.laboratorio().stringsConformes();
+    p.terminal.titulo(texto("Revisão do objetivo", "Objective review"));
+    p.terminal.paragrafo(m.objetivo);
+    if (!b.rascunho().ultimoEnvio.empty()) {
+        p.terminal.titulo(texto("Como sua solução funcionou", "How your solution worked"));
+        std::cout << '\n' << limpo(b.rascunho().ultimoEnvio, true) << '\n';
+        const auto analise = explicarSolucaoJogador(b.rascunho().ultimoEnvio, m.exemplo, m.consulta, conformes);
+        p.terminal.paragrafo(analise.resumo);
+        for (const auto& op : analise.operacoes) {
+            p.terminal.paragrafo("• " + op, 2);
+        }
+        for (const auto& dest : analise.destaques) {
+            p.terminal.paragrafo("★ " + dest, 2);
+        }
+    }
+    p.terminal.titulo(texto("Modelo de referência", "Reference model"));
+    mostrarModelo(p, m);
+    const auto alternativas = analisarAlternativasSql(b.rascunho().ultimoEnvio, m.exemplo, m.consulta, conformes);
+    if (!alternativas.empty()) {
+        p.terminal.titulo(texto("Outras formas de resolver e trade-offs (heurístico)", "Alternative approaches & trade-offs (heuristic)"));
+        p.terminal.paragrafo(texto(
+            "Nota: o reconhecimento abaixo é heurístico (baseado em padrões sintáticos), não uma prova de equivalência semântica; confirme planos reais com EXPLAIN (ANALYZE, BUFFERS).",
+            "Note: the notes below are heuristic (based on syntactic patterns), not a proof of semantic equivalence; verify real plans with EXPLAIN (ANALYZE, BUFFERS)."), 2);
+        for (const auto& alt : alternativas) {
+            std::cout << '\n' << p.terminal.cor("  • " + alt.titulo, "1;96") << '\n';
+            p.terminal.paragrafo(alt.comparacao, 4);
+            p.terminal.paragrafo(alt.tradeOff, 4);
+        }
+    }
+    return seguir();
 }
 
 void mostrarDicaConceitual(Partida& p, const Missao& m) {
@@ -245,8 +307,8 @@ void mostrarDicaConceitual(Partida& p, const Missao& m) {
         p.terminal.paragrafo(recado);
     }
     if (p.dificuldade() == Dificuldade::dificil) {
-        std::cout << texto("  Dica conceitual única usada nesta sala (modo Difícil).\n",
-                           "  Single conceptual hint used in this room (Hard mode).\n");
+        std::cout << texto("  Dica conceitual única usada neste exercício (modo Difícil).\n",
+                           "  Single conceptual hint used for this exercise (Hard mode).\n");
     } else {
         std::cout << texto("  /dica de novo mostra uma estratégia.\n", "  /hint again shows a strategy.\n");
     }
@@ -483,50 +545,7 @@ constexpr ComandoDaSala comandosDaSala[] = {
         mostrarModelo(p, b.missao());
         return seguir();
     }, false},
-    {"/explicacao|/explicação|/explanation", [](Partida& p, BancadaSql& b, std::string_view, std::string_view) {
-        if (b.estatistica().acertos == 0) {
-            p.terminal.paragrafo(texto("Conclua o objetivo para liberar a explicação.", "Clear the objective to unlock its explanation."));
-            return seguir();
-        }
-        const auto& m = b.missao();
-        p.terminal.titulo(texto("Revisão do objetivo", "Objective review"));
-        p.terminal.paragrafo(m.objetivo);
-        p.terminal.paragrafo(m.consulta
-            ? texto("Não há uma única consulta certa: a validação é rígida no resultado (colunas, tipos, duplicatas e ordem nos conjuntos de teste), mas aceita qualquer abordagem SQL equivalente.",
-                    "There is no single right query: validation is strict on the exact output (columns, types, duplicates, and order across test datasets), while accepting any equivalent SQL approach.")
-            : texto("Não há um único roteiro possível: a validação confere rigidamente o estado final da bancada (e os passos obrigatórios quando pedidos), aceitando caminhos equivalentes.",
-                    "There is no single script required: validation strictly verifies the final workbench state (plus mandatory steps when required), while accepting equivalent approaches."));
-        if (!b.rascunho().ultimoEnvio.empty()) {
-            p.terminal.titulo(texto("Seu último envio", "Your last submission"));
-            std::cout << '\n' << limpo(b.rascunho().ultimoEnvio, true) << '\n';
-            const bool mesmoFormato = esqueleto(b.rascunho().ultimoEnvio) == esqueleto(m.exemplo);
-            p.terminal.paragrafo(mesmoFormato
-                ? texto("Sua consulta apresentou uma estrutura parecida com a referência abaixo (comparação sintática heurística).",
-                        "Your query had a structure similar to the reference below (heuristic syntactic comparison).")
-                : texto("Sua solução chegou ao resultado esperado com uma estrutura diferente da referência abaixo! Compare as duas abordagens (a validação testa os conjuntos da missão, não uma prova formal de equivalência).",
-                        "Your solution reached the expected result with a different structure from the reference below! Compare both approaches (validation checks the mission datasets, not a formal proof of equivalence)."));
-        }
-        p.terminal.titulo(texto("Modelo de referência", "Reference model"));
-        mostrarModelo(p, m);
-        const auto alternativas = analisarAlternativasSql(
-            b.rascunho().ultimoEnvio, m.exemplo, m.consulta, b.laboratorio().stringsConformes());
-        if (!alternativas.empty()) {
-            p.terminal.titulo(texto("Outras formas de resolver e trade-offs (heurístico)", "Alternative approaches & trade-offs (heuristic)"));
-            p.terminal.paragrafo(texto(
-                "Nota: o reconhecimento abaixo é heurístico (baseado em padrões sintáticos), não uma prova de equivalência semântica; confirme planos reais com EXPLAIN (ANALYZE, BUFFERS).",
-                "Note: the notes below are heuristic (based on syntactic patterns), not a proof of semantic equivalence; verify real plans with EXPLAIN (ANALYZE, BUFFERS)."), 2);
-            for (const auto& alt : alternativas) {
-                std::cout << '\n' << p.terminal.cor("  • " + alt.titulo, "1;96") << '\n';
-                p.terminal.paragrafo(alt.comparacao, 4);
-                p.terminal.paragrafo(alt.tradeOff, 4);
-            }
-        } else {
-            p.terminal.paragrafo(texto(
-                "Nenhuma estratégia alternativa específica foi identificada com confiança para esta solução (o reconhecimento é heurístico).",
-                "No specific alternative strategy was identified with confidence for this solution (recognition is heuristic)."), 2);
-        }
-        return seguir();
-    }, false},
+    {"/explicacao|/explicação|/explanation", mostrarExplicacaoVitoria, false},
     {"/dados|/data", [](Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
         mostrarDados(p, b, argumento, true);
         return seguir();

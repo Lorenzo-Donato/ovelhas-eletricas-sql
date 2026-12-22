@@ -51,6 +51,9 @@ def verificar(pacote, pasta_dados):
                    cwd=str(pacote), env=bloco)
 
     try:
+        boas_vindas = esperar(terminal, "perfil>")
+        assert "[1] Nunca usei um terminal." in boas_vindas, boas_vindas
+        terminal.write("3\r")
         menu = esperar(terminal, "guia abre o Caderno SQL.")
         for trecho in (
             "Preparando o banco da vigília...",
@@ -59,7 +62,7 @@ def verificar(pacote, pasta_dados):
             "A estação de vigília",
             "Idioma / Language · Português",
         ):
-            assert trecho in menu, f"{trecho!r} não apareceu corretamente no console:\n{menu}"
+            assert trecho in (boas_vindas + menu), f"{trecho!r} não apareceu corretamente no console:\n{boas_vindas + menu}"
         terminal.write("COMEÇAR\r")
         esperar(terminal, "Enter para Normal ou voltar >")
         terminal.write("voltar\r")

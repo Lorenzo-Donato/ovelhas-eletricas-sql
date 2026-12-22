@@ -1,487 +1,372 @@
+#include "campanha/praticas_interno.hpp"
 #include "campanha/dados.hpp"
 #include "campanha/ingles/textos.hpp"
 
-namespace {
-enum class Banco { rebanho, oficina, estoque, painel, indice, rede };
-struct Par { std::string_view pt, en; };
-struct Pratica {
-    Banco banco;
-    bool ordenada;
-    Par tema, titulo, objetivo, dica, recompensa;
-    std::string_view exemplo;
-};
+#include <algorithm>
+#include <array>
+#include <random>
 
-constexpr Pratica praticas[] = {
-    // A Faísca
-    {Banco::rebanho, false,
-     {"SELECT *",
-      "SELECT *"},
-     {"O terminal de Oito",
-      "Oito's terminal"},
-     {"Leia todas as colunas de todas as ovelhas.",
-      "Read every column of every sheep."},
-     {"SELECT escolhe o que aparece; * pede todas as colunas. FROM indica a tabela. Exemplo: SELECT * FROM ovelhas;",
-      "SELECT chooses what appears; * asks for every column. FROM names the table. Example: SELECT * FROM sheep;"},
-     {"A lâmpada do portão se acende! Oito abana a orelha e seis crachás brilham no pasto escuro.",
-      "The gate lamp flickers on! Oito flicks her ear and six glowing tags light up across the dark pasture."},
-     "SELECT * FROM ovelhas;"},
-    // A Pulso
-    {Banco::rebanho, false,
-     {"SELECT coluna",
-      "SELECT / projection"},
-     {"Chamada no pasto",
-      "Pasture roll call"},
-     {"Mostre apenas os nomes das ovelhas, uma linha por ovelha.",
-      "Show only the sheep names, one row per sheep."},
-     {"Troque o asterisco pelo nome da coluna que quer ler.",
-      "Replace the star with the column you want to read."},
-     {"Uma orelha se levanta a cada nome na chamada.",
-      "An ear perks up at every name on the roll."},
-     "SELECT nome FROM ovelhas;"},
-    // B Faísca
-    {Banco::rebanho, false,
-     {"WHERE",
-      "WHERE"},
-     {"Passe da ponte",
-      "Bridge pass"},
-     {"Mostre nome e carga de todas as ovelhas com pelo menos 80 de carga.",
-      "Show name and charge for every sheep with at least 80 charge."},
-     {"Pelo menos inclui o valor 80.",
-      "At least includes the value 80."},
-     {"Oito entrega um passe a cada bateria pronta.",
-      "Oito hands a pass to every charged battery."},
-     "SELECT nome, carga FROM ovelhas WHERE carga >= 80;"},
-    // B Pulso
-    {Banco::rebanho, true,
-     {"ORDER BY / LENGTH",
-      "ORDER BY / LENGTH"},
-     {"O tear de nomes",
-      "The name loom"},
-     {"Liste os nomes do mais curto ao mais longo. Para comprimentos iguais, use ordem alfabética.",
-      "List names from shortest to longest. Break ties alphabetically."},
-     {"LENGTH conta caracteres. Em ORDER BY, a segunda expressão desempata a primeira.",
-      "LENGTH counts characters. The second ORDER BY expression breaks ties on the first."},
-     {"As etiquetas curtas cabem na primeira fileira do tear.",
-      "The short labels fit in the first row of the loom."},
-     "SELECT nome FROM ovelhas ORDER BY LENGTH(nome), nome;"},
-    // C Faísca
-    {Banco::rebanho, false,
-     {"IS NULL",
-      "IS NULL"},
-     {"Crachás em branco",
-      "Blank tags"},
-     {"Liste os nomes das ovelhas cujo sonho está ausente.",
-      "List the names of sheep whose dream is missing."},
-     {"IS NULL identifica um valor desconhecido na coluna.",
-      "IS NULL tests for a missing value in a column."},
-     {"Nuvem reserva uma página para cada sonho que falta.",
-      "Nuvem sets aside a page for each missing dream."},
-     "SELECT nome FROM ovelhas WHERE sonho IS NULL;"},
-    // C Pulso
-    {Banco::rebanho, false,
-     {"COALESCE / concatenação",
-      "COALESCE / concatenation"},
-     {"Bilhetes ao despertar",
-      "Wake-up notes"},
-     {"Para cada ovelha acordada, mostre uma mensagem com nome, um espaço e o sonho. Use '?' quando o sonho estiver ausente.",
-      "For every awake sheep, show one message with its name, a space and its dream. Use '?' for a missing dream."},
-     {"O operador || junta textos. COALESCE dá um texto ao espaço vazio antes da junção.",
-      "The || operator joins text. COALESCE supplies text for a missing dream before concatenation."},
-     {"Os bilhetes de Nuvem chegam com a assinatura legível.",
-      "Nuvem's notes arrive with legible signatures."},
-     "SELECT nome || ' ' || COALESCE(sonho, '?') FROM ovelhas WHERE acordada;"},
-    // D Faísca
-    {Banco::oficina, false,
-     {"JOIN / fornecedor",
-      "JOIN / supplier"},
-     {"Caixas da fundição",
-      "Foundry boxes"},
-     {"Liste os códigos das peças do fornecedor Lume.",
-      "List the part codes supplied by Lume."},
-     {"O número do fornecedor liga cada peça a um nome na outra tabela.",
-      "The supplier number links each part to a name in the other table."},
-     {"Íris carimba as caixas que chegaram da Lume.",
-      "Íris stamps the boxes that came from Lume."},
-     "SELECT p.codigo FROM pecas p JOIN fornecedores f ON f.id=p.fornecedor_id WHERE f.nome='Lume';"},
-    // D Pulso
-    {Banco::oficina, false,
-     {"JOIN / categoria",
-      "JOIN / category"},
-     {"Sinos e bobinas",
-      "Bells and coils"},
-     {"Liste os códigos das peças cuja categoria se chama RX.",
-      "List the part codes whose category is named RX."},
-     {"A categoria da peça é uma referência. Leia o nome na tabela de categorias.",
-      "A part's category is a reference. Read its name in the category table."},
-     {"A prateleira RX ganha etiquetas próprias.",
-      "The RX shelf gets its own labels."},
-     "SELECT p.codigo FROM pecas p JOIN categorias c ON c.id=p.categoria_id WHERE c.nome='RX';"},
-    // E Faísca
-    {Banco::rebanho, false,
-     {"LEFT JOIN",
-      "LEFT JOIN"},
-     {"Setores silenciosos",
-      "Silent sectors"},
-     {"Liste cada setor e os nomes das ovelhas nele, inclusive setores vazios com nome de ovelha NULL.",
-      "List each sector name and its sheep names, including empty sectors with a NULL sheep name."},
-     {"Comece pelos setores. LEFT JOIN conserva cada linha da tabela à esquerda.",
-      "Start with sectors. LEFT JOIN keeps every row from the table on the left."},
-     {"O mapa passa a mostrar até os currais vazios.",
-      "Even the empty pens now appear on the map."},
-     "SELECT s.nome, o.nome FROM setores s LEFT JOIN ovelhas o ON o.setor_id=s.id;"},
-    // E Pulso
-    {Banco::oficina, false,
-     {"JOIN / dois filtros",
-      "JOIN / two filters"},
-     {"Uma caixa para a antena",
-      "A box for the antenna"},
-     {"Mostre os códigos de peças RX fornecidas pela Lume.",
-      "Show codes for RX parts supplied by Lume."},
-     {"Ligue as peças aos fornecedores e às categorias antes de testar os dois nomes.",
-      "Join parts to suppliers and categories before testing both names."},
-     {"A antena recebe exatamente as caixas que pediu.",
-      "The antenna receives exactly the boxes it requested."},
-     "SELECT p.codigo FROM pecas p JOIN categorias c ON c.id=p.categoria_id JOIN fornecedores f ON f.id=p.fornecedor_id WHERE c.nome='RX' AND f.nome='Lume';"},
-    // F Faísca
-    {Banco::rebanho, false,
-     {"COUNT / granularidade",
-      "COUNT / granularity"},
-     {"Quantas vozes por setor",
-      "Voices per sector"},
-     {"Para cada setor_id presente em ovelhas, incluindo NULL, mostre setor_id e a quantidade de ovelhas.",
-      "For every sector_id in sheep, including NULL, show sector_id and the sheep count."},
-     {"Pergunte-se: cada linha do resultado deve representar o quê? Uma ovelha, um setor ou os dois? Aqui cada linha representa um setor; incluir o id da ovelha no GROUP BY separaria o grupo outra vez.",
-      "Ask yourself: what should each output row represent—one sheep, one sector, or both? Here each row represents one sector; adding the sheep id to GROUP BY would split the group again."},
-     {"Oito desenha um traço por setor na fita do rádio. As ovelhas respondem em coro, setor por setor.",
-      "Oito draws one mark per sector on the radio tape. The sheep answer in chorus, sector by sector."},
-     "SELECT setor_id, COUNT(*) FROM ovelhas GROUP BY setor_id;"},
-    // F Pulso
-    {Banco::rebanho, false,
-     {"HAVING / COUNT",
-      "HAVING / COUNT"},
-     {"Coros na estação",
-      "Station choirs"},
-     {"Mostre setor_id e a contagem somente dos grupos de duas ou mais ovelhas. Inclua o grupo NULL se ele alcançar duas.",
-      "Show sector_id and the count only for groups of at least two sheep. Include the NULL group if it reaches two."},
-     {"WHERE filtra ovelhas antes da contagem. HAVING filtra os grupos já contados.",
-      "WHERE filters sheep before counting. HAVING filters groups after counting."},
-     {"Os coros com duas vozes ou mais ensaiam juntos.",
-      "Choirs with two or more voices rehearse together."},
-     "SELECT setor_id, COUNT(*) FROM ovelhas GROUP BY setor_id HAVING COUNT(*) >= 2;"},
-    // G Faísca
-    {Banco::rebanho, false,
-     {"AVG / ROUND",
-      "AVG / ROUND"},
-     {"A régua do carregador",
-      "Charger gauge"},
-     {"Mostre a carga média de todo o rebanho arredondada a duas casas decimais.",
-      "Show the flock's average charge rounded to two decimal places."},
-     {"AVG calcula a média; ROUND aceita a quantidade de casas decimais no segundo argumento.",
-      "AVG computes the mean; ROUND takes the number of decimal places as its second argument."},
-     {"Íris marca a média no mostrador de cobre.",
-      "Íris marks the mean on the copper gauge."},
-     "SELECT ROUND(AVG(carga), 2) FROM ovelhas;"},
-    // G Pulso
-    {Banco::oficina, false,
-     {"Porcentagem / ROUND",
-      "Percentage / ROUND"},
-     {"Perda no enrolamento",
-      "Winding loss"},
-     {"Para cada peça mostre o código e a perda percentual entre entrada e saída, arredondada a uma casa.",
-      "For each part show its code and the percentage lost between input and output, rounded to one decimal."},
-     {"Divida a diferença pela entrada original. Um fator 100.0 preserva a parte fracionária.",
-      "Divide the difference by the original input. A factor of 100.0 preserves fractions."},
-     {"A peça de maior perda ganha uma fita para revisão.",
-      "The part with the greatest loss gets a service ribbon."},
-     "SELECT codigo, ROUND(100.0 * (entrada_w-saida_w)/entrada_w,1) FROM pecas;"},
-    // H Faísca
-    {Banco::oficina, false,
-     {"DISTINCT / registros",
-      "DISTINCT / records"},
-     {"Um crachá por entrega",
-      "One tag per delivery"},
-     {"Liste uma vez cada fornecedor_id presente nas peças.",
-      "List each supplier_id present in the parts exactly once."},
-     {"DISTINCT compara todas as colunas projetadas. Escolha somente a que identifica o fornecedor.",
-      "DISTINCT compares every projected column. Select just the one identifying the supplier."},
-     {"O entregador guarda uma via de cada recibo.",
-      "The courier keeps one copy of each receipt."},
-     "SELECT DISTINCT fornecedor_id FROM pecas;"},
-    // H Pulso
-    {Banco::oficina, false,
-     {"Média ponderada",
-      "Weighted average"},
-     {"Estabilidade dos lotes",
-      "Batch stability"},
-     {"Mostre a média de saida_w ponderada pela quantidade de cada peça, arredondada a duas casas.",
-      "Show the average output_w weighted by each part's quantity, rounded to two places."},
-     {"Some os produtos valor × peso e divida pela soma dos pesos usando divisão decimal.",
-      "Sum value times weight, then divide by the sum of weights using decimal division."},
-     {"O ponteiro para de oscilar quando os lotes maiores entram na conta.",
-      "The needle settles when the larger batches are counted."},
-     "SELECT ROUND(SUM(saida_w * quantidade)::numeric / SUM(quantidade), 2) FROM pecas;"},
-    // I Faísca
-    {Banco::rebanho, false,
-     {"AND / OR",
-      "AND / OR"},
-     {"Plantão de resgate",
-      "Rescue shift"},
-     {"Liste os nomes das ovelhas acordadas que têm carga abaixo de 50 ou estão sem setor.",
-      "List names of awake sheep that either have charge below 50 or have no sector."},
-     {"Agrupe as duas alternativas entre parênteses antes de exigir que a ovelha esteja acordada.",
-      "Group the two alternatives in parentheses before requiring the sheep to be awake."},
-     {"A lista de resgate vai para o bolso da vigia.",
-      "The rescue list goes into the guard's pocket."},
-     "SELECT nome FROM ovelhas WHERE acordada AND (carga < 50 OR setor_id IS NULL);"},
-    // I Pulso
-    {Banco::estoque, false,
-     {"INSERT / ON CONFLICT",
-      "INSERT / ON CONFLICT"},
-     {"A peça que voltou",
-      "The returning part"},
-     {"Registre RX com duas unidades e TX com uma. Se já existir, some as unidades à quantidade guardada. Preserve os outros códigos. Use /checar.",
-      "Record two RX units and one TX unit. If a code exists, add to its stock. Preserve the other codes. Use /check."},
-     {"Em ON CONFLICT, EXCLUDED carrega a quantidade que chegaria na nova linha.",
-      "In ON CONFLICT, EXCLUDED carries the quantity from the proposed row."},
-     {"Íris fecha a caixa sem contar a mesma entrega duas vezes.",
-      "Íris closes the box with the delivery counted exactly once."},
-     "INSERT INTO estoque VALUES ('RX',2),('TX',1) ON CONFLICT (codigo) DO UPDATE SET quantidade=estoque.quantidade+EXCLUDED.quantidade;"},
-    // J Faísca
-    {Banco::oficina, false,
-     {"SUBSTRING / etiquetas",
-      "SUBSTRING / tags"},
-     {"A marca do implante",
-      "Implant imprint"},
-     {"Para cada código de peça, mostre os dois primeiros caracteres, um hífen e os caracteres a partir do terceiro.",
-      "For each part code show its first two characters, a hyphen, and its characters from the third onward, as one string."},
-     {"Em SUBSTRING, a primeira posição é 1. FROM marca o início e FOR limita o comprimento.",
-      "SUBSTRING starts counting at 1. FROM gives a starting position and FOR limits the length."},
-     {"Cobre encaixa a nova etiqueta no leitor de implantes.",
-      "Cobre fits the new label into the implant reader."},
-     "SELECT SUBSTRING(codigo FROM 1 FOR 2) || '-' || SUBSTRING(codigo FROM 3) FROM pecas;"},
-    // J Pulso
-    {Banco::rebanho, false,
-     {"CASE / faixas",
-      "CASE / bands"},
-     {"Lâmpadas de vigília",
-      "Vigil lamps"},
-     {"Mostre nome e faixa: 'A' a partir de 80 de carga, 'B' a partir de 40 e 'C' abaixo disso.",
-      "Show name and band: 'A' at 80 charge or more, 'B' at 40 or more, and 'C' below that."},
-     {"CASE para na primeira condição verdadeira. Teste o limite maior primeiro.",
-      "CASE stops at the first true condition. Test the higher boundary first."},
-     {"Três cores de lâmpada se acendem no Arquivo.",
-      "Three lamp colors light up in the Archive."},
-     "SELECT nome, CASE WHEN carga >= 80 THEN 'A' WHEN carga >= 40 THEN 'B' ELSE 'C' END FROM ovelhas;"},
-    // K Faísca
-    {Banco::oficina, false,
-     {"SUM / categorias",
-      "SUM / categories"},
-     {"Peso das prateleiras",
-      "Shelf weights"},
-     {"Para cada categoria com peças, mostre o nome e a soma das quantidades em estoque.",
-      "For each category containing parts show its name and the sum of stock quantities."},
-     {"A unidade do grupo é a categoria, mesmo quando várias peças têm o mesmo fornecedor.",
-      "A group represents a category even if several parts share a supplier."},
-     {"O livro de estoque passa a fechar por prateleira.",
-      "The stock ledger now balances shelf by shelf."},
-     "SELECT c.nome, SUM(p.quantidade) FROM categorias c JOIN pecas p ON p.categoria_id=c.id GROUP BY c.id, c.nome;"},
-    // K Pulso
-    {Banco::rebanho, false,
-     {"WHERE / setor",
-      "WHERE / sector"},
-     {"A ronda do pasto",
-      "Pasture patrol"},
-     {"Liste os nomes das ovelhas do setor de id 1. Uma ronda sem ovelhas devolve zero linhas.",
-      "List names of sheep in sector id 1. A patrol without sheep returns zero rows."},
-     {"Compare o valor da referência setor_id com o id solicitado.",
-      "Compare the sector_id reference with the requested id."},
-     {"A patrulha fecha o primeiro portão do roteiro.",
-      "The patrol closes the first gate on its route."},
-     "SELECT nome FROM ovelhas WHERE setor_id=1;"},
-    // L Faísca
-    {Banco::painel, false,
-     {"BEGIN / ROLLBACK",
-      "BEGIN / ROLLBACK"},
-     {"Ensaio do sino",
-      "Bell rehearsal"},
-     {"Teste 99 de carga no sino dentro de uma transação. Desfaça o teste e confira com /checar.",
-      "Test a charge of 99 on the bell inside a transaction. Roll it back and verify with /check."},
-     {"BEGIN abre o bloco. ROLLBACK descarta a mudança feita desde a abertura.",
-      "BEGIN opens the block. ROLLBACK discards the change made since it opened."},
-     {"O sino ensaia uma badalada e volta ao repouso.",
-      "The bell rehearses a chime and returns to rest."},
-     "BEGIN; UPDATE painel SET carga=99 WHERE circuito='sino'; ROLLBACK;"},
-    // L Pulso
-    {Banco::rebanho, false,
-     {"WHERE / HAVING",
-      "WHERE / HAVING"},
-     {"Duplas de plantão",
-      "Shift partners"},
-     {"Conte as ovelhas acordadas por setor_id. Mostre setor_id e contagem só quando houver pelo menos duas acordadas.",
-      "Count awake sheep by sector_id. Show sector_id and count only when at least two are awake."},
-     {"Primeiro retire as que dormem. Depois agrupe e filtre os grupos pelo tamanho.",
-      "First remove the sleepers, then group and filter the groups by size."},
-     {"Cada posto com uma dupla recebe um rádio de reserva.",
-      "Every paired station gets a spare radio."},
-     "SELECT setor_id, COUNT(*) FROM ovelhas WHERE acordada GROUP BY setor_id HAVING COUNT(*) >= 2;"},
-    // M Faísca
-    {Banco::rebanho, false,
-     {"GROUP BY / dois campos",
-      "GROUP BY / two fields"},
-     {"Ecos repetidos",
-      "Repeated echoes"},
-     {"Agrupe as leituras das ovelhas por setor_id e acordada. Mostre ambos e a contagem, somente para combinações repetidas.",
-      "Group sheep readings by sector_id and awake. Show both fields and the count only for repeated combinations."},
-     {"Cada linha de saída descreve um par setor e estado. COUNT(*) conta também registros sem setor.",
-      "Each output row describes a sector and state pair. COUNT(*) also counts records without a sector."},
-     {"O gravador separa os ecos que vieram do mesmo posto e estado.",
-      "The recorder separates echoes from the same station and state."},
-     "SELECT setor_id, acordada, COUNT(*) FROM ovelhas GROUP BY setor_id, acordada HAVING COUNT(*) > 1;"},
-    // M Pulso
-    {Banco::rebanho, false,
-     {"Subconsulta / média",
-      "Subquery / mean"},
-     {"Acima do pulso médio",
-      "Above the mean pulse"},
-     {"Liste os nomes das ovelhas com carga estritamente maior que a média do rebanho.",
-      "List names of sheep with charge strictly above the flock average."},
-     {"Uma subconsulta com AVG retorna um único valor para comparar com cada carga.",
-      "A subquery with AVG returns one value to compare with every charge."},
-     {"As baterias acima da média alimentam o relógio de reserva.",
-      "Above-average batteries power the spare clock."},
-     "SELECT nome FROM ovelhas WHERE carga > (SELECT AVG(carga) FROM ovelhas);"},
-    // N Faísca
-    {Banco::rebanho, false,
-     {"WITH / filtro",
-      "WITH / filter"},
-     {"A primeira caixa de memória",
-      "The first memory box"},
-     {"Use uma CTE para guardar as ovelhas acordadas. A partir dela, mostre só seus nomes.",
-      "Use a CTE to hold the awake sheep. From it, show only their names."},
-     {"O SELECT depois do WITH pode ler a etapa nomeada como uma tabela.",
-      "The SELECT after WITH can read the named step like a table."},
-     {"Oito recupera da primeira caixa apenas quem ouviu o sino.",
-      "Oito recovers only those who heard the bell from the first box."},
-     "WITH turno AS (SELECT nome FROM ovelhas WHERE acordada) SELECT nome FROM turno;"},
-    // N Pulso
-    {Banco::rebanho, false,
-     {"WITH / agregação",
-      "WITH / aggregation"},
-     {"Caixas numeradas",
-      "Numbered boxes"},
-     {"Use uma CTE para contar ovelhas por setor_id. Mostre a maior dessas contagens, incluindo o grupo sem setor.",
-      "Use a CTE to count sheep by sector_id. Show the largest of these counts, including the unassigned group."},
-     {"Conte no SELECT interno. O externo pode aplicar MAX à coluna de contagens.",
-      "Count in the inner SELECT. The outer one can apply MAX to the count column."},
-     {"Cobre coloca a caixa mais cheia ao alcance da mão.",
-      "Cobre places the fullest box within reach."},
-     "WITH grupos AS (SELECT COUNT(*) AS n FROM ovelhas GROUP BY setor_id) SELECT MAX(n) FROM grupos;"},
-    // O Faísca
-    {Banco::rebanho, true,
-     {"ORDER BY / desempate",
-      "ORDER BY / tie-break"},
-     {"Fila única",
-      "Single file"},
-     {"Mostre nome e carga de todas as ovelhas por carga decrescente. Em empate, use o menor id primeiro.",
-      "Show name and charge of every sheep by decreasing charge. Break ties with the smaller id first."},
-     {"Uma segunda chave dá uma posição estável a cada crachá empatado.",
-      "A second key gives each tied tag a stable position."},
-     {"As ovelhas empatadas encontram suas marcas no chão.",
-      "The tied sheep find their marks on the floor."},
-     "SELECT nome, carga FROM ovelhas ORDER BY carga DESC, id;"},
-    // O Pulso
-    {Banco::rebanho, false,
-     {"ROW_NUMBER / posição",
-      "ROW_NUMBER / position"},
-     {"Senha de chamada",
-      "Queue ticket"},
-     {"Mostre o nome de cada ovelha e sua posição na fila de maior carga primeiro, menor id em empate.",
-      "Show each sheep's name and its position in a queue ordered by highest charge, then smallest id."},
-     {"ROW_NUMBER() OVER (ORDER BY ...) numera sem juntar as linhas.",
-      "ROW_NUMBER() OVER (ORDER BY ...) numbers rows without merging them."},
-     {"A máquina imprime uma senha diferente para cada ovelha.",
-      "The machine prints a different ticket for each sheep."},
-     "SELECT nome, ROW_NUMBER() OVER (ORDER BY carga DESC, id) FROM ovelhas;"},
-    // P Faísca
-    {Banco::rebanho, false,
-     {"WHERE / intervalo",
-      "WHERE / range"},
-     {"Janela do transmissor",
-      "Transmitter window"},
-     {"Liste os ids das ovelhas com carga entre 40 e 80, incluindo as duas pontas.",
-      "List sheep ids with charge between 40 and 80, including both endpoints."},
-     {"BETWEEN inclui os valores nas duas extremidades do intervalo.",
-      "BETWEEN includes the values at both ends of the interval."},
-     {"O transmissor reserva uma janela para as baterias intermediárias.",
-      "The transmitter reserves a window for midrange batteries."},
-     "SELECT id FROM ovelhas WHERE carga BETWEEN 40 AND 80;"},
-    // P Pulso
-    {Banco::indice, false,
-     {"CREATE INDEX / chave",
-      "CREATE INDEX / key"},
-     {"O índice do setor",
-      "Sector index"},
-     {"Crie um índice B-tree simples, sem filtro, sobre setor na tabela pulsos. Use /checar.",
-      "Create a single-column unfiltered B-tree index on sector in pulses. Use /check."},
-     {"A coluna entre parênteses em CREATE INDEX é a chave de busca.",
-      "The column in parentheses in CREATE INDEX is the search key."},
-     {"Íris consegue abrir diretamente a gaveta do setor.",
-      "Íris can open the sector drawer directly."},
-     "CREATE INDEX busca_setor ON pulsos(setor);"},
-    // Q Faísca
-    {Banco::rebanho, false,
-     {"LEFT JOIN / ausência",
-      "LEFT JOIN / missing rows"},
-     {"Postos à espera",
-      "Waiting stations"},
-     {"Liste somente os nomes dos setores sem nenhuma ovelha.",
-      "List only the names of sectors without any sheep."},
-     {"Depois do LEFT JOIN, teste a chave primária do lado das ovelhas com IS NULL.",
-      "After the LEFT JOIN, test the sheep-side primary key with IS NULL."},
-     {"Íris deixa uma lanterna em cada posto desocupado.",
-      "Íris leaves a lantern at every empty station."},
-     "SELECT s.nome FROM setores s LEFT JOIN ovelhas o ON o.setor_id=s.id WHERE o.id IS NULL;"},
-    // Q Pulso
-    {Banco::rebanho, false,
-     {"OR / precedência",
-      "OR / precedence"},
-     {"Lucernas de reserva",
-      "Reserve lamps"},
-     {"Mostre os nomes das ovelhas sem sonho e com carga menor que 50 ou maior que 90. A ausência de sonho vale para ambas as faixas.",
-      "Show names of sheep missing a dream with charge below 50 or above 90. The missing-dream condition applies to both ranges."},
-     {"Coloque as faixas alternativas no mesmo par de parênteses.",
-      "Put the alternative ranges in the same pair of parentheses."},
-     {"As lucernas alcançam os dois extremos da escala.",
-      "The lamps reach both ends of the scale."},
-     "SELECT nome FROM ovelhas WHERE sonho IS NULL AND (carga < 50 OR carga > 90);"},
-    // R Faísca
-    {Banco::oficina, false,
-     {"JOIN / SUM / bônus",
-      "JOIN / SUM / bonus"},
-     {"O pagamento da ronda",
-      "Patrol pay"},
-     {"Para cada fornecedor com peças, mostre seu nome e o pagamento total. Cada unidade rende a tarifa da categoria mais um bônus de 2 quando a saída é pelo menos 80 W.",
-      "For each supplier with parts show its name and total pay. Each unit earns its category rate plus a bonus of 2 when output is at least 80 W."},
-     {"Calcule a remuneração de cada lote com quantidade × (tarifa + bônus) antes de somar por fornecedor.",
-      "Calculate each batch's pay as quantity times (rate plus bonus) before summing by supplier."},
-     {"Os créditos da ronda chegam com o bônus de cada lote.",
-      "Patrol credits arrive with every batch bonus accounted for."},
-     "SELECT f.nome, SUM(p.quantidade * (c.tarifa + CASE WHEN p.saida_w >= 80 THEN 2 ELSE 0 END)) FROM pecas p JOIN categorias c ON c.id=p.categoria_id JOIN fornecedores f ON f.id=p.fornecedor_id GROUP BY f.id,f.nome;"},
-    // R Pulso
-    {Banco::rede, false,
-     {"JOIN / dois saltos",
-      "JOIN / two hops"},
-     {"A segunda torre",
-      "The second tower"},
-     {"Partindo do farol, mostre cada destino alcançável em exatamente dois saltos uma única vez.",
-      "Starting at the lighthouse, show each destination reachable in exactly two hops once."},
-     {"O destino do primeiro enlace deve ser a origem do segundo.",
-      "The first link's destination must be the second link's source."},
-     {"A segunda torre devolve o sinal antes do amanhecer.",
-      "The second tower returns the signal before dawn."},
-     "SELECT DISTINCT b.destino FROM enlaces a JOIN enlaces b ON b.origem=a.destino WHERE a.origem='farol';"},
-};
-static_assert(std::size(praticas) == totalSalas * 2);
+namespace praticas_interno {
+const std::array<Pratica, 18>& praticasInicio() {
+    static constexpr std::array<Pratica, 18> lista{{
+        // A Faísca
+        {Banco::rebanho, false,
+         {"SELECT *", "SELECT *"},
+         {"O terminal de Oito", "Oito's terminal"},
+         {"Leia todas as colunas de todas as ovelhas.",
+          "Read every column of every sheep."},
+         {"Em SQL, SELECT define o que será lido e FROM indica de qual tabela os registros vêm.",
+          "In SQL, SELECT defines what to read and FROM names the table holding the records."},
+         {"Para inspecionar a tabela inteira sem listar coluna por coluna, peça todas as colunas com o curinga * e aponte para a tabela do rebanho.",
+          "To inspect the whole table without listing columns one by one, ask for all columns with * and point to the flock table."},
+         {"Use a tabela ovelhas após FROM e selecione todas as colunas com *.",
+          "Use the sheep table after FROM and select all columns with *."},
+         {"SELECT * FROM ovelhas lê todas as linhas e todas as colunas cadastradas na tabela ovelhas, sem aplicar filtros nem ordenação.",
+          "SELECT * FROM sheep reads every row and column stored in sheep without filtering or sorting."},
+         {"A lâmpada do portão se acende! Oito abana a orelha e seis crachás brilham no pasto escuro.",
+          "The gate lamp flickers on! Oito flicks her ear and six glowing tags light up across the dark pasture."},
+         "SELECT * FROM ovelhas;"},
+
+        // A Pulso
+        {Banco::rebanho, false,
+         {"SELECT coluna", "SELECT / projection"},
+         {"Chamada no pasto", "Pasture roll call"},
+         {"Mostre apenas os nomes das ovelhas, uma linha por ovelha.",
+          "Show only the sheep names, one row per sheep."},
+         {"Projeção é escolher exatamente quais colunas aparecem no resultado, evitando trazer dados desnecessários.",
+          "Projection means picking only the columns you need in the output instead of returning everything."},
+         {"Em vez de pedir todas as colunas com *, informe somente o atributo que identifica o nome de cada animal.",
+          "Instead of requesting every column with *, specify only the attribute holding each animal's name."},
+         {"Projete a coluna nome a partir da tabela ovelhas.",
+          "Project the name column from the sheep table."},
+         {"SELECT nome FROM ovelhas projeta apenas a coluna nome mantendo todas as linhas da tabela original.",
+          "SELECT name FROM sheep projects only the name column while keeping every row from the table."},
+         {"Uma orelha se levanta a cada nome na chamada.",
+          "An ear perks up at every name on the roll."},
+         "SELECT nome FROM ovelhas;"},
+
+        // B Faísca (Beecrowd 2603 — filtragem simples com limite inclusivo)
+        {Banco::rebanho, false,
+         {"WHERE", "WHERE"},
+         {"Passe da ponte", "Bridge pass"},
+         {"Mostre nome e carga de todas as ovelhas com pelo menos 80 de carga.",
+          "Show name and charge for every sheep with at least 80 charge."},
+         {"A cláusula WHERE avalia uma condição linha por linha e mantém somente as linhas em que ela é verdadeira.",
+          "The WHERE clause evaluates a condition row by row and keeps only rows where it is true."},
+         {"Projete as duas colunas pedidas e teste o limite de forma inclusiva: quem tem exatamente 80 também entra.",
+          "Project the two requested columns and test the boundary inclusively: a sheep with exactly 80 also qualifies."},
+         {"Leia nome e carga de ovelhas com WHERE carga >= 80.",
+          "Read name and charge from sheep with WHERE charge >= 80."},
+         {"WHERE carga >= 80 inclui o valor de fronteira 80 e descarta qualquer carga menor (como 79).",
+          "WHERE charge >= 80 includes the exact boundary 80 and drops any lower charge (such as 79)."},
+         {"Oito entrega um passe a cada bateria pronta.",
+          "Oito hands a pass to every charged battery."},
+         "SELECT nome, carga FROM ovelhas WHERE carga >= 80;"},
+
+        // B Pulso (Beecrowd 2743 — LENGTH + ORDER BY com desempate)
+        {Banco::rebanho, true,
+         {"ORDER BY / LENGTH", "ORDER BY / LENGTH"},
+         {"O tear de nomes", "The name loom"},
+         {"Liste os nomes do mais curto ao mais longo. Para comprimentos iguais, use ordem alfabética.",
+          "List names from shortest to longest. Break ties alphabetically."},
+         {"ORDER BY organiza o resultado final e aceita expressões calculadas, além de múltiplas chaves de desempate separadas por vírgula.",
+          "ORDER BY sorts the final result and accepts computed expressions as well as comma-separated tie-breaker keys."},
+         {"Primeiro ordene pelo número de caracteres de cada nome; em seguida, inclua o próprio nome como segundo critério para resolver empates.",
+          "First sort by each name's character count; then add the name itself as the second key to break ties."},
+         {"Em ovelhas, projete nome e use ORDER BY LENGTH(nome), nome.",
+          "From sheep, project name and use ORDER BY LENGTH(name), name."},
+         {"LENGTH(nome) mede o comprimento do texto; quando dois nomes têm o mesmo tamanho, o segundo critério (nome) decide a ordem alfabética.",
+          "LENGTH(name) measures text length; whenever two names tie in length, the second key (name) orders them alphabetically."},
+         {"As etiquetas curtas cabem na primeira fileira do tear.",
+          "The short labels fit in the first row of the loom."},
+         "SELECT nome FROM ovelhas ORDER BY LENGTH(nome), nome;"},
+
+        // C Faísca
+        {Banco::rebanho, false,
+         {"IS NULL", "IS NULL"},
+         {"Crachás em branco", "Blank tags"},
+         {"Liste os nomes das ovelhas cujo sonho está ausente.",
+          "List the names of sheep whose dream is missing."},
+         {"NULL representa ausência de valor — não é texto vazio nem espaço. Comparar com = NULL resulta em desconhecido, nunca em verdadeiro.",
+          "NULL represents a missing value—not an empty string or spaces. Comparing with = NULL yields unknown, never true."},
+         {"Filtre apenas as linhas em que o campo de sonho não possui valor registrado, sem confundir com strings vazias.",
+          "Filter only rows where the dream field has no recorded value, without confusing it with empty strings."},
+         {"Selecione nome de ovelhas usando WHERE sonho IS NULL.",
+          "Select name from sheep using WHERE dream IS NULL."},
+         {"IS NULL testa diretamente a ausência de valor, preservando a diferença entre NULL, '' e espaços em branco.",
+          "IS NULL directly tests for a missing value, preserving the distinction between NULL, '' and whitespace."},
+         {"Nuvem reserva uma página para cada sonho que falta.",
+          "Nuvem sets aside a page for each missing dream."},
+         "SELECT nome FROM ovelhas WHERE sonho IS NULL;"},
+
+        // C Pulso (Beecrowd 2741 — concatenação + filtro + COALESCE)
+        {Banco::rebanho, false,
+         {"COALESCE / concatenação", "COALESCE / concatenation"},
+         {"Bilhetes ao despertar", "Wake-up notes"},
+         {"Para cada ovelha acordada, mostre uma mensagem com nome, um espaço e o sonho. Use '?' quando o sonho estiver ausente.",
+          "For every awake sheep, show one message with its name, a space and its dream. Use '?' for a missing dream."},
+         {"Concatenar qualquer texto com NULL produz NULL inteiro. COALESCE substitui um valor ausente por um padrão antes da junção.",
+          "Concatenating any string with NULL yields NULL for the whole expression. COALESCE supplies a fallback before joining text."},
+         {"Primeiro filtre quem está acordada; na projeção, envolva o sonho com COALESCE antes de juntá-lo ao nome separado por um espaço.",
+          "First filter for awake sheep; in the projection, wrap dream in COALESCE before concatenating it to name with a space."},
+         {"Use nome || ' ' || COALESCE(sonho, '?') em ovelhas com WHERE acordada.",
+          "Use name || ' ' || COALESCE(dream, '?') from sheep with WHERE awake."},
+         {"WHERE acordada restringe o conjunto às ovelhas despertas, e COALESCE(sonho, '?') impede que o operador || anule a mensagem inteira.",
+          "WHERE awake limits the rows to awake sheep, and COALESCE(dream, '?') prevents || from turning the whole message into NULL."},
+         {"Os bilhetes de Nuvem chegam com a assinatura legível.",
+          "Nuvem's notes arrive with legible signatures."},
+         "SELECT nome || ' ' || COALESCE(sonho, '?') FROM ovelhas WHERE acordada;"},
+
+        // D Faísca (Beecrowd 2617 — JOIN com filtro por fornecedor)
+        {Banco::oficina, false,
+         {"JOIN / fornecedor", "JOIN / supplier"},
+         {"Caixas da fundição", "Foundry boxes"},
+         {"Liste os códigos das peças do fornecedor Lume.",
+          "List the part codes supplied by Lume."},
+         {"Chaves estrangeiras guardam apenas o identificador numérico; para filtrar pelo nome da entidade relacionada, é preciso ligar as duas tabelas via JOIN.",
+          "Foreign keys store only a numeric identifier; to filter by the related entity's name, connect both tables with a JOIN."},
+         {"Não confie no id visível do fornecedor, pois ele pode mudar em outros conjuntos. Relacione cada peça ao seu fornecedor e filtre pelo nome 'Lume'.",
+          "Do not rely on the supplier's visible id, as it can change across datasets. Match each part to its supplier and filter by name 'Lume'."},
+         {"Junte pecas p com fornecedores f em f.id = p.fornecedor_id, filtre WHERE f.nome = 'Lume' e projete p.codigo.",
+          "Join parts p with suppliers f on f.id = p.supplier_id, filter WHERE f.name = 'Lume' and project p.code."},
+         {"O INNER JOIN liga p.fornecedor_id a f.id de forma independente dos números de id, garantindo que apenas peças da Lume sejam retornadas.",
+          "INNER JOIN links p.supplier_id to f.id independently of numeric IDs, ensuring only Lume's parts are returned."},
+         {"Íris carimba as caixas que chegaram da Lume.",
+          "Íris stamps the boxes that came from Lume."},
+         "SELECT p.codigo FROM pecas p JOIN fornecedores f ON f.id=p.fornecedor_id WHERE f.nome='Lume';"},
+
+        // D Pulso (Beecrowd 2611 — JOIN com filtro por categoria)
+        {Banco::oficina, false,
+         {"JOIN / categoria", "JOIN / category"},
+         {"Sinos e bobinas", "Bells and coils"},
+         {"Liste os códigos das peças cuja categoria se chama RX.",
+          "List the part codes whose category is named RX."},
+         {"Assim como fornecedores, categorias ficam em uma tabela própria ligada por chave estrangeira; o nome da categoria só existe nessa tabela.",
+          "Just like suppliers, categories live in their own table linked by a foreign key; the category name only exists there."},
+         {"Conecte cada peça à sua linha correspondente na tabela de categorias pela chave de relacionamento e filtre pelo nome 'RX'.",
+          "Link each part to its matching row in the categories table via the foreign key and filter by the name 'RX'."},
+         {"Use pecas p JOIN categorias c ON c.id = p.categoria_id com WHERE c.nome = 'RX' e retorne p.codigo.",
+          "Use parts p JOIN categories c ON c.id = p.category_id with WHERE c.name = 'RX' and return p.code."},
+         {"O JOIN resolve p.categoria_id para o nome real em categorias, funcionando mesmo quando o id numérico de RX muda.",
+          "The JOIN resolves p.category_id to the real name in categories, working even when RX's numeric id changes."},
+         {"A prateleira RX ganha etiquetas próprias.",
+          "The RX shelf gets its own labels."},
+         "SELECT p.codigo FROM pecas p JOIN categorias c ON c.id=p.categoria_id WHERE c.nome='RX';"},
+
+        // E Faísca (Beecrowd 2618 — múltiplos JOINs + dois filtros)
+        {Banco::oficina, false,
+         {"JOIN / dois filtros", "JOIN / two filters"},
+         {"Uma caixa para a antena", "A box for the antenna"},
+         {"Mostre os códigos de peças RX fornecidas pela Lume.",
+          "Show codes for RX parts supplied by Lume."},
+         {"Uma mesma consulta pode encadear vários JOINs a partir de uma tabela central para cruzar atributos de múltiplas tabelas relacionadas.",
+          "A single query can chain multiple JOINs from a central table to combine attributes from several related tables."},
+         {"Parta da tabela de peças, conecte primeiro a tabela de categorias e depois a de fornecedores, e só então combine os dois filtros com AND.",
+          "Start from parts, connect categories and suppliers via their respective keys, and then combine both name filters with AND."},
+         {"Faça JOIN de pecas p com categorias c (c.id = p.categoria_id) e fornecedores f (f.id = p.fornecedor_id), filtrando c.nome = 'RX' AND f.nome = 'Lume'.",
+          "JOIN parts p with categories c (c.id = p.category_id) and suppliers f (f.id = p.supplier_id), filtering c.name = 'RX' AND f.name = 'Lume'."},
+         {"Os dois JOINs resolvem tanto a categoria quanto o fornecedor pelos nomes reais; AND exige que ambas as condições sejam satisfeitas na mesma peça.",
+          "Both JOINs resolve category and supplier by their real names; AND requires both conditions to hold for the same part."},
+         {"A antena recebe exatamente as caixas que pediu.",
+          "The antenna receives exactly the boxes it requested."},
+         "SELECT p.codigo FROM pecas p JOIN categorias c ON c.id=p.categoria_id JOIN fornecedores f ON f.id=p.fornecedor_id WHERE c.nome='RX' AND f.nome='Lume';"},
+
+        // E Pulso (LEFT JOIN preservando setores vazios)
+        {Banco::rebanho, false,
+         {"LEFT JOIN", "LEFT JOIN"},
+         {"Setores silenciosos", "Silent sectors"},
+         {"Liste cada setor e os nomes das ovelhas nele, inclusive setores vazios com nome de ovelha NULL.",
+          "List each sector name and its sheep names, including empty sectors with a NULL sheep name."},
+         {"Diferente do INNER JOIN, o LEFT JOIN preserva todas as linhas da tabela à esquerda mesmo quando não há correspondência à direita.",
+          "Unlike INNER JOIN, LEFT JOIN keeps every row from the left table even when there is no match on the right."},
+         {"Coloque a tabela que não pode perder linhas à esquerda do LEFT JOIN; setores sem ovelhas aparecerão automaticamente com NULL no lado direito.",
+          "Place the table that must keep all rows on the left of LEFT JOIN; empty sectors will automatically show NULL on the right."},
+         {"Comece por setores s LEFT JOIN ovelhas o ON o.setor_id = s.id e projete s.nome, o.nome.",
+          "Start with sectors s LEFT JOIN sheep o ON o.sector_id = s.id and project s.name, o.name."},
+         {"Como setores está à esquerda do LEFT JOIN, setores desocupados permanecem no resultado com o.nome igual a NULL.",
+          "Because sectors is on the left side of LEFT JOIN, unoccupied sectors stay in the output with o.name as NULL."},
+         {"O mapa passa a mostrar até os currais vazios.",
+          "Even the empty pens now appear on the map."},
+         "SELECT s.nome, o.nome FROM setores s LEFT JOIN ovelhas o ON o.setor_id=s.id;"},
+
+        // F Faísca (GROUP BY / granularidade incluindo NULL)
+        {Banco::rebanho, false,
+         {"COUNT / granularidade", "COUNT / granularity"},
+         {"Quantas vozes por setor", "Voices per sector"},
+         {"Para cada setor_id presente em ovelhas, incluindo NULL, mostre setor_id e a quantidade de ovelhas.",
+          "For every sector_id in sheep, including NULL, show sector_id and the sheep count."},
+         {"GROUP BY define a granularidade da resposta: cada linha de saída representa um grupo único. Pergunte-se: cada linha deve representar um setor ou uma ovelha?",
+          "GROUP BY defines the output granularity: each output row represents one unique group. Ask yourself: should each row represent one sector or one sheep?"},
+         {"Agrupe somente pela coluna do setor (sem incluir id da ovelha) e use COUNT(*) para contar também as linhas cujo setor_id é NULL.",
+          "Group solely by the sector column (never adding the sheep id) and use COUNT(*) so rows with NULL sector_id are counted too."},
+         {"Em ovelhas, selecione setor_id, COUNT(*) com GROUP BY setor_id.",
+          "From sheep, select sector_id, COUNT(*) with GROUP BY sector_id."},
+         {"GROUP BY setor_id reúne NULL em um grupo próprio e COUNT(*) conta cada linha desse grupo, ao contrário de COUNT(setor_id) que retornaria 0 para NULL.",
+          "GROUP BY sector_id places NULL in its own group and COUNT(*) counts every row in it, unlike COUNT(sector_id) which returns 0 for NULL."},
+         {"Oito desenha um traço por setor na fita do rádio. As ovelhas respondem em coro, setor por setor.",
+          "Oito draws one mark per sector on the radio tape. The sheep answer in chorus, sector by sector."},
+         "SELECT setor_id, COUNT(*) FROM ovelhas GROUP BY setor_id;"},
+
+        // F Pulso (HAVING / COUNT incluindo grupo NULL)
+        {Banco::rebanho, false,
+         {"HAVING / COUNT", "HAVING / COUNT"},
+         {"Coros na estação", "Station choirs"},
+         {"Mostre setor_id e a contagem somente dos grupos de duas ou mais ovelhas. Inclua o grupo NULL se ele alcançar duas.",
+          "Show sector_id and the count only for groups of at least two sheep. Include the NULL group if it reaches two."},
+         {"WHERE filtra linhas individuais antes do agrupamento; HAVING filtra grupos inteiros depois que as agregações como COUNT(*) já foram calculadas.",
+          "WHERE filters individual rows before grouping; HAVING filters whole groups after aggregates like COUNT(*) have been computed."},
+         {"Agrupe por setor_id sem descartar NULL no WHERE, conte todas as linhas com COUNT(*) e aplique a condição de tamanho mínimo no HAVING.",
+          "Group by sector_id without dropping NULL in WHERE, count all rows with COUNT(*), and apply the minimum-size filter in HAVING."},
+         {"Use SELECT setor_id, COUNT(*) FROM ovelhas GROUP BY setor_id HAVING COUNT(*) >= 2.",
+          "Use SELECT sector_id, COUNT(*) FROM sheep GROUP BY sector_id HAVING COUNT(*) >= 2."},
+         {"HAVING COUNT(*) >= 2 mantém todos os grupos com duas ou mais ovelhas, inclusive o grupo sem setor quando há pelo menos duas linhas com setor_id NULL.",
+          "HAVING COUNT(*) >= 2 keeps every group with two or more sheep, including the NULL group whenever at least two rows have NULL sector_id."},
+         {"Os coros com duas vozes ou mais ensaiam juntos.",
+          "Choirs with two or more voices rehearse together."},
+         "SELECT setor_id, COUNT(*) FROM ovelhas GROUP BY setor_id HAVING COUNT(*) >= 2;"},
+
+        // G Faísca (Beecrowd 2610 — AVG + ROUND)
+        {Banco::rebanho, false,
+         {"AVG / ROUND", "AVG / ROUND"},
+         {"A régua do carregador", "Charger gauge"},
+         {"Mostre a carga média de todo o rebanho arredondada a duas casas decimais.",
+          "Show the flock's average charge rounded to two decimal places."},
+         {"Funções agregadas sem GROUP BY resumem a tabela inteira em uma única linha; AVG calcula a média e ROUND arredonda um valor numeric.",
+          "Aggregate functions without GROUP BY summarize the entire table into one row; AVG computes the mean and ROUND rounds a numeric value."},
+         {"Calcule a média da coluna de carga sobre todo o rebanho e passe esse resultado para ROUND com 2 casas decimais.",
+          "Compute the mean of the charge column across the entire flock and pass that result to ROUND with 2 decimal places."},
+         {"Em ovelhas, projete ROUND(AVG(carga), 2).",
+          "From sheep, project ROUND(AVG(charge), 2)."},
+         {"No PostgreSQL, AVG sobre integer já retorna numeric, permitindo arredondar diretamente para 2 casas decimais com ROUND(..., 2).",
+          "In PostgreSQL, AVG over integer already returns numeric, so ROUND(..., 2) rounds directly to 2 decimal places."},
+         {"Íris marca a média no mostrador de cobre.",
+          "Íris marks the mean on the copper gauge."},
+         "SELECT ROUND(AVG(carga), 2) FROM ovelhas;"},
+
+        // G Pulso (Beecrowd 2745 — porcentagem + divisão decimal + ROUND)
+        {Banco::oficina, false,
+         {"Porcentagem / ROUND", "Percentage / ROUND"},
+         {"Perda no enrolamento", "Winding loss"},
+         {"Para cada peça mostre o código e a perda percentual entre entrada e saída, arredondada a uma casa.",
+          "For each part show its code and the percentage lost between input and output, rounded to one decimal."},
+         {"Dividir dois inteiros no PostgreSQL trunca a parte decimal. Multiplicar por um decimal como 100.0 (ou converter para numeric) preserva as frações.",
+          "Dividing two integers in PostgreSQL truncates the fractional part. Multiplying by a decimal like 100.0 (or casting to numeric) preserves fractions."},
+         {"Calcule a diferença (entrada menos saída), multiplique por 100.0 antes de dividir pela entrada original e arredonde para 1 casa decimal.",
+          "Compute the difference (input minus output), multiply by 100.0 before dividing by the original input, and round to 1 decimal place."},
+         {"Em pecas, selecione codigo e ROUND(100.0 * (entrada_w - saida_w) / entrada_w, 1).",
+          "From parts, select code and ROUND(100.0 * (input_w - output_w) / input_w, 1)."},
+         {"O literal 100.0 promove a expressão para numeric antes da divisão por entrada_w, evitando o truncamento inteiro e gerando a porcentagem exata.",
+          "The literal 100.0 promotes the expression to numeric before dividing by input_w, avoiding integer truncation and yielding the exact percentage."},
+         {"A peça de maior perda ganha uma fita para revisão.",
+          "The part with the greatest loss gets a service ribbon."},
+         "SELECT codigo, ROUND(100.0 * (entrada_w-saida_w)/entrada_w,1) FROM pecas;"},
+
+        // H Faísca (Beecrowd 2609 — SUM + GROUP BY por categoria)
+        {Banco::oficina, false,
+         {"SUM / categorias", "SUM / categories"},
+         {"Peso das prateleiras", "Shelf weights"},
+         {"Para cada categoria com peças, mostre o nome e a soma das quantidades em estoque.",
+          "For each category containing parts show its name and the sum of stock quantities."},
+         {"Quando combinamos JOIN e GROUP BY, cada linha do resultado deve corresponder à unidade do agrupamento (aqui, uma categoria), nunca a uma peça individual.",
+          "When combining JOIN and GROUP BY, each output row must correspond to the grouping unit (here, one category), never an individual part."},
+         {"Ligue categorias a pecas com INNER JOIN (deixando de fora categorias vazias), agrupe pela categoria e some as quantidades.",
+          "Join categories to parts with INNER JOIN (excluding empty categories), group by category, and sum the quantities."},
+         {"Junte categorias c e pecas p em p.categoria_id = c.id, agrupe por c.id, c.nome e projete c.nome, SUM(p.quantidade).",
+          "Join categories c and parts p on p.category_id = c.id, group by c.id, c.name, and project c.name, SUM(p.quantity)."},
+         {"O INNER JOIN descarta categorias sem peças e GROUP BY c.id, c.nome garante uma linha por categoria com o total correto de unidades.",
+          "INNER JOIN drops categories without parts and GROUP BY c.id, c.name guarantees one row per category with the exact unit total."},
+         {"O livro de estoque passa a fechar por prateleira.",
+          "The stock ledger now balances shelf by shelf."},
+         "SELECT c.nome, SUM(p.quantidade) FROM categorias c JOIN pecas p ON p.categoria_id=c.id GROUP BY c.id, c.nome;"},
+
+        // H Pulso (Beecrowd 2738 — média ponderada)
+        {Banco::oficina, false,
+         {"Média ponderada", "Weighted average"},
+         {"Estabilidade dos lotes", "Batch stability"},
+         {"Mostre a média de saida_w ponderada pela quantidade de cada peça, arredondada a duas casas.",
+          "Show the average output_w weighted by each part's quantity, rounded to two places."},
+         {"Na média ponderada, cada valor contribui proporcionalmente ao seu peso: dividimos a soma de (valor × peso) pela soma dos pesos.",
+          "In a weighted average, each value contributes proportionally to its weight: divide the sum of (value * weight) by the sum of weights."},
+         {"Multiplique saida_w por quantidade dentro do primeiro SUM, converta para numeric para evitar divisão inteira, divida por SUM(quantidade) e arredonde.",
+          "Multiply output_w by quantity inside the first SUM, cast to numeric to avoid integer division, divide by SUM(quantity), and round."},
+         {"Em pecas, calcule ROUND(SUM(saida_w * quantidade)::numeric / SUM(quantidade), 2).",
+          "From parts, compute ROUND(SUM(output_w * quantity)::numeric / SUM(quantity), 2)."},
+         {"A conversão ::numeric impede que SUM(...)/SUM(...) faça divisão inteira, e ROUND(..., 2) formata a média ponderada com duas casas decimais.",
+          "Casting with ::numeric prevents SUM(...)/SUM(...) from doing integer division, and ROUND(..., 2) formats the weighted mean to two decimals."},
+         {"O ponteiro para de oscilar quando os lotes maiores entram na conta.",
+          "The needle settles when the larger batches are counted."},
+         "SELECT ROUND(SUM(saida_w * quantidade)::numeric / SUM(quantidade), 2) FROM pecas;"},
+
+        // I Faísca (DML / INSERT — preparação direta para I Vigília)
+        {Banco::estoqueInsert, false,
+         {"DML / INSERT", "DML / INSERT"},
+         {"A primeira entrega no estoque", "First stock delivery"},
+         {"Cadastre o código 'TX' com 2 unidades na tabela estoque, preservando os registros já guardados. Use /checar.",
+          "Insert code 'TX' with 2 units into stock while preserving existing records. Use /check."},
+         {"INSERT INTO acrescenta novas linhas a uma tabela existente sem apagar nem alterar o que já estava gravado.",
+          "INSERT INTO adds new rows to an existing table without deleting or modifying what was already stored."},
+         {"Informe a tabela de destino, liste as colunas entre parênteses e passe os valores correspondentes em VALUES na mesma ordem; depois rode /checar.",
+          "Name the target table, list the columns in parentheses, supply the matching values in VALUES in the same order, then run /check."},
+         {"Em estoque(codigo, quantidade), insira ('TX', 2) com INSERT INTO e confirme com /checar.",
+          "In stock(code, quantity), insert ('TX', 2) with INSERT INTO and verify with /check."},
+         {"INSERT INTO estoque(codigo, quantidade) VALUES ('TX', 2) cria a nova linha 'TX' mantendo 'RX' e 'ZZ' intocados.",
+          "INSERT INTO stock(code, quantity) VALUES ('TX', 2) creates the new 'TX' row while keeping 'RX' and 'ZZ' untouched."},
+         {"Íris anota a nova caixa no livro sem riscar nenhuma linha antiga.",
+          "Íris logs the new box without crossing out any older entry."},
+         "INSERT INTO estoque(codigo, quantidade) VALUES ('TX', 2);"},
+
+        // I Pulso (DML / UPDATE e DELETE — preparação direta para I Vigília)
+        {Banco::estoqueUpdateDelete, false,
+         {"DML / UPDATE / DELETE", "DML / UPDATE / DELETE"},
+         {"Acerto de prateleira", "Shelf reconciliation"},
+         {"Em estoque, atualize 'RX' para 5 unidades e remova o item 'ZZ'. Preserve 'TX'. Use /checar.",
+          "In stock, update 'RX' to 5 units and remove item 'ZZ'. Preserve 'TX'. Use /check."},
+         {"UPDATE modifica linhas existentes e DELETE remove linhas inteiras. Em ambos, WHERE limita exatamente quais registros serão afetados.",
+          "UPDATE modifies existing rows and DELETE removes whole rows. In both, WHERE restricts exactly which records are affected."},
+         {"Use um comando UPDATE com WHERE para ajustar 'RX' e um comando DELETE com WHERE para apagar apenas 'ZZ', mantendo 'TX' intacto.",
+          "Run an UPDATE with WHERE to adjust 'RX' and a DELETE with WHERE to remove only 'ZZ', leaving 'TX' intact."},
+         {"Altere quantidade = 5 onde codigo = 'RX' e apague onde codigo = 'ZZ' na tabela estoque; depois use /checar.",
+          "Set quantity = 5 where code = 'RX' and delete where code = 'ZZ' in stock; then run /check."},
+         {"Separar UPDATE e DELETE com condições WHERE precisas garante que 'TX' nunca seja alterado ou removido por acidente.",
+          "Using separate UPDATE and DELETE statements with precise WHERE clauses ensures 'TX' is never modified or removed by accident."},
+         {"A prateleira da Oficina fecha a contagem antes do turno começar.",
+          "The Workshop shelf balances cleanly before the shift starts."},
+         "UPDATE estoque SET quantidade = 5 WHERE codigo = 'RX';\nDELETE FROM estoque WHERE codigo = 'ZZ';"},
+    }};
+    return lista;
+}
+}
+
+namespace {
+using namespace praticas_interno;
+
+std::string rebanhoAlternativo() {
+    // Conjunto adversarial: IDs não sequenciais, setor vazio (21), limites exatos (39, 40, 49, 50,
+    // 79, 80, 81, 90, 99), múltiplos NULL em setor_id (4 linhas, sendo o maior grupo e com 2 acordadas),
+    // empates em carga (94 em id=6 'Sal' e id=8 'Bela') e em comprimento de nome, strings '' e '   '.
+    return R"SQL(
+CREATE TABLE setores(id integer PRIMARY KEY, nome text NOT NULL);
+INSERT INTO setores VALUES (10,'Torre'),(12,'Jardim'),(17,'Garagem'),(21,'Doca'),(29,'Farolito');
+CREATE TABLE ovelhas (
+    id integer PRIMARY KEY, nome text NOT NULL, setor_id integer REFERENCES setores,
+    carga integer NOT NULL, sonho text, acordada boolean NOT NULL
+);
+INSERT INTO ovelhas VALUES
+    (1,'Fio',10,78,NULL,true),
+    (2,'Iris',12,80,'lua',true),
+    (3,'Neon',10,99,NULL,true),
+    (4,'Eco',17,40,NULL,false),
+    (5,'Renda',12,39,'noite',false),
+    (6,'Sal',NULL,94,'duna',true),
+    (7,'Vaga',10,81,'',true),
+    (8,'Bela',12,94,'   ',true),
+    (9,'Garoa',NULL,49,NULL,true),
+    (10,'Bruma',NULL,50,NULL,false),
+    (11,'Cora',NULL,90,NULL,false),
+    (12,'Tino',17,79,'sino',true),
+    (13,'Pingo',29,71,'vento',true);
+)SQL";
+}
 
 constexpr auto estruturaOficina = R"SQL(
 CREATE TABLE fornecedores(id integer PRIMARY KEY, nome text NOT NULL);
@@ -489,62 +374,173 @@ CREATE TABLE categorias(id integer PRIMARY KEY, nome text NOT NULL, tarifa integ
 CREATE TABLE pecas(codigo text PRIMARY KEY, fornecedor_id integer REFERENCES fornecedores,
     categoria_id integer REFERENCES categorias, quantidade integer NOT NULL,
     entrada_w integer NOT NULL CHECK (entrada_w > 0), saida_w integer NOT NULL);
-INSERT INTO fornecedores VALUES (1,'Lume'),(2,'Cobre');
-INSERT INTO categorias VALUES (1,'RX',3),(2,'TX',5);
 )SQL";
 
-std::string lotes(std::uint32_t lote) {
-    return std::string(estruturaOficina) +
-        "INSERT INTO pecas VALUES ('RX001',1,1,2,120,80),('TX014',1,2,1,100,75),"
-        "('RX025',2,1,4,150,110),('RX101',1,1," + std::to_string(1 + lote % 13) + ",90,60);";
+std::string oficinaPrincipal() {
+    return std::string(estruturaOficina)
+        + "INSERT INTO fornecedores VALUES (1,'Lume'),(2,'Cobre'),(3,'Brisa');"
+          "INSERT INTO categorias VALUES (1,'RX',3),(2,'TX',5),(3,'AUX',4);"
+          "INSERT INTO pecas VALUES ('RX001',1,1,2,120,80),('TX014',1,2,1,100,75),"
+          "('RX025',2,1,4,150,110),('RX101',1,1,2,90,60),('AX040',3,3,3,110,79);";
+}
+
+std::string oficinaAlternativa() {
+    // IDs embaralhados e não sequenciais: fornecedor_id=1 é Brisa (não Lume!), categoria_id=1 é TX (não RX!).
+    // Inclui fornecedor e categoria sem peças, fronteiras 79/80/81 em saida_w, divisão não exata e código de 6 chars.
+    return std::string(estruturaOficina)
+        + "INSERT INTO fornecedores VALUES (1,'Brisa'),(17,'Cobre'),(43,'Lume'),(59,'Norte');"
+          "INSERT INTO categorias VALUES (1,'TX',5),(2,'AUX',4),(31,'RX',3),(44,'VAZIA',7);"
+          "INSERT INTO pecas VALUES "
+          "('RX001',43,31,3,130,80),"
+          "('TX014',43,1,2,110,79),"
+          "('RX025',17,31,5,150,111),"
+          "('AX077B',1,2,4,90,81),"
+          "('TX099',17,1,1,120,60);";
 }
 
 std::string oficinaProcedural(std::uint32_t semente) {
-    auto seed = lotes(semente) + "UPDATE pecas SET saida_w = saida_w + " + std::to_string(semente % 21) + ";";
-    return idiomaAtual() == Idioma::ingles ? sqlEmIngles(seed) : seed;
+    std::mt19937 rng(semente);
+    std::array<int, 4> fIds{
+        static_cast<int>(10 + rng() % 19),
+        static_cast<int>(31 + rng() % 19),
+        static_cast<int>(53 + rng() % 19),
+        static_cast<int>(77 + rng() % 19),
+    };
+    std::array<int, 4> cIds{
+        static_cast<int>(11 + rng() % 17),
+        static_cast<int>(29 + rng() % 17),
+        static_cast<int>(49 + rng() % 17),
+        static_cast<int>(71 + rng() % 17),
+    };
+    std::shuffle(fIds.begin(), fIds.end(), rng);
+    std::shuffle(cIds.begin(), cIds.end(), rng);
+    const int fBrisa = fIds[0], fLume = fIds[1], fCobre = fIds[2], fNorte = fIds[3];
+    const int cTx = cIds[0], cRx = cIds[1], cAux = cIds[2], cVazia = cIds[3];
+    const int q1 = 2 + static_cast<int>(rng() % 5);
+    const int q2 = 1 + static_cast<int>(rng() % 4);
+    const int q3 = 3 + static_cast<int>(rng() % 6);
+    const int q4 = 2 + static_cast<int>(rng() % 5);
+    const int ent1 = 125 + static_cast<int>(rng() % 17);
+    const int ent2 = 107 + static_cast<int>(rng() % 19);
+    std::string sql = std::string(estruturaOficina)
+        + "INSERT INTO fornecedores VALUES (" + std::to_string(fBrisa) + ",'Brisa'),("
+        + std::to_string(fLume) + ",'Lume'),(" + std::to_string(fCobre) + ",'Cobre'),("
+        + std::to_string(fNorte) + ",'Norte');"
+        + "INSERT INTO categorias VALUES (" + std::to_string(cTx) + ",'TX',5),("
+        + std::to_string(cRx) + ",'RX',3),(" + std::to_string(cAux) + ",'AUX',4),("
+        + std::to_string(cVazia) + ",'VAZIA',7);"
+        + "INSERT INTO pecas VALUES "
+        + "('RX001'," + std::to_string(fLume) + "," + std::to_string(cRx) + "," + std::to_string(q1) + "," + std::to_string(ent1) + ",80),"
+        + "('TX014'," + std::to_string(fLume) + "," + std::to_string(cTx) + "," + std::to_string(q2) + "," + std::to_string(ent2) + ",79),"
+        + "('RX025'," + std::to_string(fCobre) + "," + std::to_string(cRx) + "," + std::to_string(q3) + ",150,111),"
+        + "('AX077B'," + std::to_string(fBrisa) + "," + std::to_string(cAux) + "," + std::to_string(q4) + ",95,81),"
+        + "('TX099'," + std::to_string(fCobre) + "," + std::to_string(cTx) + ",1,120,60);";
+    return idiomaAtual() == Idioma::ingles ? sqlEmIngles(sql) : sql;
+}
+
+void prepararEstoque(Missao& m, Banco banco) {
+    m.dados = "estoque(codigo, quantidade)";
+    if (banco == Banco::estoqueInsert) {
+        m.seed = "CREATE TABLE estoque(codigo text PRIMARY KEY, quantidade integer NOT NULL);"
+                 "INSERT INTO estoque VALUES ('RX',3),('ZZ',9);";
+        m.verificacao = "SELECT EXISTS (SELECT FROM estoque WHERE codigo='TX' AND quantidade=2) "
+                        "AS \"Cadastre TX com 2 unidades\", "
+                        "EXISTS (SELECT FROM estoque WHERE codigo='RX' AND quantidade=3) "
+                        "AND EXISTS (SELECT FROM estoque WHERE codigo='ZZ' AND quantidade=9) "
+                        "AND (SELECT count(*) FROM estoque)=3 AS \"Preserve RX e ZZ no estoque\";";
+        m.passos = {"INSERT"};
+    } else if (banco == Banco::estoqueUpdateDelete) {
+        m.seed = "CREATE TABLE estoque(codigo text PRIMARY KEY, quantidade integer NOT NULL);"
+                 "INSERT INTO estoque VALUES ('RX',3),('TX',1),('ZZ',9);";
+        m.verificacao = "SELECT EXISTS (SELECT FROM estoque WHERE codigo='RX' AND quantidade=5) "
+                        "AS \"Atualize RX para 5 unidades\", "
+                        "NOT EXISTS (SELECT FROM estoque WHERE codigo='ZZ') AS \"Remova ZZ do estoque\", "
+                        "EXISTS (SELECT FROM estoque WHERE codigo='TX' AND quantidade=1) "
+                        "AND (SELECT count(*) FROM estoque)=2 AS \"Preserve TX com 1 unidade\";";
+        m.passos = {"UPDATE", "DELETE"};
+    } else {
+        m.seed = "CREATE TABLE estoque(codigo text PRIMARY KEY, quantidade integer NOT NULL);"
+                 "INSERT INTO estoque VALUES ('RX',3),('ZZ',9);";
+        m.verificacao = "SELECT EXISTS (SELECT FROM estoque WHERE codigo='RX' AND quantidade=3) "
+                        "AS \"Mantenha RX com 3 unidades\", "
+                        "EXISTS (SELECT FROM estoque WHERE codigo='TX' AND quantidade=1) "
+                        "AS \"Cadastre TX com 1 unidade\", "
+                        "EXISTS (SELECT FROM estoque WHERE codigo='ZZ' AND quantidade=9) "
+                        "AND (SELECT count(*) FROM estoque)=3 AS \"Preserve ZZ no estoque\";";
+        m.passos = {"INSERT"};
+        m.termos = {"ON CONFLICT"};
+    }
+}
+
+void prepararIndices(Missao& m, Banco banco) {
+    m.seed = dados::pulsos;
+    m.dados = "pulsos(id, setor, hora, origem, estado)";
+    m.passos = {"CREATE INDEX"};
+    if (banco == Banco::indiceSimples) {
+        m.verificacao = R"SQL(SELECT EXISTS (
+            SELECT FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid
+            JOIN pg_am a ON a.oid=c.relam
+            WHERE i.indrelid='pulsos'::regclass AND a.amname='btree' AND i.indisvalid
+              AND i.indpred IS NULL AND i.indnatts=1 AND pg_get_indexdef(i.indexrelid,1,false)='setor')
+            AS "Crie um índice B-tree simples em setor";)SQL";
+    } else {
+        m.verificacao = R"SQL(SELECT EXISTS (
+            SELECT FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid
+            JOIN pg_am a ON a.oid=c.relam
+            WHERE i.indrelid='pulsos'::regclass AND a.amname='btree' AND i.indisvalid
+              AND i.indnatts=1 AND pg_get_indexdef(i.indexrelid,1,false)='setor'
+              AND pg_get_expr(i.indpred, i.indrelid) IN
+                  ('(estado = ''pendente''::text)', '(''pendente''::text = estado)'))
+            AS "Crie um índice B-tree parcial em setor onde estado = 'pendente'";)SQL";
+    }
 }
 
 void prepararDados(Missao& m, Banco banco) {
     switch (banco) {
         case Banco::rebanho:
             m.seed = dados::rebanho;
-            m.seedAlternativo = std::string(dados::outroRebanho)
-                + "UPDATE ovelhas SET carga=80 WHERE id=1; UPDATE ovelhas SET sonho=NULL WHERE id=3;";
+            m.seedAlternativo = rebanhoAlternativo();
             m.dados = "ovelhas(id, nome, setor_id, carga, sonho, acordada)\nsetores(id, nome)";
             break;
         case Banco::oficina:
-            m.seed = lotes(1);
-            m.seedAlternativo = lotes(8) + "UPDATE pecas SET fornecedor_id=2 WHERE codigo='RX001';"
-                "UPDATE pecas SET categoria_id=2, saida_w=80 WHERE codigo='RX025';";
+            m.seed = oficinaPrincipal();
+            m.seedAlternativo = oficinaAlternativa();
             m.dadosProprios = oficinaProcedural;
             m.dados = "pecas(codigo, fornecedor_id, categoria_id, quantidade, entrada_w, saida_w)\n"
                       "fornecedores(id, nome)\ncategorias(id, nome, tarifa)";
             break;
-        case Banco::estoque:
-            m.seed = "CREATE TABLE estoque(codigo text PRIMARY KEY, quantidade integer NOT NULL);"
-                     "INSERT INTO estoque VALUES ('RX',3),('ZZ',9);";
-            m.dados = "estoque(codigo, quantidade)";
-            m.verificacao = "SELECT array_agg(codigo || ':' || quantidade ORDER BY codigo) = ARRAY['RX:5','TX:1','ZZ:9'] AS ok FROM estoque;";
-            m.passos = {"INSERT"};
-            m.termos = {"ON CONFLICT"};
+        case Banco::estoqueInsert:
+        case Banco::estoqueUpdateDelete:
+        case Banco::estoqueOnConflict:
+            prepararEstoque(m, banco);
+            break;
+        case Banco::ocorrenciasGrant:
+            m.seed = "CREATE TABLE ocorrencias(id integer PRIMARY KEY, mensagem text NOT NULL);"
+                     "INSERT INTO ocorrencias VALUES (1,'Oito conferiu os sensores antes do amanhecer.');";
+            m.dados = "ocorrencias(id, mensagem)\nO papel vigia já existe e pode acessar o esquema.";
+            m.perfil = PerfilLaboratorio::seguranca;
+            m.passos = {"GRANT"};
+            m.termos = {"GRANT"};
+            m.verificacao = R"SQL(SELECT
+                has_table_privilege('vigia','ocorrencias','SELECT') AS "Conceda SELECT a vigia",
+                NOT has_table_privilege('vigia','ocorrencias','INSERT, UPDATE, DELETE, TRUNCATE')
+                  AND NOT has_any_column_privilege('vigia','ocorrencias','INSERT, UPDATE')
+                  AS "Mantenha a tabela sem privilégios de escrita",
+                EXISTS (SELECT FROM ocorrencias WHERE id=1) AND (SELECT count(*) FROM ocorrencias)=1
+                  AS "Preserve o registro de ocorrência";)SQL";
             break;
         case Banco::painel:
             m.seed = dados::painel;
             m.dados = "painel(circuito, carga)";
-            m.verificacao = "SELECT COUNT(*)=2 AND COUNT(*) FILTER (WHERE circuito='ponte' AND carga=20)=1 AND COUNT(*) FILTER (WHERE circuito='sino' AND carga=10)=1 AS ok FROM painel;";
+            m.verificacao = "SELECT COUNT(*)=2 AND COUNT(*) FILTER (WHERE circuito='ponte' AND carga=20)=1 "
+                            "AND COUNT(*) FILTER (WHERE circuito='sino' AND carga=10)=1 AS \"Preserve os dois circuitos\" FROM painel;";
             m.passos = {"BEGIN", "sino=99", "ROLLBACK"};
             m.passosEmOrdem = true;
             m.painel = PainelPedagogico::circuitos;
             break;
-        case Banco::indice:
-            m.seed = dados::pulsos;
-            m.dados = "pulsos(id, setor, hora, origem, estado)";
-            m.passos = {"CREATE INDEX"};
-            m.verificacao = R"SQL(SELECT EXISTS (
-                SELECT FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid
-                JOIN pg_am a ON a.oid=c.relam
-                WHERE i.indrelid='pulsos'::regclass AND a.amname='btree' AND i.indisvalid
-                  AND i.indpred IS NULL AND i.indnatts=1 AND pg_get_indexdef(i.indexrelid,1,false)='setor') AS ok;)SQL";
+        case Banco::indiceSimples:
+        case Banco::indiceParcial:
+            prepararIndices(m, banco);
             break;
         case Banco::rede:
             m.seed = dados::rede;
@@ -557,8 +553,9 @@ void prepararDados(Missao& m, Banco banco) {
 }
 
 Missao praticaDaSala(int sala, Grau grau, Idioma idioma) {
-    const auto& pratica = praticas[2 * sala + (grau == Grau::pulso)];
-    const auto& [banco, ordenada, tema, titulo, objetivo, dica, recompensa, exemplo] = pratica;
+    const int indice = 2 * sala + (grau == Grau::pulso);
+    const auto& pratica = indice < 18 ? praticasInicio()[static_cast<std::size_t>(indice)]
+                                      : praticasFinais()[static_cast<std::size_t>(indice - 18)];
     constexpr std::array personagens{"Oito", "Duna", "Íris", "Cobre", "Nuvem", "Oito"};
     constexpr std::array<Par, totalDistritos> falas{{
         {"«A luz se apagou, mas o caderno ainda acende. Vamos ouvir quem está acordada no Pasto antes de tocar o sino.»",
@@ -577,19 +574,25 @@ Missao praticaDaSala(int sala, Grau grau, Idioma idioma) {
     const int distrito = sala / salasPorDistrito;
     Missao m{};
     m.personagem = personagens[distrito];
-    m.tema = tema.pt;
-    m.titulo = titulo.pt;
+    m.tema = pratica.tema.pt;
+    m.titulo = pratica.titulo.pt;
     m.fala = falas[distrito].pt;
-    m.objetivo = objetivo.pt;
-    m.dica = dica.pt;
-    m.licao = dica.pt;
-    m.recompensa = recompensa.pt;
-    m.exemplo = exemplo;
-    m.ordemImporta = ordenada;
-    prepararDados(m, banco);
-    if (sala == 13) m.termos = {"WITH"};
+    m.licao = pratica.conceito.pt;
+    m.objetivo = pratica.objetivo.pt;
+    m.exemploDidatico = pratica.estrategia.pt;
+    m.dica = pratica.estrutura.pt;
+    m.explicacaoDoModelo = pratica.explicacao.pt;
+    m.recompensa = pratica.recompensa.pt;
+    m.exemplo = pratica.exemplo;
+    m.ordemImporta = pratica.ordenada;
+    prepararDados(m, pratica.banco);
+    if (sala == 13) {
+        m.termos = {"WITH"};
+    }
     if (idioma == Idioma::ingles) {
-        traduzirMissao(m, {titulo.en, falas[distrito].en, dica.en, objetivo.en, dica.en, recompensa.en, {}, tema.en});
+        traduzirMissao(m, {pratica.titulo.en, falas[distrito].en, pratica.conceito.en, pratica.objetivo.en,
+                           pratica.estrutura.en, pratica.recompensa.en, {}, pratica.tema.en,
+                           pratica.estrategia.en, pratica.explicacao.en});
     }
     return m;
 }

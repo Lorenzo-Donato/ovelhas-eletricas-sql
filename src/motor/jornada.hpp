@@ -74,6 +74,9 @@ public:
     int etapasDaApoteoseVencidas = 0;
     int etapasDoDevoradorVencidas = 0;
     bool devoradorSemForcaBruta = false;
+    std::array<bool, totalDistritos> contratosConcluidos{};
+    int perfilInicial = 0;
+    bool concluiuPrologo = false;
     bool viuPrefacio = false;
     Final final = Final::nenhum;
     Dificuldade dificuldade = Dificuldade::normal;
@@ -107,6 +110,9 @@ public:
     int vitoriasNoColiseu(int grau) const;
     int consultasResolvidas() const;
     int bandeirasResolvidas() const;
+    int segredosDescobertos() const;
+    bool concluiuContrato(int distrito) const;
+    bool registrarContrato(int distrito);
     std::vector<LicaoId> revisoes() const;
     void irParaProxima();
     Estatistica& stats(LicaoId id);

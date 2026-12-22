@@ -54,6 +54,9 @@ internal object ChipCatalog {
         ChipSpec("NOT NULL", "NOT NULL ", COLOR_TABLE_CHIP),
         ChipSpec("FETCH TIES", "FETCH FIRST 1 ROW WITH TIES ", COLOR_SQL_CHIP),
         ChipSpec("RECURSIVE", "RECURSIVE ", COLOR_SQL_CHIP),
+        ChipSpec("ON CONFLICT", "ON CONFLICT (", COLOR_TABLE_CHIP),
+        ChipSpec("DO NOTHING", "DO NOTHING", COLOR_TABLE_CHIP),
+        ChipSpec("GRANT SELECT", "GRANT SELECT ON ", COLOR_TABLE_CHIP),
     )
 
     val operators: List<ChipSpec> = listOf(

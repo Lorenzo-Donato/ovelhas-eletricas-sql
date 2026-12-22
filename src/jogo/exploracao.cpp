@@ -23,6 +23,7 @@ struct Contrato {
     Par objetivo;
     Par dica;
     Par segredo;
+    Par reacao;
     Par seed;
     Par seedAlt;
     Par exemplo;
@@ -41,6 +42,8 @@ constexpr std::array<Contrato, totalDistritos> contratos{{
       "Combine awake, charge > 70, and dream IS NOT NULL, then order by name."},
      {"Nuvem sorri e aponta o teto do galpão: «Oito riscou a altura da chuva atrás da porta. Ela acorda antes de todo mundo só para conferir se ninguém ficou fora do caderno.»",
       "Nuvem smiles and points at the shed roof: “Oito scratched the rain gauge behind the door. She wakes up before everyone else just to check nobody fell out of the ledger.”"},
+     {"Nuvem acena do galpão: «Desde que você achou as marcas da chuva, a lanterna do Pasto nunca mais apagou.»",
+      "Nuvem waves from the shed: “Ever since you found the rain marks, the Pasture lantern hasn't gone out once.”"},
      {dados::rebanho, ""},
      {dados::outroRebanho, ""},
      {"SELECT nome FROM ovelhas WHERE acordada AND carga > 70 AND sonho IS NOT NULL ORDER BY nome;",
@@ -57,6 +60,8 @@ constexpr std::array<Contrato, totalDistritos> contratos{{
       "Join sectors and sheep, group by sector, order by AVG(charge) DESC, s.name ASC and limit to 1 row."},
      {"Duna puxa um bilhete antigo do banco da estação: «O primeiro trem nunca partiu vazio — levou uma cópia do banco para o outro lado da ponte.»",
       "Duna pulls an old ticket from the station bench: “The first train never left empty—it carried a copy of the database across the bridge.”"},
+     {"Duna guarda o bilhete antigo no bolso: «Os trilhos da Estação agora piscam em verde quando o rebanho passa.»",
+      "Duna tucks the old ticket away: “The Station rails blink green now whenever the flock crosses.”"},
      {dados::rebanho, ""},
      {dados::outroRebanho, ""},
      {"SELECT s.nome FROM setores s JOIN ovelhas o ON o.setor_id = s.id GROUP BY s.id, s.nome ORDER BY AVG(o.carga) DESC, s.nome ASC LIMIT 1;",
@@ -73,6 +78,8 @@ constexpr std::array<Contrato, totalDistritos> contratos{{
       "Order by (input_w - output_w) ASC, code ASC and limit to 1 row."},
      {"Íris vira a bobina contra a luz: «Olha a gravação interna: 'OITO-05h00'. Alguém calibrava o sino antes mesmo da primeira queda.»",
       "Íris tilts the coil toward the light: “Look at the inner stamp: 'OITO-05:00'. Someone calibrated the bell before the very first blackout.”"},
+     {"Íris pendurou a bobina calibrada na parede da Oficina: «Com ela ligada, o zumbido ficou afinado.»",
+      "Íris hung the calibrated coil on the Workshop wall: “With it wired in, the hum is finally in tune.”"},
      {"CREATE TABLE pecas(codigo text PRIMARY KEY, entrada_w integer NOT NULL, saida_w integer NOT NULL);"
       "INSERT INTO pecas VALUES ('B-10',120,92),('B-14',100,88),('B-21',140,110);",
       "CREATE TABLE parts(code text PRIMARY KEY, input_w integer NOT NULL, output_w integer NOT NULL);"
@@ -95,6 +102,8 @@ constexpr std::array<Contrato, totalDistritos> contratos{{
       "Use SUBSTRING(code FROM 1 FOR 2) with GROUP BY and HAVING COUNT(*) > 1."},
      {"Cobre junta os dois pedaços da fita: «Os prefixos repetidos formam o horário exato do segundo toque do sino.»",
       "Cobre splices both pieces of tape: “The repeated prefixes spell the exact timestamp of the second bell strike.”"},
+     {"Cobre aponta o rolo restaurado no Arquivo: «Guardei a fita emendada no Diário — ninguém mais perde o segundo toque.»",
+      "Cobre points at the restored reel in the Archive: “I filed the spliced tape in the Journal—nobody will miss the second chime again.”"},
      {"CREATE TABLE etiquetas(id integer PRIMARY KEY, codigo text NOT NULL);"
       "INSERT INTO etiquetas VALUES (1,'RX-01'),(2,'TX-09'),(3,'RX-42'),(4,'ZZ-03'),(5,'TX-11');",
       "CREATE TABLE tags(id integer PRIMARY KEY, code text NOT NULL);"
@@ -117,6 +126,8 @@ constexpr std::array<Contrato, totalDistritos> contratos{{
       "Use LAG(charge) OVER (ORDER BY id) in a CTE or subquery and compare charge < previous."},
      {"Faísca marca o degrau com giz: «Toda vez que a carga cai no meio da subida, o relógio está tentando voltar um segundo no passado.»",
       "Faísca marks the step with chalk: “Every time the charge drops mid-climb, the clock is trying to step one second back into the past.”"},
+     {"Faísca sorri perto do pêndulo: «Depois que você encontrou o minuto que sobrou, o Subsolo bate certo até de madrugada.»",
+      "Faísca grins beside the pendulum: “Since you found that spare minute, the Basement clock keeps steady time past midnight.”"},
      {"CREATE TABLE leituras(id integer PRIMARY KEY, carga integer NOT NULL);"
       "INSERT INTO leituras VALUES (1,40),(2,55),(3,48),(4,62),(5,59);",
       "CREATE TABLE readings(id integer PRIMARY KEY, charge integer NOT NULL);"
@@ -139,6 +150,8 @@ constexpr std::array<Contrato, totalDistritos> contratos{{
       "Group by origin, count COUNT(DISTINCT destination), and order descending."},
      {"Oito gira o dial até o nó descoberto. No meio da estática, uma voz distante responde: «Cidade dos Sonhos na escuta. O rebanho chegou acordado.»",
       "Oito turns the dial to the discovered node. Through the static, a distant voice answers: “City of Dreams receiving. The flock arrived awake.”"},
+     {"Oito deixa o rádio sintonizado no topo do Farol: «A Cidade dos Sonhos ainda responde quando o vento sopra do norte.»",
+      "Oito leaves the radio tuned atop the Lighthouse: “The City of Dreams still answers whenever the north wind blows.”"},
      {dados::rede, ""},
      {dados::outraRede, ""},
      {"SELECT origem FROM enlaces GROUP BY origem ORDER BY COUNT(DISTINCT destino) DESC, origem ASC LIMIT 1;",
@@ -235,8 +248,16 @@ void jogarContrato(Partida& p, const Contrato& c) {
         const auto tentativa = lab.executar(entrada);
         mostrarTentativa(t, tentativa);
         if (tentativa.venceu) {
+            const bool novo = p.jornada.registrarContrato(c.distrito);
+            p.salvar();
             t.animar(ovelhaComemorando(), 110, "1;92");
-            t.pulso(texto("Segredo do pasto descoberto!", "Pasture secret uncovered!"));
+            if (novo) {
+                t.pulso(mensagem("Segredo do pasto descoberto! (", "Pasture secret uncovered! (")
+                        + std::to_string(p.jornada.segredosDescobertos()) + "/" + std::to_string(totalDistritos) + ")");
+            } else {
+                t.pulso(texto("Contrato revisitado · segredo já registrado no Diário.",
+                              "Contract replayed · secret already recorded in your Journal."));
+            }
             t.paragrafo(missao.recompensa);
             return;
         }
@@ -244,40 +265,87 @@ void jogarContrato(Partida& p, const Contrato& c) {
 }
 }
 
-void explorarPasto(Partida& p) {
-    const auto aberto = [&](int d) {
-        return d == 0 || p.jornada.historia() >= d * salasPorDistrito;
-    };
-    const auto listar = [&] {
-        p.terminal.titulo(texto("Exploração do Pasto · Contratos e Segredos", "Pasture Exploration · Contracts & Secrets"));
-        p.terminal.paragrafo(texto("Contratos opcionais fora da trilha principal. Investigue os bancos livremente para destravar diálogos e segredos das ovelhas.",
-                                   "Optional contracts off the main path. Investigate databases freely to unlock extra sheep dialogues and secrets."));
-        for (const auto& c : contratos) {
-            std::cout << "  [" << c.distrito + 1 << "] " << distrito(c.distrito).nome << " · "
-                      << (aberto(c.distrito) ? em(c.titulo) : std::string_view(texto("(alcance este distrito)", "(reach this district)")))
-                      << '\n';
+std::string_view reacaoSegredoDistrito(int d) {
+    if (d < 0 || d >= totalDistritos) {
+        return {};
+    }
+    return em(contratos[static_cast<std::size_t>(d)].reacao);
+}
+
+void diarioDeSegredos(const Partida& p) {
+    auto& t = p.terminal;
+    const int total = p.jornada.segredosDescobertos();
+    t.titulo(mensagem("Diário de Segredos · ", "Secrets Journal · ")
+             + std::to_string(total) + "/" + std::to_string(totalDistritos));
+    if (total == 0) {
+        t.paragrafo(texto("Nenhum segredo registrado ainda. Digite explorar no mapa para investigar contratos opcionais dos distritos.",
+                          "No secrets recorded yet. Type explore on the map to investigate optional district contracts."));
+        return;
+    }
+    for (const auto& c : contratos) {
+        if (!p.jornada.concluiuContrato(c.distrito)) {
+            continue;
         }
-        std::cout << texto("  Digite o número do contrato (1–6) ou Enter para voltar ao mapa.\n",
-                           "  Enter a contract number (1–6), or press Enter to return to the map.\n");
-    };
-    listar();
+        std::cout << "\n  " << t.cor("★ " + std::string(distrito(c.distrito).nome) + " · " + std::string(em(c.titulo)), "1;93")
+                  << " (" << em(c.personagem) << ")\n";
+        t.paragrafo(em(c.segredo), 4);
+    }
+    if (total == totalDistritos) {
+        std::cout << '\n' << t.cor(texto("  Todos os 6 segredos do Pasto foram descobertos! O rádio do Farol brilha inteiro.\n",
+                                         "  All 6 Pasture secrets uncovered! The Lighthouse radio glows in full.\n"), "1;92");
+    }
+}
+
+bool contratoAberto(const Jornada& j, int d) {
+    return d == 0 || j.historia() >= d * salasPorDistrito;
+}
+
+bool ehComandoDiario(std::string_view cmd) {
+    return cmd == "diario" || cmd == "diário" || cmd == "segredos" || cmd == "journal" || cmd == "secrets";
+}
+
+void listarContratos(const Partida& p) {
+    p.terminal.titulo(mensagem("Exploração do Pasto · Contratos e Segredos (",
+                               "Pasture Exploration · Contracts & Secrets (")
+                      + std::to_string(p.jornada.segredosDescobertos()) + "/" + std::to_string(totalDistritos) + ")");
+    p.terminal.paragrafo(texto("Contratos opcionais fora da trilha principal. Investigue os bancos livremente para destravar diálogos, marcas no mapa e segredos permanentes.",
+                               "Optional contracts off the main path. Investigate databases freely to unlock extra dialogues, map landmarks, and permanent secrets."));
+    for (const auto& c : contratos) {
+        const bool feito = p.jornada.concluiuContrato(c.distrito);
+        const auto marca = feito ? p.terminal.cor("[✓] ", "1;92") : std::string("[ ] ");
+        std::cout << "  " << marca << "[" << c.distrito + 1 << "] " << distrito(c.distrito).nome << " · "
+                  << (contratoAberto(p.jornada, c.distrito) ? em(c.titulo)
+                                                            : std::string_view(texto("(alcance este distrito)", "(reach this district)")))
+                  << '\n';
+    }
+    std::cout << texto("  Digite o número do contrato (1–6), diario para reler segredos, ou Enter para voltar ao mapa.\n",
+                       "  Enter a contract number (1–6), journal to revisit secrets, or press Enter to return to the map.\n");
+}
+
+void explorarPasto(Partida& p) {
+    listarContratos(p);
     while (const auto linha = p.terminal.ler(texto("explorar> ", "explore> "), Canal::campo)) {
         const auto cmd = minusculas(aparar(*linha));
         if (cmd.empty() || cmd == "voltar" || cmd == "back") {
             return;
         }
+        if (ehComandoDiario(cmd)) {
+            diarioDeSegredos(p);
+            listarContratos(p);
+            continue;
+        }
         int numero = 0;
         const auto conv = std::from_chars(cmd.data(), cmd.data() + cmd.size(), numero);
         if (conv.ec != std::errc{} || conv.ptr != cmd.data() + cmd.size() || numero < 1 || numero > totalDistritos) {
-            std::cout << texto("  Escolha um número de 1 a 6.\n", "  Choose a number from 1 to 6.\n");
+            std::cout << texto("  Escolha um número de 1 a 6 ou digite diario.\n", "  Choose a number from 1 to 6 or type journal.\n");
             continue;
         }
-        if (!aberto(numero - 1)) {
+        if (!contratoAberto(p.jornada, numero - 1)) {
             std::cout << texto("  Avance na Vigília até esse distrito para liberar este contrato.\n",
                                "  Advance in the Vigil to reach that district and unlock this contract.\n");
             continue;
         }
         jogarContrato(p, contratos[static_cast<std::size_t>(numero - 1)]);
-        listar();
+        listarContratos(p);
     }
 }

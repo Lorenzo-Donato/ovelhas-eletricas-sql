@@ -96,6 +96,14 @@ void prefacio(Terminal& t) {
 void conversarComPersonagem(const Partida& p) {
     const auto id = p.jornada.selecao;
     p.terminal.paragrafo(p.semAjudas() || id.grau != Grau::vigilia ? licao(id).fala : conversa(id.sala));
+    if (!fazParteDeExpansao(id.sala)) {
+        const int d = id.sala / salasPorDistrito;
+        if (p.jornada.concluiuContrato(d)) {
+            if (const auto reacao = reacaoSegredoDistrito(d); !reacao.empty()) {
+                p.terminal.paragrafo(reacao);
+            }
+        }
+    }
 }
 
 void epilogo(Partida& p) {

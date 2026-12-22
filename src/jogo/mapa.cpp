@@ -88,6 +88,9 @@ void desenhar(const Partida& p) {
         }
         if (p.terminal.colunas() >= 44) {
             std::cout << "   " << distrito(d).nome;
+            if (j.concluiuContrato(d)) {
+                std::cout << p.terminal.cor(" ★", "1;93");
+            }
         }
         if (p.terminal.colunas() >= 66) {
             desenharChefe(p, d);
@@ -100,6 +103,7 @@ void desenhar(const Partida& p) {
     std::cout << "  " << j.historia() << '/' << totalSalas << texto(" história · ", " story · ")
               << j.sinais() << '/' << totalSalas * totalGraus << texto(" desafios", " challenges")
               << " · " << p.terminal.cor(mensagem("postes acesos ", "lit lamps ") + std::to_string(j.historia()) + '/' + std::to_string(totalSalas), "93")
+              << " · " << p.terminal.cor(mensagem("segredos ", "secrets ") + std::to_string(j.segredosDescobertos()) + '/' + std::to_string(totalDistritos), "96")
               << '\n'
               << "  " << static_cast<char>('A' + posicao) << " / " << nomeDoGrau(j.selecao.grau)
               << " · " << licao(j.selecao).titulo << '\n'
@@ -181,6 +185,7 @@ void ajuda(bool dificil) {
                        "  m redesenha o mapa. limpar limpa a tela. cena repete a arte do distrito. atlas lista as salas.\n"
                        "  criativo abre o Pasto Livre (bancada livre e desafios customizados).\n"
                        "  explorar abre contratos opcionais e segredos das ovelhas fora da trilha principal.\n"
+                       "  diario abre o Diário de Segredos para reler descobertas e diálogos desbloqueados.\n"
                        "  memorias revê as cenas dos distritos. revisao abre as revisões. estatisticas abre os números.\n"
                        "  modo vi ou modo emacs ajusta a edição de linha. epilogo volta ao rádio.\n"
                        "  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n",
@@ -194,6 +199,7 @@ void ajuda(bool dificil) {
                        "  m redraws the map. clear clears the screen. scene replays district art. atlas lists rooms.\n"
                        "  creative opens Free Pasture (free SQL workbench and custom challenges).\n"
                        "  explore opens optional contracts and sheep secrets off the main path.\n"
+                       "  journal opens the Secrets Journal to revisit unlocked discoveries and dialogues.\n"
                        "  memories replays district scenes. review opens spaced reviews. stats shows your results.\n"
                        "  mode vi or mode emacs changes line editing. epilogue returns to the radio.\n"
                        "  save records your journey. menu goes to the station. quit exits.\n");
@@ -293,6 +299,10 @@ constexpr ComandoDeCena comandosDoMapa[] = {
     {"explorar|ronda|contratos|explore|contracts", [](Partida& p) -> std::optional<Cena> {
         explorarPasto(p);
         desenhar(p);
+        return std::nullopt;
+    }},
+    {"diario|diário|segredos|journal|secrets", [](Partida& p) -> std::optional<Cena> {
+        diarioDeSegredos(p);
         return std::nullopt;
     }},
     {"limpar|/limpar|clear|/clear", [](Partida& p) -> std::optional<Cena> {

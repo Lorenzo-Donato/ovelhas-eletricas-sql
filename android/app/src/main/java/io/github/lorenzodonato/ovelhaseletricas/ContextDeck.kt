@@ -192,9 +192,10 @@ internal class ContextDeck(
             if (shown) util.addView(gridButton(label, color, 1f) { host.send(cmd) })
         }
         util.addView(gridButton(if (en) "🧭 Explore" else "🧭 Explorar", COLOR_PHOSPHOR, 1f) { host.send(if (en) "explore" else "explorar") })
-        util.addView(gridButton(if (en) "📖 Guide" else "📖 Guia", COLOR_CMD_CHIP, 1f) { host.send(if (en) "guide" else "guia") })
-        util.addView(gridButton("🗺 Atlas", COLOR_MUTED, 0.9f) { host.send("atlas") })
-        util.addView(gridButton("Menu", COLOR_MUTED, 0.8f, last = true) { host.send("menu") })
+        util.addView(gridButton(if (en) "★ Journal" else "★ Diário", COLOR_AMBER, 0.95f) { host.send(if (en) "journal" else "diario") })
+        util.addView(gridButton(if (en) "📖 Guide" else "📖 Guia", COLOR_CMD_CHIP, 0.95f) { host.send(if (en) "guide" else "guia") })
+        util.addView(gridButton("🗺 Atlas", COLOR_MUTED, 0.85f) { host.send("atlas") })
+        util.addView(gridButton("Menu", COLOR_MUTED, 0.75f, last = true) { host.send("menu") })
         return util
     }
 

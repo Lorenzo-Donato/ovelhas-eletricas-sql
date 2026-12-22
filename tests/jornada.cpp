@@ -119,7 +119,7 @@ void migrarVersaoTres() {
     std::stringstream regravado;
     escreverJornada(regravado, j);
     const auto reaberto = lerJornada(regravado);
-    conferir(regravado.str().starts_with("ovelhas-15\n") && reaberto.selecao == primeiraNova
+    conferir(regravado.str().starts_with("ovelhas-16\n") && reaberto.selecao == primeiraNova
                  && reaberto.consultasResolvidas() == 9,
              "O save atualizado deve manter sessões da Bancada de Bolso.");
 }
@@ -1142,14 +1142,22 @@ void conferirCodeFreeze() {
 
         std::stringstream ss;
         escreverJornada(ss, j);
-        conferir(ss.str().starts_with("ovelhas-15\n"), "O formato atual de save deve ser ovelhas-15.");
+        conferir(ss.str().starts_with("ovelhas-16\n"), "O formato atual de save deve ser ovelhas-16.");
         const auto reaberta = lerJornada(ss);
         conferir(reaberta.bancada(reparos).idioma == IdiomaBancada::ingles
                      && reaberta.bancada(painel).idioma == IdiomaBancada::portugues
                      && reaberta.bancada({0, Grau::vigilia}).idioma == IdiomaBancada::legado,
-                 "ovelhas-14 deve preservar o idioma de cada bancada individualmente.");
+                 "ovelhas-16 deve preservar o idioma de cada bancada individualmente.");
 
-        auto antigo = ss.str().substr(0, ss.str().rfind("praticas\n"));
+        auto v15 = ss.str().substr(0, ss.str().rfind("exploracao "));
+        v15.replace(0, std::string_view("ovelhas-16").size(), "ovelhas-15");
+        std::istringstream entradaV15(v15);
+        const auto migradaV15 = lerJornada(entradaV15);
+        conferir(migradaV15.bancada(reparos).idioma == IdiomaBancada::ingles
+                     && migradaV15.segredosDescobertos() == 0 && migradaV15.perfilInicial == 0,
+                 "Saves ovelhas-15 devem abrir normalmente com exploração zerada.");
+
+        auto antigo = v15.substr(0, v15.rfind("praticas\n"));
         antigo.replace(0, std::string_view("ovelhas-15").size(), "ovelhas-14");
         std::istringstream entradaV14(antigo);
         const auto migradaV14 = lerJornada(entradaV14);
@@ -1195,6 +1203,111 @@ void conferirResumosDeSaves() {
     std::filesystem::remove_all(base, ec);
 }
 
+void conferirAnalisadorEtapas() {
+    mudarIdioma(Idioma::portugues);
+    // 1. IS DISTINCT FROM e IS NOT DISTINCT FROM não podem quebrar a cláusula FROM.
+    {
+        const auto e = analisarEtapasSql(
+            "SELECT nome, sonho IS DISTINCT FROM 'chuva' FROM ovelhas WHERE setor_id IS NOT DISTINCT FROM 1;");
+        conferir(e.valida() && e.podePrever() && e.fromTrecho == "ovelhas"
+                     && e.whereTrecho == "setor_id IS NOT DISTINCT FROM 1",
+                 "/etapas deve diferenciar IS [NOT] DISTINCT FROM da cláusula FROM.");
+    }
+    // 2. UNION / UNION ALL / INTERSECT / EXCEPT devem ser detectados sem corromper o ramo 1 nem prever errado.
+    {
+        const auto e = analisarEtapasSql(
+            "SELECT nome FROM ovelhas WHERE carga > 80 UNION ALL SELECT nome FROM ovelhas WHERE acordada ORDER BY nome LIMIT 3;");
+        conferir(e.valida() && !e.podePrever() && e.operacaoConjunto == "UNION ALL" && e.ramosConjunto == 2
+                     && e.fromTrecho == "ovelhas" && e.whereTrecho == "carga > 80"
+                     && e.orderByTrecho == "nome" && e.limitTrecho == "3",
+                 "/etapas deve separar corretamente consultas com UNION ALL e preservar ORDER BY/LIMIT finais.");
+    }
+    {
+        const auto e = analisarEtapasSql("SELECT id FROM a EXCEPT SELECT id FROM b INTERSECT SELECT id FROM c;");
+        conferir(e.valida() && !e.podePrever() && e.ramosConjunto == 3
+                     && e.operacaoConjunto.find("EXCEPT") != std::string::npos
+                     && e.operacaoConjunto.find("INTERSECT") != std::string::npos,
+                 "/etapas deve reconhecer EXCEPT e INTERSECT.");
+    }
+    // 3. WITH RECURSIVE, DISTINCT ON, OVER, CASE, OFFSET, FETCH, comentários e dollar-quoted strings.
+    {
+        const auto e = analisarEtapasSql(
+            "WITH RECURSIVE r(n) AS (VALUES (1) UNION ALL SELECT n+1 FROM r WHERE n<3) "
+            "SELECT DISTINCT ON (n) n, CASE WHEN n IS DISTINCT FROM 2 THEN $$FROM WHERE$$ ELSE $tag$SELECT$tag$ END, "
+            "ROW_NUMBER() OVER (ORDER BY n) /* comentario /* aninhado */ FROM fake */ "
+            "FROM r WHERE n > 0 ORDER BY n OFFSET 1 FETCH FIRST 2 ROWS WITH TIES;");
+        conferir(e.valida() && e.cteRecursiva && !e.withPrefixo.empty() && e.temDistinct
+                     && e.distinctOnTrecho == "n" && e.temJanela && e.fromTrecho == "r"
+                     && e.whereTrecho == "n > 0" && e.offsetTrecho == "1"
+                     && e.limitTrecho.find("WITH TIES") != std::string::npos,
+                 "/etapas deve lidar com WITH RECURSIVE, DISTINCT ON, CASE, OVER, dollar-quotes, comentários e OFFSET/FETCH.");
+    }
+    // 4. SUBSTRING(... FROM ...) e identificadores delimitados "from" não quebram a análise.
+    {
+        const auto e = analisarEtapasSql(
+            "SELECT SUBSTRING(codigo FROM 1 FOR 2), \"from\" FROM pecas WHERE codigo <> 'FROM WHERE';");
+        conferir(e.valida() && e.fromTrecho == "pecas" && e.whereTrecho == "codigo <> 'FROM WHERE'",
+                 "/etapas deve ignorar FROM dentro de parênteses, literais e identificadores delimitados.");
+    }
+    // 5. Limitações honestas para não-SELECT, múltiplos comandos e parênteses abertos.
+    conferir(!analisarEtapasSql("UPDATE ovelhas SET carga = 10;").valida()
+                 && !analisarEtapasSql("UPDATE ovelhas SET carga = 10;").limitacao.empty(),
+             "/etapas deve informar limitação para instruções DML.");
+    conferir(!analisarEtapasSql("SELECT 1; SELECT 2;").valida(),
+             "/etapas deve recusar múltiplas instruções.");
+    conferir(!analisarEtapasSql("SELECT (1 + 2 FROM ovelhas").valida(),
+             "/etapas deve recusar parênteses desbalanceados.");
+}
+
+void conferirExplicacaoPersonalizada() {
+    mudarIdioma(Idioma::portugues);
+    const auto alt = explicarSolucaoJogador(
+        "SELECT id FROM ovelhas WHERE carga >= 40 AND carga <= 80;",
+        "SELECT id FROM ovelhas WHERE carga BETWEEN 40 AND 80;", true, true);
+    conferir(alt.resumo.find("alternativa") != std::string::npos && !alt.operacoes.empty() && !alt.destaques.empty(),
+             "Explicação pós-vitória deve valorizar estratégias alternativas equivalentes.");
+    const auto sub = explicarSolucaoJogador(
+        "SELECT codigo FROM pecas WHERE fornecedor_id IN (SELECT id FROM fornecedores WHERE nome = 'Lume');",
+        "SELECT p.codigo FROM pecas p JOIN fornecedores f ON f.id=p.fornecedor_id WHERE f.nome='Lume';", true, true);
+    conferir(!sub.destaques.empty(), "Explicação deve reconhecer alternativa IN/EXISTS no lugar de JOIN.");
+    mudarIdioma(Idioma::ingles);
+    const auto en = explicarSolucaoJogador(
+        "SELECT name FROM sheep WHERE dream IS NULL;",
+        "SELECT name FROM sheep WHERE dream IS NULL;", true, true);
+    conferir(!en.resumo.empty() && !en.destaques.empty(), "Post-victory explanation must work in English too.");
+    mudarIdioma(Idioma::portugues);
+}
+
+void conferirSaveV16EExploracao() {
+    Jornada j;
+    j.perfilInicial = 2;
+    j.concluiuPrologo = true;
+    conferir(j.registrarContrato(0) && !j.registrarContrato(0),
+             "Repetir um contrato já concluído não deve duplicar recompensa.");
+    conferir(j.registrarContrato(3) && j.segredosDescobertos() == 2 && j.concluiuContrato(0) && j.concluiuContrato(3),
+             "Jornada deve registrar contratos individualmente e contar segredos.");
+    std::stringstream ss;
+    escreverJornada(ss, j);
+    const auto reaberta = lerJornada(ss);
+    conferir(reaberta.perfilInicial == 2 && reaberta.concluiuPrologo
+                 && reaberta.segredosDescobertos() == 2
+                 && reaberta.concluiuContrato(0) && reaberta.concluiuContrato(3) && !reaberta.concluiuContrato(1),
+             "Save ovelhas-16 deve persistir perfil inicial, prólogo e contratos de exploração.");
+    // Corrupção no bloco exploracao deve ser rejeitada.
+    auto corrompido = ss.str();
+    const auto pos = corrompido.rfind("exploracao ");
+    conferir(pos != std::string::npos, "ovelhas-16 deve gravar o bloco exploracao.");
+    corrompido.replace(pos, std::string::npos, "exploracao 9 1 0 0 0 0 0 0\n");
+    std::istringstream ruim(corrompido);
+    bool falhou = false;
+    try {
+        (void)lerJornada(ruim);
+    } catch (const std::runtime_error&) {
+        falhou = true;
+    }
+    conferir(falhou, "Save ovelhas-16 com perfilInicial fora de 0..3 deve ser rejeitado.");
+}
+
 int main() {
     try {
         fechosProprios();
@@ -1205,6 +1318,9 @@ int main() {
         conferirPastoLivreEComandos();
         conferirCodeFreeze();
         conferirResumosDeSaves();
+        conferirAnalisadorEtapas();
+        conferirExplicacaoPersonalizada();
+        conferirSaveV16EExploracao();
         exercitarTokenizador();
         esquemaEmIngles();
         migrarLegado();

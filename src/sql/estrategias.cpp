@@ -1,5 +1,6 @@
 #include "sql/estrategias.hpp"
 #include "i18n/idioma.hpp"
+#include "sql/etapas.hpp"
 #include "sql/tokenizacao.hpp"
 
 #include <algorithm>
@@ -153,5 +154,153 @@ std::vector<AlternativaSql> analisarAlternativasSql(std::string_view sqlJogador,
         "Trade-off: indexes can speed up matching reads at the cost of write overhead and storage; partial indexes tend to shrink footprint when the predicate is selective, and INCLUDE can enable Index Only Scans when the visibility map is up to date.");
 
     // Não atribuímos estratégia artificial quando nenhum padrão conhecido foi reconhecido com confiança.
+    return out;
+}
+
+namespace {
+bool temAlgum(const std::vector<std::string>& toks, std::initializer_list<std::string_view> termos) {
+    return std::ranges::any_of(termos, [&](auto t) { return temTermo(toks, t); });
+}
+
+void explicarBaseConsulta(ExplicacaoVitoria& out, const EtapasConsulta& etapas,
+                          const std::vector<std::string>& tokJog) {
+    if (!etapas.withPrefixo.empty()) {
+        out.operacoes.push_back(mensagem(
+            etapas.cteRecursiva ? "CTE recursiva (WITH RECURSIVE): expande os resultados rodada a rodada até esgotar novos caminhos."
+                                : "CTE (WITH): isola uma etapa intermediária nomeada antes da consulta principal.",
+            etapas.cteRecursiva ? "Recursive CTE (WITH RECURSIVE): expands results round by round until no new paths remain."
+                                : "CTE (WITH): isolates a named intermediate step before the main query."));
+    }
+    if (!etapas.fromTrecho.empty()) {
+        const bool left = temAlgum(tokJog, {"LEFT JOIN", "LEFT OUTER JOIN"});
+        const bool join = temTermo(tokJog, "JOIN");
+        out.operacoes.push_back(mensagem(
+            left ? "Fonte e junção (LEFT JOIN): preserva todas as linhas da tabela à esquerda mesmo sem correspondência à direita."
+                 : join ? "Fonte e junção (JOIN): cruza registros relacionados pelas chaves indicadas em ON/USING."
+                        : "Fonte (FROM): lê os registros diretamente de " + etapas.fromTrecho + ".",
+            left ? "Source and join (LEFT JOIN): keeps every row from the left table even without a right-side match."
+                 : join ? "Source and join (JOIN): matches related records via the keys in ON/USING."
+                        : "Source (FROM): reads records directly from " + etapas.fromTrecho + "."));
+    }
+    if (!etapas.whereTrecho.empty()) {
+        out.operacoes.push_back(mensagem(
+            "Filtro (WHERE): seleciona linha a linha o subconjunto que satisfaz " + etapas.whereTrecho + ".",
+            "Filter (WHERE): selects row by row the subset matching " + etapas.whereTrecho + "."));
+    }
+    if (!etapas.groupByTrecho.empty()) {
+        out.operacoes.push_back(mensagem(
+            "Agrupamento (GROUP BY): consolida os dados na granularidade (" + etapas.groupByTrecho + ")"
+                + (etapas.havingTrecho.empty() ? "." : " e filtra os grupos com HAVING " + etapas.havingTrecho + "."),
+            "Grouping (GROUP BY): aggregates rows at granularity (" + etapas.groupByTrecho + ")"
+                + (etapas.havingTrecho.empty() ? "." : " and filters groups with HAVING " + etapas.havingTrecho + ".")));
+    }
+}
+
+void explicarPosConsulta(ExplicacaoVitoria& out, const EtapasConsulta& etapas) {
+    if (etapas.temJanela) {
+        out.operacoes.push_back(mensagem(
+            "Janela (OVER): calcula métricas ou classificações sem colapsar as linhas individuais.",
+            "Window (OVER): computes metrics or rankings without collapsing individual rows."));
+    }
+    if (etapas.temDistinct) {
+        out.operacoes.push_back(mensagem(
+            "Deduplicação (DISTINCT): remove repetições mantendo cada combinação única na saída.",
+            "Deduplication (DISTINCT): removes duplicates while keeping each unique output combination."));
+    }
+    if (!etapas.operacaoConjunto.empty()) {
+        out.operacoes.push_back(mensagem(
+            "Operação de conjunto (" + etapas.operacaoConjunto + "): combina " + std::to_string(etapas.ramosConjunto) + " ramos SELECT.",
+            "Set operation (" + etapas.operacaoConjunto + "): combines " + std::to_string(etapas.ramosConjunto) + " SELECT branches."));
+    }
+    if (!etapas.orderByTrecho.empty()) {
+        out.operacoes.push_back(mensagem(
+            "Ordenação (ORDER BY): define a sequência final por " + etapas.orderByTrecho
+                + (etapas.limitTrecho.empty() ? "." : " com recorte " + etapas.limitTrecho + "."),
+            "Ordering (ORDER BY): establishes the final order by " + etapas.orderByTrecho
+                + (etapas.limitTrecho.empty() ? "." : " with limit " + etapas.limitTrecho + ".")));
+    }
+}
+
+void explicarOperacoesConsulta(ExplicacaoVitoria& out, const EtapasConsulta& etapas,
+                               const std::vector<std::string>& tokJog) {
+    explicarBaseConsulta(out, etapas, tokJog);
+    explicarPosConsulta(out, etapas);
+}
+
+void explicarOperacoesScript(ExplicacaoVitoria& out, const std::vector<std::string>& tokJog) {
+    if (temTermo(tokJog, "BEGIN")) {
+        out.operacoes.push_back(mensagem(
+            "Transação (BEGIN / COMMIT / ROLLBACK): agrupou alterações de forma atômica, isolando testes antes de confirmar.",
+            "Transaction (BEGIN / COMMIT / ROLLBACK): grouped changes atomically, isolating tests before committing."));
+    }
+    if (temTermo(tokJog, "CREATE INDEX")) {
+        out.operacoes.push_back(mensagem(
+            "Índice (CREATE INDEX): estruturou o acesso para o planejador sem alterar os dados da tabela.",
+            "Index (CREATE INDEX): structured planner access paths without altering table data."));
+    }
+    if (temTermo(tokJog, "ON CONFLICT")) {
+        out.operacoes.push_back(mensagem(
+            "Upsert (ON CONFLICT): tratou colisões de chave única na própria instrução INSERT.",
+            "Upsert (ON CONFLICT): handled unique-key collisions inside the INSERT statement itself."));
+    }
+    if (temTermo(tokJog, "GRANT") || temTermo(tokJog, "REVOKE")) {
+        out.operacoes.push_back(mensagem(
+            "Permissões (GRANT / REVOKE): ajustou exatamente os privilégios exigidos pelo princípio do menor privilégio.",
+            "Privileges (GRANT / REVOKE): applied only the permissions required by least privilege."));
+    }
+    if (temTermo(tokJog, "INSERT") || temTermo(tokJog, "UPDATE") || temTermo(tokJog, "DELETE")) {
+        out.operacoes.push_back(mensagem(
+            "Manipulação (DML): modificou o estado alvo preservando os demais registros intactos.",
+            "Manipulation (DML): modified the target state while keeping all other records intact."));
+    }
+}
+
+void adicionarDestaques(ExplicacaoVitoria& out, const std::vector<std::string>& tokJog,
+                        const std::vector<std::string>& tokMod) {
+    if (temAlgum(tokJog, {"IS NULL", "IS NOT NULL", "COALESCE", "IS DISTINCT FROM"})) {
+        out.destaques.push_back(mensagem(
+            "Tratamento de NULL: sua solução lidou explicitamente com valores ausentes sem depender de igualdade com NULL.",
+            "NULL handling: your solution explicitly handled missing values without relying on = NULL."));
+    }
+    if (temAlgum(tokJog, {"EXISTS", "IN"}) && temTermo(tokMod, "JOIN") && !temTermo(tokJog, "JOIN")) {
+        out.destaques.push_back(mensagem(
+            "Estratégia alternativa válida: você usou subconsulta (EXISTS/IN) no lugar de JOIN explícito — abordagem legítima e aceita pela validação.",
+            "Valid alternative strategy: you used a subquery (EXISTS/IN) instead of an explicit JOIN—a valid approach accepted by validation."));
+    }
+    if (temTermo(tokMod, "BETWEEN") && !temTermo(tokJog, "BETWEEN") && temAlgum(tokJog, {">=", "<="})) {
+        out.destaques.push_back(mensagem(
+            "Equivalência de intervalo: usar >= e <= explícitos equivale exatamente a BETWEEN (ambos inclusivos).",
+            "Range equivalence: explicit >= and <= comparisons are exactly equivalent to BETWEEN (both inclusive)."));
+    }
+    if (temTermo(tokJog, "FILTER") && temTermo(tokMod, "CASE") && !temTermo(tokJog, "CASE")) {
+        out.destaques.push_back(mensagem(
+            "Sintaxe idiomática do PostgreSQL: FILTER (WHERE ...) substitui CASE dentro de agregações com ótima legibilidade.",
+            "Idiomatic PostgreSQL syntax: FILTER (WHERE ...) cleanly replaces CASE inside aggregates."));
+    }
+}
+}
+
+ExplicacaoVitoria explicarSolucaoJogador(std::string_view sqlJogador,
+                                         std::string_view sqlModelo,
+                                         bool consulta,
+                                         bool stringsConformes) {
+    ExplicacaoVitoria out;
+    const auto tokJog = palavras(sqlJogador, stringsConformes);
+    const auto tokMod = palavras(sqlModelo, stringsConformes);
+    const bool mesmaForma = !sqlJogador.empty() && esqueleto(sqlJogador, stringsConformes) == esqueleto(sqlModelo, stringsConformes);
+    out.resumo = mesmaForma
+        ? mensagem("Sua solução produziu o resultado exato nos conjuntos de validação seguindo uma estrutura próxima ao modelo de referência.",
+                   "Your solution matched the exact expected output across validation datasets using a structure close to the reference model.")
+        : mensagem("Excelente! Você encontrou uma estratégia alternativa válida e equivalente à referência em todos os conjuntos testados.",
+                   "Well done! You solved this with a valid alternative strategy equivalent to the reference across all tested datasets.");
+    if (consulta) {
+        const auto etapas = analisarEtapasSql(sqlJogador, stringsConformes);
+        if (etapas.valida()) {
+            explicarOperacoesConsulta(out, etapas, tokJog);
+        }
+    } else {
+        explicarOperacoesScript(out, tokJog);
+    }
+    adicionarDestaques(out, tokJog, tokMod);
     return out;
 }

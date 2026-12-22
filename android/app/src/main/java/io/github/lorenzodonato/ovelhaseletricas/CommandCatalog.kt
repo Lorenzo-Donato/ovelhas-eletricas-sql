@@ -30,6 +30,7 @@ internal object CommandCatalog {
             add("ctf" to "Ovelhas Elétricas Security / CTF")
             add("criativo" to "Pasto Livre · Modo Criativo (bancada + desafios custom)")
             add("explorar" to "Exploração do Pasto · contratos opcionais e segredos das ovelhas")
+            add("diario" to "Diário de Segredos · reler segredos e diálogos desbloqueados")
             add("limpar" to "Limpar a tela mantendo o mapa")
             add("cena" to "Repetir a arte do distrito atual")
             add("guia" to "Caderno SQL + [B] Boas Práticas SQL")

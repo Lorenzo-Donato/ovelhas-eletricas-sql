@@ -108,7 +108,8 @@ object TerminalContextParser {
         "SELECT ", "DISTINCT ", "FROM ", "WHERE ", "JOIN ", "LEFT JOIN ", "RIGHT JOIN ",
         "INNER JOIN ", "CROSS JOIN ", "ON ", "USING (", "GROUP BY ", "HAVING ", "ORDER BY ",
         "ASC", "DESC", "LIMIT ", "OFFSET ", "FETCH FIRST ", "ROWS WITH TIES", "AS ",
-        "AND ", "OR ", "NOT ", "IS NULL", "IS NOT NULL", "IN (", "BETWEEN ", "LIKE '",
+        "AND ", "OR ", "NOT ", "IS NULL", "IS NOT NULL", "IS DISTINCT FROM ", "IS NOT DISTINCT FROM ",
+        "IN (", "BETWEEN ", "LIKE '",
         "ILIKE '", "CASE WHEN ", "THEN ", "ELSE ", "END", "WITH ", "WITH RECURSIVE ",
         "UNION ", "UNION ALL ", "INTERSECT ", "EXCEPT ", "EXISTS (", "NOT EXISTS (",
         "INSERT INTO ", "VALUES (", "UPDATE ", "SET ", "DELETE FROM ", "RETURNING ",
@@ -138,6 +139,7 @@ object TerminalContextParser {
         "antes do primeiro sonho", "before the first dream",
         "jornadas salvas", "saved journeys",
         "exploração do pasto", "pasture exploration",
+        "diário de segredos", "secrets journal",
     )
 
     private fun isSceneBoundary(line: String): Boolean {
@@ -330,7 +332,7 @@ object TerminalContextParser {
 
     private val happyWords = listOf(
         "sinal restaurado", "signal restored", "conquista", "achievement", "vitória", "victory",
-        "desafio concluído", "challenge complete",
+        "desafio concluído", "challenge complete", "segredo do pasto descoberto", "pasture secret uncovered",
     )
     private val thinkingWords = listOf("error:", "erro:", "faltam", "missing")
 
@@ -341,7 +343,10 @@ object TerminalContextParser {
         else -> SheepMood.IDLE
     }
 
-    private val englishMarkers = listOf("New game", "Vigil map", "Your goal", "Your objective", "Query under attack")
+    private val englishMarkers = listOf(
+        "New game", "Vigil map", "Your goal", "Your objective", "Query under attack",
+        "Before the First Dream", "Pasture Exploration", "Secrets Journal",
+    )
 
     private val pagerRegex = Regex("""^‹ (\d+)/(\d+) ›""")
 

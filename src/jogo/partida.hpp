@@ -23,6 +23,7 @@ struct Partida {
     mutable std::uint64_t conquistasAnunciadas = 0;
     EnvioSql envioSql = EnvioSql::automatico;
     bool modoExpandido = false;
+    bool ofereceuBoasVindas = false;
 
     Dificuldade dificuldade() const { return dificuldadeDoDesafio.value_or(jornada.dificuldade); }
     bool semAjudas() const { return dificuldade() != Dificuldade::normal; }
@@ -66,8 +67,11 @@ bool abrirRevisao(Partida& partida);
 void guiaSql(Partida& partida, std::string_view inicial = {});
 void logo(const Terminal& terminal);
 void prefacio(Terminal& terminal);
-void primeirosPassos(Partida& partida);
+void primeirosPassos(Partida& partida, int perfil = 0);
+void oferecerBoasVindasIniciais(Partida& partida);
 void explorarPasto(Partida& partida);
+void diarioDeSegredos(const Partida& partida);
+std::string_view reacaoSegredoDistrito(int distrito);
 // Cenas longas em páginas: ‹ 1/3 › com Enter ou > para seguir, < para voltar e pular para o fim.
 // Sem terminal interativo ou com --sem-animacao, imprime tudo de uma vez, como antes.
 void paginar(Terminal& terminal, std::span<const std::string_view> paginas);

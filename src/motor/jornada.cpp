@@ -208,6 +208,27 @@ int Jornada::bandeirasResolvidas() const {
     return static_cast<int>(std::ranges::count_if(estatisticasCtf_, [](const auto& s) { return s.acertos > 0; }));
 }
 
+int Jornada::segredosDescobertos() const {
+    return static_cast<int>(std::ranges::count(contratosConcluidos, true));
+}
+
+bool Jornada::concluiuContrato(int distrito) const {
+    return distrito >= 0 && distrito < totalDistritos
+        && contratosConcluidos[static_cast<std::size_t>(distrito)];
+}
+
+bool Jornada::registrarContrato(int distrito) {
+    if (distrito < 0 || distrito >= totalDistritos) {
+        return false;
+    }
+    auto& slot = contratosConcluidos[static_cast<std::size_t>(distrito)];
+    if (slot) {
+        return false;
+    }
+    slot = true;
+    return true;
+}
+
 std::vector<LicaoId> Jornada::revisoes() const {
     std::vector<LicaoId> lista;
     for (int sala = 0; sala < inicioCtf + totalCtf; ++sala) {
