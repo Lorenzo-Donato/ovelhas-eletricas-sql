@@ -61,7 +61,7 @@ def testar_queries(pasta):
 
 
 def testar_investigacao(pasta):
-    abertura = "continue\ngo E 3\ntalk\ne\n"
+    abertura = "continue\ngo E 5\ntalk\ne\n"
     consulta = (
         "SELECT DISTINCT i.code, c.code FROM incidents i "
         "JOIN passages p ON p.sector_id=i.sector_id AND p.recorded_at>=i.starts_at AND p.recorded_at<i.ends_at "
@@ -70,15 +70,17 @@ def testar_investigacao(pasta):
         "AND p.recorded_at>=a.starts_at AND p.recorded_at<a.ends_at "
         "WHERE i.confirmed AND p.is_entry AND a.id IS NULL;\n"
     )
-    dificil = jogar(pasta, 5, False, abertura + "SELECT 1;\n" + consulta + "quit\n", eco_resolvido=4)
+    dificil = jogar(pasta, 5, False, abertura + "/data incidents\nSELECT 1;\n" + consulta + "quit\n", eco_resolvido=4)
     normal = jogar(pasta, 5, False, abertura + "/data\n/hint\n/hint\n" + consulta + "quit\n",
                    eco_resolvido=4, dificuldade=0)
     for saida in (normal, dificil):
-        for trecho in ("E / Dawn", "Passage without clearance", "Duna spreads the blackout permits", "Signal restored", "CR-103"):
+        for trecho in ("E / Dawn", "Passage without clearance", "Duna spreads the blackout permits",
+                       "Room schema", "credentials(id [PK], sheep_id [FK->sheep]", "[TABLE] incidents",
+                       "Signal restored", "CR-103"):
             assert trecho in saida, saida
     assert "Objective not yet met." in dificil, dificil
     for ajuda in ("LEFT JOIN / anti-join with time windows", "LEFT JOIN keeps an entry even when there is no authorization.",
-                  "Join incidents to passages by sector_id", "credentials(id, sheep_id, code, valid_from, valid_until)",
+                  "Join incidents to passages by sector_id",
                   "Result confirmed against both datasets"):
         assert ajuda in normal, normal
         assert ajuda not in dificil, dificil
@@ -95,11 +97,11 @@ def testar_pesadelo_e_revisao(pasta):
         assert not resultado.stderr, resultado.stderr
         return resultado.stdout
 
-    saida = jogar_com("new game\n3\ne\n/hint\nSELECT 1;\nSELECT name, charge FROM sheep;\nreview\nquit\n")
-    for retorno in ("[3] Nightmare", "Unavailable in Nightmare mode.", "Signal restored", "No reviews due today."):
+    saida = jogar_com("new game\n3\n3\ne\n/data sheep\n/hint\nSELECT 1;\nSELECT name, charge FROM sheep;\nreview\nquit\n")
+    for retorno in ("[3] Nightmare", "[TABLE] sheep", "Unavailable in Nightmare mode.", "Signal restored", "No reviews due today."):
         assert retorno in saida, saida
     linhas = save.read_text().splitlines()
-    assert linhas[0] == "ovelhas-14" and linhas[1].split()[5] == "2" and linhas[1].split()[7] == "2"
+    assert linhas[0] == "ovelhas-15" and linhas[1].split()[5] == "2" and linhas[1].split()[7] == "2"
     # Depois dos lobos, do coliseu e de Gênesis vêm as estatísticas das salas.
     assert linhas[3].split() == ["0"] * 6
     assert linhas[4] == "genesis inicio cronos 0 leviata 0 horizonte 0 apoteose 0 devorador 0 0"
@@ -292,6 +294,7 @@ def testar_jardim(pasta):
     assert linhas[4].startswith("genesis jardim-livro ")
     linhas[0] = "ovelhas-11"
     linhas[4] = "jardim 1"
+    linhas = linhas[:linhas.index("praticas")]
     if linhas and linhas[-1].startswith("idiomas "):
         linhas.pop()
     save.write_text("\n".join(linhas) + "\n")

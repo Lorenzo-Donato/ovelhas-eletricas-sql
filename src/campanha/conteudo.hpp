@@ -4,8 +4,9 @@
 #include "i18n/idioma.hpp"
 
 using DistritoBase = std::array<Missao, salasPorDistrito>;
-using DistritoExtras = std::array<Missao, salasPorDistrito * (totalGraus - 1)>;
+using DistritoExtras = std::array<Missao, salasPorDistrito * (grausOriginais - 1)>;
 
+Missao praticaDaSala(int sala, Grau grau, Idioma idioma);
 DistritoBase pastoBase();
 DistritoBase estacaoBase();
 DistritoBase oficinaBase();

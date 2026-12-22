@@ -111,6 +111,7 @@ struct FormatoDoSave {
     enum class Genesis { ausente, jardim, marcos } genesis = Genesis::ausente;
     bool devorador = false;
     bool idiomaBancada = false;
+    bool praticas = false;
 };
 
 constexpr FormatoDoSave formatos[] = {
@@ -127,6 +128,7 @@ constexpr FormatoDoSave formatos[] = {
     {"ovelhas-12", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos},
     {"ovelhas-13", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true},
     {"ovelhas-14", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true, true},
+    {"ovelhas-15", totalQueries, true, true, true, true, true, totalCtf, true, FormatoDoSave::Genesis::marcos, true, true, true},
 };
 constexpr std::string_view versaoAtual = formatos[std::size(formatos) - 1].versao;
 
@@ -138,11 +140,17 @@ Enum lerEnum(std::istream& entrada, Enum minimo, Enum maximo) {
     return static_cast<Enum>(valor);
 }
 
+bool selecaoValida(int sala, int grau, int final, const FormatoDoSave& f) {
+    const bool salaOk = sala >= 0 && (sala < totalSalas + f.consultas || (fazParteDoCtf(sala) && sala < inicioCtf + f.ctf));
+    const int limiteGrau = f.praticas ? totalGraus : grausOriginais;
+    const bool grauOk = grau >= 0 && grau < limiteGrau && (!fazParteDeExpansao(sala) || grau == 0);
+    return salaOk && grauOk && final >= 0 && final <= 2;
+}
+
 void lerCabecalho(std::istream& entrada, const FormatoDoSave& f, Jornada& j) {
     int sala = 0, grau = 0, final = 0;
     exigir(static_cast<bool>(entrada >> sala >> grau >> j.dentroDeSala >> j.viuPrefacio >> final));
-    exigir(sala >= 0 && (sala < totalSalas + f.consultas || (fazParteDoCtf(sala) && sala < inicioCtf + f.ctf))
-        && grau >= 0 && grau < totalGraus && (!fazParteDeExpansao(sala) || grau == 0) && final >= 0 && final <= 2);
+    exigir(selecaoValida(sala, grau, final, f));
     j.selecao = {sala, static_cast<Grau>(grau)};
     j.final = static_cast<Final>(final);
     if (f.dificuldade) {
@@ -235,6 +243,53 @@ void validarCampanha(const Jornada& j) {
         }
     }
 }
+void lerDevorador(std::istream& entrada, Jornada& j) {
+    std::string id;
+    int limpo = 0;
+    exigir(static_cast<bool>(entrada >> id >> j.etapasDoDevoradorVencidas >> limpo)
+        && id == "devorador"
+        && j.etapasDoDevoradorVencidas >= 0
+        && j.etapasDoDevoradorVencidas <= etapasDoDevorador
+        && (limpo == 0 || limpo == 1)
+        && (limpo == 0 || j.etapasDoDevoradorVencidas == etapasDoDevorador));
+    j.devoradorSemForcaBruta = limpo == 1;
+}
+
+void lerIdiomasBancada(std::istream& entrada, Jornada& j) {
+    std::string marcador;
+    exigir(static_cast<bool>(entrada >> marcador) && marcador == "idiomas");
+    for (int i = 0; i < totalSalas; ++i) {
+        for (int g = 0; g < grausOriginais; ++g) {
+            j.bancada({i, static_cast<Grau>(g)}).idioma =
+                lerEnum(entrada, IdiomaBancada::legado, IdiomaBancada::ingles);
+        }
+    }
+    for (int i = totalSalas; i < inicioCtf + totalCtf; ++i) {
+        j.bancada({i, Grau::vigilia}).idioma =
+            lerEnum(entrada, IdiomaBancada::legado, IdiomaBancada::ingles);
+    }
+}
+
+void lerPraticas(std::istream& entrada, Jornada& j) {
+    std::string marcador;
+    exigir(static_cast<bool>(entrada >> marcador) && marcador == "praticas");
+    for (int sala = 0; sala < totalSalas; ++sala) {
+        for (auto grau : {Grau::faisca, Grau::pulso}) {
+            const LicaoId id{sala, grau};
+            auto& r = j.bancada(id);
+            lerDados(entrada, j.stats(id), r, true);
+            r.idioma = lerEnum(entrada, IdiomaBancada::legado, IdiomaBancada::ingles);
+        }
+    }
+}
+
+void lerExpansao(std::istream& entrada, Jornada& j, int inicio, int quantas, bool revisao) {
+    for (int i = inicio; i < inicio + quantas; ++i) {
+        const LicaoId id{i, Grau::vigilia};
+        lerDados(entrada, j.stats(id), j.bancada(id), revisao);
+        exigir(!j.resolveu(id) || j.liberada(id));
+    }
+}
 }
 
 Jornada lerJornada(std::istream& entrada) {
@@ -260,18 +315,10 @@ Jornada lerJornada(std::istream& entrada) {
     }
     lerGenesis(entrada, jornada, f.genesis);
     if (f.devorador) {
-        std::string id;
-        int limpo = 0;
-        exigir(static_cast<bool>(entrada >> id >> jornada.etapasDoDevoradorVencidas >> limpo)
-            && id == "devorador"
-            && jornada.etapasDoDevoradorVencidas >= 0
-            && jornada.etapasDoDevoradorVencidas <= etapasDoDevorador
-            && (limpo == 0 || limpo == 1)
-            && (limpo == 0 || jornada.etapasDoDevoradorVencidas == etapasDoDevorador));
-        jornada.devoradorSemForcaBruta = limpo == 1;
+        lerDevorador(entrada, jornada);
     }
     for (int i = 0; i < totalSalas; ++i) {
-        for (int g = 0; g < totalGraus; ++g) {
+        for (int g = 0; g < grausOriginais; ++g) {
             const LicaoId id{i, static_cast<Grau>(g)};
             lerDados(entrada, jornada.stats(id), jornada.bancada(id), f.revisao);
         }
@@ -282,30 +329,16 @@ Jornada lerJornada(std::istream& entrada) {
     if (!f.lobos) {
         jornada.dispensarLobosSoltos();
     }
-    validarCampanha(jornada);
-    const auto lerExpansao = [&](int inicio, int quantas) {
-        for (int i = inicio; i < inicio + quantas; ++i) {
-            const LicaoId id{i, Grau::vigilia};
-            lerDados(entrada, jornada.stats(id), jornada.bancada(id), f.revisao);
-            exigir(!jornada.resolveu(id) || jornada.liberada(id));
-        }
-    };
-    lerExpansao(totalSalas, f.consultas);
-    lerExpansao(inicioCtf, f.ctf);
+
+    lerExpansao(entrada, jornada, totalSalas, f.consultas, f.revisao);
+    lerExpansao(entrada, jornada, inicioCtf, f.ctf, f.revisao);
     if (f.idiomaBancada) {
-        std::string marcador;
-        exigir(static_cast<bool>(entrada >> marcador) && marcador == "idiomas");
-        for (int i = 0; i < totalSalas; ++i) {
-            for (int g = 0; g < totalGraus; ++g) {
-                jornada.bancada({i, static_cast<Grau>(g)}).idioma =
-                    lerEnum(entrada, IdiomaBancada::legado, IdiomaBancada::ingles);
-            }
-        }
-        for (int i = totalSalas; i < inicioCtf + totalCtf; ++i) {
-            jornada.bancada({i, Grau::vigilia}).idioma =
-                lerEnum(entrada, IdiomaBancada::legado, IdiomaBancada::ingles);
-        }
+        lerIdiomasBancada(entrada, jornada);
     }
+    if (f.praticas) {
+        lerPraticas(entrada, jornada);
+    }
+    validarCampanha(jornada);
     exigir((!jornada.dentroDeSala && !fazParteDeExpansao(jornada.selecao.sala)) || jornada.liberada(jornada.selecao));
     exigir(jornada.final == Final::nenhum || jornada.concluiuVigilia());
     exigir(jornada.coliseuAberto() || jornada.vitoriasNoColiseu(1) == 0);
@@ -338,7 +371,7 @@ void escreverJornada(std::ostream& saida, const Jornada& jornada) {
           << " horizonte " << jornada.etapasDeHorizonteVencidas << " apoteose " << jornada.etapasDaApoteoseVencidas
           << " devorador " << jornada.etapasDoDevoradorVencidas << ' ' << (jornada.devoradorSemForcaBruta ? 1 : 0) << '\n';
     for (int i = 0; i < totalSalas; ++i) {
-        for (int j = 0; j < totalGraus; ++j) {
+        for (int j = 0; j < grausOriginais; ++j) {
             const LicaoId id{i, static_cast<Grau>(j)};
             escreverDados(saida, jornada.stats(id), jornada.bancada(id));
         }
@@ -349,12 +382,20 @@ void escreverJornada(std::ostream& saida, const Jornada& jornada) {
     }
     saida << "idiomas";
     for (int i = 0; i < totalSalas; ++i) {
-        for (int j = 0; j < totalGraus; ++j) {
+        for (int j = 0; j < grausOriginais; ++j) {
             saida << ' ' << static_cast<int>(jornada.bancada({i, static_cast<Grau>(j)}).idioma);
         }
     }
     for (int i = totalSalas; i < inicioCtf + totalCtf; ++i) {
         saida << ' ' << static_cast<int>(jornada.bancada({i, Grau::vigilia}).idioma);
     }
-    saida << '\n';
+    saida << "\npraticas\n";
+    for (int sala = 0; sala < totalSalas; ++sala) {
+        for (auto grau : {Grau::faisca, Grau::pulso}) {
+            const LicaoId id{sala, grau};
+            const auto& r = jornada.bancada(id);
+            escreverDados(saida, jornada.stats(id), r);
+            saida << static_cast<int>(r.idioma) << '\n';
+        }
+    }
 }

@@ -22,16 +22,16 @@ def testar_vigilia(pasta, idioma, dificuldade, tunel):
 
     # Os primeiros objetivos usam SQL digitado e o percurso pode pular todos os graus extras.
     censo = "SELECT nome, carga FROM ovelhas;" if pt else "SELECT name, charge FROM sheep;"
-    comandos = ["ctf\n", f"{abertura}\n{dificuldade + 1}\ne\n", censo + "\n"]
+    comandos = ["ctf\n", f"{abertura}\n{dificuldade + 1}\n3\ne\n", censo + "\n"]
     if not tunel:
         eco = ("SELECT DISTINCT setor_id FROM ovelhas;" if pt
                else "SELECT DISTINCT sector_id FROM sheep;")
         aurora = ("SELECT nome, carga, CASE WHEN carga>=80 THEN 'prioridade' ELSE 'rotina' END FROM ovelhas;" if pt
                   else "SELECT name, charge, CASE WHEN charge>=80 THEN 'priority' ELSE 'routine' END FROM sheep;")
         comandos += [
-            "ir A 2\ne\n/dados ovelhas\n/dica\n" if pt else "go A 2\ne\n/data sheep\n/hint\n",
+            "ir A 4\ne\n/dados ovelhas\n/dica\n" if pt else "go A 4\ne\n/data sheep\n/hint\n",
             eco + "\n",
-            "ir A 3\ne\n" if pt else "go A 3\ne\n",
+            "ir A 5\ne\n" if pt else "go A 5\ne\n",
             aurora + "\n",
         ]
 
@@ -96,7 +96,7 @@ def testar_coliseu(save, idioma):
                 comandos.append("/dica\n" if pt else "/hint\n")
             comandos.append(MODELO * objetivos)
     comandos.append("quit\n")
-    saida = executar(save, "".join(comandos), qa=True, idioma=idioma, timeout=40)
+    saida = executar(save, "".join(comandos), qa=True, idioma=idioma, timeout=90)
     vitoria = "Vitória no coliseu · grau " if pt else "Colosseum victory · grade "
     for grau in ("I", "II", "III"):
         assert sum(linha.endswith(vitoria + grau) for linha in saida.splitlines()) == 6, (grau, saida[-9000:])
@@ -113,12 +113,12 @@ def testar_graus_extras(save, idioma, dificuldade):
     ir = "ir" if pt else "go"
     comandos = ["continue\nmap\n"]
     for letra in "ABCDEFGHIJKLMNOPQR":
-        for grau in (2, 3):
+        for grau in (1, 2, 4, 5):
             comandos += [f"{ir} {letra} {grau}\ne\n", MODELO]
     comandos.append("quit\n")
-    saida = executar(save, "".join(comandos), qa=True, idioma=idioma, timeout=40)
-    assert saida.count("Sinal restaurado" if pt else "Signal restored") == 36, (save.name, saida[-7000:])
-    final = "O Farol já recebeu todos os 54 sinais." if pt else "The Lighthouse has received all 54 campaign signals."
+    saida = executar(save, "".join(comandos), qa=True, idioma=idioma, timeout=90)
+    assert saida.count("Sinal restaurado" if pt else "Signal restored") == 72, (save.name, saida[-7000:])
+    final = "O Farol já recebeu todos os 90 sinais." if pt else "The Lighthouse has received all 90 campaign signals."
     assert final in saida, (save.name, saida[-7000:])
     licao = "A coluna ciclo é booleana" if pt else "is_cycle is Boolean"
     assert (licao in " ".join(saida.split())) == (dificuldade == 0), (save.name, saida[-7000:])
@@ -177,4 +177,4 @@ if __name__ == "__main__":
             if dificuldade == 0 and not tunel:
                 testar_coliseu(save, idioma)
                 testar_defesa_ctf(save, idioma)
-        print("12 Vigílias, seis jornadas de 54 sinais, QUERIES e Hidra, todos os chefes do Coliseu I–III e defesa CTF em PT/EN.")
+        print("12 Vigílias, seis jornadas de 90 sinais, QUERIES e Hidra, todos os chefes do Coliseu I–III e defesa CTF em PT/EN.")

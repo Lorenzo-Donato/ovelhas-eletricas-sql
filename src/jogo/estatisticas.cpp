@@ -66,12 +66,14 @@ std::string coluna(std::string_view entrada, std::size_t alvo) {
 void distritos(const Partida& p) {
     const auto& j = p.jornada;
     const bool coliseu = j.coliseuAberto();
-    std::cout << '\n' << "  " << coluna(texto("Distrito", "District"), 22) << coluna(texto("Vigília", "Vigil"), 9)
+    std::cout << '\n' << "  " << coluna(texto("Distrito", "District"), 22) << coluna(texto("Faísca", "Spark"), 8)
+              << coluna(texto("Pulso", "Pulse"), 8) << coluna(texto("Vigília", "Vigil"), 9)
               << coluna(texto("Eco", "Echo"), 6) << coluna(texto("Aurora", "Dawn"), 8) << coluna(texto("Chefe", "Boss"), 7)
               << (coliseu ? texto("Coliseu", "Colosseum") : "") << '\n';
     for (int d = 0; d < totalDistritos; ++d) {
         const auto fracao = [&](Grau g) { return std::to_string(j.resolvidosNoDistrito(d, g)) + "/3"; };
-        std::cout << "  " << coluna(std::string(distrito(d).nome), 22) << coluna(fracao(Grau::vigilia), 9)
+        std::cout << "  " << coluna(std::string(distrito(d).nome), 22) << coluna(fracao(Grau::faisca), 8)
+                  << coluna(fracao(Grau::pulso), 8) << coluna(fracao(Grau::vigilia), 9)
                   << coluna(fracao(Grau::eco), 6) << coluna(fracao(Grau::aurora), 8)
                   << coluna(j.venceuChefe(d) ? "ok" : std::to_string(j.etapasVencidas[d]) + '/' + std::to_string(etapasPorChefe[d]), 7)
                   << (coliseu ? estrelasDoColiseu(j.coliseu[d]) : "") << '\n';
@@ -80,12 +82,12 @@ void distritos(const Partida& p) {
 
 void salas(const Partida& p) {
     const auto& j = p.jornada;
-    std::cout << texto("\n  Tentativas até o primeiro acerto\n  Sala  Vigília  Eco     Aurora\n",
-                       "\n  Attempts to first clear\n  Room  Vigil   Echo    Dawn\n");
+    std::cout << texto("\n  Tentativas até o primeiro acerto\n  Sala  Faísca  Pulso   Vigília  Eco     Aurora\n",
+                       "\n  Attempts to first clear\n  Room  Spark   Pulse   Vigil   Echo    Dawn\n");
     for (int i = 0; i < totalSalas; ++i) {
         std::cout << "   " << rotuloDaSala(i) << "    ";
-        for (int grau = 0; grau < totalGraus; ++grau) {
-            std::cout << std::left << std::setw(8) << primeiro(j.stats({i, static_cast<Grau>(grau)}));
+        for (auto grau : ordemDosGraus) {
+            std::cout << std::left << std::setw(8) << primeiro(j.stats({i, grau}));
         }
         if (p.terminal.colunas() >= 58) {
             std::cout << licao({i, Grau::vigilia}).titulo;
@@ -145,8 +147,7 @@ void detalhar(const Partida& p, int n) {
     if (fazParteDeExpansao(n)) {
         detalharGrau(p, {n, Grau::vigilia}, nomeDaFaixa({n, Grau::vigilia}));
     } else {
-        for (int i = 0; i < totalGraus; ++i) {
-            const auto grau = static_cast<Grau>(i);
+        for (auto grau : ordemDosGraus) {
             detalharGrau(p, {n, grau}, nomeDoGrau(grau));
         }
     }

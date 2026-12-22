@@ -42,9 +42,9 @@ std::vector<Opcao> opcoes(const Partida& p) {
     if (ativa) {
         lista.push_back({"continuar", tituloContinuar(p)});
     }
-    lista.push_back({"novo jogo", mensagem("Novo jogo", "New game")});
+    lista.push_back({"novo jogo", mensagem("Novo jogo · criar outra jornada", "New game · create a separate journey")});
     if (temJornadas) {
-        lista.push_back({"carregar", mensagem("Carregar jornada", "Load journey")});
+        lista.push_back({"carregar", mensagem("Carregar jornada · escolher um save", "Load journey · choose a save")});
     }
     if (ativa) {
         lista.push_back({"estatisticas", mensagem("Estatísticas", "Stats")});
@@ -63,8 +63,9 @@ std::vector<Opcao> opcoes(const Partida& p) {
     ctf += estadoExpansao;
     lista.push_back({"ctf", std::move(ctf)});
     lista.push_back({"prefacio", mensagem("Prefácio", "Prologue")});
+    lista.push_back({"passos", mensagem("Antes do Primeiro Sonho · tutorial", "Before the First Dream · tutorial")});
     if (ativa) {
-        lista.push_back({"apagar", mensagem("Apagar save", "Delete save")});
+        lista.push_back({"apagar", mensagem("Apagar save · Jornada ", "Delete save · Journey ") + std::to_string(p.saves.numero())});
     }
     lista.push_back({"idioma", "Idioma / Language · " + mensagem("Português", "English")});
     lista.push_back({"sair", mensagem("Sair", "Quit")});
@@ -89,7 +90,12 @@ void apagar(Partida& p) {
         std::cout << texto("  Ainda não há um save ativo para apagar.\n", "  There is no active save to delete.\n");
         return;
     }
-    std::cout << texto("  Isso apaga o progresso, os rascunhos e as estatísticas da jornada ", "  This deletes the progress, drafts and stats for journey ") << p.saves.numero() << ".\n";
+    const auto& j = p.jornada;
+    std::cout << texto("  Atenção: isso apaga permanentemente a Jornada ", "  Warning: this permanently deletes Journey ")
+              << p.saves.numero() << " (" << nomeDaDificuldade(j.dificuldade) << " · "
+              << j.historia() << '/' << totalSalas << texto(" história · ", " story · ")
+              << j.sinais() << '/' << totalSalas * totalGraus << texto(" sinais).\n", " signals).\n")
+              << texto("  Outras jornadas salvas não serão afetadas.\n", "  Other saved journeys will not be affected.\n");
     const auto resposta = p.terminal.ler(mensagem("  Digite APAGAR para confirmar > ", "  Type DELETE to confirm > "), Canal::campo);
     if (!resposta || aparar(*resposta) != texto("APAGAR", "DELETE")) {
         std::cout << texto("  A jornada foi mantida.\n", "  The journey was kept.\n");
@@ -119,12 +125,12 @@ Cena continuar(Partida& p) {
 std::optional<Dificuldade> escolherDificuldade(Terminal& terminal) {
     terminal.titulo(texto("Dificuldade da jornada", "Journey difficulty"));
     std::cout << "  [1] " << nomeDaDificuldade(Dificuldade::normal)
-              << texto(" · com ajudas\n", " · with help\n")
+              << texto(" · com ajudas, dicas, /dados e Caderno SQL\n", " · with help, hints, /data and SQL Notebook\n")
               << "  [2] " << nomeDaDificuldade(Dificuldade::dificil)
-              << texto(" · SQL direto, sem dicas\n", " · raw SQL, no hints\n")
+              << texto(" · /dados e /esquema liberados · sem dicas nem modelo\n", " · /data and /schema enabled · no hints or reference query\n")
               << "  [3] " << nomeDaDificuldade(Dificuldade::pesadelo)
-              << texto(" · SQL direto e dados procedurais nas consultas\n",
-                       " · raw SQL and procedural query datasets\n");
+              << texto(" · /dados liberado · sem dicas e dados procedurais\n",
+                       " · /data enabled · no hints and procedural query datasets\n");
     while (const auto linha = terminal.ler(texto("  Enter para Normal ou voltar > ", "  Enter for Normal, or back > "), Canal::campo)) {
         const auto cmd = minusculas(aparar(*linha));
         if (cmd.empty() || cmd == "1" || cmd == "normal") {
@@ -146,11 +152,16 @@ std::optional<Dificuldade> escolherDificuldade(Terminal& terminal) {
 }
 
 Cena novoJogo(Partida& p) {
+    if (p.saves.atual().existe()) {
+        std::cout << texto("  Seus saves anteriores continuam intactos; esta opção cria uma nova jornada separada.\n",
+                           "  Your previous saves stay intact; this option creates a new separate journey.\n");
+    }
     const auto dificuldade = escolherDificuldade(p.terminal);
     if (!dificuldade) {
         return Cena::menu;
     }
     Jornada inicial;
+    inicial.selecao.grau = Grau::faisca;
     inicial.dificuldade = *dificuldade;
     if (*dificuldade == Dificuldade::pesadelo) {
         inicial.semente = std::random_device{}();
@@ -164,20 +175,37 @@ Cena novoJogo(Partida& p) {
     return Cena::mapa;
 }
 
+void imprimirResumoSave(const Terminal& t, const ResumoJornada& item) {
+    std::cout << "  [" << item.numero << texto("] Jornada ", "] Journey ") << item.numero;
+    if (item.ativa) {
+        std::cout << t.cor(texto(" (ativa)", " (active)"), "1;92");
+    }
+    if (item.valida) {
+        std::cout << " · " << nomeDaDificuldade(item.dificuldade)
+                  << " · " << rotuloDaSala(item.selecao.sala) << " / " << nomeDaFaixa(item.selecao)
+                  << " · " << item.historia << '/' << totalSalas << texto(" história · ", " story · ")
+                  << item.sinais << '/' << totalSalas * totalGraus << texto(" sinais", " signals");
+    } else {
+        std::cout << texto(" · arquivo inválido", " · invalid file");
+    }
+    if (!item.ultimaSessao.empty()) {
+        std::cout << t.cor(" · " + item.ultimaSessao, "2");
+    }
+    std::cout << '\n';
+}
+
 Cena carregar(Partida& p) {
-    const auto jornadas = p.saves.listar();
-    if (jornadas.empty()) {
+    const auto lista = p.saves.resumos();
+    if (lista.empty()) {
         std::cout << texto("  Ainda não há jornadas salvas.\n", "  There are no saved journeys yet.\n");
         return Cena::menu;
     }
-    p.terminal.titulo(texto("Jornadas salvas", "Saved journeys"));
-    for (const int numero : jornadas) {
-        std::cout << "  [" << numero << texto("] Jornada ", "] Journey ") << numero;
-        if (p.saves.numero() == numero) {
-            std::cout << texto(" · ativa", " · active");
-        }
-        std::cout << '\n';
+    p.terminal.titulo(texto("Jornadas salvas · escolha qual retomar", "Saved journeys · choose one to resume"));
+    for (const auto& item : lista) {
+        imprimirResumoSave(p.terminal, item);
     }
+    std::cout << p.terminal.cor(texto("  Carregar apenas troca a jornada ativa; nenhum save é apagado.\n",
+                                      "  Loading only switches the active journey; no save is erased.\n"), "2");
     const auto linha = p.terminal.ler(mensagem("  Número da jornada ou Enter para voltar > ", "  Journey number, or Enter to go back > "), Canal::campo);
     if (!linha || aparar(*linha).empty()) {
         return Cena::menu;
@@ -245,6 +273,10 @@ constexpr ComandoDeCena comandosDoMenu[] = {
         prefacio(p.terminal);
         return std::nullopt;
     }},
+    {"passos|primeiros passos|antes|tutorial|steps|first steps", [](Partida& p) -> std::optional<Cena> {
+        primeirosPassos(p);
+        return std::nullopt;
+    }},
     {"apagar|delete", [](Partida& p) { return naoSai(apagar, p); }},
 };
 
@@ -270,7 +302,15 @@ Cena menu(Partida& p) {
         const auto lista = opcoes(p);
         p.terminal.titulo(texto("A estação de vigília", "The Vigil Station"));
         for (std::size_t i = 0; i < lista.size(); ++i) {
-            std::cout << "  [" << i + 1 << "] " << lista[i].titulo << '\n';
+            const auto linhaOpcao = "  [" + std::to_string(i + 1) + "] " + lista[i].titulo;
+            const bool destaque = i == 0 && p.saves.atual().existe();
+            std::cout << (destaque ? p.terminal.cor(linhaOpcao, "1;92") : linhaOpcao) << '\n';
+        }
+        if (p.saves.atual().existe()) {
+            std::cout << p.terminal.cor(texto("  Enter continua a jornada ativa.\n", "  Press Enter to continue the active journey.\n"), "2");
+        } else {
+            std::cout << p.terminal.cor(texto("  Primeira vez com terminal ou SQL? Digite passos para o tutorial Antes do Primeiro Sonho.\n",
+                                              "  New to terminals or SQL? Type steps for the Before the First Dream tutorial.\n"), "96");
         }
         if (!p.semAjudas()) {
             std::cout << texto("  guia abre o Caderno SQL.\n", "  guide opens the SQL Notebook.\n");

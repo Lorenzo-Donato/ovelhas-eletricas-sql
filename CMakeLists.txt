@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(ovelhas_eletricas VERSION 3.2.1 LANGUAGES CXX)
+project(ovelhas_eletricas VERSION 4.0.0 LANGUAGES CXX)
 
 if(ANDROID AND DEFINED OVE_PG_INCLUDE_DIR AND DEFINED OVE_PG_LIBRARY)
     add_library(PostgreSQL::PostgreSQL UNKNOWN IMPORTED)
@@ -29,7 +29,7 @@ add_library(idioma STATIC src/i18n/idioma.cpp src/i18n/criterios.cpp src/i18n/id
 target_link_libraries(idioma PUBLIC ovelhas_cpp)
 
 add_library(campanha STATIC
-    src/campanha/catalogo.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp src/campanha/guia.cpp
+    src/campanha/catalogo.cpp src/campanha/praticas.cpp src/campanha/distritos.cpp src/campanha/conversas.cpp src/campanha/guia.cpp
     src/campanha/procedural.cpp src/campanha/guia_pratica.cpp src/campanha/pontes.cpp
     src/campanha/genesis.cpp src/campanha/genesis_capitulos.cpp src/campanha/leviata.cpp
     src/campanha/leviata_recuperacao.cpp src/campanha/horizonte_modelos.cpp src/campanha/apoteose.cpp
@@ -50,7 +50,7 @@ add_library(campanha STATIC
 target_link_libraries(campanha PUBLIC idioma)
 
 add_library(laboratorio_sql STATIC
-    src/sql/conexao.cpp src/sql/laboratorio.cpp src/sql/validacao.cpp src/sql/cronos.cpp
+    src/sql/conexao.cpp src/sql/laboratorio.cpp src/sql/inspecao.cpp src/sql/validacao.cpp src/sql/cronos.cpp
     src/sql/desempenho.cpp src/sql/estrategias.cpp src/sql/linhas.cpp src/sql/tokenizacao.cpp src/sql/sugestao.cpp)
 target_link_libraries(laboratorio_sql PUBLIC idioma PostgreSQL::PostgreSQL)
 if(WIN32)
@@ -83,7 +83,8 @@ add_executable(ovelhas src/main.cpp
     src/jogo/revisao.cpp src/jogo/chefe.cpp
     src/jogo/encontro.cpp src/jogo/lobo.cpp src/jogo/coliseu.cpp src/jogo/pontes.cpp src/jogo/genesis.cpp src/jogo/cronos.cpp
     src/jogo/leviata.cpp src/jogo/horizonte.cpp src/jogo/apoteose.cpp src/jogo/devorador.cpp
-    src/jogo/pasto_livre.cpp src/jogo/cenas.cpp src/jogo/segredos.cpp src/jogo/trilhas.cpp)
+    src/jogo/pasto_livre.cpp src/jogo/cenas.cpp src/jogo/segredos.cpp src/jogo/trilhas.cpp
+    src/jogo/primeiros_passos.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
 target_compile_definitions(ovelhas PRIVATE OVE_VERSAO="${PROJECT_VERSION}")
 if(WIN32)
@@ -123,7 +124,7 @@ if(BUILD_TESTING)
             add_test(NAME terminal_rotas COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/terminal_rotas.py" "$<TARGET_FILE:ovelhas>")
             set_tests_properties(terminal_pty terminal_dificil PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
-            set_tests_properties(terminal_rotas PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
+            set_tests_properties(terminal_rotas PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
             # Fitness tests de arquitetura (ADR 0019): camadas, ciclos, SDP e catraca de complexidade.
             add_test(NAME arquitetura COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/ferramentas/painel/gerar.py" --checar)

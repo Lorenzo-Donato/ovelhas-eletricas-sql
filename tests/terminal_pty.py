@@ -57,7 +57,7 @@ def jogar(programa, pasta, conexao):
             "[2] Pasto Livre · Modo Criativo",
             "[3] Ovelhas Elétricas QUERIES [fechado: 18 salas da Vigília + chefe do Farol]",
             "[4] Ovelhas Elétricas Security / CTF [fechado: 18 salas da Vigília + chefe do Farol]",
-            "[5] Prefácio", "[6] Idioma / Language", "[7] Sair",
+            "[5] Prefácio", "[6] Antes do Primeiro Sonho · tutorial", "[7] Idioma / Language", "[8] Sair",
         ):
             console.esperar(item)
         console.esperar("estação> ")
@@ -68,7 +68,7 @@ def jogar(programa, pasta, conexao):
         console.esperar("Ovelhas Elétricas QUERIES abre ao concluir a Vigília. Salas restantes: 18.")
         console.esperar("estação> ")
         assert not save.exists(), "Consultar QUERIES/CTF bloqueados não deve criar uma jornada"
-        console.enviar("6")
+        console.enviar("7")
         console.esperar("[2] English")
         console.esperar("  > ")
         console.enviar("2")
@@ -82,7 +82,7 @@ def jogar(programa, pasta, conexao):
         console.esperar("guide> ")
         console.enviar("back")
         console.esperar("station> ")
-        console.enviar("6")
+        console.enviar("7")
         console.esperar("[1] Português")
         console.esperar("  > ")
         console.enviar("1")
@@ -143,7 +143,7 @@ def jogar(programa, pasta, conexao):
             console.enviar(comando)
             console.esperar(f"{sala} / Vigília")
             console.esperar("pasto> ")
-        console.enviar("ir A 2")
+        console.enviar("ir A 4")
         console.esperar("Conclua o grau anterior")
         console.esperar("pasto> ")
         console.enviar("m")
@@ -223,8 +223,8 @@ def jogar(programa, pasta, conexao):
         console.esperar("...> ")
         console.enviar("carga FROM ovelhas;")
         console.esperar("Sinal restaurado")
-        console.esperar("Eco liberado nesta sala · ir A 2")
-        console.esperar("B / Vigília")
+        console.esperar("Eco liberado nesta sala · ir A 4")
+        console.esperar("B / Faísca")
         console.esperar("pasto> ")
         console.enviar("menu")
         console.esperar("[2] Novo jogo")
@@ -235,10 +235,12 @@ def jogar(programa, pasta, conexao):
         console.enviar("2")
         console.esperar("Jornada 2 iniciada")
         console.esperar("Prefácio")
-        console.esperar("0/18 história · 0/54 desafios")
+        console.esperar("0/18 história · 0/90 desafios")
         console.esperar("pasto> ")
         console.enviar("guia")
         console.esperar("Indisponível no modo difícil")
+        console.esperar("pasto> ")
+        console.enviar("3")
         console.esperar("pasto> ")
         console.enviar("conversar")
         console.esperar("Todo mundo dormiu na mesma hora")
@@ -250,11 +252,14 @@ def jogar(programa, pasta, conexao):
         console.enviar("/conversar")
         console.esperar("Todo mundo dormiu na mesma hora")
         console.esperar("sql> ")
-        for comando in ("/hint", "/modelo", "/guide", "/data all", "/schema sheep", "/relations", "/fill",
+        for comando in ("/hint", "/modelo", "/guide", "/fill",
                         "/plan", "/edit", "/editor", "/draft", "/run"):
             console.enviar(comando)
             console.esperar("Indisponível no modo difícil")
             console.esperar("sql> ")
+        console.enviar("/dados ovelhas")
+        console.esperar("[TABELA] ovelhas")
+        console.esperar("sql> ")
         console.enviar("SEL\t nome FROM ovelhas;")
         console.esperar("Nenhuma instrução executada")
         console.esperar("sql> ")
@@ -271,11 +276,11 @@ def jogar(programa, pasta, conexao):
         console.esperar("estação> ")
         console.enviar("carregar")
         console.esperar("[1] Jornada 1")
-        console.esperar("[2] Jornada 2 · ativa")
+        console.esperar("[2] Jornada 2 (ativa)")
         console.esperar("Enter para voltar > ")
         console.enviar("1")
         console.esperar("Jornada 1 carregada")
-        console.esperar("1/18 história · 1/54 desafios")
+        console.esperar("1/18 história · 1/90 desafios")
         console.esperar("pasto> ")
         console.enviar("sair")
         console.esperar("próxima vigília")
@@ -304,7 +309,7 @@ def jogar(programa, pasta, conexao):
     assert "100%" not in reaberto.stdout
     assert "Jornada apagada" in reaberto.stdout
     assert "Jornada 1 carregada" in reaberto.stdout
-    assert "1/18 história · 1/54 desafios" in reaberto.stdout
+    assert "1/18 história · 1/90 desafios" in reaberto.stdout
     assert save.exists()
     assert not (Path(pasta) / "jornada.jornadas" / "2.save").exists()
 
@@ -321,13 +326,15 @@ def jogar_ecos_do_pasto(programa, pasta, conexao):
         console.esperar("Enter para Normal ou voltar > ")
         console.enviar("")
         console.esperar("pasto> ")
+        console.enviar("3")
+        console.esperar("pasto> ")
         console.enviar("e")
         console.esperar("sql> ")
         console.enviar("SELECT nome, carga FROM ovelhas;")
         console.esperar("Eco liberado nesta sala")
         console.esperar("pasto> ")
         # Eco A: DISTINCT, ainda sem WHERE.
-        console.enviar("ir A 2")
+        console.enviar("ir A 4")
         console.esperar("pasto> ")
         console.enviar("e")
         console.esperar("DISTINCT logo depois de SELECT")
@@ -336,7 +343,7 @@ def jogar_ecos_do_pasto(programa, pasta, conexao):
         console.esperar("Sinal restaurado")
         console.esperar("pasto> ")
         # Eco C: a view agenda_revisoes, contas com DATE e IS NULL.
-        console.enviar("pastor sala c 2")
+        console.enviar("pastor sala c 4")
         console.esperar("pasto> ")
         console.enviar("e")
         console.esperar("A revisão que não existe")
@@ -383,7 +390,7 @@ def jogar_ecos_do_pasto(programa, pasta, conexao):
         console.fechar()
 
     ingles = subprocess.run(
-        [programa], input=("continue\ngo C 2\ne\n/relations\n/schema review_schedule\n"
+        [programa], input=("continue\ngo C 4\ne\n/relations\n/schema review_schedule\n"
                            "/data review_schedule\nSELECT review_date FROM sheep;\n/explanation\n/quit\n"),
         env=dict(ambiente, OVE_LANG="en"), text=True, capture_output=True, timeout=10, check=True,
     ).stdout
@@ -521,7 +528,7 @@ def jogar_isolamento_com_painel(programa, pasta, conexao):
     env = dict(os.environ, OVE_DB=conexao, OVE_SAVE=str(save), NO_COLOR="1", OVE_LANG="en")
     saida = subprocess.run(
         [programa], text=True, capture_output=True, check=True, timeout=10, env=env,
-        input=("continue\ngo L 2\ne\n"
+        input=("continue\ngo L 4\ne\n"
                "BEGIN; UPDATE panel SET charge=99 WHERE circuit='bell'; "
                "UPDATE panel SET charge=99 WHERE circuit='bridge'; ROLLBACK; "
                "BEGIN; UPDATE panel SET charge=55 WHERE circuit='bridge'; COMMIT;\n/check\ne\n"
@@ -668,7 +675,7 @@ if __name__ == "__main__":
         farol = subprocess.run(
             [sys.argv[1]], text=True, capture_output=True, check=True, timeout=10, env=env,
             input=(
-                "10\n2\nqueries\ncontinue\ne\n"
+                "11\n2\nqueries\ncontinue\ne\n"
                 "WITH RECURSIVE pontos(p) AS (VALUES ('lighthouse'::text) UNION "
                 "SELECT e.destination FROM links e JOIN pontos p ON e.origin=p.p) SELECT p FROM pontos;\n"
                 "boss\ne\nwolf\n"
@@ -750,3 +757,46 @@ if __name__ == "__main__":
         assert "[6] Electric Sheep QUERIES\n" in reaberta.stdout, reaberta.stdout
         assert "[7] Electric Sheep Security / CTF\n" in reaberta.stdout, reaberta.stdout
         assert "Q2 / QUERIES · The page after the signal" in reaberta.stdout, reaberta.stdout
+
+        # Valida melhorias pedagógicas 4.0: prólogo Antes do Primeiro Sonho, resumo de saves,
+        # esquema com PK/FK, decomposição de critérios, contraexemplo de Conrad e granularidade GROUP BY.
+        save_v4 = Path(temporario) / "v4_pedagogia"
+        env_v4 = dict(os.environ, OVE_DB=banco, OVE_SAVE=str(save_v4), NO_COLOR="1", OVE_LANG="pt", OVE_QA="1")
+        prologo = subprocess.run(
+            [sys.argv[1], "--sem-animacao"], text=True, capture_output=True, check=True, timeout=15, env=env_v4,
+            input=(
+                "passos\n\noi\n\n\n/dados\nSELECT * FROM ovelhas;\nSELECT nome FROM ovelhas;\n"
+                "\nSELECT nome FROM ovelhas;\nSELECT nome, carga FROM ovelhas;\nsair\n"
+            ),
+        )
+        for trecho in (
+            "Antes do Primeiro Sonho · Primeiros Passos",
+            "1/10 · O que é um terminal",
+            "5/10 · Como usar /dados",
+            "9/10 · Como corrigir um erro",
+            "Antes do Primeiro Sonho concluído!",
+        ):
+            assert trecho in prologo.stdout, prologo.stdout
+
+        v4 = subprocess.run(
+            [sys.argv[1], "--sem-animacao"], text=True, capture_output=True, check=True, timeout=15, env=env_v4,
+            input=(
+                "novo jogo\n1\npastor sala b 3\ne\n"
+                "SELECT nome, carga FROM ovelhas ORDER BY carga DESC, nome ASC LIMIT 2;\n"
+                "SELECT nome, carga FROM ovelhas WHERE carga >= 80 ORDER BY carga DESC, nome ASC LIMIT 2;\n"
+                "pastor sala f 1\ne\n"
+                "SELECT setor_id, COUNT(*) FROM ovelhas GROUP BY setor_id, id;\n"
+                "/menu\ncarregar\n\nsair\n"
+            ),
+        )
+        for trecho in (
+            "Banco desta sala",
+            "ovelhas(id [PK], nome, setor_id [FK->setores]",
+            "[ok] Colunas e tipos",
+            "[ x] Generalização (outros conjuntos)",
+            "devolveu 2 linhas quando o esperado era 1",
+            "Diagnóstico de granularidade: seu GROUP BY criou mais grupos",
+            "Jornadas salvas · escolha qual retomar",
+            "Jornada 1 (ativa) · Normal",
+        ):
+            assert trecho in v4.stdout, v4.stdout

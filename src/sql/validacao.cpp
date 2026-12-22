@@ -147,11 +147,123 @@ std::optional<std::pair<std::string, std::string>> apelidoSemVirgula(const std::
     return std::nullopt;
 }
 
+bool temGroupBy(const std::vector<std::string>& tokens) {
+    for (std::size_t i = 0; i + 1 < tokens.size(); ++i) {
+        if (tokens[i] == "GROUP" && tokens[i + 1] == "BY") {
+            return true;
+        }
+    }
+    return false;
+}
+
+void diagnosticarGranularidade(std::vector<std::string>& pendencias, const std::vector<std::string>& tokens,
+                               const Resultado& obtido, const Resultado& esperado) {
+    if (!temGroupBy(tokens) || obtido.total <= esperado.total) {
+        return;
+    }
+    pendencias.push_back(mensagem(
+        "Diagnóstico de granularidade: seu GROUP BY criou mais grupos (" + std::to_string(obtido.total)
+            + ") do que o esperado (" + std::to_string(esperado.total)
+            + "). Pergunte-se: cada linha do resultado deve representar o quê? Colunas muito específicas (como o id de cada item) dividem um mesmo grupo.",
+        "Granularity diagnosis: your GROUP BY produced more groups (" + std::to_string(obtido.total)
+            + ") than expected (" + std::to_string(esperado.total)
+            + "). Ask yourself: what should each output row represent? Overly specific columns (such as an individual row id) split one group into many."));
+}
+
+std::string diagnosticarContraexemplo(const Resultado& outro, const Resultado& esperado, std::string_view falhaBase) {
+    if (!outro.erro.empty()) {
+        return mensagem("Sua consulta bateu nos dados visíveis, mas retornou erro em outro conjunto de teste (",
+                        "Your query matched the visible data, but errored on another test dataset (")
+            + outro.erro + ").";
+    }
+    if (outro.total != esperado.total) {
+        return mensagem("Sua consulta bateu nos dados visíveis, mas em outro conjunto de teste devolveu ",
+                        "Your query matched the visible data, but on another test dataset it returned ")
+            + std::to_string(outro.total)
+            + (outro.total == 1 ? mensagem(" linha quando o esperado era ", " row when ")
+                                : mensagem(" linhas quando o esperado era ", " rows when "))
+            + std::to_string(esperado.total)
+            + mensagem(". ", " were expected. ")
+            + std::string(falhaBase);
+    }
+    return std::string(falhaBase);
+}
+
+struct EstadoCriteriosConsulta {
+    bool ordemImporta = false;
+    bool temTecnicas = false;
+    bool tecnicasOk = false;
+    bool testouAlternativos = false;
+    bool alternativosOk = false;
+};
+
+std::string textoDoMedidorConsulta(bool venceu, int pontos, std::size_t totalConjuntos) {
+    if (venceu) {
+        if (totalConjuntos <= 1) {
+            return mensagem("Resultado confirmado no conjunto único da missão", "Result confirmed against the mission's single dataset");
+        }
+        if (totalConjuntos == 2) {
+            return mensagem("Resultado confirmado nos 2 conjuntos", "Result confirmed against both datasets");
+        }
+        if (totalConjuntos == 3) {
+            return mensagem("Resultado confirmado nos 3 conjuntos", "Result confirmed against all three datasets");
+        }
+        return mensagem("Resultado confirmado nos " + std::to_string(totalConjuntos) + " conjuntos",
+                        "Result confirmed against all " + std::to_string(totalConjuntos) + " datasets");
+    }
+    if (pontos >= 85) {
+        return mensagem("Quase lá · ajuste fino (ordem, desempate, coluna ou caso de borda)",
+                        "Almost there · fine-tune ordering, tie-breakers, columns, or edge cases");
+    }
+    if (pontos >= 60) {
+        return mensagem("No caminho certo · revise filtros, duplicatas ou valores",
+                        "On the right track · refine filters, duplicates, or values");
+    }
+    if (pontos >= 30) {
+        return mensagem("Parcial · parte do formato já bate; revise junções ou agrupamento",
+                        "Partial match · review joins, filters, or grouping");
+    }
+    return mensagem("Ainda distante · confira as tabelas com /dados e as colunas pedidas",
+                    "Still far · inspect tables with /data and check the requested columns");
+}
+
+void preencherCriteriosConsulta(Tentativa& t, const Resultado& r, const Resultado& esperado,
+                                EstadoCriteriosConsulta estado) {
+    const bool colsOk = colunasETiposBatem(r, esperado);
+    const bool linhasOk = linhasMulticonjuntoBatem(r, esperado);
+    t.criterios.push_back({mensagem("Colunas e tipos", "Columns and types"), colsOk});
+    t.criterios.push_back({mensagem("Linhas e filtros", "Rows and filters"), linhasOk});
+    if (estado.ordemImporta) {
+        t.criterios.push_back({mensagem("Ordenação", "Ordering"), ordemBate(r, esperado)});
+    }
+    if (estado.temTecnicas) {
+        t.criterios.push_back({mensagem("Técnicas exigidas", "Required techniques"), estado.tecnicasOk});
+    }
+    if (estado.testouAlternativos) {
+        t.criterios.push_back({mensagem("Generalização (outros conjuntos)", "Generalization (hidden datasets)"), estado.alternativosOk});
+    }
+}
+
+void preencherCriteriosChecagem(Tentativa& t, const Resultado& r, bool temPassos, bool passosOk,
+                                bool temTecnicas, bool tecnicasOk) {
+    const auto& linha = r.linhas.front();
+    for (std::size_t i = 0; i < linha.size(); ++i) {
+        t.criterios.push_back({std::string(traduzirCriterio(r.colunas[i])), linha[i] == Celula{"t"}});
+    }
+    if (temPassos) {
+        t.criterios.push_back({mensagem("Passos do roteiro", "Required script steps"), passosOk});
+    }
+    if (temTecnicas) {
+        t.criterios.push_back({mensagem("Técnicas exigidas", "Required techniques"), tecnicasOk});
+    }
+}
+
 // Palpites extras quando o resultado não bate: texto com maiúsculas que zerou o resultado
 // ou vírgula esquecida entre duas colunas.
 void palpitesDoResultado(std::vector<std::string>& pendencias, std::string_view sql,
                          const std::vector<std::string>& tokens, const Resultado& obtido, const Resultado& esperado,
                          bool stringsConformes) {
+    diagnosticarGranularidade(pendencias, tokens, obtido, esperado);
     if (obtido.linhas.empty() && !esperado.linhas.empty()) {
         if (const auto literal = textoComMaiuscula(sql, stringsConformes)) {
             pendencias.push_back(mensagem("Nenhuma linha voltou. Textos entre aspas simples diferenciam maiúsculas: ", "No rows came back. Text in single quotes is case-sensitive: ")
@@ -202,7 +314,8 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
             t.alertas.emplace_back(mensagem("Nesta missão o pasto é só de leitura: nada foi apagado nem alterado. Responda com uma consulta.",
                                             "This mission's pasture is read-only: nothing was dropped or changed. Answer with a query."));
         }
-        t.pendencias.emplace_back(mensagem("Esta missão pede uma consulta que devolva linhas. Comece por SELECT ou WITH.", "This mission needs a query that returns rows. Start with SELECT or WITH."));
+        t.pendencias.emplace_back(mensagem("Esta missão pede uma consulta que devolva linhas. Comece por SELECT ou WITH (use /dados para ver as tabelas ou /dica se precisar de ajuda).",
+                                           "This mission needs a query that returns rows. Start with SELECT or WITH (use /data to inspect tables or /hint if you need help)."));
         t.medidor = Medidor{0, mensagem("Formato da instrução", "Statement format")};
         return t;
     }
@@ -227,43 +340,31 @@ Tentativa Laboratorio::julgarConsulta(std::string_view sql, const std::vector<st
         t.pendencias.push_back(mensagem("Experimente a técnica desta missão: ", "Use the technique for this mission: ") + listar(termos, ", ") + ".");
     }
     const auto& principal = conjuntos_.front();
-    if (const auto problema = comparar(r, principal.esperado, missao_.ordemImporta); !problema.empty()) {
+    const auto problema = comparar(r, principal.esperado, missao_.ordemImporta);
+    const bool principalOk = problema.empty();
+    if (!principalOk) {
         t.pendencias.push_back(problema);
         palpitesDoResultado(t.pendencias, sql, tokens, r, principal.esperado, stringsConformes());
     }
     // Só vale conferir os outros conjuntos quando o principal já bateu.
-    for (auto conjunto = conjuntos_.begin() + 1; t.pendencias.empty() && conjunto != conjuntos_.end(); ++conjunto) {
+    bool alternativosOk = true;
+    for (auto conjunto = conjuntos_.begin() + 1; principalOk && alternativosOk && conjunto != conjuntos_.end(); ++conjunto) {
         auto outro = consultaValidacao(sql, conjunto->esquema);
         if (outro.excedeuLimite) {
             t.resultados.push_back(std::move(outro));
             return t;
         }
         if (!outro.erro.empty() || !comparar(outro, conjunto->esperado, missao_.ordemImporta).empty()) {
-            t.pendencias.push_back(conjunto->falha);
+            alternativosOk = false;
+            t.pendencias.push_back(diagnosticarContraexemplo(outro, conjunto->esperado, conjunto->falha));
         }
     }
     t.venceu = t.pendencias.empty();
+    preencherCriteriosConsulta(t, r, principal.esperado,
+                               {missao_.ordemImporta, !missao_.termos.empty(), termos.empty(),
+                                principalOk && conjuntos_.size() > 1, alternativosOk});
     const int pontos = t.venceu ? 100 : std::min(25 + tecnica + pontosDasLinhas(r, principal.esperado, missao_.ordemImporta), 95);
-    const auto confirmado = conjuntos_.size() <= 1
-        ? mensagem("Resultado confirmado no conjunto único da missão", "Result confirmed against the mission's single dataset")
-        : conjuntos_.size() == 2
-            ? mensagem("Resultado confirmado nos 2 conjuntos", "Result confirmed against both datasets")
-            : conjuntos_.size() == 3
-                ? mensagem("Resultado confirmado nos 3 conjuntos", "Result confirmed against all three datasets")
-                : mensagem("Resultado confirmado nos " + std::to_string(conjuntos_.size()) + " conjuntos",
-                           "Result confirmed against all " + std::to_string(conjuntos_.size()) + " datasets");
-    const auto proximidade = pontos >= 85
-        ? mensagem("Quase lá · ajuste fino (ordem, desempate, coluna ou caso de borda)",
-                   "Almost there · fine-tune ordering, tie-breakers, columns, or edge cases")
-        : pontos >= 60
-            ? mensagem("No caminho certo · revise filtros, duplicatas ou valores",
-                       "On the right track · refine filters, duplicates, or values")
-            : pontos >= 30
-                ? mensagem("Parcial · parte do formato já bate; revise junções ou agrupamento",
-                           "Partial match · review joins, filters, or grouping")
-                : mensagem("Ainda distante · confira as tabelas com /dados e as colunas pedidas",
-                           "Still far · inspect tables with /data and check the requested columns");
-    t.medidor = Medidor{pontos, t.venceu ? std::string(confirmado) : proximidade};
+    t.medidor = Medidor{pontos, textoDoMedidorConsulta(t.venceu, pontos, conjuntos_.size())};
     t.resultados.push_back(std::move(r));
     return t;
 }
@@ -416,6 +517,8 @@ Tentativa Laboratorio::checar() try {
         t.pendencias.push_back(mensagem("Execute a técnica da missão: ", "Use the technique for this mission: ") + listar(termos, ", ") + ".");
     }
     t.venceu = t.pendencias.empty();
+    preencherCriteriosChecagem(t, r, !missao_.passos.empty(), faltam.empty(),
+                               !missao_.termos.empty(), termos.empty());
     const int pontos = progresso({{65, falhasDeEstado, linha.size()},
                                   {25, faltam.size(), missao_.passos.size()},
                                   {10, termos.size(), missao_.termos.size()}}, 100).value_or(0);

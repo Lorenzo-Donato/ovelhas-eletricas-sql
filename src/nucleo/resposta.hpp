@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using Celula = std::optional<std::string>;
@@ -11,6 +12,8 @@ struct TabelaCatalogo {
     std::string nome;
     std::vector<std::string> colunas;
     char tipo = 'r'; // pg_class.relkind
+    std::vector<std::string> chavesPrimarias = {};
+    std::vector<std::pair<std::string, std::string>> chavesEstrangeiras = {}; // coluna -> tabela referenciada
 };
 
 struct Resultado {
@@ -34,6 +37,11 @@ struct Medidor {
     std::string criterio;
 };
 
+struct CriterioAvaliacao {
+    std::string nome;
+    bool ok = false;
+};
+
 struct Tentativa {
     std::vector<Resultado> resultados;
     std::vector<std::string> pendencias;
@@ -42,4 +50,5 @@ struct Tentativa {
     std::vector<std::string> alertas;
     bool venceu = false;
     std::optional<Medidor> medidor;
+    std::vector<CriterioAvaliacao> criterios;
 };

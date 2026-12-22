@@ -117,4 +117,24 @@ class ScreenAndInputTest {
         assertEquals(1, ctx.pagerPage)
         assertEquals(3, ctx.pagerTotal)
     }
+
+    @Test
+    fun v4SchemaWithPkFkAndFiveTiersParsesCleanly() {
+        val ctx = TerminalContextParser.parse(
+            listOf(
+                "A / Faísca · O terminal de Oito",
+                "Banco desta sala",
+                "  ovelhas(id [PK], nome, setor_id [FK->setores], carga)",
+                "  setores(id [PK], nome)",
+                "sql> ",
+            ),
+            EngineEvents.Snapshot(prompt = "sql"),
+        )
+        assertEquals(TerminalContextParser.ScreenMode.SQL, ctx.mode)
+        assertEquals("A / Faísca", ctx.roomBadge)
+        assertEquals(listOf("ovelhas", "setores"), ctx.tables)
+        assertEquals(listOf("id", "nome", "setor_id", "carga"), ctx.tableColumns["ovelhas"])
+        assertTrue(ChipCatalog.operators.any { it.label == "||" })
+        assertTrue(ChipCatalog.functions.any { it.label == "SUBSTRING(" })
+    }
 }

@@ -4,6 +4,25 @@ Todas as mudanças relevantes de **Ovelhas Elétricas Sonham com SQL?** ficam re
 
 ## [Não lançado]
 
+## [4.0.0] — 2026-12-21 (Sonhos Mais Profundos)
+
+### Campanha e Pedagogia (Desktop e Mobile)
+- **Expansão de 3 para 5 graus por sala (54 → 90 desafios de campanha):** cada uma das 18 salas agora oferece **Faísca (1)**, **Pulso (2)**, **Vigília (3)**, **Eco (4)** e **Aurora (5)**, somando **36 novos exercícios** bilíngues (PT/EN) — incluindo 14 adaptações inéditas inspiradas na curadoria pedagógica de exercícios clássicos (LENGTH, AVG/ROUND, JOIN com filtros, CASE, concatenação, porcentagem, SUBSTRING, média ponderada, SUM por categoria, agrupamento composto e bonificações) e 22 desafios de aprofundamento progressivo (`SELECT *`, projeção, `WHERE`, `IS NULL`, `LEFT JOIN`, granularidade de `GROUP BY`, `HAVING`, `DISTINCT`, precedência `AND/OR`, `ON CONFLICT`, transações, subconsultas, CTEs, `ROW_NUMBER`, `CREATE INDEX` e auto-junção).
+- **Prólogo opcional para iniciantes (*Antes do Primeiro Sonho*):** tutorial interativo de 10 passos curtos (acessível por `passos` / `steps` no menu e pulável a qualquer instante) cobrindo o que é um terminal, como executar comandos, tabelas/linhas/colunas, `/dados`, primeiro `SELECT`, escolha de colunas, leitura de resultados, correção de erros no PostgreSQL e primeira missão independente.
+- **Inspeção de dados liberada no Difícil e Pesadelo:** `/dados`, `/esquema`, `/tabelas` (`/relacoes`) agora funcionam em todas as dificuldades — investigar o banco faz parte do jogo, mantendo ocultos os conjuntos de validação internos, dicas, `/modelo` e Caderno SQL no Difícil/Pesadelo.
+- **Descoberta visual de tabelas e chaves:** ao entrar numa sala, o bloco *Banco desta sala* destaca automaticamente tabelas, colunas, chaves primárias (`[PK]`) e chaves estrangeiras (`[FK->tabela]`), acompanhado do lembrete permanente de `/dados`, `/esquema` e `/tabelas`.
+- **Feedback parcial explicável e contraexemplos:** abaixo da barra de progresso, tentativas incompletas agora exibem o checklist real do validador (`[ok]` / `[ x]` para Colunas e tipos, Linhas e filtros, Ordenação, Técnicas exigidas e Generalização). Quando uma consulta funciona apenas nos dados visíveis (como omitir `WHERE carga >= 80` na sala B), o validador apresenta um contraexemplo concreto com a divergência no conjunto oculto.
+- **Diagnóstico de granularidade em `GROUP BY`:** quando um `GROUP BY` excessivamente específico gera mais grupos do que o esperado, o motor exibe diagnóstico pedagógico perguntando o que cada linha do resultado deve representar; a Ficha 1 do Caderno SQL e as salas de agregação também reforçam esse conceito.
+- **Experiência de saves reformulada:** `[1] Continuar` em destaque no menu, criação explícita de nova jornada separada sem sobrescrever saves anteriores, lista de `Carregar jornada` exibindo dificuldade, sala/grau atual, progresso (`X/18 história · Y/90 sinais`) e data/hora da última sessão, e confirmação detalhada ao apagar um save.
+- **Compatibilidade total de saves (`ovelhas-15`):** saves antigos (`ovelhas-1` a `ovelhas-14`) continuam carregando intactos com migração automática para os 5 graus.
+- **Renderização limpa:** corrigidas quebras de linha `\n` exibidas literalmente nas mensagens de pendência do validador; fase de CTF preservada integralmente.
+
+### Android (`mobile-v4.0.0`)
+- Seletor tátil de 5 graus no mapa (`1 Faísca` a `5 Aurora` / `1 Spark` a `5 Dawn`) e folha de comandos atualizada com `passos` e `/tabelas`.
+- Parser de contexto atualizado para os cabeçalhos dos 5 graus, novas telas de prólogo/saves e assinaturas de esquema com `[PK]` e `[FK->tabela]`.
+- Novos chips táteis (`||`, `SUBSTRING(`, `/tabelas`) na bancada SQL para que todos os 90 desafios da 4.0 sejam jogáveis só com toques.
+- Atalhos rápidos do menu localizados em português e inglês.
+
 ## [3.2.1] — 2026-12-12
 
 ### Windows

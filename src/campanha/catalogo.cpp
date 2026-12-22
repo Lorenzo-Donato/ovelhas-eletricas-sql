@@ -20,8 +20,11 @@ void importar(Campanha& catalogo, int distrito, DistritoBase base,
     }
 }
 
-void instalarInvestigacoes(Campanha& catalogo, Idioma idioma) {
+void instalarCasosBilingues(Campanha& catalogo, Idioma idioma) {
     for (int sala = 0; sala < totalSalas; ++sala) {
+        for (auto grau : {Grau::faisca, Grau::pulso}) {
+            catalogo[sala][static_cast<int>(grau)] = praticaDaSala(sala, grau, idioma);
+        }
         if (const auto* caso = investigacao(sala, idioma)) {
             catalogo[sala][static_cast<int>(Grau::aurora)] = *caso;
         }
@@ -37,12 +40,12 @@ Campanha montar() {
     importar(catalogo, 4, subsoloBase(), subsoloExtras);
     importar(catalogo, 5, farolBase(), farolExtras);
     for (int sala = 0; sala < totalSalas; ++sala) {
-        for (int grau = 1; grau < totalGraus; ++grau) {
+        for (int grau = 1; grau < grausOriginais; ++grau) {
             catalogo[sala][grau].recompensa = recompensaPropria({sala, static_cast<Grau>(grau)}, false);
             catalogo[sala][grau].tema = temaProprio({sala, static_cast<Grau>(grau)}, false);
         }
     }
-    instalarInvestigacoes(catalogo, Idioma::portugues);
+    instalarCasosBilingues(catalogo, Idioma::portugues);
     return catalogo;
 }
 
@@ -104,8 +107,8 @@ const Missao& licao(LicaoId id) {
         };
         for (int i = 0; i < totalSalas; ++i) {
             const auto& distritoEn = distritosEn[i / salasPorDistrito];
-            for (int grau = 0; grau < totalGraus; ++grau) {
-                traduzirMissao(traducao[i][grau], distritoEn.textos[(i % salasPorDistrito) * totalGraus + grau],
+            for (int grau = 0; grau < grausOriginais; ++grau) {
+                traduzirMissao(traducao[i][grau], distritoEn.textos[(i % salasPorDistrito) * grausOriginais + grau],
                                distritoEn.aliases);
                 if (const auto propria = recompensaPropria({i, static_cast<Grau>(grau)}, true); !propria.empty()) {
                     traducao[i][grau].recompensa = propria;
@@ -115,15 +118,15 @@ const Missao& licao(LicaoId id) {
                 }
             }
         }
-        instalarInvestigacoes(traducao, Idioma::ingles);
+        instalarCasosBilingues(traducao, Idioma::ingles);
         return traducao;
     }();
     return ingles.at(id.sala).at(static_cast<int>(id.grau));
 }
 
 std::string_view nomeDoGrau(Grau grau) {
-    static constexpr std::array nomes{"Vigília", "Eco", "Aurora"};
-    static constexpr std::array nomesEn{"Vigil", "Echo", "Dawn"};
+    static constexpr std::array nomes{"Vigília", "Eco", "Aurora", "Faísca", "Pulso"};
+    static constexpr std::array nomesEn{"Vigil", "Echo", "Dawn", "Spark", "Pulse"};
     return texto(nomes.at(static_cast<int>(grau)), nomesEn.at(static_cast<int>(grau)));
 }
 

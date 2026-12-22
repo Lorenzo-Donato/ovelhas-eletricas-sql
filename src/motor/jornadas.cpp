@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <charconv>
+#include <chrono>
+#include <ctime>
 #include <fstream>
 #include <limits>
 #include <stdexcept>
@@ -53,6 +55,32 @@ void preservarIndiceCorrompido(const std::filesystem::path& indice, const std::f
             return;
         }
     }
+}
+
+std::string formatarUltimaSessao(const std::filesystem::path& caminho) {
+    std::error_code ec;
+    const auto tempo = std::filesystem::last_write_time(caminho, ec);
+    if (ec) {
+        return {};
+    }
+    const auto instante = std::chrono::time_point_cast<std::chrono::system_clock::duration>(
+        tempo - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now());
+    const std::time_t raw = std::chrono::system_clock::to_time_t(instante);
+    std::tm local{};
+#if defined(_WIN32)
+    if (localtime_s(&local, &raw) != 0) {
+        return {};
+    }
+#else
+    if (!localtime_r(&raw, &local)) {
+        return {};
+    }
+#endif
+    char buffer[32]{};
+    if (std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M", &local) == 0) {
+        return {};
+    }
+    return buffer;
 }
 }
 
@@ -133,6 +161,31 @@ std::vector<int> Jornadas::listar() const {
     }
     std::ranges::sort(numeros);
     return numeros;
+}
+
+std::vector<ResumoJornada> Jornadas::resumos() const {
+    std::vector<ResumoJornada> saida;
+    for (const int numero : listar()) {
+        const auto arquivo = numero == 1 ? principal_.caminho() : caminhoDe(numero);
+        ResumoJornada item;
+        item.numero = numero;
+        item.ativa = numero == numero_;
+        item.ultimaSessao = formatarUltimaSessao(arquivo);
+        try {
+            std::ifstream entrada(arquivo, std::ios::binary);
+            if (entrada) {
+                const auto j = lerJornada(entrada);
+                item.valida = true;
+                item.historia = j.historia();
+                item.sinais = j.sinais();
+                item.dificuldade = j.dificuldade;
+                item.selecao = j.selecao;
+            }
+        } catch (...) {
+        }
+        saida.push_back(std::move(item));
+    }
+    return saida;
 }
 
 std::filesystem::path Jornadas::pastaBase() const {

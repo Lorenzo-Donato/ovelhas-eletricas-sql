@@ -19,8 +19,8 @@ void atlas(const Partida& p) {
             std::cout << "\n  " << distrito(i / salasPorDistrito).nome << '\n';
         }
         std::cout << "  " << static_cast<char>('A' + i) << " [";
-        for (int g = 0; g < totalGraus; ++g) {
-            const LicaoId id{i, static_cast<Grau>(g)};
+        for (auto grau : ordemDosGraus) {
+            const LicaoId id{i, grau};
             std::cout << (p.jornada.resolveu(id) ? '+' : p.jornada.liberada(id) ? '>' : '.');
         }
         const auto& missao = licao({i, Grau::vigilia});
@@ -44,7 +44,7 @@ void atlas(const Partida& p) {
             std::cout << '\n';
         }
     }
-    std::cout << texto("\n  [Vigília Eco Aurora]  + concluído   > aberto   . fechado\n", "\n  [Vigil Echo Dawn]  + complete   > open   . locked\n");
+    std::cout << texto("\n  [Faísca Pulso Vigília Eco Aurora]  + concluído   > aberto   . fechado\n", "\n  [Spark Pulse Vigil Echo Dawn]  + complete   > open   . locked\n");
 }
 
 void desenharSala(const Partida& p, int sala) {
@@ -103,7 +103,7 @@ void desenhar(const Partida& p) {
               << " · " << licao(j.selecao).titulo << '\n'
               << (j.concluiuVigilia()
                       ? texto("  ir A 2 escolhe sala e grau · w/a/s/d andar · e entrar · ajuda\n", "  go A 2 picks room and tier · w/a/s/d move · e enter · help\n")
-                      : texto("  proxima segue a história · w/a/s/d andar · e entrar · 1/2/3 grau · ajuda\n", "  next follows the story · w/a/s/d move · e enter · 1/2/3 tier · help\n"));
+                      : texto("  proxima segue a história · w/a/s/d andar · e entrar · 1–5 grau · ajuda\n", "  next follows the story · w/a/s/d move · e enter · 1–5 tier · help\n"));
     const int d = posicao / salasPorDistrito;
     if (j.chefeLiberado(d) && !j.venceuChefe(d)) {
         std::cout << "  " << chefeDoDistrito(d).nome << " · " << j.etapasVencidas[d] << '/' << etapasPorChefe[d]
@@ -161,33 +161,33 @@ bool atalhoPara(Jornada& j, std::string_view cmd) {
     partes >> ir >> destino;
     partes >> nivel;
     if (destino.size() != 1 || destino[0] < 'a' || destino[0] >= 'a' + totalSalas
-        || (!nivel.empty() && (nivel.size() != 1 || nivel[0] < '1' || nivel[0] > '3')) || partes >> sobra) {
-        std::cout << texto("  Use ir seguido de uma letra de A a R e, opcionalmente, de 1 a 3.\n", "  Use go with a letter from A to R and an optional tier from 1 to 3.\n");
+        || (!nivel.empty() && (nivel.size() != 1 || nivel[0] < '1' || nivel[0] > '5')) || partes >> sobra) {
+        std::cout << texto("  Use ir seguido de uma letra de A a R e, opcionalmente, de 1 a 5.\n", "  Use go with a letter from A to R and an optional tier from 1 to 5.\n");
         return false;
     }
-    return selecionar(j, {destino[0] - 'a', nivel.empty() ? Grau::vigilia : static_cast<Grau>(nivel[0] - '1')});
+    return selecionar(j, {destino[0] - 'a', nivel.empty() ? Grau::vigilia : ordemDosGraus[nivel[0] - '1']});
 }
 
 void ajuda(bool dificil) {
     std::cout << texto("\n  w/a/s/d anda pelo mapa. e ou Enter abre a sala.\n"
-                       "  1 Vigília · 2 Eco · 3 Aurora (opcionais — você pode revisitar depois).\n"
+                       "  1 Faísca · 2 Pulso · 3 Vigília · 4 Eco · 5 Aurora (opcionais — você pode revisitar depois).\n"
                        "  proxima segue a história: abre a próxima sala, o chefe ou o lobo da vez.\n"
                        "  chefe abre o confronto do distrito selecionado.\n"
                        "  trilhas abre o hub do pós-jogo: queries, ctf, coliseu, pontes, genesis, cronos e o que mais você liberar.\n"
                        "  lobo caça o lobo disfarçado de ovelha, quando houver um solto.\n"
-                       "  ir A 2 seleciona o Eco da sala A; e entra nele.\n"
+                       "  ir A 4 seleciona o Eco da sala A; e entra nele.\n"
                        "  m redesenha o mapa. limpar limpa a tela. cena repete a arte do distrito. atlas lista as salas.\n"
                        "  criativo abre o Pasto Livre (bancada livre e desafios customizados).\n"
                        "  memorias revê as cenas dos distritos. revisao abre as revisões. estatisticas abre os números.\n"
                        "  modo vi ou modo emacs ajusta a edição de linha. epilogo volta ao rádio.\n"
                        "  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n",
                        "\n  w/a/s/d moves on the map. e or Enter opens the room.\n"
-                       "  1 Vigil · 2 Echo · 3 Dawn (optional — you can revisit them anytime).\n"
+                       "  1 Spark · 2 Pulse · 3 Vigil · 4 Echo · 5 Dawn (optional — you can revisit them anytime).\n"
                        "  next follows the story: it opens the next room, boss or wolf.\n"
                        "  boss enters the selected district's encounter.\n"
                        "  tracks opens the post-game hub: queries, ctf, colosseum, bridges, genesis, cronos and whatever else you unlock.\n"
                        "  wolf hunts the wolf disguised as a sheep, when one is loose.\n"
-                       "  go A 2 selects Echo in room A; e enters it.\n"
+                       "  go A 4 selects Echo in room A; e enters it.\n"
                        "  m redraws the map. clear clears the screen. scene replays district art. atlas lists rooms.\n"
                        "  creative opens Free Pasture (free SQL workbench and custom challenges).\n"
                        "  memories replays district scenes. review opens spaced reviews. stats shows your results.\n"
@@ -227,8 +227,8 @@ bool mover(Partida& p, std::string_view cmd) {
                            "  You are on the map. Press e (or Enter) to enter the room before running SQL or / commands.\n");
         return false;
     }
-    if (cmd == "1" || cmd == "2" || cmd == "3") {
-        return selecionar(j, {j.selecao.sala, static_cast<Grau>(cmd[0] - '1')});
+    if (cmd.size() == 1 && cmd[0] >= '1' && cmd[0] <= '5') {
+        return selecionar(j, {j.selecao.sala, ordemDosGraus[cmd[0] - '1']});
     }
     std::cout << texto("  Use ajuda para ver os comandos do mapa.\n", "  Type help for map commands.\n");
     return false;
@@ -257,8 +257,8 @@ std::optional<Cena> entrar(Partida& p) {
 std::optional<Cena> proxima(Partida& p) {
     auto& j = p.jornada;
     if (j.concluiuVigilia()) {
-        p.terminal.paragrafo(texto("A história da Vigília terminou. Daqui em diante você escolhe: Ecos e Auroras (ir A 2) ou uma das trilhas do pós-jogo (digite trilhas).",
-                                  "The Vigil story is over. From here on you choose: Echoes and Dawns (go A 2) or one of the post-game tracks (type tracks)."));
+        p.terminal.paragrafo(texto("A história da Vigília terminou. Daqui em diante você escolhe: Ecos e Auroras (ir A 4) ou uma das trilhas do pós-jogo (digite trilhas).",
+                                  "The Vigil story is over. From here on you choose: Echoes and Dawns (go A 4) or one of the post-game tracks (type tracks)."));
         return std::nullopt;
     }
     if (j.loboSolto()) {

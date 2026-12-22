@@ -11,7 +11,7 @@
 namespace {
 // O cursor avança para o próximo desafio; Enter no mapa não reabre a sala já concluída.
 void avancarCursor(Jornada& j, LicaoId id) {
-    const auto proximoGrau = static_cast<int>(id.grau) + 1;
+    const auto proximoGrau = numeroDoGrau(id.grau);
     if (fazParteDeExpansao(id.sala)) {
         const int proxima = id.sala + 1;
         if (fazParteDeExpansao(proxima) && fazParteDoCtf(proxima) == fazParteDoCtf(id.sala)
@@ -19,9 +19,12 @@ void avancarCursor(Jornada& j, LicaoId id) {
             j.selecao = {id.sala + 1, Grau::vigilia};
         }
     } else if (id.grau != Grau::vigilia && proximoGrau < totalGraus) {
-        j.selecao = {id.sala, static_cast<Grau>(proximoGrau)};
+        j.selecao = {id.sala, ordemDosGraus[proximoGrau]};
     } else if (id.grau == Grau::vigilia && j.historia() < totalSalas) {
         j.irParaProxima();
+        if (!j.chefeQueBloqueia() && !j.loboSolto()) {
+            j.selecao.grau = Grau::faisca;
+        }
     }
 }
 
@@ -89,20 +92,20 @@ void marcosDaCampanha(const Partida& p, LicaoId id) {
         p.terminal.paragrafo(texto("Abra guia no mapa para treinar UNION, INTERSECT e EXCEPT nas lições com prática do Caderno SQL.",
                                   "Open guide on the map to practice UNION, INTERSECT and EXCEPT in the SQL Notebook exercises."));
     }
-    if (const auto proximoGrau = static_cast<int>(id.grau) + 1; proximoGrau < totalGraus) {
-        std::cout << texto("  Grau ", "  ") << nomeDoGrau(static_cast<Grau>(proximoGrau)) << texto(" liberado nesta sala", " unlocked in this room")
+    if (const auto proximoGrau = numeroDoGrau(id.grau); proximoGrau < totalGraus) {
+        std::cout << texto("  Grau ", "  ") << nomeDoGrau(ordemDosGraus[proximoGrau]) << texto(" liberado nesta sala", " unlocked in this room")
                   << " · " << texto("ir ", "go ") << rotuloDaSala(id.sala) << ' ' << proximoGrau + 1 << ".\n";
     }
     // Fechar os Ecos ou as Auroras de um distrito abre um grau novo do chefe dele no coliseu.
     const int d = id.sala / salasPorDistrito;
     const int grauNovo = id.grau == Grau::eco ? 2 : 3;
-    if (id.grau != Grau::vigilia && j.stats(id).acertos == 1 && j.resolvidosNoDistrito(d, id.grau) == salasPorDistrito
+    if ((id.grau == Grau::eco || id.grau == Grau::aurora) && j.stats(id).acertos == 1 && j.resolvidosNoDistrito(d, id.grau) == salasPorDistrito
         && j.grauDoColiseuLiberado(d, grauNovo)) {
         p.terminal.pulso(mensagem("Coliseu: grau ", "Colosseum: rank ") + (grauNovo == 2 ? "II" : "III")
                          + mensagem(" liberado contra ", " unlocked against ") + std::string(chefeDoDistrito(d).nome));
     }
     if (j.sinais() == totalSalas * totalGraus) {
-        p.terminal.pulso(texto("O Farol já recebeu todos os 54 sinais.", "The Lighthouse has received all 54 campaign signals."));
+        p.terminal.pulso(texto("O Farol já recebeu todos os 90 sinais.", "The Lighthouse has received all 90 campaign signals."));
         p.terminal.paragrafo(texto("Oito passa o caderno para Nuvem. «Na próxima vigília, é você quem vai ouvir a primeira resposta.»", "Oito hands the logbook to Nuvem. “Next vigil, you'll hear the first answer.”"));
     }
 }

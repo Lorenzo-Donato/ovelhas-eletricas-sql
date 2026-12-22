@@ -124,8 +124,8 @@ internal class ContextDeck(
         }
         grid(container, opts, columns = 2)
         val quick = row(bottom = 0)
-        quick.addView(gridButton("📖 Caderno SQL", COLOR_CMD_CHIP, 1f) { host.send(if (c.isEnglish) "guide" else "guia") })
-        quick.addView(gridButton("🔁 Revisão", COLOR_AMBER, 1f) { host.send(if (c.isEnglish) "review" else "revisao") })
+        quick.addView(gridButton(if (c.isEnglish) "📖 SQL Notebook" else "📖 Caderno SQL", COLOR_CMD_CHIP, 1f) { host.send(if (c.isEnglish) "guide" else "guia") })
+        quick.addView(gridButton(if (c.isEnglish) "🔁 Review" else "🔁 Revisão", COLOR_AMBER, 1f) { host.send(if (c.isEnglish) "review" else "revisao") })
         quick.addView(gridButton("↵ Enter", COLOR_PHOSPHOR, 0.75f, last = true) { host.send("") })
         container.addView(quick)
     }
@@ -163,11 +163,18 @@ internal class ContextDeck(
         top.addView(primaryButton(if (en) "⚡ NEXT" else "⚡ PRÓXIMA", COLOR_PHOSPHOR, 1.25f) { host.send(if (en) "next" else "proxima") })
         top.addView(gridButton(if (en) "▶ ENTER" else "▶ ENTRAR", COLOR_TEXT_BRIGHT, 0.9f, last = true) { host.send("e") })
         actions.addView(top)
-        val tiers = row()
-        tiers.addView(gridButton(if (en) "1 Vigil" else "1 Vigília", COLOR_AMBER, 1f) { host.send("1") })
-        tiers.addView(gridButton(if (en) "2 Echo" else "2 Eco", COLOR_AMBER, 1f) { host.send("2") })
-        tiers.addView(gridButton(if (en) "3 Dawn" else "3 Aurora", COLOR_AMBER, 1f, last = true) { host.send("3") })
-        actions.addView(tiers)
+        val tiers = if (en) listOf("Spark", "Pulse", "Vigil", "Echo", "Dawn")
+                    else listOf("Faísca", "Pulso", "Vigília", "Eco", "Aurora")
+        for (group in tiers.withIndex().chunked(3)) {
+            val buttons = row()
+            for ((index, name) in group) {
+                val number = (index + 1).toString()
+                buttons.addView(gridButton("$number $name", COLOR_AMBER, 1f, last = index == group.last().index) {
+                    host.send(number)
+                })
+            }
+            actions.addView(buttons)
+        }
         actions.addView(mapShortcuts(c))
         return actions
     }

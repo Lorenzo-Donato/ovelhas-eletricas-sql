@@ -444,20 +444,20 @@ constexpr ComandoDaSala comandosDaSala[] = {
     {"/dados|/data", [](Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
         mostrarDados(p, b, argumento, true);
         return seguir();
-    }, false},
+    }, true},
     {"/esquema|/schema", [](Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
         mostrarDados(p, b, argumento, false);
         return seguir();
-    }, false},
-    {"/relacoes|/relações|/relations", [](Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
+    }, true},
+    {"/relacoes|/relações|/relations|/tabelas|/tables", [](Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
         if (argumento.empty()) {
             listarRelacoes(p, b.laboratorio().relacoes());
         } else {
-            p.terminal.paragrafo(texto("Use /relacoes para listar ou /esquema nome para inspecionar.",
-                                      "Use /relations to list or /schema name to inspect."));
+            p.terminal.paragrafo(texto("Use /tabelas (ou /relacoes) para listar ou /esquema nome para inspecionar.",
+                                      "Use /tables (or /relations) to list or /schema name to inspect."));
         }
         return seguir();
-    }, false},
+    }, true},
     {"/painel|/board", [](Partida& p, BancadaSql& b, std::string_view, std::string_view) {
         mostrarPainelDaBancada(p, b, nullptr, true);
         return seguir();

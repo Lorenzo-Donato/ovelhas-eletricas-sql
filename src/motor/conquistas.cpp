@@ -79,7 +79,7 @@ std::vector<Conquista> conquistas(const Jornada& j) {
         {texto("Aurora boreal", "Northern lights"),
          texto("Conclua as 18 Auroras.", "Clear all 18 Dawns."), resolvidosNoGrau(j, Grau::aurora), totalSalas},
         {texto("Distrito luminoso", "Lit district"),
-         texto("Conclua os nove desafios de um distrito.", "Clear all nine challenges in one district."),
+         texto("Conclua os 15 desafios de um distrito.", "Clear all 15 challenges in one district."),
          melhorDistrito(j), salasPorDistrito * totalGraus},
         {texto("Seis chefes", "Six bosses"),
          texto("Vença os seis chefes de distrito.", "Defeat all six district bosses."), j.chefesVencidos(), totalDistritos},

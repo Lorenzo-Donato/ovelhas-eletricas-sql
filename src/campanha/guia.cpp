@@ -218,6 +218,7 @@ ORDER BY reading_id;)SQL"
     static constexpr std::array<FichaSql, exemplosPt.size()> pt{{
         {"WHERE e HAVING · filtrar linhas antes e grupos depois",
          "A relação nomeada ovelhas(nome, setor, acordada), criada pelo WITH só durante esta instrução, lista quatro animais: dois acordados no Norte (Oito e Pixel) e dois no Sul (Nuvem dormindo e Duna acordada). "
+         "Antes de escrever GROUP BY, faça a pergunta de granularidade: cada linha do seu resultado deve representar o quê? Uma ovelha, um setor ou uma combinação dos dois? Colocar uma coluna específica demais (como o id da ovelha) no GROUP BY separa um mesmo setor em vários grupos individuais. "
          "O PostgreSQL executa nesta ordem: FROM lê a relação, WHERE filtra linha por linha ANTES de agrupar (aqui descarta Nuvem), GROUP BY reúne as linhas restantes por setor e HAVING filtra grupos prontos usando agregações como COUNT(*). "
          "Por isso WHERE COUNT(*) >= 2 é um uso inválido de função de agregação nessa cláusula: a contagem só existe depois do GROUP BY. Ao rodar com r, apenas o setor Norte (2 acordadas) sobrevive.",
          exemplosPt[0]},
@@ -268,6 +269,7 @@ ORDER BY reading_id;)SQL"
     static constexpr std::array<FichaSql, exemplosEn.size()> en{{
         {"WHERE and HAVING · filter rows first, groups after",
          "The named relation sheep(name, sector, awake), created by WITH only for this statement, lists four animals: two awake in North (Oito and Pixel) and two in South (Nuvem asleep, Duna awake). "
+         "Before writing GROUP BY, ask the granularity question: what should each output row represent—one sheep, one sector, or a pair of both? Putting an overly specific column (like a sheep id) in GROUP BY splits one sector into individual rows again. "
          "PostgreSQL runs clauses in this order: FROM reads the relation, WHERE filters individual rows BEFORE grouping (dropping Nuvem), GROUP BY buckets remaining rows by sector, and HAVING filters finished groups using aggregates like COUNT(*). "
          "That is why WHERE COUNT(*) >= 2 is an invalid use of an aggregate function inside WHERE: the count only exists after GROUP BY. Running r returns only North (2 awake).",
          exemplosEn[0]},

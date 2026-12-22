@@ -133,8 +133,8 @@ void instrucoes(const Terminal& terminal, const Missao& missao) {
                 "  Submit one read-only query at a time. It is checked automatically.\n")
         : texto("  Execute o SQL e use /checar para validar.\n",
                 "  Run your SQL and use /check to validate.\n"));
-    terminal.paragrafo(texto("Para olhar os dados, use SELECT * FROM tabela; para ver as colunas, consulte information_schema.columns com WHERE table_schema = current_schema().",
-                             "To look at the data, use SELECT * FROM table; to list columns, query information_schema.columns WHERE table_schema = current_schema()."), 2);
+    terminal.paragrafo(texto("/tabelas lista as tabelas. /esquema nome mostra colunas e chaves. /dados nome mostra registros.",
+                             "/tables lists tables. /schema name shows columns and keys. /data name shows rows."), 2);
 }
 
 void requisitos(const Missao& missao) {
@@ -181,16 +181,45 @@ void ajudaDaSala(const Partida& p, const Missao& missao, bool breve) {
                            "  /talk speaks to the character. /help lists the controls.\n");
         return;
     }
-    std::cout << texto("  /conversar repete a fala. /licao repete o objetivo.\n"
+    std::cout << texto("  /tabelas (/relacoes) lista as tabelas. /esquema nome mostra colunas e chaves.\n"
+                       "  /dados nome mostra registros; /dados tudo mostra todas as tabelas.\n"
+                       "  /conversar repete a fala. /licao repete o objetivo.\n"
                        "  /mais pagina resultados longos. /expandir (/x) alterna grade e visão vertical.\n"
                        "  /reiniciar restaura o banco da sala.\n"
                        "  /salvar grava a sessão. /voltar retorna ao mapa. /menu volta à estação. /sair encerra.\n"
                        "  ↑↓ percorre o histórico. Ctrl-C limpa a linha. /modo vi ou /modo emacs muda a edição.\n",
+                       "  /tables (/relations) lists tables. /schema name shows columns and keys.\n"
+                       "  /data name shows rows; /data all shows every table.\n"
                        "  /talk repeats the dialogue. /lesson repeats the objective.\n"
                        "  /more pages through long results. /expand (/x) toggles grid and vertical views.\n"
                        "  /reset restores the room database.\n"
                        "  /save records the session. /back returns to the map. /menu returns to the station. /quit exits.\n"
                        "  ↑↓ recalls history. Ctrl-C clears the line. /mode vi or /mode emacs changes line editing.\n");
+}
+
+void mostrarEsquemaDaSala(const Terminal& t, const std::vector<TabelaCatalogo>& catalogo) {
+    if (catalogo.empty()) {
+        return;
+    }
+    std::cout << '\n' << t.cor(texto("Banco desta sala", "Room schema"), "1;96") << '\n';
+    for (const auto& tabela : catalogo) {
+        std::cout << "  " << t.cor(limpo(tabela.nome), "1;96") << '(';
+        for (std::size_t i = 0; i < tabela.colunas.size(); ++i) {
+            const auto& col = tabela.colunas[i];
+            const bool pk = std::ranges::find(tabela.chavesPrimarias, col) != tabela.chavesPrimarias.end();
+            const auto fk = std::ranges::find(tabela.chavesEstrangeiras, col, &std::pair<std::string, std::string>::first);
+            std::cout << (i ? ", " : "") << t.cor(limpo(col), pk ? "1;93" : "97");
+            if (pk) {
+                std::cout << t.cor(" [PK]", "93");
+            }
+            if (fk != tabela.chavesEstrangeiras.end()) {
+                std::cout << t.cor(" [FK->" + limpo(fk->second) + "]", "95");
+            }
+        }
+        std::cout << ")\n";
+    }
+    std::cout << t.cor(texto("  Inspecione: /dados <tabela> · /esquema <tabela> · /tabelas\n",
+                             "  Inspect: /data <table> · /schema <table> · /tables\n"), "2");
 }
 
 void apresentarSala(const Partida& p, BancadaSql& b, std::string_view titulo) {
@@ -217,6 +246,8 @@ void apresentarSala(const Partida& p, BancadaSql& b, std::string_view titulo) {
     t.paragrafo(m.objetivo);
     if (!titulo.empty()) {
         std::cout << '\n' << m.dados << '\n';
+    } else if (!fazParteDeExpansao(id.sala)) {
+        mostrarEsquemaDaSala(t, b.laboratorio().catalogo());
     }
     if (p.semAjudas()) {
         requisitos(m);

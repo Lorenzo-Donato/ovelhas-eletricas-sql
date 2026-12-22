@@ -27,7 +27,7 @@ DistritoBase pastoBase() {
         "ovelhas(id, nome, setor_id, carga, sonho, acordada)",
         "Use carga >= 80. Separe os dois critérios de ordenação com uma vírgula. ASC é a ordem crescente padrão.",
         "SELECT nome, carga FROM ovelhas\nWHERE carga >= 80\nORDER BY carga DESC, nome ASC\nLIMIT 2;",
-        rebanho, outroRebanho, "",
+        rebanho, std::string(outroRebanho) + "UPDATE ovelhas SET carga = CASE WHEN id = 2 THEN 80 ELSE 79 END;", "",
         "Duna cruza a ponte. Um segundo par de pegadas aparece na fuligem.",
         true, true, {"WHERE", "ORDER BY", "LIMIT"}, {},
         Preencher{{"SELECT nome, carga FROM ovelhas\nWHERE ", "\nORDER BY ", "\nLIMIT ", ";"}, {"condição", "ordenação", "limite"}}
