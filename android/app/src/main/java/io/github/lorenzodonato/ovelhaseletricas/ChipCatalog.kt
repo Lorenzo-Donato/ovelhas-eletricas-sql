@@ -181,6 +181,7 @@ internal object ChipCatalog {
             ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true),
             ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true),
             ChipSpec("/tabelas", "/tabelas", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/etapas", "/etapas", COLOR_FUNC_CHIP, immediate = true),
             ChipSpec("/dica", "/dica", COLOR_AMBER, immediate = true),
             ChipSpec("/checar", "/checar", COLOR_PHOSPHOR, immediate = true),
             ChipSpec("/explicacao", "/explicacao", COLOR_FUNC_CHIP, immediate = true),

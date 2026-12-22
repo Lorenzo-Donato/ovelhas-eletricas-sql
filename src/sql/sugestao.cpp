@@ -115,8 +115,9 @@ std::string sugerirNome(std::string_view erro, std::string_view codigo,
             return dica;
         }
     }
-    // O PostgreSQL já sugere colunas parecidas na linha HINT; não repetimos o palpite.
-    if (erro.find("HINT:") != erro.npos) {
+    // Em inglês o PostgreSQL já sugere colunas parecidas na linha HINT; em português
+    // traduzimos o palpite para evitar que a dica fique escondida em inglês.
+    if (erro.find("HINT:") != erro.npos && idiomaAtual() != Idioma::portugues) {
         return {};
     }
     const auto* melhor = maisParecido(minusculo, candidatos);

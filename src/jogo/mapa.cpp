@@ -98,12 +98,14 @@ void desenhar(const Partida& p) {
         }
     }
     std::cout << "  " << j.historia() << '/' << totalSalas << texto(" história · ", " story · ")
-              << j.sinais() << '/' << totalSalas * totalGraus << texto(" desafios\n", " challenges\n")
+              << j.sinais() << '/' << totalSalas * totalGraus << texto(" desafios", " challenges")
+              << " · " << p.terminal.cor(mensagem("postes acesos ", "lit lamps ") + std::to_string(j.historia()) + '/' + std::to_string(totalSalas), "93")
+              << '\n'
               << "  " << static_cast<char>('A' + posicao) << " / " << nomeDoGrau(j.selecao.grau)
               << " · " << licao(j.selecao).titulo << '\n'
               << (j.concluiuVigilia()
-                      ? texto("  ir A 2 escolhe sala e grau · w/a/s/d andar · e entrar · ajuda\n", "  go A 2 picks room and tier · w/a/s/d move · e enter · help\n")
-                      : texto("  proxima segue a história · w/a/s/d andar · e entrar · 1–5 grau · ajuda\n", "  next follows the story · w/a/s/d move · e enter · 1–5 tier · help\n"));
+                      ? texto("  ir A 2 escolhe sala e grau · w/a/s/d andar · e entrar · explorar · ajuda\n", "  go A 2 picks room and tier · w/a/s/d move · e enter · explore · help\n")
+                      : texto("  proxima segue a história · w/a/s/d andar · e entrar · 1–5 grau · explorar · ajuda\n", "  next follows the story · w/a/s/d move · e enter · 1–5 tier · explore · help\n"));
     const int d = posicao / salasPorDistrito;
     if (j.chefeLiberado(d) && !j.venceuChefe(d)) {
         std::cout << "  " << chefeDoDistrito(d).nome << " · " << j.etapasVencidas[d] << '/' << etapasPorChefe[d]
@@ -178,6 +180,7 @@ void ajuda(bool dificil) {
                        "  ir A 4 seleciona o Eco da sala A; e entra nele.\n"
                        "  m redesenha o mapa. limpar limpa a tela. cena repete a arte do distrito. atlas lista as salas.\n"
                        "  criativo abre o Pasto Livre (bancada livre e desafios customizados).\n"
+                       "  explorar abre contratos opcionais e segredos das ovelhas fora da trilha principal.\n"
                        "  memorias revê as cenas dos distritos. revisao abre as revisões. estatisticas abre os números.\n"
                        "  modo vi ou modo emacs ajusta a edição de linha. epilogo volta ao rádio.\n"
                        "  salvar grava a jornada. menu volta à estação. sair encerra o jogo.\n",
@@ -190,6 +193,7 @@ void ajuda(bool dificil) {
                        "  go A 4 selects Echo in room A; e enters it.\n"
                        "  m redraws the map. clear clears the screen. scene replays district art. atlas lists rooms.\n"
                        "  creative opens Free Pasture (free SQL workbench and custom challenges).\n"
+                       "  explore opens optional contracts and sheep secrets off the main path.\n"
                        "  memories replays district scenes. review opens spaced reviews. stats shows your results.\n"
                        "  mode vi or mode emacs changes line editing. epilogue returns to the radio.\n"
                        "  save records your journey. menu goes to the station. quit exits.\n");
@@ -286,6 +290,11 @@ constexpr ComandoDeCena comandosDoMapa[] = {
     {"apoteose|apotheosis", abrirApoteose},
     {"devorador|devourer", abrirDevorador},
     {"criativo|livre|creative|sandbox", abrirPastoLivre},
+    {"explorar|ronda|contratos|explore|contracts", [](Partida& p) -> std::optional<Cena> {
+        explorarPasto(p);
+        desenhar(p);
+        return std::nullopt;
+    }},
     {"limpar|/limpar|clear|/clear", [](Partida& p) -> std::optional<Cena> {
         p.terminal.limpar();
         desenhar(p);

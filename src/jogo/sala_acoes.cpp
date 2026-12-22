@@ -6,6 +6,7 @@
 #include "i18n/idioma.hpp"
 
 #include "sql/estrategias.hpp"
+#include "sql/etapas.hpp"
 #include "sql/tokenizacao.hpp"
 #include "terminal/editor.hpp"
 #include "terminal/resultado.hpp"
@@ -61,7 +62,7 @@ void listarRelacoes(Partida& p, const std::vector<TabelaCatalogo>& relacoes) {
                               "Use /data name to see a relation's structure and a sample."), 2);
 }
 
-void exibirRelacao(Partida& p, Laboratorio& lab, const TabelaCatalogo& relacao, bool estrutura, bool amostra) {
+void exibirRelacao(Partida& p, Laboratorio& lab, const TabelaCatalogo& relacao, bool estrutura, bool amostra, std::size_t pagina = 1) {
     OpcoesGrade opcoes;
     opcoes.expandido = p.modoExpandido;
     std::cout << '\n';
@@ -74,7 +75,7 @@ void exibirRelacao(Partida& p, Laboratorio& lab, const TabelaCatalogo& relacao, 
         }
     }
     if (amostra) {
-        const auto r = lab.amostra(relacao.nome);
+        const auto r = lab.amostra(relacao.nome, pagina);
         if (!r.comando.empty()) {
             std::cout << '\n' << limpo(r.comando) << '\n';
         }
@@ -82,20 +83,36 @@ void exibirRelacao(Partida& p, Laboratorio& lab, const TabelaCatalogo& relacao, 
     }
 }
 
+std::pair<std::string_view, std::size_t> separarRelacaoEPagina(std::string_view argumento) {
+    const auto espaco = argumento.find_first_of(" \t");
+    if (espaco == argumento.npos) {
+        return {argumento, 1};
+    }
+    const auto nome = argumento.substr(0, espaco);
+    const auto resto = aparar(argumento.substr(espaco + 1));
+    std::size_t pagina = 1;
+    const auto conv = std::from_chars(resto.data(), resto.data() + resto.size(), pagina);
+    if (conv.ec != std::errc{} || conv.ptr != resto.data() + resto.size() || pagina == 0) {
+        return {argumento, 1};
+    }
+    return {nome, pagina};
+}
+
 void mostrarDados(Partida& p, BancadaSql& b, std::string_view argumento, bool amostrar) {
     auto& lab = b.laboratorio();
     const auto relacoes = lab.relacoes();
-    const auto normalizado = minusculas(std::string(argumento));
+    const auto [alvo, pagina] = amostrar ? separarRelacaoEPagina(argumento) : std::pair{argumento, std::size_t{1}};
+    const auto normalizado = minusculas(std::string(alvo));
     const bool tudo = normalizado == "tudo" || normalizado == "all";
-    if (!argumento.empty() && !tudo) {
-        auto relacao = std::ranges::find(relacoes, argumento, &TabelaCatalogo::nome);
+    if (!alvo.empty() && !tudo) {
+        auto relacao = std::ranges::find(relacoes, alvo, &TabelaCatalogo::nome);
         if (relacao == relacoes.end()) {
             relacao = std::ranges::find(relacoes, normalizado, &TabelaCatalogo::nome);
         }
         if (relacao != relacoes.end()) {
-            exibirRelacao(p, lab, *relacao, true, amostrar);
+            exibirRelacao(p, lab, *relacao, pagina == 1, amostrar, pagina);
         } else {
-            p.terminal.paragrafo(mensagem("Relação desconhecida nesta bancada: ", "Unknown relation in this workbench: ") + limpo(argumento));
+            p.terminal.paragrafo(mensagem("Relação desconhecida nesta bancada: ", "Unknown relation in this workbench: ") + limpo(alvo));
             listarRelacoes(p, relacoes);
         }
         return;
@@ -113,6 +130,62 @@ void mostrarDados(Partida& p, BancadaSql& b, std::string_view argumento, bool am
             exibirRelacao(p, lab, relacao, !amostrar, amostrar);
         }
     }
+}
+
+FluxoSala mostrarEtapas(Partida& p, BancadaSql& b, std::string_view argumento, std::string_view) {
+    const std::string sql = argumento.empty() ? b.rascunho().ultimoEnvio : std::string(argumento);
+    if (sql.empty()) {
+        p.terminal.paragrafo(texto("Envie uma consulta primeiro (ou digite /etapas SELECT ...) para inspecionar as etapas intermediárias.",
+                                   "Run a query first (or type /steps SELECT ...) to inspect intermediate stages."));
+        return FluxoSala::seguir;
+    }
+    const auto etapas = analisarEtapasSql(sql);
+    if (!etapas.valida()) {
+        p.terminal.paragrafo(texto("Use /etapas com uma consulta SELECT ... FROM ... para ver o fluxo lógico passo a passo.",
+                                   "Use /steps with a SELECT ... FROM ... query to inspect the logical evaluation pipeline."));
+        return FluxoSala::seguir;
+    }
+    p.terminal.titulo(texto("Etapas lógicas da consulta", "Logical query stages"));
+    std::cout << "  1. FROM / JOIN: " << limpo(etapas.fromTrecho) << '\n';
+    if (!etapas.whereTrecho.empty()) {
+        std::cout << "  2. WHERE: " << limpo(etapas.whereTrecho) << '\n';
+    }
+    if (!etapas.groupByTrecho.empty()) {
+        std::cout << "  3. GROUP BY: " << limpo(etapas.groupByTrecho) << '\n';
+        p.terminal.paragrafo(texto("Granularidade: cada linha após o GROUP BY representa uma combinação única de (" + etapas.groupByTrecho + "). É exatamente essa a unidade pedida?",
+                                   "Granularity: each row after GROUP BY represents one unique combination of (" + etapas.groupByTrecho + "). Is that the unit requested?"), 4);
+    }
+    if (!etapas.havingTrecho.empty()) {
+        std::cout << "  4. HAVING: " << limpo(etapas.havingTrecho) << '\n';
+    }
+    if (!etapas.orderByTrecho.empty()) {
+        std::cout << "  5. ORDER BY: " << limpo(etapas.orderByTrecho) << '\n';
+    }
+    if (!etapas.limitTrecho.empty()) {
+        std::cout << "  6. LIMIT: " << limpo(etapas.limitTrecho) << '\n';
+    }
+    const auto previa = b.laboratorio().previaConsulta(etapas.sqlPreAgrupamento());
+    if (previa.erro.empty() && !previa.colunas.empty()) {
+        std::cout << '\n' << p.terminal.cor(texto("Prévia intermediária (linhas antes de agrupar/projetar, até 6):",
+                                                  "Intermediate preview (rows before grouping/projection, up to 6):"), "1;96") << '\n';
+        OpcoesGrade opcoes;
+        opcoes.expandido = p.modoExpandido;
+        tabela(p.terminal, previa, opcoes);
+    }
+    return FluxoSala::seguir;
+}
+
+bool bloquearDicaPorDificuldade(Partida& p, BancadaSql& b) {
+    if (p.dificuldade() == Dificuldade::pesadelo) {
+        avisarSemAjuda(p);
+        return true;
+    }
+    if (p.dificuldade() == Dificuldade::dificil && b.estatistica().dicas >= 1) {
+        p.terminal.paragrafo(texto("No modo Difícil há apenas 1 dica conceitual por sala. Use /dados, /esquema ou /guia para investigar.",
+                                   "Hard mode allows only 1 conceptual hint per room. Use /data, /schema, or /guide to investigate."));
+        return true;
+    }
+    return false;
 }
 
 using ComandoDaSala = Comando<FluxoSala, Partida&, BancadaSql&, std::string_view, std::string_view>;
@@ -391,8 +464,11 @@ constexpr ComandoDaSala comandosDaSala[] = {
     {"/guia|/guide", [](Partida& p, BancadaSql&, std::string_view argumento, std::string_view) {
         guiaSql(p, argumento);
         return seguir();
-    }, false},
-    {"/dica|/hint", dica, false},
+    }, true},
+    {"/dica|/hint", [](Partida& p, BancadaSql& b, std::string_view arg, std::string_view tit) {
+        return bloquearDicaPorDificuldade(p, b) ? seguir() : dica(p, b, arg, tit);
+    }, true},
+    {"/etapas|/steps|/passo", mostrarEtapas, false},
     {"/modelo|/solution", [](Partida& p, BancadaSql& b, std::string_view, std::string_view) {
         mostrarModelo(p, b.missao());
         return seguir();

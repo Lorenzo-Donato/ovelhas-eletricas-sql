@@ -240,10 +240,6 @@ const FichaSql* buscarFichas(const Partida& p, std::span<const FichaSql> fichas,
 }
 
 void guiaSql(Partida& p, std::string_view inicial) {
-    if (p.semAjudas()) {
-        avisarSemAjuda(p);
-        return;
-    }
     const auto fichas = fichasSql();
     const auto praticas = fichasDePraticaSql();
     const FichaSql* aberta = nullptr;

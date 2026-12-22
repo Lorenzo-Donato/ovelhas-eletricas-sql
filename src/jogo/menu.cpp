@@ -125,12 +125,12 @@ Cena continuar(Partida& p) {
 std::optional<Dificuldade> escolherDificuldade(Terminal& terminal) {
     terminal.titulo(texto("Dificuldade da jornada", "Journey difficulty"));
     std::cout << "  [1] " << nomeDaDificuldade(Dificuldade::normal)
-              << texto(" · com ajudas, dicas, /dados e Caderno SQL\n", " · with help, hints, /data and SQL Notebook\n")
+              << texto(" · ajudas completas, dicas progressivas, /dados e Caderno SQL\n", " · full help, progressive hints, /data and SQL Notebook\n")
               << "  [2] " << nomeDaDificuldade(Dificuldade::dificil)
-              << texto(" · /dados e /esquema liberados · sem dicas nem modelo\n", " · /data and /schema enabled · no hints or reference query\n")
+              << texto(" · /dados, /esquema e Caderno SQL · 1 dica conceitual · sem modelo\n", " · /data, /schema and SQL Notebook · 1 conceptual hint · no reference query\n")
               << "  [3] " << nomeDaDificuldade(Dificuldade::pesadelo)
-              << texto(" · /dados liberado · sem dicas e dados procedurais\n",
-                       " · /data enabled · no hints and procedural query datasets\n");
+              << texto(" · /dados e Caderno SQL · sem dicas e dados procedurais\n",
+                       " · /data and SQL Notebook · no hints and procedural query datasets\n");
     while (const auto linha = terminal.ler(texto("  Enter para Normal ou voltar > ", "  Enter for Normal, or back > "), Canal::campo)) {
         const auto cmd = minusculas(aparar(*linha));
         if (cmd.empty() || cmd == "1" || cmd == "normal") {
@@ -312,9 +312,7 @@ Cena menu(Partida& p) {
             std::cout << p.terminal.cor(texto("  Primeira vez com terminal ou SQL? Digite passos para o tutorial Antes do Primeiro Sonho.\n",
                                               "  New to terminals or SQL? Type steps for the Before the First Dream tutorial.\n"), "96");
         }
-        if (!p.semAjudas()) {
-            std::cout << texto("  guia abre o Caderno SQL.\n", "  guide opens the SQL Notebook.\n");
-        }
+        std::cout << texto("  guia abre o Caderno SQL.\n", "  guide opens the SQL Notebook.\n");
         if (p.saves.atual().existe()) {
             std::cout << texto("  revisao abre a revisão espaçada.\n", "  review opens spaced review.\n");
         }

@@ -160,6 +160,13 @@ FluxoSala aposTentativa(Partida& p, const Tentativa& tentativa) {
     return FluxoSala::seguir;
 }
 
+void mostrarCriteriosParciais(const Terminal& t, const Tentativa& tentativa) {
+    for (const auto& item : tentativa.criterios) {
+        const auto marca = item.ok ? t.cor("[ok]", "1;92") : t.cor("[ x]", "1;93");
+        std::cout << "    " << marca << ' ' << limpo(item.nome) << '\n';
+    }
+}
+
 void naoValidou() {
     std::cout << texto("  Objetivo ainda não validado.\n", "  Objective not yet met.\n");
 }
@@ -256,6 +263,23 @@ void apresentarSala(const Partida& p, BancadaSql& b, std::string_view titulo) {
     ajudaDaSala(p, m, true);
 }
 
+void mostrarFeedbackSemAjudas(const Partida& p, const BancadaSql& b, const Tentativa& tentativa, const OpcoesGrade& opcoes) {
+    for (const auto& resultado : tentativa.resultados) {
+        tabela(p.terminal, resultado, opcoes);
+    }
+    if (tentativa.resultados.empty() && !tentativa.pendencias.empty()) {
+        std::cout << texto("  Nenhuma instrução executada.\n", "  No statement executed.\n");
+        return;
+    }
+    if (b.missao().consulta && !tentativa.venceu && !tentativa.resultados.empty()
+        && std::ranges::none_of(tentativa.resultados, [](const auto& r) { return !r.erro.empty(); })) {
+        if (p.dificuldade() == Dificuldade::dificil && !tentativa.criterios.empty()) {
+            mostrarCriteriosParciais(p.terminal, tentativa);
+        }
+        naoValidou();
+    }
+}
+
 FluxoSala mostrarEnvio(Partida& p, BancadaSql& b, const Tentativa& tentativa) {
     for (auto it = tentativa.resultados.rbegin(); it != tentativa.resultados.rend(); ++it) {
         if (it->erro.empty() && !it->colunas.empty()
@@ -272,15 +296,7 @@ FluxoSala mostrarEnvio(Partida& p, BancadaSql& b, const Tentativa& tentativa) {
         mostrarTentativa(p.terminal, tentativa, opcoes);
         mostrarPainelDaBancada(p, b, &tentativa);
     } else {
-        for (const auto& resultado : tentativa.resultados) {
-            tabela(p.terminal, resultado, opcoes);
-        }
-        if (tentativa.resultados.empty() && !tentativa.pendencias.empty()) {
-            std::cout << texto("  Nenhuma instrução executada.\n", "  No statement executed.\n");
-        } else if (b.missao().consulta && !tentativa.venceu && !tentativa.resultados.empty()
-                   && std::ranges::none_of(tentativa.resultados, [](const auto& r) { return !r.erro.empty(); })) {
-            naoValidou();
-        }
+        mostrarFeedbackSemAjudas(p, b, tentativa, opcoes);
     }
     return aposTentativa(p, tentativa);
 }
@@ -291,6 +307,9 @@ FluxoSala mostrarChecagem(Partida& p, const Missao& missao, const Tentativa& ten
     } else if (missao.consulta) {
         instrucoes(p.terminal, missao);
     } else if (!tentativa.venceu) {
+        if (p.dificuldade() == Dificuldade::dificil && !tentativa.criterios.empty()) {
+            mostrarCriteriosParciais(p.terminal, tentativa);
+        }
         naoValidou();
     }
     return aposTentativa(p, tentativa);

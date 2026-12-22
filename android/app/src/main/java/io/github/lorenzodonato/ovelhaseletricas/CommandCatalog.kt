@@ -29,6 +29,7 @@ internal object CommandCatalog {
             add("queries" to "Ovelhas Elétricas QUERIES")
             add("ctf" to "Ovelhas Elétricas Security / CTF")
             add("criativo" to "Pasto Livre · Modo Criativo (bancada + desafios custom)")
+            add("explorar" to "Exploração do Pasto · contratos opcionais e segredos das ovelhas")
             add("limpar" to "Limpar a tela mantendo o mapa")
             add("cena" to "Repetir a arte do distrito atual")
             add("guia" to "Caderno SQL + [B] Boas Práticas SQL")
@@ -60,6 +61,7 @@ internal object CommandCatalog {
             "/dados" to "Ver tabelas e amostra de linhas da sala",
             "/esquema" to "Ver colunas, tipos e chaves das tabelas",
             "/tabelas" to "Listar tabelas e views disponíveis nesta sala",
+            "/etapas" to "Ver etapas intermediárias da consulta (FROM → WHERE → GROUP BY)",
             "/expandir" to "Alternar tabelas em fichas verticais (ideal no celular)",
             "/dica" to "Pedir dica progressiva (modo Normal)",
             "/checar" to "Validar o estado da bancada (DDL/DML/índices)",

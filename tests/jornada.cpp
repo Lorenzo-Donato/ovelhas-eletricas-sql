@@ -11,6 +11,7 @@
 #include "i18n/idioma.hpp"
 #include "sql/desempenho.hpp"
 #include "sql/estrategias.hpp"
+#include "sql/etapas.hpp"
 #include "sql/linhas.hpp"
 #include "nucleo/limites.hpp"
 #include "sql/sugestao.hpp"
@@ -382,6 +383,14 @@ void ajudasDeAprendizado() {
              "Sugerir a coluna mais parecida.");
     conferir(sugerirNome("ERROR:  column o.nomee does not exist", "42703", tabelas, colunas) == "Você quis dizer nome?",
              "Sugerir a coluna mesmo com apelido.");
+    conferir(sugerirNome("ERROR:  column \"setores_id\" does not exist\nHINT:  Perhaps you meant to reference the column \"o.setor_id\".",
+                         "42703", tabelas, {"setor_id", "nome"}) == "Você quis dizer setor_id?",
+             "Em português, sugerir a coluna mesmo quando o PostgreSQL emite HINT em inglês.");
+    const auto etapas = analisarEtapasSql("SELECT setor_id, COUNT(*) FROM ovelhas WHERE acordada GROUP BY setor_id HAVING COUNT(*) >= 2 ORDER BY setor_id LIMIT 5;");
+    conferir(etapas.valida() && etapas.fromTrecho == "ovelhas" && etapas.whereTrecho == "acordada"
+                 && etapas.groupByTrecho == "setor_id" && etapas.havingTrecho == "COUNT(*) >= 2"
+                 && etapas.sqlPreAgrupamento() == "SELECT * FROM ovelhas WHERE acordada LIMIT 6;",
+             "analisarEtapasSql deve extrair cláusulas principais e gerar prévia pré-agrupamento.");
     conferir(sugerirNome("ERROR:  relation \"sheep\" does not exist", "42P01", tabelas, colunas)
                  == "No modo português, sheep se chama ovelhas.", "Avisar do nome no outro idioma.");
     conferir(sugerirNome("ERROR:  relation \"zebra\" does not exist", "42P01", tabelas, colunas).empty(),

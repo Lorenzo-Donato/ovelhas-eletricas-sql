@@ -111,22 +111,67 @@ int validarArquivoDesafioCli(const std::filesystem::path& caminho) {
         return 1;
     }
 }
+
+int executarDiagnostico(const std::string& conexao, const std::string& caminhoSave) {
+    std::cout << texto("Diagnóstico · Ovelhas Elétricas Sonham com SQL? ", "Diagnostics · Do Electric Sheep Dream in SQL? ")
+              << OVE_VERSAO << '\n';
+    std::cout << "  [ok] " << texto("Idioma: ", "Language: ")
+              << (idiomaAtual() == Idioma::ingles ? "en" : "pt") << '\n';
+    const auto pastaSave = std::filesystem::path(caminhoSave).parent_path();
+    const auto dirAlvo = pastaSave.empty() ? std::filesystem::path(".") : pastaSave;
+    std::error_code ec;
+    const bool dirOk = std::filesystem::exists(dirAlvo, ec) || std::filesystem::create_directories(dirAlvo, ec);
+    std::cout << (dirOk ? "  [ok] " : "  [ x] ") << texto("Save: ", "Save path: ") << caminhoSave << '\n';
+    bool pgOk = true;
+    try {
+        verificarConexao(conexao);
+        std::cout << "  [ok] " << texto("PostgreSQL conectado e validado (", "PostgreSQL connected and validated (")
+                  << conexao << ")\n";
+    } catch (const std::exception& erro) {
+        pgOk = false;
+        std::cout << "  [ x] PostgreSQL: " << limpo(erro.what()) << '\n';
+    }
+    return (dirOk && pgOk) ? 0 : 1;
+}
+
+std::optional<Jornada> carregarJornadaInicial(Terminal& terminal, Jornadas& saves) {
+    try {
+        return saves.atual().carregar();
+    } catch (const std::exception& erro) {
+        if (!terminal.interativo()) {
+            throw;
+        }
+        std::cerr << limpo(erro.what()) << '\n';
+        const auto resposta = terminal.ler(mensagem(
+            "  Guardar o arquivo com outro nome e começar pelo menu? [s/N] > ",
+            "  Keep the file under another name and start from the menu? [y/N] > "), Canal::campo);
+        const auto escolha = resposta ? minusculas(aparar(*resposta)) : std::string{};
+        if (escolha != "s" && escolha != "sim" && escolha != "y" && escolha != "yes") {
+            return std::nullopt;
+        }
+        std::cout << texto("  O save foi guardado em ", "  The save was kept at ")
+                  << limpo(saves.atual().isolar().string()) << ".\n";
+        return Jornada{};
+    }
+}
 }
 
 // Lê as opções da linha de comando. Devolve um código de saída quando a opção encerra o
 // programa (--help, --version, validações ou opção desconhecida); nullopt segue para o jogo.
-static std::optional<int> lerOpcoes(int argc, char* argv[], bool& animar) {
+static std::optional<int> lerOpcoes(int argc, char* argv[], bool& animar, bool& diagnostico) {
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
         if (arg == "--help" || arg == "-h") {
-            std::cout << texto("Ovelhas Elétricas Sonham com SQL?\n  --sem-animacao desliga as transições em ASCII. --version mostra a versão.\n  OVE_DB configura o PostgreSQL; OVE_SAVE escolhe o arquivo de progresso.\n  OVE_MODO=vi inicia no modo vi. OVE_LANG=en inicia em inglês.\n", "Do Electric Sheep Dream in SQL?\n  --sem-animacao turns off ASCII transitions. --version prints the version.\n  OVE_DB configures PostgreSQL. OVE_SAVE selects the save path.\n  OVE_MODO=vi enables vi line editing. OVE_LANG=en starts in English.\n");
+            std::cout << texto("Ovelhas Elétricas Sonham com SQL?\n  --sem-animacao desliga as transições em ASCII. --version mostra a versão.\n  --diagnostico verifica PostgreSQL, papéis e pasta de saves.\n  OVE_DB configura o PostgreSQL; OVE_SAVE escolhe o arquivo de progresso.\n  OVE_MODO=vi inicia no modo vi. OVE_LANG=en inicia em inglês.\n", "Do Electric Sheep Dream in SQL?\n  --sem-animacao turns off ASCII transitions. --version prints the version.\n  --doctor checks PostgreSQL, roles, and save directory.\n  OVE_DB configures PostgreSQL. OVE_SAVE selects the save path.\n  OVE_MODO=vi enables vi line editing. OVE_LANG=en starts in English.\n");
             return 0;
         }
         if (arg == "--version" || arg == "--versao" || arg == "-V") {
             std::cout << "ovelhas " << OVE_VERSAO << '\n';
             return 0;
         }
-        if (arg == "--sem-animacao") {
+        if (arg == "--diagnostico" || arg == "--diagnóstico" || arg == "--doctor") {
+            diagnostico = true;
+        } else if (arg == "--sem-animacao") {
             animar = false;
         } else if (arg == "--validar-save" && i + 1 < argc) {
             return validarArquivoSaveCli(argv[++i]);
@@ -155,7 +200,8 @@ int main(int argc, char* argv[]) {
     const PreferenciaIdioma preferencia(caminhoSave);
     mudarIdioma(interpretarIdioma(ambiente("OVE_LANG", "")).value_or(preferencia.carregar()));
     bool animar = ambiente("OVE_ANIMACAO", "1") != "0";
-    if (const auto saida = lerOpcoes(argc, argv, animar)) {
+    bool diagnostico = false;
+    if (const auto saida = lerOpcoes(argc, argv, animar, diagnostico)) {
         return *saida;
     }
 
@@ -172,33 +218,22 @@ int main(int argc, char* argv[]) {
         if (conexao.empty()) {
             conexao = "dbname=sonhos_sql user=pastor";
         }
+        if (diagnostico) {
+            return executarDiagnostico(conexao, caminhoSave);
+        }
         verificarConexao(conexao);
         Terminal terminal(animar);
         Jornadas saves(caminhoSave);
         if (!saves.avisoRecuperacao().empty()) {
             std::cerr << "  " << limpo(saves.avisoRecuperacao()) << '\n';
         }
-        Jornada inicial;
-        try {
-            inicial = saves.atual().carregar();
-        } catch (const std::exception& erro) {
-            if (!terminal.interativo()) {
-                throw;
-            }
-            std::cerr << limpo(erro.what()) << '\n';
-            const auto resposta = terminal.ler(mensagem(
-                "  Guardar o arquivo com outro nome e começar pelo menu? [s/N] > ",
-                "  Keep the file under another name and start from the menu? [y/N] > "), Canal::campo);
-            const auto escolha = resposta ? minusculas(aparar(*resposta)) : std::string{};
-            if (escolha != "s" && escolha != "sim" && escolha != "y" && escolha != "yes") {
-                esperarAntesDeFechar();
-                return 1;
-            }
-            std::cout << texto("  O save foi guardado em ", "  The save was kept at ")
-                      << limpo(saves.atual().isolar().string()) << ".\n";
+        const auto inicial = carregarJornadaInicial(terminal, saves);
+        if (!inicial) {
+            esperarAntesDeFechar();
+            return 1;
         }
         Partida partida{conexao, terminal, saves, preferencia, {}};
-        partida.trocarJornada(std::move(inicial));
+        partida.trocarJornada(*inicial);
         jogar(partida);
     } catch (const std::exception& erro) {
         std::cerr << texto("Não foi possível abrir a vigília. ", "Could not start the vigil. ") << limpo(erro.what()) << '\n';

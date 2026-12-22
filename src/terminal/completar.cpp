@@ -10,13 +10,13 @@
 
 namespace {
 constexpr std::array atalhosPt{
-    "/editor", "/editar", "/rodar", "/rascunho", "/dados", "/esquema", "/relacoes", "/tabelas", "/dica", "/licao", "/conversar", "/modelo",
+    "/editor", "/editar", "/rodar", "/rascunho", "/dados", "/esquema", "/relacoes", "/tabelas", "/etapas", "/dica", "/licao", "/conversar", "/modelo",
     "/preencher", "/checar", "/plano", "/painel", "/entrada", "/modo", "/expandir", "/mais",
     "/limpar", "/cena", "/reiniciar", "/voltar", "/menu", "/salvar", "/comandos", "/sair", "/guia",
     "/explicacao",
 };
 constexpr std::array atalhosEn{
-    "/editor", "/edit", "/run", "/draft", "/data", "/schema", "/relations", "/tables", "/hint", "/lesson", "/talk", "/solution",
+    "/editor", "/edit", "/run", "/draft", "/data", "/schema", "/relations", "/tables", "/steps", "/hint", "/lesson", "/talk", "/solution",
     "/fill", "/check", "/plan", "/board", "/input", "/mode", "/expand", "/more",
     "/clear", "/scene", "/reset", "/back", "/menu", "/save", "/help", "/quit", "/guide",
     "/explanation",

@@ -136,5 +136,7 @@ class ScreenAndInputTest {
         assertEquals(listOf("id", "nome", "setor_id", "carga"), ctx.tableColumns["ovelhas"])
         assertTrue(ChipCatalog.operators.any { it.label == "||" })
         assertTrue(ChipCatalog.functions.any { it.label == "SUBSTRING(" })
+        assertTrue(ChipCatalog.commands(TerminalContextParser.ScreenMode.SQL).any { it.payload == "/etapas" })
+        assertTrue(CommandCatalog.entries(TerminalContextParser.ScreenMode.MAP).any { it.first == "explorar" })
     }
 }

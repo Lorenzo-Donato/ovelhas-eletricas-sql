@@ -110,6 +110,15 @@ void marcosDaCampanha(const Partida& p, LicaoId id) {
     }
 }
 
+bool salaCompleta(const Jornada& j, int sala) {
+    for (auto grau : ordemDosGraus) {
+        if (!j.resolveu({sala, grau})) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void restaurar(Partida& p, BancadaSql& b) {
     auto& j = p.jornada;
     const auto id = j.selecao;
@@ -118,6 +127,9 @@ void restaurar(Partida& p, BancadaSql& b) {
     j.dentroDeSala = false;
     avancarCursor(j, id);
     p.salvar();
+    if (!fazParteDeExpansao(id.sala) && j.stats(id).acertos == 1 && (j.sinais() == 1 || salaCompleta(j, id.sala))) {
+        p.terminal.animar(ovelhaComemorando(), 110, "1;92");
+    }
     p.terminal.pulso(texto("Sinal restaurado", "Signal restored"));
     p.terminal.paragrafo(b.missao().recompensa);
     outraForma(p, b.missao(), b.rascunho());

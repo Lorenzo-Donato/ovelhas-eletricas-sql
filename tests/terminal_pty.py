@@ -238,7 +238,9 @@ def jogar(programa, pasta, conexao):
         console.esperar("0/18 história · 0/90 desafios")
         console.esperar("pasto> ")
         console.enviar("guia")
-        console.esperar("Indisponível no modo difícil")
+        console.esperar("Caderno SQL de Bolso")
+        console.esperar("guia> ")
+        console.enviar("voltar")
         console.esperar("pasto> ")
         console.enviar("3")
         console.esperar("pasto> ")
@@ -252,13 +254,19 @@ def jogar(programa, pasta, conexao):
         console.enviar("/conversar")
         console.esperar("Todo mundo dormiu na mesma hora")
         console.esperar("sql> ")
-        for comando in ("/hint", "/modelo", "/guide", "/fill",
+        console.enviar("/hint")
+        console.esperar("sql> ")
+        console.enviar("/hint")
+        console.esperar("No modo Difícil há apenas 1 dica conceitual por sala")
+        console.esperar("sql> ")
+        for comando in ("/modelo", "/fill", "/etapas",
                         "/plan", "/edit", "/editor", "/draft", "/run"):
             console.enviar(comando)
             console.esperar("Indisponível no modo difícil")
             console.esperar("sql> ")
         console.enviar("/dados ovelhas")
         console.esperar("[TABELA] ovelhas")
+        console.esperar("ovelhas · 6 registros")
         console.esperar("sql> ")
         console.enviar("SEL\t nome FROM ovelhas;")
         console.esperar("Nenhuma instrução executada")
@@ -267,12 +275,15 @@ def jogar(programa, pasta, conexao):
         console.esperar("O PostgreSQL respondeu")
         console.esperar("sql> ")
         console.enviar("SELECT nome, carga FROM ovelhas LIMIT 1;")
+        console.esperar("[ok] Colunas e tipos")
         console.esperar("Objetivo ainda não validado")
         console.esperar("sql> ")
         console.enviar("/menu")
         console.esperar("estação> ")
         console.enviar("guide")
-        console.esperar("Indisponível no modo difícil")
+        console.esperar("Caderno SQL de Bolso")
+        console.esperar("guia> ")
+        console.enviar("voltar")
         console.esperar("estação> ")
         console.enviar("carregar")
         console.esperar("[1] Jornada 1")
@@ -288,8 +299,8 @@ def jogar(programa, pasta, conexao):
         assert status == 0
         assert b"^[[A" not in console.saida
         crua = console.saida.split("Jornada 2 iniciada".encode(), 1)[1]
-        for ajuda in ("Você quis dizer", "Caderno SQL de Bolso", "Tab completa",
-                      "Dá para usar /dados", "Uma tabela organiza dados em linhas",
+        for ajuda in ("Você quis dizer", "Tab completa",
+                      "Dá para usar /dados",
                       "Faltam linhas como", "Confira vírgulas", "HINT:", "100%"):
             assert ajuda.encode() not in crua, crua
     finally:
@@ -297,13 +308,14 @@ def jogar(programa, pasta, conexao):
 
     reaberto = subprocess.run(
         [programa],
-        input=("carregar\n2\n/hint\nSELECT nome, carga FROM ovelhas ORDER BY id DESC;\n"
+        input=("carregar\n2\n/modelo\n/hint\nSELECT nome, carga FROM ovelhas ORDER BY id DESC;\n"
                "menu\napagar\nAPAGAR\ncarregar\n1\nsair\n"),
         env=ambiente, text=True, capture_output=True, timeout=10, check=True,
     )
     assert "Continuar · Jornada 1" in reaberto.stdout
     assert "Jornada 2 carregada" in reaberto.stdout
     assert "Indisponível no modo difícil" in reaberto.stdout
+    assert "No modo Difícil há apenas 1 dica conceitual por sala" in reaberto.stdout
     assert "Sinal restaurado" in reaberto.stdout
     assert "Outra forma de chegar lá" not in reaberto.stdout
     assert "100%" not in reaberto.stdout
@@ -351,7 +363,7 @@ def jogar_ecos_do_pasto(programa, pasta, conexao):
         console.enviar("/dados")
         console.esperar("Relações disponíveis")
         console.esperar("[VIEW] agenda_revisoes")
-        console.esperar("agenda_revisoes (até oito linhas)")
+        console.esperar("agenda_revisoes · 6 registros")
         console.esperar("sql> ")
         console.enviar("/dados ag\t")
         console.esperar("[VIEW] agenda_revisoes")
@@ -394,7 +406,7 @@ def jogar_ecos_do_pasto(programa, pasta, conexao):
                            "/data review_schedule\nSELECT review_date FROM sheep;\n/explanation\n/quit\n"),
         env=dict(ambiente, OVE_LANG="en"), text=True, capture_output=True, timeout=10, check=True,
     ).stdout
-    for trecho in ("[VIEW] review_schedule", "Nullability", "review_date", "review_schedule (up to eight rows)",
+    for trecho in ("[VIEW] review_schedule", "Nullability", "review_date", "review_schedule · 6 rows",
                    "has the column review_date", "Objective review", "Reference model"):
         assert trecho in ingles, (trecho, ingles)
 
@@ -786,7 +798,10 @@ if __name__ == "__main__":
                 "SELECT nome, carga FROM ovelhas WHERE carga >= 80 ORDER BY carga DESC, nome ASC LIMIT 2;\n"
                 "pastor sala f 1\ne\n"
                 "SELECT setor_id, COUNT(*) FROM ovelhas GROUP BY setor_id, id;\n"
-                "/menu\ncarregar\n\nsair\n"
+                "/etapas\n"
+                "/voltar\nexplorar\n1\n"
+                "SELECT nome FROM ovelhas WHERE acordada AND carga > 70 AND sonho IS NOT NULL ORDER BY nome;\n"
+                "voltar\nmenu\ncarregar\n\nsair\n"
             ),
         )
         for trecho in (
@@ -796,7 +811,16 @@ if __name__ == "__main__":
             "[ x] Generalização (outros conjuntos)",
             "devolveu 2 linhas quando o esperado era 1",
             "Diagnóstico de granularidade: seu GROUP BY criou mais grupos",
+            "Etapas lógicas da consulta",
+            "Prévia intermediária (linhas antes de agrupar/projetar",
+            "Exploração do Pasto · Contratos e Segredos",
+            "Segredo do pasto descoberto!",
             "Jornadas salvas · escolha qual retomar",
             "Jornada 1 (ativa) · Normal",
         ):
             assert trecho in v4.stdout, v4.stdout
+
+        diag = subprocess.run(
+            [sys.argv[1], "--diagnostico"], text=True, capture_output=True, check=True, timeout=10, env=env_v4,
+        )
+        assert "[ok] PostgreSQL conectado e validado" in diag.stdout, diag.stdout

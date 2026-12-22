@@ -2,6 +2,7 @@
 #include "i18n/idioma.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <utility>
 
 using namespace pg;
@@ -42,6 +43,16 @@ ORDER BY c.relname, k.contype, a.attnum;
             }
         }
     }
+}
+std::optional<std::size_t> contarRegistros(Conexao& conn, const std::string& esquemaId, const std::string& tabelaId) {
+    const auto r = consultar(conn, "SELECT pg_catalog.count(*)::bigint FROM " + esquemaId + "." + tabelaId + ";");
+    if (!r.erro.empty() || r.linhas.empty() || r.linhas.front().empty() || !r.linhas.front().front()) {
+        return std::nullopt;
+    }
+    std::size_t total = 0;
+    const auto& s = *r.linhas.front().front();
+    const auto conv = std::from_chars(s.data(), s.data() + s.size(), total);
+    return conv.ec == std::errc{} ? std::optional{total} : std::nullopt;
 }
 }
 
@@ -116,16 +127,49 @@ ORDER BY k.contype, k.conname;
     return {std::move(colunas), std::move(chaves)};
 }
 
-Resultado Laboratorio::amostra(const std::string& tabela) {
+Resultado Laboratorio::amostra(const std::string& tabela, std::size_t pagina) {
+    if (!conectado()) {
+        return converter(nullptr, execConn_.get());
+    }
+    constexpr std::size_t porPagina = 8;
+    const std::size_t pag = std::max<std::size_t>(1, pagina);
+    JanelaSeguranca janela(*this);
+    const auto esquemaId = identificadorSql(execConn_, esquema_);
+    const auto tabelaId = identificadorSql(execConn_, tabela);
+    const auto totalTabela = contarRegistros(execConn_, esquemaId, tabelaId);
+    const std::size_t deslocamento = (pag - 1) * porPagina;
+    auto r = consultar(execConn_, "SELECT * FROM " + esquemaId + "." + tabelaId
+                                      + " LIMIT " + std::to_string(porPagina)
+                                      + " OFFSET " + std::to_string(deslocamento) + ";");
+    if (!r.erro.empty()) {
+        return r;
+    }
+    if (!totalTabela) {
+        r.comando = tabela + mensagem(" (até oito linhas)", " (up to eight rows)");
+        return r;
+    }
+    if (*totalTabela <= porPagina && pag == 1) {
+        r.comando = tabela + " · " + std::to_string(*totalTabela)
+            + (*totalTabela == 1 ? mensagem(" registro", " row") : mensagem(" registros", " rows"));
+        return r;
+    }
+    const std::size_t paginas = std::max<std::size_t>(1, (*totalTabela + porPagina - 1) / porPagina);
+    const std::size_t ini = r.linhas.empty() ? 0 : deslocamento + 1;
+    const std::size_t fim = deslocamento + r.linhas.size();
+    r.comando = tabela + mensagem(" · página ", " · page ") + std::to_string(pag) + '/' + std::to_string(paginas)
+        + " (" + std::to_string(ini) + '-' + std::to_string(fim)
+        + mensagem(" de ", " of ") + std::to_string(*totalTabela) + mensagem(" registros", " rows");
+    if (pag < paginas) {
+        r.comando += mensagem(" · /dados ", " · /data ") + tabela + ' ' + std::to_string(pag + 1);
+    }
+    r.comando += ')';
+    return r;
+}
+
+Resultado Laboratorio::previaConsulta(std::string_view sql) {
     if (!conectado()) {
         return converter(nullptr, execConn_.get());
     }
     JanelaSeguranca janela(*this);
-    const auto esquemaId = identificadorSql(execConn_, esquema_);
-    const auto tabelaId = identificadorSql(execConn_, tabela);
-    auto r = consultar(execConn_, "SELECT * FROM " + esquemaId + "." + tabelaId + " LIMIT 8;");
-    if (r.erro.empty()) {
-        r.comando = tabela + mensagem(" (até oito linhas)", " (up to eight rows)");
-    }
-    return r;
+    return consultar(execConn_, sql);
 }

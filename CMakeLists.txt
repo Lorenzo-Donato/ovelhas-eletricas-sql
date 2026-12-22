@@ -50,7 +50,7 @@ add_library(campanha STATIC
 target_link_libraries(campanha PUBLIC idioma)
 
 add_library(laboratorio_sql STATIC
-    src/sql/conexao.cpp src/sql/laboratorio.cpp src/sql/inspecao.cpp src/sql/validacao.cpp src/sql/cronos.cpp
+    src/sql/conexao.cpp src/sql/laboratorio.cpp src/sql/inspecao.cpp src/sql/etapas.cpp src/sql/validacao.cpp src/sql/cronos.cpp
     src/sql/desempenho.cpp src/sql/estrategias.cpp src/sql/linhas.cpp src/sql/tokenizacao.cpp src/sql/sugestao.cpp)
 target_link_libraries(laboratorio_sql PUBLIC idioma PostgreSQL::PostgreSQL)
 if(WIN32)
@@ -84,7 +84,7 @@ add_executable(ovelhas src/main.cpp
     src/jogo/encontro.cpp src/jogo/lobo.cpp src/jogo/coliseu.cpp src/jogo/pontes.cpp src/jogo/genesis.cpp src/jogo/cronos.cpp
     src/jogo/leviata.cpp src/jogo/horizonte.cpp src/jogo/apoteose.cpp src/jogo/devorador.cpp
     src/jogo/pasto_livre.cpp src/jogo/cenas.cpp src/jogo/segredos.cpp src/jogo/trilhas.cpp
-    src/jogo/primeiros_passos.cpp)
+    src/jogo/primeiros_passos.cpp src/jogo/exploracao.cpp)
 target_link_libraries(ovelhas PRIVATE motor terminal_sql)
 target_compile_definitions(ovelhas PRIVATE OVE_VERSAO="${PROJECT_VERSION}")
 if(WIN32)

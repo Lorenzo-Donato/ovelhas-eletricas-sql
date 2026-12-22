@@ -137,6 +137,7 @@ object TerminalContextParser {
         "cronos · free console", "pasto livre", "free pasture",
         "antes do primeiro sonho", "before the first dream",
         "jornadas salvas", "saved journeys",
+        "exploração do pasto", "pasture exploration",
     )
 
     private fun isSceneBoundary(line: String): Boolean {
@@ -489,7 +490,7 @@ object TerminalContextParser {
                 ScreenMode.DEVOURER -> listOf("/atacar", "/checar", "/plano", "/indices", "/esquema", "/dados", "/dica", "/limpar", "/reset", "/voltar")
                 ScreenMode.CRONOS -> listOf("/a", "/b", "/locks", "/cancelar a", "/cancelar b", "/receitas", "/limpar", "/reset", "/voltar")
                 ScreenMode.CREATIVE -> listOf("/modelo", "/dados", "/esquema", "/limpar", "/reset", "/voltar")
-                else -> listOf("/dados", "/esquema", "/tabelas", "/relacoes", "/dica", "/checar", "/explicacao", "/plano", "/preencher", "/editor", "/guia", "/limpar", "/cena", "/comandos", "/voltar")
+                else -> listOf("/dados", "/esquema", "/tabelas", "/relacoes", "/etapas", "/dica", "/checar", "/explicacao", "/plano", "/preencher", "/editor", "/guia", "/limpar", "/cena", "/comandos", "/voltar")
             }
             for (cmd in cmds) {
                 if (cmd.startsWith(pLow)) {
