@@ -156,7 +156,8 @@ std::string dadosProcedurais(LicaoId id, std::uint32_t semente, VersaoProcedural
     }
     std::mt19937 sorteio(semente);
     // Cada sala e grau retira sua própria posição da sequência definida pela MT19937.
-    sorteio.discard(id.sala * totalGraus + static_cast<int>(id.grau));
+    sorteio.discard(id.grau < Grau::faisca ? id.sala * grausOriginais + static_cast<int>(id.grau)
+                                           : 256 + id.sala * 2 + (id.grau == Grau::pulso));
     const auto valor = 1000 + sorteio() % 1000000;
     if (missao.dadosProprios) {
         return missao.dadosProprios(valor);

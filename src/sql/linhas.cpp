@@ -254,3 +254,27 @@ int pontosDasLinhas(const Resultado& resultado, const Resultado& esperado, bool 
     const int ordem = !ordenado || normalizar(resultado, true) == normalizar(esperado, true) ? 5 : 0;
     return 10 + conteudo + quantidade + ordem;
 }
+
+bool colunasETiposBatem(const Resultado& resultado, const Resultado& esperado) {
+    if (resultado.colunas.size() != esperado.colunas.size()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < resultado.tipos.size(); ++i) {
+        if (familia(resultado.tipos[i]) != familia(esperado.tipos[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool linhasMulticonjuntoBatem(const Resultado& resultado, const Resultado& esperado) {
+    return colunasETiposBatem(resultado, esperado)
+        && resultado.total == esperado.total
+        && normalizar(resultado, false) == normalizar(esperado, false);
+}
+
+bool ordemBate(const Resultado& resultado, const Resultado& esperado) {
+    return colunasETiposBatem(resultado, esperado)
+        && resultado.total == esperado.total
+        && normalizar(resultado, true) == normalizar(esperado, true);
+}

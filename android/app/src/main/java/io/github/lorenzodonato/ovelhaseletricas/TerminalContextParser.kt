@@ -81,7 +81,7 @@ object TerminalContextParser {
         val selected: Char? get() = rows.flatMap { it.rooms }.firstOrNull { it.second == '@' }?.first
     }
 
-    private val schemaRegex = Regex("""\b([a-z][a-z0-9_]{1,36})\s*\(([a-z0-9_,\s]+)\)""")
+    private val schemaRegex = Regex("""\b([a-z][a-z0-9_]{1,36})\s*\(([a-z0-9_,\s]+(?:\s*\[(?:PK|FK->[a-z0-9_]+)\][a-z0-9_,\s]*)*)\)""")
     private val relationLabelRegex = Regex("""^\s*\[(TABELA|TABLE|VIEW|VIEW MATERIALIZADA|MATERIALIZED VIEW|TABELA PARTICIONADA|PARTITIONED TABLE)]\s+([a-z][a-z0-9_]{0,36})\s*$""")
     private val snakeNameRegex = Regex("""\b[a-z][a-z0-9]*_[a-z0-9_]*[a-z0-9]\b""")
     private val menuItemRegex = Regex("""^\s*\[(\d+)]\s+(.+)$""")
@@ -89,7 +89,7 @@ object TerminalContextParser {
     private val separatorLineRegex = Regex("""^\s*[+\-|=\s]{5,}\s*$""")
     private val identifierRegex = Regex("""^[a-z][a-z0-9_]{0,30}$""")
     private val roomHeaderRegex = Regex(
-        """^\s*([A-R]\s*/\s*(Vigília|Eco|Aurora|Vigil|Echo|Dawn)|Objetivo\s+\d+/\d+|Objective\s+\d+/\d+|Q\d+\s*·|C\d+\s*·|Fase\s+[IVX]+|Phase\s+[IVX]+)""",
+        """^\s*([A-R]\s*/\s*(Faísca|Pulso|Vigília|Eco|Aurora|Spark|Pulse|Vigil|Echo|Dawn)|Objetivo\s+\d+/\d+|Objective\s+\d+/\d+|Q\d+\s*·|C\d+\s*·|Fase\s+[IVX]+|Phase\s+[IVX]+)""",
         RegexOption.IGNORE_CASE,
     )
     private val ignoredWords = setOf(
@@ -99,7 +99,8 @@ object TerminalContextParser {
         "on", "in", "as", "and", "or", "not", "by", "set", "into", "table", "index", "create",
         "drop", "alter", "explain", "analyze", "buffers", "format", "json", "integer", "text",
         "boolean", "numeric", "date", "timestamp", "timestamptz", "bigint", "varchar",
-        "vigilia", "eco", "aurora", "normal", "dificil", "pesadelo", "ok",
+        "faisca", "pulso", "vigilia", "eco", "aurora", "spark", "pulse", "vigil", "echo", "dawn",
+        "normal", "dificil", "pesadelo", "ok", "pk", "fk",
         "coluna", "column", "tipo", "type", "nulo", "nullable", "padrao", "default", "chave", "key",
     )
 
@@ -120,7 +121,7 @@ object TerminalContextParser {
 
     private val sqlFunctions = listOf(
         "COUNT(*)", "COUNT(DISTINCT ", "SUM(", "AVG(", "MIN(", "MAX(",
-        "COALESCE(", "NULLIF(", "LOWER(", "UPPER(", "BTRIM(", "ROUND(",
+        "COALESCE(", "NULLIF(", "LOWER(", "UPPER(", "BTRIM(", "LENGTH(", "SUBSTRING(", "ROUND(",
         "ROW_NUMBER() OVER (", "DENSE_RANK() OVER (", "LAG(", "LEAD(",
         "DATE_TRUNC('hour', ", "GENERATE_SERIES(", "REGEXP_MATCHES(", "UNNEST(",
     )
@@ -134,6 +135,9 @@ object TerminalContextParser {
     private val boundaryPrefixes = listOf(
         "o devorador de milissegundos", "the millisecond devourer", "cronos · bancada livre",
         "cronos · free console", "pasto livre", "free pasture",
+        "antes do primeiro sonho", "before the first dream",
+        "jornadas salvas", "saved journeys",
+        "exploração do pasto", "pasture exploration",
     )
 
     private fun isSceneBoundary(line: String): Boolean {
@@ -486,7 +490,7 @@ object TerminalContextParser {
                 ScreenMode.DEVOURER -> listOf("/atacar", "/checar", "/plano", "/indices", "/esquema", "/dados", "/dica", "/limpar", "/reset", "/voltar")
                 ScreenMode.CRONOS -> listOf("/a", "/b", "/locks", "/cancelar a", "/cancelar b", "/receitas", "/limpar", "/reset", "/voltar")
                 ScreenMode.CREATIVE -> listOf("/modelo", "/dados", "/esquema", "/limpar", "/reset", "/voltar")
-                else -> listOf("/dados", "/esquema", "/relacoes", "/dica", "/checar", "/explicacao", "/plano", "/preencher", "/editor", "/guia", "/limpar", "/cena", "/comandos", "/voltar")
+                else -> listOf("/dados", "/esquema", "/tabelas", "/relacoes", "/etapas", "/dica", "/checar", "/explicacao", "/plano", "/preencher", "/editor", "/guia", "/limpar", "/cena", "/comandos", "/voltar")
             }
             for (cmd in cmds) {
                 if (cmd.startsWith(pLow)) {

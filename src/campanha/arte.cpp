@@ -250,6 +250,29 @@ std::vector<std::string> dissolver(std::string_view arte) {
     return quadros;
 }
 
+std::vector<std::string> ovelhaComemorando() {
+    return {
+        "         .   *   .\n"
+        "           _  _         [ ]\n"
+        "         _( \\/ )_        |\n"
+        "        (      o>        |\n"
+        "         '-m-m-'        _|_\n"
+        "    ~~~~~~~~~~~~~~~~~~~~~~~~~~",
+        "       *   \\ | /   *\n"
+        "           _  _        (*)\n"
+        "         _( \\/ )_       |\n"
+        "        (      ^>       |\n"
+        "          'm--m'       _|_\n"
+        "    ~~~~~~~~~~~~~~~~~~~~~~~~~~",
+        "         . * . * .\n"
+        "           _  _        (*)\n"
+        "         _( \\/ )_       |\n"
+        "        (      o>       |\n"
+        "         '-m-m-'       _|_\n"
+        "    ~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    };
+}
+
 std::string_view semMargens(std::string_view arte) {
     const auto inicio = arte.find_first_not_of('\n');
     if (inicio == arte.npos) {

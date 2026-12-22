@@ -10,19 +10,17 @@
     "src/i18n/identificadores.cpp::sqlEmIngles": 16,
     "src/jogo/coliseu.cpp::coliseu": 20,
     "src/jogo/cronos.cpp::abrirCronos": 25,
-    "src/jogo/guia.cpp::guiaSql": 17,
+    "src/jogo/guia.cpp::guiaSql": 16,
     "src/jogo/mapa.cpp::mover": 21,
     "src/jogo/painel.cpp::mostrarBaias": 23,
     "src/jogo/painel.cpp::mostrarPainelDaBancada": 16,
     "src/jogo/pasto_livre.cpp::abrirPastoLivre": 29,
     "src/jogo/pasto_livre.cpp::jogarDesafioCustom": 24,
     "src/jogo/sala.cpp::interagir": 21,
-    "src/jogo/sala_acoes.cpp::dica": 19,
     "src/jogo/sala_console.cpp::lerInstrucaoSql": 33,
-    "src/main.cpp::main": 18,
     "src/motor/bancada.cpp::BancadaSql::enviar": 21,
     "src/motor/formato.cpp::lerGenesis": 27,
-    "src/motor/formato.cpp::lerJornada": 30,
+    "src/motor/formato.cpp::lerJornada": 18,
     "src/motor/formato.cpp::validarCampanha": 17,
     "src/motor/jornadas.cpp::Jornadas::Jornadas": 17,
     "src/motor/pasto_livre.cpp::desserializarDesafioCustom": 20,
@@ -39,7 +37,7 @@
     "src/sql/laboratorio.cpp::perfilDaMissao": 17,
     "src/sql/tokenizacao.cpp::esqueleto": 19,
     "src/sql/validacao.cpp::Laboratorio::checar": 17,
-    "src/sql/validacao.cpp::Laboratorio::julgarConsulta": 21,
+    "src/sql/validacao.cpp::Laboratorio::julgarConsulta": 16,
     "src/sql/validacao.cpp::Laboratorio::julgarScript": 28,
     "src/terminal/completar.cpp::complemento": 25,
     "src/terminal/completar.cpp::completarAtalho": 23,
@@ -73,7 +71,6 @@
     "src/sql/estrategias.cpp::adicionarSe": 8
   },
   "arquivo": {
-    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/MainActivity.kt": 1235,
-    "src/sql/laboratorio.cpp": 863
+    "android/app/src/main/java/io/github/lorenzodonato/ovelhaseletricas/MainActivity.kt": 1235
   }
 }

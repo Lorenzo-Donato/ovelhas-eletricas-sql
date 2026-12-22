@@ -11,6 +11,7 @@
 #include "i18n/idioma.hpp"
 #include "sql/desempenho.hpp"
 #include "sql/estrategias.hpp"
+#include "sql/etapas.hpp"
 #include "sql/linhas.hpp"
 #include "nucleo/limites.hpp"
 #include "sql/sugestao.hpp"
@@ -81,7 +82,7 @@ void migrarVersaoDois() {
     std::stringstream arquivo;
     arquivo << "ovelhas-2\n17 0 0 1 1\n";
     for (int i = 0; i < totalSalas; ++i) {
-        for (int g = 0; g < totalGraus; ++g) {
+        for (int g = 0; g < grausOriginais; ++g) {
             arquivo << "0 0 " << (g == 0 ? 1 : 0) << " 0 0 0\n\"\"\n\"\"\n0\n";
         }
     }
@@ -99,7 +100,7 @@ void migrarVersaoTres() {
     std::stringstream arquivo;
     arquivo << "ovelhas-3\n25 0 0 1 2\n";
     for (int i = 0; i < totalSalas; ++i) {
-        for (int g = 0; g < totalGraus; ++g) {
+        for (int g = 0; g < grausOriginais; ++g) {
             arquivo << "0 0 " << (g == 0 ? 1 : 0) << " 0 0 0\n\"\"\n\"\"\n0\n";
         }
     }
@@ -118,7 +119,7 @@ void migrarVersaoTres() {
     std::stringstream regravado;
     escreverJornada(regravado, j);
     const auto reaberto = lerJornada(regravado);
-    conferir(regravado.str().starts_with("ovelhas-14\n") && reaberto.selecao == primeiraNova
+    conferir(regravado.str().starts_with("ovelhas-15\n") && reaberto.selecao == primeiraNova
                  && reaberto.consultasResolvidas() == 9,
              "O save atualizado deve manter sessões da Bancada de Bolso.");
 }
@@ -135,7 +136,7 @@ void gravarDificuldade() {
              "Retomar uma jornada deve manter seu modo difícil e seu progresso.");
 
     std::string estatisticas = "2 2 1 2 0 0\n\"\"\n\"\"\n0\n";
-    for (int i = 1; i < totalDesafios - totalCtf; ++i) {
+    for (int i = 1; i < totalSalas * grausOriginais + totalQueries; ++i) {
         estatisticas += "0 0 0 0 0 0\n\"\"\n\"\"\n0\n";
     }
     std::istringstream legado("ovelhas-4\n1 0 0 0 0\n" + estatisticas);
@@ -174,7 +175,7 @@ void gravarPesadeloERevisao() {
     conferir(reaberta.dificuldade == Dificuldade::pesadelo && reaberta.semente == jornada.semente
              && reaberta.versaoProcedural == VersaoProcedural::ajustada
              && reaberta.revisoes() == jornada.revisoes(), "O save deve preservar a semente e a fila de revisão.");
-    const auto atual = arquivo.str();
+    const auto atual = arquivo.str().substr(0, arquivo.str().rfind("praticas\n"));
     // O formato atual tem linhas de lobos, coliseu e Jardim antes das estatísticas.
     auto fimCabecalho = atual.find('\n');
     for (int linha = 0; linha < 4; ++linha) {
@@ -382,6 +383,14 @@ void ajudasDeAprendizado() {
              "Sugerir a coluna mais parecida.");
     conferir(sugerirNome("ERROR:  column o.nomee does not exist", "42703", tabelas, colunas) == "Você quis dizer nome?",
              "Sugerir a coluna mesmo com apelido.");
+    conferir(sugerirNome("ERROR:  column \"setores_id\" does not exist\nHINT:  Perhaps you meant to reference the column \"o.setor_id\".",
+                         "42703", tabelas, {"setor_id", "nome"}) == "Você quis dizer setor_id?",
+             "Em português, sugerir a coluna mesmo quando o PostgreSQL emite HINT em inglês.");
+    const auto etapas = analisarEtapasSql("SELECT setor_id, COUNT(*) FROM ovelhas WHERE acordada GROUP BY setor_id HAVING COUNT(*) >= 2 ORDER BY setor_id LIMIT 5;");
+    conferir(etapas.valida() && etapas.fromTrecho == "ovelhas" && etapas.whereTrecho == "acordada"
+                 && etapas.groupByTrecho == "setor_id" && etapas.havingTrecho == "COUNT(*) >= 2"
+                 && etapas.sqlPreAgrupamento() == "SELECT * FROM ovelhas WHERE acordada LIMIT 6;",
+             "analisarEtapasSql deve extrair cláusulas principais e gerar prévia pré-agrupamento.");
     conferir(sugerirNome("ERROR:  relation \"sheep\" does not exist", "42P01", tabelas, colunas)
                  == "No modo português, sheep se chama ovelhas.", "Avisar do nome no outro idioma.");
     conferir(sugerirNome("ERROR:  relation \"zebra\" does not exist", "42P01", tabelas, colunas).empty(),
@@ -597,6 +606,10 @@ void abrirColiseuEConquistas() {
     }
     conferir(j.grauDoColiseuLiberado(0, 3) && !j.grauDoColiseuLiberado(0, 4), "As Auroras liberam o grau III, o último.");
     j.coliseu[0] = 3;
+    for (int sala = 0; sala < salasPorDistrito; ++sala) {
+        j.stats({sala, Grau::faisca}).conferir(true);
+        j.stats({sala, Grau::pulso}).conferir(true);
+    }
 
     const auto nome = [](const Jornada& jornada, std::string_view procurado) {
         const auto lista = conquistas(jornada);
@@ -830,7 +843,7 @@ void matrizDependenciasPedagogicas() {
     for (const auto idioma : {Idioma::portugues, Idioma::ingles}) {
         mudarIdioma(idioma);
         for (int s = 0; s < totalSalas; ++s) {
-            for (const auto grau : {Grau::vigilia, Grau::eco, Grau::aurora}) {
+            for (const auto grau : ordemDosGraus) {
                 const auto& m = licao({s, grau});
                 conferir(!m.titulo.empty() && !m.licao.empty() && !m.objetivo.empty()
                              && !m.dados.empty() && !m.dica.empty() && !m.exemplo.empty(),
@@ -1129,15 +1142,24 @@ void conferirCodeFreeze() {
 
         std::stringstream ss;
         escreverJornada(ss, j);
-        conferir(ss.str().starts_with("ovelhas-14\n"), "O formato atual de save deve ser ovelhas-14.");
+        conferir(ss.str().starts_with("ovelhas-15\n"), "O formato atual de save deve ser ovelhas-15.");
         const auto reaberta = lerJornada(ss);
         conferir(reaberta.bancada(reparos).idioma == IdiomaBancada::ingles
                      && reaberta.bancada(painel).idioma == IdiomaBancada::portugues
                      && reaberta.bancada({0, Grau::vigilia}).idioma == IdiomaBancada::legado,
                  "ovelhas-14 deve preservar o idioma de cada bancada individualmente.");
 
+        auto antigo = ss.str().substr(0, ss.str().rfind("praticas\n"));
+        antigo.replace(0, std::string_view("ovelhas-15").size(), "ovelhas-14");
+        std::istringstream entradaV14(antigo);
+        const auto migradaV14 = lerJornada(entradaV14);
+        conferir(migradaV14.bancada(reparos).idioma == IdiomaBancada::ingles
+                     && migradaV14.bancada(reparos).comandos == j.bancada(reparos).comandos
+                     && migradaV14.bancada({8, Grau::pulso}).vazio(),
+                 "O save v14 conserva os rascunhos e deixa os novos graus vazios.");
+
         // Remove a linha final `idiomas ...` e rebaixa o cabeçalho para ovelhas-13.
-        std::string v13 = ss.str();
+        std::string v13 = antigo;
         v13.replace(0, std::string_view("ovelhas-14").size(), "ovelhas-13");
         const auto posIdiomas = v13.rfind("idiomas ");
         conferir(posIdiomas != std::string::npos, "ovelhas-14 deve gravar a linha final de idiomas.");
@@ -1150,6 +1172,29 @@ void conferirCodeFreeze() {
     }
 }
 
+void conferirResumosDeSaves() {
+    const auto base = std::filesystem::temp_directory_path() / "ovelhas-teste-resumos-v4";
+    std::error_code ec;
+    std::filesystem::remove_all(base, ec);
+    std::filesystem::create_directories(base);
+    {
+        Jornadas saves(base / "jornada");
+        Jornada primeira;
+        primeira.stats({0, Grau::faisca}).conferir(true);
+        saves.criar(primeira);
+        Jornada segunda;
+        segunda.dificuldade = Dificuldade::dificil;
+        saves.criar(segunda);
+        const auto lista = saves.resumos();
+        conferir(lista.size() == 2 && lista[0].numero == 1 && lista[0].valida && !lista[0].ativa
+                     && lista[0].sinais == 1 && !lista[0].ultimaSessao.empty()
+                     && lista[1].numero == 2 && lista[1].valida && lista[1].ativa
+                     && lista[1].dificuldade == Dificuldade::dificil && !lista[1].ultimaSessao.empty(),
+                 "Jornadas::resumos() deve retornar progresso, dificuldade, status ativo e última sessão.");
+    }
+    std::filesystem::remove_all(base, ec);
+}
+
 int main() {
     try {
         fechosProprios();
@@ -1159,6 +1204,7 @@ int main() {
         desbloquearDevoradorESave();
         conferirPastoLivreEComandos();
         conferirCodeFreeze();
+        conferirResumosDeSaves();
         exercitarTokenizador();
         esquemaEmIngles();
         migrarLegado();

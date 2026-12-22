@@ -85,6 +85,7 @@ internal object ChipCatalog {
         ChipSpec("%", "%", COLOR_AMBER),
         ChipSpec("_", "_", COLOR_AMBER),
         ChipSpec("IS DISTINCT FROM", "IS DISTINCT FROM ", COLOR_SQL_CHIP),
+        ChipSpec("||", " || ", COLOR_AMBER),
         ChipSpec("::", "::", COLOR_AMBER),
         ChipSpec(".", ".", COLOR_AMBER),
     )
@@ -103,6 +104,7 @@ internal object ChipCatalog {
         ChipSpec("UPPER(", "UPPER(", COLOR_FUNC_CHIP),
         ChipSpec("BTRIM(", "BTRIM(", COLOR_FUNC_CHIP),
         ChipSpec("LENGTH(", "LENGTH(", COLOR_FUNC_CHIP),
+        ChipSpec("SUBSTRING(", "SUBSTRING(", COLOR_FUNC_CHIP),
         ChipSpec("ROUND(", "ROUND(", COLOR_FUNC_CHIP),
         ChipSpec("CAST(", "CAST(", COLOR_FUNC_CHIP),
         ChipSpec("STRING_AGG(", "STRING_AGG(", COLOR_FUNC_CHIP),
@@ -178,6 +180,8 @@ internal object ChipCatalog {
         else -> listOf(
             ChipSpec("/dados", "/dados", COLOR_CMD_CHIP, immediate = true),
             ChipSpec("/esquema", "/esquema", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/tabelas", "/tabelas", COLOR_CMD_CHIP, immediate = true),
+            ChipSpec("/etapas", "/etapas", COLOR_FUNC_CHIP, immediate = true),
             ChipSpec("/dica", "/dica", COLOR_AMBER, immediate = true),
             ChipSpec("/checar", "/checar", COLOR_PHOSPHOR, immediate = true),
             ChipSpec("/explicacao", "/explicacao", COLOR_FUNC_CHIP, immediate = true),

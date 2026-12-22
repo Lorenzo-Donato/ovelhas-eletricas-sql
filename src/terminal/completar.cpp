@@ -10,13 +10,13 @@
 
 namespace {
 constexpr std::array atalhosPt{
-    "/editor", "/editar", "/rodar", "/rascunho", "/dados", "/esquema", "/relacoes", "/dica", "/licao", "/conversar", "/modelo",
+    "/editor", "/editar", "/rodar", "/rascunho", "/dados", "/esquema", "/relacoes", "/tabelas", "/etapas", "/dica", "/licao", "/conversar", "/modelo",
     "/preencher", "/checar", "/plano", "/painel", "/entrada", "/modo", "/expandir", "/mais",
     "/limpar", "/cena", "/reiniciar", "/voltar", "/menu", "/salvar", "/comandos", "/sair", "/guia",
     "/explicacao",
 };
 constexpr std::array atalhosEn{
-    "/editor", "/edit", "/run", "/draft", "/data", "/schema", "/relations", "/hint", "/lesson", "/talk", "/solution",
+    "/editor", "/edit", "/run", "/draft", "/data", "/schema", "/relations", "/tables", "/steps", "/hint", "/lesson", "/talk", "/solution",
     "/fill", "/check", "/plan", "/board", "/input", "/mode", "/expand", "/more",
     "/clear", "/scene", "/reset", "/back", "/menu", "/save", "/help", "/quit", "/guide",
     "/explanation",
@@ -32,7 +32,7 @@ constexpr std::array termosSql{
     "SELECT", "FROM", "WHERE", "JOIN", "LEFT JOIN", "RIGHT JOIN", "FULL OUTER JOIN", "CROSS JOIN", "INNER JOIN",
     "ON", "USING", "ORDER BY", "GROUP BY", "HAVING", "LIMIT", "OFFSET", "WITH", "RECURSIVE", "DISTINCT",
     "UNION", "INTERSECT", "EXCEPT", "EXISTS", "NOT EXISTS", "BETWEEN", "ILIKE", "COALESCE", "NULLIF",
-    "COUNT", "SUM", "AVG", "MIN", "MAX", "CASE", "WHEN", "THEN", "ELSE", "END", "OVER", "PARTITION BY",
+    "COUNT", "SUM", "AVG", "MIN", "MAX", "LENGTH", "ROUND", "SUBSTRING", "CASE", "WHEN", "THEN", "ELSE", "END", "OVER", "PARTITION BY",
     "ROW_NUMBER", "RANK", "DENSE_RANK", "LAG", "LEAD", "FILTER", "CREATE", "ALTER", "DROP",
     "TABLE", "INDEX", "VIEW", "FUNCTION", "TRIGGER", "POLICY", "INSERT", "INTO", "VALUES",
     "UPDATE", "SET", "DELETE", "RETURNING", "ON CONFLICT", "PRIMARY KEY", "FOREIGN KEY",

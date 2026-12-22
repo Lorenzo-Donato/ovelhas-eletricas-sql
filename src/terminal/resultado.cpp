@@ -383,7 +383,13 @@ void mostrarTentativa(const Terminal& terminal, const Tentativa& tentativa, cons
         std::cout << "  " << terminal.cor(barra, tentativa.venceu ? "1;92" : "96")
                   << ' ' << medida.valor << "%  " << medida.criterio << '\n';
     }
+    if (!tentativa.venceu && !tentativa.criterios.empty()) {
+        for (const auto& item : tentativa.criterios) {
+            const auto marca = item.ok ? terminal.cor("[ok]", "1;92") : terminal.cor("[ x]", "1;93");
+            std::cout << "    " << marca << ' ' << limpo(item.nome) << '\n';
+        }
+    }
     for (const auto& falta : tentativa.pendencias) {
-        std::cout << "  " << terminal.cor("» ", "93") << limpo(falta) << '\n';
+        std::cout << "  " << terminal.cor("» ", "93") << limpo(falta, true) << '\n';
     }
 }

@@ -16,7 +16,7 @@ struct TextoIngles {
     std::string_view explicacaoDoModelo = {};
 };
 
-using DistritoIngles = std::array<TextoIngles, salasPorDistrito * totalGraus>;
+using DistritoIngles = std::array<TextoIngles, salasPorDistrito * grausOriginais>;
 using QueriesIngles = std::array<TextoIngles, totalQueriesOriginais>;
 using BolsoIngles = std::array<TextoIngles, totalQueriesDeBolso>;
 

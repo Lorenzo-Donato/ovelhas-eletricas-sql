@@ -14,7 +14,7 @@ struct Tema {
 constexpr Tema investigacao{};
 
 // Por sala: Eco e Aurora.
-constexpr std::array<std::array<Tema, totalGraus - 1>, totalSalas> temas{{
+constexpr std::array<std::array<Tema, grausOriginais - 1>, totalSalas> temas{{
     {{{"SELECT DISTINCT", "SELECT DISTINCT"}, {"SELECT / CASE", "SELECT / CASE"}}},
     {{{"WHERE / LIKE / BETWEEN", "WHERE / LIKE / BETWEEN"},
       {"ORDER BY / FETCH FIRST WITH TIES", "ORDER BY / FETCH FIRST WITH TIES"}}},

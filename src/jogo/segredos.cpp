@@ -135,7 +135,7 @@ Efeito segredoCtf(Argumentos& x) {
 
 Efeito segredoSala(Argumentos& x) {
     const bool letra = x.a.size() == 1 && x.a[0] >= 'a' && x.a[0] < 'a' + totalSalas;
-    const auto nivel = x.b.empty() ? std::optional{1} : numero(x.b, 1, 3);
+    const auto nivel = x.b.empty() ? std::optional{numeroDoGrau(Grau::vigilia)} : numero(x.b, 1, totalGraus);
     if (!letra || !nivel) {
         return Efeito::invalido;
     }
@@ -146,12 +146,12 @@ Efeito segredoSala(Argumentos& x) {
     vencerChefes(j, sala / salasPorDistrito);
     dispensarLobosAte(j, sala);
     for (int g = 0; g < grau; ++g) {
-        if (!j.resolveu({sala, static_cast<Grau>(g)})) {
-            j.stats({sala, static_cast<Grau>(g)}).conferir(true);
+        if (!j.resolveu({sala, ordemDosGraus[g]})) {
+            j.stats({sala, ordemDosGraus[g]}).conferir(true);
         }
     }
     limparEncontros(j);
-    j.selecao = {sala, static_cast<Grau>(grau)};
+    j.selecao = {sala, ordemDosGraus[grau]};
     return Efeito::aplicado;
 }
 

@@ -26,7 +26,8 @@ public:
     std::vector<TabelaCatalogo> catalogo();
     std::vector<TabelaCatalogo> relacoes();
     std::pair<Resultado, Resultado> esquemaDaRelacao(std::string_view nome);
-    Resultado amostra(const std::string& tabela);
+    Resultado amostra(const std::string& tabela, std::size_t pagina = 1);
+    Resultado previaConsulta(std::string_view sql);
     std::optional<std::pair<Resultado, Tentativa>> plano();
     std::string_view sqlDoPlano() const { return sqlPlano_; }
     PerfilLaboratorio perfil() const { return perfil_; }

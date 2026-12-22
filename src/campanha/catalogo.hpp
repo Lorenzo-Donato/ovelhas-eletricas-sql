@@ -8,7 +8,8 @@
 constexpr int salasPorDistrito = 3;
 constexpr int totalDistritos = 6;
 constexpr int totalSalas = salasPorDistrito * totalDistritos;
-constexpr int totalGraus = 3;
+constexpr int grausOriginais = 3;
+constexpr int totalGraus = 5;
 constexpr int totalQueriesOriginais = 8;
 constexpr int totalQueriesDeBolso = 7;
 constexpr int totalQueries = totalQueriesOriginais + totalQueriesDeBolso;
@@ -31,7 +32,15 @@ constexpr bool fazParteDeExpansao(int sala) {
     return fazParteDeQueries(sala) || fazParteDoCtf(sala);
 }
 
-enum class Grau { vigilia, eco, aurora };
+enum class Grau { vigilia, eco, aurora, faisca, pulso };
+// Os três primeiros IDs são persistidos desde o save v2. A ordem didática é independente.
+constexpr std::array ordemDosGraus{Grau::faisca, Grau::pulso, Grau::vigilia, Grau::eco, Grau::aurora};
+constexpr int numeroDoGrau(Grau grau) {
+    for (int i = 0; i < totalGraus; ++i) {
+        if (ordemDosGraus[i] == grau) return i + 1;
+    }
+    return 0;
+}
 enum class VersaoProcedural { inicial = 1, ajustada = 2 };
 
 struct LicaoId {

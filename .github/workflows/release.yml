@@ -87,14 +87,14 @@ jobs:
           set "OVE_LANG=pt"
           set "OVE_ANIMACAO=0"
           cd ovelhas-eletricas-windows
-          (echo 1&echo 1&echo e&echo SELECT nome, carga FROM ovelhas;&echo sair) | jogar.cmd > saida1.txt 2>&1
+          (echo 1&echo 1&echo e&echo SELECT * FROM ovelhas;&echo sair) | jogar.cmd > saida1.txt 2>&1
           type saida1.txt
           findstr /c:"Sinal restaurado" saida1.txt >nul || (type "%LOCALAPPDATA%\OvelhasEletricas\servidor.log" & exit /b 1)
           if exist "%LOCALAPPDATA%\OvelhasEletricas\servidor" (echo Diretorio temporario do PostgreSQL nao foi removido. & exit /b 1)
           if not exist "%LOCALAPPDATA%\OvelhasEletricas\.ovelhas-save" (echo Save nao foi gravado em LOCALAPPDATA. & exit /b 1)
           (echo 1&echo sair) | jogar.cmd > saida2.txt 2>&1
           type saida2.txt
-          findstr /c:"1/54 sinais" saida2.txt >nul || (type "%LOCALAPPDATA%\OvelhasEletricas\servidor.log" & exit /b 1)
+          findstr /c:"1/90 sinais" saida2.txt >nul || (type "%LOCALAPPDATA%\OvelhasEletricas\servidor.log" & exit /b 1)
           if exist "%LOCALAPPDATA%\OvelhasEletricas\servidor" (echo Diretorio temporario do PostgreSQL nao foi removido na retomada. & exit /b 1)
           del saida1.txt saida2.txt
 
@@ -130,11 +130,11 @@ jobs:
           useradd -m jogador
           cp -r ovelhas-eletricas-linux /home/jogador/pacote
           chown -R jogador /home/jogador/pacote
-          su jogador -c "cd /home/jogador/pacote && printf '1\n1\ne\nSELECT nome, carga FROM ovelhas;\nsair\n' | OVE_LANG=pt OVE_ANIMACAO=0 ./jogar.sh" | tee saida1.txt
+          su jogador -c "cd /home/jogador/pacote && printf '1\n1\ne\nSELECT * FROM ovelhas;\nsair\n' | OVE_LANG=pt OVE_ANIMACAO=0 ./jogar.sh" | tee saida1.txt
           grep -q "Sinal restaurado" saida1.txt
           test -f /home/jogador/pacote/.ovelhas-save
           su jogador -c "cd /home/jogador/pacote && printf '1\nsair\n' | OVE_LANG=pt OVE_ANIMACAO=0 ./jogar.sh" | tee saida2.txt
-          grep -q "1/54 sinais" saida2.txt
+          grep -q "1/90 sinais" saida2.txt
           ! ps -u jogador -o comm= | grep -qx postgres
 
       - name: Compacta

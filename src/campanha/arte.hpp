@@ -11,6 +11,9 @@
 // Uma ovelha pula a cerca sob a lua. O último quadro é o logotipo.
 std::vector<std::string> saltoDaOvelha();
 
+// Reação curta de uma ovelha saltando com faíscas quando um poste ou sala acende.
+std::vector<std::string> ovelhaComemorando();
+
 // O retrato de cada chefe, mostrado ao abrir o confronto.
 std::string_view arteDoChefe(int distrito);
 // Pasta do sprite em pixel art do chefe no app Android (assets/sprites/<nome>).

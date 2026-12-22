@@ -4,7 +4,19 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
+
+struct ResumoJornada {
+    int numero = 0;
+    bool ativa = false;
+    bool valida = false;
+    int historia = 0;
+    int sinais = 0;
+    Dificuldade dificuldade = Dificuldade::normal;
+    LicaoId selecao{};
+    std::string ultimaSessao;
+};
 
 class Jornadas {
 public:
@@ -12,6 +24,7 @@ public:
     const ArquivoDeJornada& atual() const;
     int numero() const { return numero_; }
     std::vector<int> listar() const;
+    std::vector<ResumoJornada> resumos() const;
     std::filesystem::path pastaBase() const;
     std::optional<int> jornadaComVigiliaConcluida() const;
     const std::string& avisoRecuperacao() const { return avisoRecuperacao_; }

@@ -46,23 +46,31 @@ bool Rascunho::vazio() const {
     return texto.empty() && ultimoEnvio.empty() && comandos.empty();
 }
 
+namespace {
+bool salaDaCampanhaAberta(const Jornada& j, int sala) {
+    if (sala == 0) {
+        return true;
+    }
+    const int distrito = sala / salasPorDistrito;
+    const bool chefeOk = sala % salasPorDistrito != 0 || distrito <= j.distritosLegados || j.venceuChefe(distrito - 1);
+    return j.resolveu({sala - 1, Grau::vigilia}) && chefeOk;
+}
+}
+
 bool Jornada::liberada(LicaoId id) const {
     if (fazParteDoCtf(id.sala)) {
         // Um CTF é um quadro aberto: qualquer bandeira pode ser atacada em qualquer ordem.
         return id.grau == Grau::vigilia && concluiuVigilia();
     }
     if (fazParteDeQueries(id.sala)) {
-        return id.grau == Grau::vigilia && concluiuVigilia()
-            && (id.sala == totalSalas || id.sala == totalSalas + totalQueriesOriginais
-                || resolveu({id.sala - 1, Grau::vigilia}));
+        const bool inicioDeTrilha = id.sala == totalSalas || id.sala == totalSalas + totalQueriesOriginais;
+        return id.grau == Grau::vigilia && concluiuVigilia() && (inicioDeTrilha || resolveu({id.sala - 1, Grau::vigilia}));
     }
-    if (id.grau == Grau::vigilia) {
-        if (id.sala == 0) {
-            return true;
-        }
-        const int distrito = id.sala / salasPorDistrito;
-        return resolveu({id.sala - 1, Grau::vigilia})
-            && (id.sala % salasPorDistrito != 0 || distrito <= distritosLegados || venceuChefe(distrito - 1));
+    if (id.grau == Grau::pulso) {
+        return resolveu({id.sala, Grau::faisca}) || resolveu({id.sala, Grau::vigilia});
+    }
+    if (id.grau == Grau::vigilia || id.grau == Grau::faisca) {
+        return salaDaCampanhaAberta(*this, id.sala);
     }
     return resolveu({id.sala, static_cast<Grau>(static_cast<int>(id.grau) - 1)});
 }

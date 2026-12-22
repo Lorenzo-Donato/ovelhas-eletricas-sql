@@ -701,7 +701,7 @@ class MainActivity : Activity() {
      * Atualiza o Deck Inferior estilo Nintendo DS / 3DS / PSP:
      * - 100% visível sem scroll horizontal;
      * - Menu em grade tátil de 2 colunas;
-     * - Mapa com D-Pad cruzado real + botões de ação A/B e seletor de grau 1/2/3;
+     * - Mapa com D-Pad cruzado real + botões de ação A/B e seletor de graus 1–5;
      * - SQL / Cronos / Devorador com autocomplete ao vivo ou grade compacta de atalhos + tabelas.
      */
     private fun updateQueryPanel() {

@@ -194,5 +194,47 @@
   "arquivos_grandes": 2,
   "fitness_ok": 7,
   "fitness_total": 7
+ },
+ {
+  "data": "2026-12-21",
+  "commit": "af5bc56",
+  "funcoes": 1432,
+  "nloc": 22384,
+  "ccn_medio": 4.38,
+  "ccn_max": 77,
+  "acima_ccn": 49,
+  "acima_linhas": 11,
+  "acima_parametros": 7,
+  "arquivos_grandes": 1,
+  "fitness_ok": 7,
+  "fitness_total": 7
+ },
+ {
+  "data": "2026-12-21",
+  "commit": "aedb819",
+  "funcoes": 1459,
+  "nloc": 22810,
+  "ccn_medio": 4.42,
+  "ccn_max": 77,
+  "acima_ccn": 48,
+  "acima_linhas": 11,
+  "acima_parametros": 7,
+  "arquivos_grandes": 1,
+  "fitness_ok": 7,
+  "fitness_total": 7
+ },
+ {
+  "data": "2026-12-21",
+  "commit": "4f71006",
+  "funcoes": 1460,
+  "nloc": 22819,
+  "ccn_medio": 4.41,
+  "ccn_max": 77,
+  "acima_ccn": 47,
+  "acima_linhas": 11,
+  "acima_parametros": 7,
+  "arquivos_grandes": 1,
+  "fitness_ok": 7,
+  "fitness_total": 7
  }
 ]

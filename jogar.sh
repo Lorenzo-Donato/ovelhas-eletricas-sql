@@ -9,10 +9,11 @@ frase() {
     esac
 }
 
+diagnosticar=false
 for argumento in "$@"; do
     case "$argumento" in
         --help|-h)
-            frase 'Uso: ./jogar.sh [--sem-animacao]' 'Usage: ./jogar.sh [--sem-animacao]'
+            frase 'Uso: ./jogar.sh [--sem-animacao] [--diagnostico]' 'Usage: ./jogar.sh [--sem-animacao] [--doctor]'
             frase 'Use o pacote Linux ou instale CMake, C++20, libedit, libpq e PostgreSQL 17+.' \
                   'Use the Linux package or install CMake, C++20, libedit, libpq, and PostgreSQL 17+.'
             frase 'OVE_PG_BIN aponta para o servidor; OVE_SAVE escolhe o save e OVE_LANG escolhe pt ou en.' \
@@ -21,6 +22,9 @@ for argumento in "$@"; do
                   'In a repository clone the game is rebuilt from source; OVE_USAR_PACOTE=1 forces runtime/.'
             exit 0
             ;;
+        --diagnostico|--diagnóstico|--doctor)
+            diagnosticar=true
+            ;;
         --sem-animacao) ;;
         *)
             frase 'Opção desconhecida. Use ./jogar.sh --help.' 'Unknown option. Use ./jogar.sh --help.' >&2
@@ -28,6 +32,45 @@ for argumento in "$@"; do
             ;;
     esac
 done
+
+if [[ "$diagnosticar" == true ]]; then
+    falhas=0
+    checar_bin() {
+        local nome="$1" caminho="${2:-}"
+        if [[ -n "$caminho" && -x "$caminho" ]]; then
+            printf '  [ok] %s (%s)\n' "$nome" "$caminho"
+        elif command -v "$nome" >/dev/null 2>&1; then
+            printf '  [ok] %s (%s)\n' "$nome" "$(command -v "$nome")"
+        else
+            printf '  [ x] %s\n' "$nome"
+            falhas=$((falhas + 1))
+        fi
+    }
+    frase 'Diagnóstico automático de dependências (Ovelhas Elétricas SQL):' \
+          'Automatic dependency diagnostics (Electric Sheep SQL):'
+    pgbin_diag="${OVE_PG_BIN:-}"
+    if [[ -z "$pgbin_diag" ]] && command -v pg_config >/dev/null 2>&1; then
+        pgbin_diag="$(pg_config --bindir)"
+    elif [[ -z "$pgbin_diag" && -x "$raiz/runtime/postgresql/bin/initdb" ]]; then
+        pgbin_diag="$raiz/runtime/postgresql/bin"
+    fi
+    checar_bin initdb "${pgbin_diag:+$pgbin_diag/initdb}"
+    checar_bin pg_ctl "${pgbin_diag:+$pgbin_diag/pg_ctl}"
+    checar_bin psql "${pgbin_diag:+$pgbin_diag/psql}"
+    if [[ -x "$raiz/runtime/ovelhas" ]]; then
+        printf '  [ok] runtime/ovelhas\n'
+    else
+        checar_bin cmake
+        checar_bin c++
+    fi
+    if [[ "$falhas" -eq 0 ]]; then
+        frase 'Tudo pronto para executar ./jogar.sh!' 'Everything is ready to run ./jogar.sh!'
+        exit 0
+    fi
+    frase 'Faltam dependências acima. Instale PostgreSQL 17+, CMake, compilador C++20, libpq e libedit, ou baixe o pacote pronto nas Releases.' \
+          'Missing dependencies above. Install PostgreSQL 17+, CMake, C++20 compiler, libpq and libedit, or download a prebuilt release package.' >&2
+    exit 1
+fi
 
 # Numa cópia do código (clone ou ZIP do GitHub), um runtime/ antigo (de um pacote extraído aqui) não pode
 # esconder o código novo trazido por git pull: compila-se o código, a menos que não
